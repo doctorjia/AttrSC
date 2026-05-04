@@ -1,0 +1,101 @@
+"""Typed sub-goal schema for adaptive query decomposition (PDF slide 11).
+
+Schema 4 channels:
+  * entity / categorical type
+  * time type
+  * numeric / geographic type
+  * raw-text fallback
+"""
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import Any, Literal, Union
+
+from pydantic import BaseModel, Field, field_validator
+
+
+class AttrType(str, Enum):
+    ENTITY = "entity"
+    CATEGORY = "category"
+    TIME = "time"
+    NUMERIC = "numeric"
+    GEO = "geo"
+    RAW = "raw"
+
+
+class Op(str, Enum):
+    EXISTENCE = "existence"
+    COMPARISON = "comparison"
+    AGGREGATION = "aggregation"
+    RANKING = "ranking"
+    CLUSTERING = "clustering"
+    TEMPORAL_DIFF = "temporal_diff"
+    LOOKUP = "lookup"
+
+
+class EntitySubGoal(BaseModel):
+    type: Literal[AttrType.ENTITY, AttrType.CATEGORY]
+    value: str
+    op: Op = Op.LOOKUP
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+
+
+class TimeSubGoal(BaseModel):
+    type: Literal[AttrType.TIME] = AttrType.TIME
+    # ISO 8601 interval start..end; if point-in-time, start == end
+    start: str | None = None
+    end: str | None = None
+    granularity: Literal["year", "quarter", "month", "day", "hour"] | None = None
+    op: Op = Op.LOOKUP
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+
+    @field_validator("end")
+    @classmethod
+    def _check_interval(cls, v, info):
+        start = info.data.get("start")
+        if v is not None and start is not None and v < start:
+            raise ValueError("end < start")
+        return v
+
+
+class NumericSubGoal(BaseModel):
+    type: Literal[AttrType.NUMERIC] = AttrType.NUMERIC
+    value: float
+    unit: str | None = None
+    op: Op = Op.LOOKUP
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+
+
+class GeoSubGoal(BaseModel):
+    type: Literal[AttrType.GEO] = AttrType.GEO
+    name: str | None = None
+    lat: float | None = None
+    lon: float | None = None
+    op: Op = Op.LOOKUP
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+
+
+class RawSubGoal(BaseModel):
+    type: Literal[AttrType.RAW] = AttrType.RAW
+    description: str
+    op: Op = Op.LOOKUP
+    confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+
+
+SubGoal = Union[EntitySubGoal, TimeSubGoal, NumericSubGoal, GeoSubGoal, RawSubGoal]
+
+
+class Decomposition(BaseModel):
+    sub_goals: list[SubGoal] = Field(default_factory=list)
+    raw_query: str = ""
+
+    @property
+    def active_types(self) -> set[AttrType]:
+        return {g.type for g in self.sub_goals}
+
+    def __len__(self) -> int:
+        return len(self.sub_goals)
+
+    def to_records(self) -> list[dict[str, Any]]:
+        return [g.model_dump(mode="json") for g in self.sub_goals]

@@ -1,0 +1,114 @@
+"""Cache entry data structures (PDF slide 15).
+
+A CacheEntry C stores:
+- attribute buckets keyed by AttrType (entity/category/time/numeric/geo) plus a
+  raw textual bucket for unparsed sub-goals
+- evidence pointers I(C) into the content database
+- the textual answer / response a_C
+- the 4-dim static feature vector phi(C) = (r, c, b, e):
+    r = recency (exp decay over time since last hit)
+    c = confidence (EWMA-updated by evaluator feedback)
+    b = breadth (#distinct attribute types covered, normalized)
+    e = evidence richness (#evidence docs, log-normalized)
+"""
+
+from __future__ import annotations
+
+import math
+import time
+import uuid
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+
+from ..decompose.schema import AttrType
+
+
+@dataclass
+class AttrPayload:
+    """One concrete attribute value attached to a cache entry."""
+
+    value: Any
+    embedding: np.ndarray  # type-specific vector (text/time/numeric/geo)
+    raw_text: str = ""
+
+    def __post_init__(self) -> None:
+        if self.embedding is not None:
+            self.embedding = np.asarray(self.embedding, dtype=np.float32)
+
+
+@dataclass
+class AttributeBucket:
+    """Per-type collection of attribute payloads attached to one cache entry."""
+
+    attr_type: AttrType
+    payloads: list[AttrPayload] = field(default_factory=list)
+
+    def add(self, payload: AttrPayload) -> None:
+        self.payloads.append(payload)
+
+    def matrix(self) -> np.ndarray:
+        if not self.payloads:
+            return np.zeros((0, 0), dtype=np.float32)
+        return np.stack([p.embedding for p in self.payloads])
+
+
+@dataclass
+class CacheEntry:
+    """Single cached question-answer with attribute decomposition + evidence."""
+
+    query: str
+    answer: str
+    query_embedding: np.ndarray
+    buckets: dict[AttrType, AttributeBucket] = field(default_factory=dict)
+    evidence_ids: list[str] = field(default_factory=list)  # I(C)
+    created_at: float = field(default_factory=time.time)
+    last_hit_at: float = field(default_factory=time.time)
+    hit_count: int = 0
+    confidence: float = 0.7  # EWMA-updated; seed value
+    entry_id: str = field(default_factory=lambda: uuid.uuid4().hex[:16])
+
+    def __post_init__(self) -> None:
+        self.query_embedding = np.asarray(self.query_embedding, dtype=np.float32)
+
+    def add_attribute(self, attr_type: AttrType, payload: AttrPayload) -> None:
+        bucket = self.buckets.setdefault(attr_type, AttributeBucket(attr_type=attr_type))
+        bucket.add(payload)
+
+    def types_covered(self) -> set[AttrType]:
+        return {t for t, b in self.buckets.items() if b.payloads}
+
+    def touch(self) -> None:
+        self.last_hit_at = time.time()
+        self.hit_count += 1
+
+    def update_confidence(self, signal: float, beta: float = 0.3) -> None:
+        signal = float(max(0.0, min(1.0, signal)))
+        self.confidence = (1.0 - beta) * self.confidence + beta * signal
+
+    def phi(
+        self,
+        *,
+        now: float | None = None,
+        decay_lambda: float = 1e-4,
+        evidence_norm: float = 50.0,
+        n_types: int = 5,
+    ) -> np.ndarray:
+        """4-dim static feature vector phi(C) = (r, c, b, e), each in [0,1].
+
+        Higher is better in every dimension (Pareto-maximization sense).
+        """
+        now = time.time() if now is None else now
+        # r: recency
+        dt = max(0.0, now - self.last_hit_at)
+        r = math.exp(-decay_lambda * dt)
+        # c: confidence (already in [0,1])
+        c = float(max(0.0, min(1.0, self.confidence)))
+        # b: breadth — number of distinct attribute types covered, normalized
+        n_cov = sum(1 for bk in self.buckets.values() if bk.payloads)
+        b = n_cov / max(1, n_types)
+        # e: evidence richness — log(1+n_ev) / log(1+evidence_norm)
+        e = math.log1p(len(self.evidence_ids)) / max(1e-9, math.log1p(evidence_norm))
+        e = min(1.0, e)
+        return np.array([r, c, b, e], dtype=np.float32)
