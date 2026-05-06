@@ -16,7 +16,7 @@ from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose import Decomposer
 from attrhc.encoders.geo_encoder import GeoEncoder
 from attrhc.encoders.numeric_encoder import NumericEncoder
-from attrhc.encoders.text_encoder import TextEncoder
+from attrhc.encoders.text_encoder import TextEncoder, OpenAIEmbedding
 from attrhc.encoders.time_encoder import TimeEncoder
 from attrhc.evaluator import Evaluator
 from attrhc.llm.base import build_llm
@@ -46,7 +46,22 @@ def build_pipeline(
     cache_cfg = cache_cfg or CacheConfig()
     llm_cfg = llm_cfg or LLMConfig()
 
-    text_enc = TextEncoder(model_id=encoder_cfg.text_model, device=encoder_cfg.device)
+    if encoder_cfg.encoder_type == "openai":
+        text_enc = OpenAIEmbedding(
+            model=encoder_cfg.embedding_model,
+            api_key=encoder_cfg.embedding_api_key_env,
+            base_url=encoder_cfg.embedding_base_url,
+            batch_size=encoder_cfg.batch_size,
+            normalize=encoder_cfg.normalize,
+        )
+    else:
+        text_enc = TextEncoder(
+            model_name=encoder_cfg.text_model,
+            device=encoder_cfg.device,
+            batch_size=encoder_cfg.batch_size,
+            max_length=encoder_cfg.max_length,
+            normalize=encoder_cfg.normalize,
+        )
     time_enc = TimeEncoder()
     num_enc = NumericEncoder()
     geo_enc = GeoEncoder()

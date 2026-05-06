@@ -50,7 +50,7 @@ BASELINE_FACTORIES = {
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
-    p.add_argument("--dataset", required=True, choices=["crag", "popqa", "hotpotqa", "timeqa", "loong"])
+    p.add_argument("--dataset", required=True, choices=["crag", "popqa", "hotpotqa", "timeqa", "loong", "natural_questions", "msmarco", "triviaqa", "pubmed_qa", "quora_qp", "eli5"])
     p.add_argument("--split", default=None)
     p.add_argument("--limit", type=int, default=200)
     p.add_argument(
@@ -68,11 +68,21 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--text-model", default="BAAI/bge-base-en-v1.5")
     p.add_argument("--out", default="results/exp2")
     p.add_argument("--data-path", default=None)
+    p.add_argument("--encoder-type", default="local", choices=["local", "openai"])
+    p.add_argument("--embedding-model", default="text-embedding-3-small")
+    p.add_argument("--embedding-api-key-env", default="OPENAI_API_KEY")
+    p.add_argument("--embedding-base-url", default="https://api.openai.com/v1")
     return p.parse_args()
 
 
 def run_with_baseline(args, baseline: CacheBaseline) -> dict:
-    encoder_cfg = EncoderConfig(text_model=args.text_model)
+    encoder_cfg = EncoderConfig(
+        text_model=args.text_model,
+        encoder_type=args.encoder_type,
+        embedding_api_key_env=args.embedding_api_key_env,
+        embedding_base_url=args.embedding_base_url,
+        embedding_model=args.embedding_model,
+    )
     cache_cfg = CacheConfig(max_capacity=0)  # disable AttrHC cache; baseline replaces it
     llm_cfg = LLMConfig(
         backend=args.backend,
@@ -139,7 +149,13 @@ def run_with_baseline(args, baseline: CacheBaseline) -> dict:
 
 def run_attrhc(args) -> dict:
     """The main system: replicates Exp1 but only reports cache-relevant numbers."""
-    encoder_cfg = EncoderConfig(text_model=args.text_model)
+    encoder_cfg = EncoderConfig(
+        text_model=args.text_model,
+        encoder_type=args.encoder_type,
+        embedding_api_key_env=args.embedding_api_key_env,
+        embedding_base_url=args.embedding_base_url,
+        embedding_model=args.embedding_model,
+    )
     cache_cfg = CacheConfig(max_capacity=args.capacity)
     llm_cfg = LLMConfig(
         backend=args.backend,

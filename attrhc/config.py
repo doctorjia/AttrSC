@@ -28,6 +28,12 @@ class EncoderConfig:
     batch_size: int = 64
     max_length: int = 256
     normalize: bool = True
+    # API mode: "local" (sentence-transformers) or "openai" (OpenAI-compatible API)
+    encoder_type: str = "local"
+    # For OpenAI-compatible embedding API
+    embedding_api_key_env: str = "OPENAI_API_KEY"
+    embedding_base_url: str = "https://api.openai.com/v1"
+    embedding_model: str = "text-embedding-3-small"
 
 
 @dataclass

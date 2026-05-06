@@ -33,7 +33,7 @@ log = logging.getLogger("exp1")
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
-    p.add_argument("--dataset", required=True, choices=["crag", "popqa", "hotpotqa", "timeqa", "loong"])
+    p.add_argument("--dataset", required=True, choices=["crag", "popqa", "hotpotqa", "timeqa", "loong", "natural_questions", "msmarco", "triviaqa", "pubmed_qa", "quora_qp", "eli5"])
     p.add_argument("--split", default=None)
     p.add_argument("--limit", type=int, default=200)
     p.add_argument("--cache", choices=["on", "off"], default="on")
@@ -47,6 +47,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--text-model", default="BAAI/bge-base-en-v1.5")
     p.add_argument("--out", default="results/exp1")
     p.add_argument("--data-path", default=None, help="local jsonl path (CRAG)")
+    p.add_argument("--encoder-type", default="local", choices=["local", "openai"])
+    p.add_argument("--embedding-model", default="text-embedding-3-small")
+    p.add_argument("--embedding-api-key-env", default="OPENAI_API_KEY")
+    p.add_argument("--embedding-base-url", default="https://api.openai.com/v1")
     return p.parse_args()
 
 
@@ -55,7 +59,13 @@ def main() -> None:
     args = parse_args()
     set_seed(args.seed)
 
-    encoder_cfg = EncoderConfig(text_model=args.text_model)
+    encoder_cfg = EncoderConfig(
+        text_model=args.text_model,
+        encoder_type=args.encoder_type,
+        embedding_api_key_env=args.embedding_api_key_env,
+        embedding_base_url=args.embedding_base_url,
+        embedding_model=args.embedding_model,
+    )
     capacity = 0 if args.cache == "off" else args.capacity
     cache_cfg = CacheConfig(max_capacity=capacity)
     llm_cfg = LLMConfig(
