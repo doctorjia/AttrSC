@@ -59,4 +59,14 @@ def build_llm(cfg) -> LLMBackend:
             temperature=cfg.temperature,
             max_new_tokens=cfg.max_new_tokens,
         )
+    if backend == "minimax":
+        from .minimax import Minimax
+
+        return Minimax(
+            model_id=cfg.model_id,
+            api_key_env=cfg.api_key_env,
+            base_url=cfg.base_url,
+            temperature=cfg.temperature,
+            max_new_tokens=cfg.max_new_tokens,
+        )
     raise ValueError(f"Unknown LLM backend: {backend}")
