@@ -49,7 +49,17 @@ def build_llm(cfg) -> LLMBackend:
         from .qwen_local import QwenLocal
 
         return QwenLocal(model_id=cfg.model_id, temperature=cfg.temperature, max_new_tokens=cfg.max_new_tokens)
-    if backend in ("openai_compat", "anthropic_compat"):
+    if backend == "openai_compat":
+        from .openai_compat import OpenAICompat
+
+        return OpenAICompat(
+            model_id=cfg.model_id,
+            base_url=cfg.base_url,
+            api_key_env=cfg.api_key_env,
+            temperature=cfg.temperature,
+            max_new_tokens=cfg.max_new_tokens,
+        )
+    if backend == "anthropic_compat":
         from .openai_compat import OpenAICompat
 
         return OpenAICompat(

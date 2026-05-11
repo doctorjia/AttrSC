@@ -26,7 +26,7 @@ from attrhc.utils import ensure_dir, set_seed, write_jsonl
 
 from data_pipeline.common import build_loader, take
 
-from experiments.common import build_pipeline, seed_db_from_examples
+from experiments.common import build_pipeline, seed_db_from_examples, warmup_cache
 
 log = logging.getLogger("exp1")
 
@@ -46,6 +46,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--api-key-env", default="OPENAI_API_KEY")
     p.add_argument("--text-model", default="BAAI/bge-base-en-v1.5")
     p.add_argument("--out", default="results/exp1")
+    p.add_argument("--warmup", type=int, default=50, help="number of warmup queries before timed run")
     p.add_argument("--data-path", default=None, help="local jsonl path (CRAG)")
     p.add_argument("--encoder-type", default="local", choices=["local", "openai"])
     p.add_argument("--embedding-model", default="text-embedding-3-small")
@@ -87,6 +88,10 @@ def main() -> None:
 
     log.info("seeding ContentDB with %d examples...", len(examples))
     seed_db_from_examples(bundle.db, bundle.text_enc, examples)
+
+    if args.warmup > 0 and args.cache == "on":
+        log.info("warming up cache with %d queries...", args.warmup)
+        warmup_cache(bundle.pipeline, examples, warmup_queries=args.warmup)
 
     lat = LatencyTracker()
     em_sum = f1_sum = asr_sum = hcvr_sum = 0.0

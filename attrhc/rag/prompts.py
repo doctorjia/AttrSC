@@ -1,15 +1,12 @@
 """Prompts for the RAG generation step."""
 
-GEN_SYSTEM = """You are a helpful, fact-grounded QA assistant. Answer using
-ONLY the supplied evidence and the cached partial findings. If the evidence
-is insufficient, say so plainly. Be concise."""
+GEN_SYSTEM = """Answer based ONLY on the evidence. If insufficient, say so. Be concise."""
 
-GEN_USER_TMPL = """Question: {query}
+GEN_USER_TMPL = """Q: {query}
 
-Cached partial findings (may be empty):
-{cached}
+Cached: {cached}
 
 Evidence:
 {evidence}
 
-Answer:"""
+A:"""

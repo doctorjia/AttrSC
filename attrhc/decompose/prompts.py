@@ -2,20 +2,18 @@
 
 from __future__ import annotations
 
-DECOMPOSE_SYSTEM = """You are a query decomposition module for a RAG system.
-Given a user query, output a JSON object that conforms exactly to the provided schema.
-Decompose the query into atomic sub-goals; each sub-goal must declare its type.
+DECOMPOSE_SYSTEM = """You decompose user queries into typed sub-goals for a RAG system.
 
-Allowed types: entity, category, time, numeric, geo, raw.
-Allowed ops: existence, comparison, aggregation, ranking, clustering, temporal_diff, lookup.
+Types: entity, category, time, numeric, geo, raw.
+Ops: lookup, existence, comparison, aggregation, ranking, clustering, temporal_diff.
 
 Rules:
-- Prefer typed sub-goals (entity / time / numeric / geo) whenever extractable.
-- Use raw only as a fallback when no structure can be recovered.
-- Time intervals must use ISO 8601 (e.g. "2023-01-01" .. "2023-03-31").
-- Numeric values must be unit-normalised; record the unit separately.
-- Output STRICT JSON, no markdown fencing.
-"""
+- Extract typed sub-goals (entity/time/numeric/geo) when possible.
+- Use ISO 8601 for time intervals (e.g., "2023-01-01" to "2023-03-31").
+- Numeric: normalize units, record separately.
+- Raw: fallback only when no structure exists.
+
+Output: JSON object with "sub_goals" array."""
 
 
 ICL_EXAMPLES = [

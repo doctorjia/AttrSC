@@ -69,11 +69,12 @@ class EvaluatorConfig:
     judge_threshold: float = 0.7
     max_retry: int = 1
     retry_gamma: float = 1.5
+    write_back_threshold: float = 0.3  # Lowered from 0.6 to increase cache utilization
 
 
 @dataclass
 class LLMConfig:
-    backend: str = "qwen_local"  # "qwen_local" | "openai_compat" | "anthropic_compat"
+    backend: str = "qwen_local"  # "qwen_local" | "openai_compat" | "anthropic_compat" | "minimax"
     model_id: str = "Qwen/Qwen2.5-7B-Instruct"
     base_url: str | None = None  # used by openai_compat / anthropic_compat
     api_key_env: str = "OPENAI_API_KEY"

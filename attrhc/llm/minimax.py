@@ -1,4 +1,4 @@
-"""Minimax backend using Anthropic-compatible /v1/messages endpoint via httpx."""
+"""MiniMax backend using Anthropic-compatible API format."""
 
 from __future__ import annotations
 
@@ -9,70 +9,65 @@ from .base import LLMBackend, LLMResponse
 
 
 class Minimax(LLMBackend):
+    """MiniMax API via Anthropic-compatible endpoint (api.minimaxi.com/anthropic/v1)."""
+
     def __init__(
         self,
-        model_id: str,
-        api_key_env: str = "ANTHROPIC_API_KEY",
+        model_id: str = "MiniMax-M2.7",
+        api_key_env: str = "ANTHROPIC_AUTH_TOKEN",
         base_url: str = "https://api.minimaxi.com/anthropic",
         temperature: float = 0.1,
-        max_new_tokens: int = 512,
+        max_new_tokens: int = 1024,
+        json_max_tokens: int = 2048,
     ) -> None:
         self.model_id = model_id
-        self.api_key_env = api_key_env
-        self.base_url = base_url.rstrip("/")
+        self._api_key_env = api_key_env
+        self._base_url = base_url.rstrip("/")
         self.temperature = temperature
         self.max_new_tokens = max_new_tokens
+        self.json_max_tokens = json_max_tokens
+        self._client = None
+
+    def _get_client(self):
+        if self._client is None:
+            import httpx
+            api_key = os.environ.get(self._api_key_env, "")
+            self._client = httpx.Client(
+                base_url=self._base_url,
+                headers={
+                    "x-api-key": api_key,
+                    "anthropic-version": "2023-06-01",
+                    "Content-Type": "application/json",
+                },
+                timeout=300.0,
+            )
+        return self._client
 
     def generate(self, prompt: str, *, system: str | None = None, json_mode: bool = False, **kw) -> LLMResponse:
-        import httpx
-
-        api_key = os.environ.get(self.api_key_env, "")
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
-        }
-        messages: list[dict[str, str]] = []
-        if system:
-            messages.append({"role": "system", "content": system})
-        messages.append({"role": "user", "content": prompt})
-
-        body: dict[str, Any] = {
+        client = self._get_client()
+        system_msg = system or ""
+        if json_mode:
+            system_msg += "\n\nYou must respond with ONLY a valid JSON object. No markdown fences, no explanatory text, no thinking, no prepend-text. The response must start with '{'."
+        messages: list[dict[str, Any]] = []
+        if system_msg.strip():
+            messages.append({"role": "user", "content": system_msg + "\n\n" + prompt})
+        else:
+            messages.append({"role": "user", "content": prompt})
+        params: dict[str, Any] = {
             "model": self.model_id,
             "messages": messages,
-            "max_tokens": kw.get("max_new_tokens", self.max_new_tokens),
+            "temperature": kw.get("temperature", self.temperature),
+            "max_tokens": kw.get("max_new_tokens", self.json_max_tokens if json_mode else self.max_new_tokens),
+            "thinking": {"type": "disabled"} if json_mode else {"type": "enabled"},
         }
-        temp = kw.get("temperature", self.temperature)
-        if temp is not None:
-            body["temperature"] = temp
-
-        with httpx.Client(base_url=self.base_url, timeout=120.0) as client:
-            for attempt in range(3):
-                try:
-                    resp = client.post("/v1/messages", headers=headers, json=body)
-                    if resp.status_code == 529 and attempt < 2:
-                        import time
-                        time.sleep(2 ** attempt)
-                        continue
-                    resp.raise_for_status()
-                    break
-                except httpx.HTTPStatusError as exc:
-                    if resp.status_code == 529 and attempt < 2:
-                        import time
-                        time.sleep(2 ** attempt)
-                        continue
-                    raise
-            data = resp.json()
-
-        # Anthropic response: { content: [{type, text}], usage: {...}, ... }
-        content_blocks = data.get("content", [])
+        resp = client.post("/v1/messages", json=params)
+        resp.raise_for_status()
+        data = resp.json()
         text = ""
-        for block in content_blocks:
+        for block in data.get("content", []):
             if block.get("type") == "text":
                 text = block.get("text", "")
                 break
-
         usage = data.get("usage", {})
         return LLMResponse(
             text=text,

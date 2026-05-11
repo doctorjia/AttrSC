@@ -39,6 +39,9 @@ from ..llm.base import LLMBackend
 from ..retrieval import DenseRetriever
 from .prompts import GEN_SYSTEM, GEN_USER_TMPL
 
+# Default write-back threshold (lowered from 0.6 to increase cache utilization)
+DEFAULT_WRITE_BACK_THRESHOLD = 0.3
+
 log = logging.getLogger(__name__)
 
 
@@ -70,6 +73,7 @@ class AttrHCPipeline:
         geo_encoder: GeoEncoder | None = None,
         top_k: int = 8,
         write_back: bool = True,
+        write_back_threshold: float = DEFAULT_WRITE_BACK_THRESHOLD,
     ) -> None:
         self.decomposer = decomposer
         self.cache = cache
@@ -82,6 +86,7 @@ class AttrHCPipeline:
         self.geo_enc = geo_encoder or GeoEncoder()
         self.top_k = top_k
         self.write_back = write_back
+        self.write_back_threshold = write_back_threshold
 
     def run(self, query: str) -> PipelineResult:
         t0 = time.time()
@@ -117,7 +122,7 @@ class AttrHCPipeline:
         for e in lookup.chosen_entries:
             self.cache.update_feedback(e.entry_id, report.asr.overall)
 
-        if self.write_back and report.asr.overall >= 0.6 and state != "cache_all":
+        if self.write_back and report.asr.overall >= self.write_back_threshold and state != "cache_all":
             self._write_back(query, decomp, answer, evidence_ids, report.asr.overall)
 
         return PipelineResult(

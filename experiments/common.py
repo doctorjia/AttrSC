@@ -94,6 +94,21 @@ def build_pipeline(
     return PipelineBundle(pipeline=pipeline, cache=cache, retriever=retr, db=db, text_enc=text_enc)
 
 
+def warmup_cache(
+    pipeline: AttrHCPipeline,
+    examples: list[QAExample],
+    warmup_queries: int = 50,
+) -> None:
+    """Pre-populate the cache by running warmup queries before timed evaluation."""
+    warmup_examples = examples[:warmup_queries]
+    for ex in warmup_examples:
+        try:
+            pipeline.run(ex.question)
+        except Exception as e:
+            log.warning("warmup query failed: %s", e)
+    log.info("Cache warmup completed with %d queries", len(warmup_examples))
+
+
 def seed_db_from_examples(db: ContentDB, text_enc: TextEncoder, examples: Iterable[QAExample]) -> None:
     """Insert each context passage of each example as a doc with a stable id."""
     pending_texts: list[str] = []
