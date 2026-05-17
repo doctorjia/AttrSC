@@ -264,3 +264,52 @@ class TestTaskPhiGeometricMean:
         e.last_hit_at = time.time() - 100_000
         phi_stale = e.task_phi()
         np.testing.assert_array_almost_equal(phi_fresh, phi_stale)
+
+
+# ---------------------------------------------------------------------------
+# Task 3: Multi-centroid tracking in AttrHC
+# ---------------------------------------------------------------------------
+
+from attrhc.cache.attrhc import AttrHC
+
+
+def _mk_decomp(active_types: list) -> "Decomposition":
+    """Minimal Decomposition for testing attr_dist tracking."""
+    from attrhc.decompose.schema import Decomposition, EntitySubGoal
+    sub_goals = []
+    for t in active_types:
+        sub_goals.append(EntitySubGoal(type=t, value="x"))
+    d = Decomposition(sub_goals=sub_goals)
+    return d
+
+
+class TestAttrHCCentroidTracking:
+    def test_answer_centroid_none_before_insert(self):
+        cache = AttrHC(max_capacity=10, skyline_mode="linear")
+        assert cache._answer_centroid() is None
+
+    def test_answer_centroid_updates_after_insert(self):
+        cache = AttrHC(max_capacity=10, skyline_mode="linear")
+        a_emb = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+        e = _mk_entry(a_emb=a_emb)
+        cache.insert(e)
+        centroid = cache._answer_centroid()
+        assert centroid is not None
+        np.testing.assert_array_almost_equal(centroid, a_emb)
+
+    def test_kw_centroid_updates_after_insert(self):
+        cache = AttrHC(max_capacity=10, skyline_mode="linear")
+        e = _mk_entry(n_types=2)  # has attribute payload embeddings
+        cache.insert(e)
+        centroid = cache._kw_centroid()
+        assert centroid is not None
+
+    def test_global_attr_dist_updates_on_lookup(self):
+        cache = AttrHC(max_capacity=10, skyline_mode="linear")
+        assert cache._global_attr_dist() is None
+
+        decomp = _mk_decomp([AttrType.ENTITY])
+        cache.lookup(decomp)
+        dist = cache._global_attr_dist()
+        assert dist is not None
+        assert dist[0] == pytest.approx(1.0)  # 100% entity, index 0

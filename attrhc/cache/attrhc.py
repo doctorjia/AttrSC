@@ -18,6 +18,7 @@ The pipeline:
 from __future__ import annotations
 
 import logging
+import threading
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -36,6 +37,7 @@ from .entry import AttrPayload, CacheEntry
 from .plan_index import PlanIndex
 from .set_cover import set_cover_greedy
 from .skyline.maintainer import SkylineMaintainer
+from .skyline.linear import LinearSkylineMaintainer
 
 log = logging.getLogger(__name__)
 
@@ -66,26 +68,109 @@ class AttrHC:
         ewma_beta: float = 0.3,
         evidence_norm: float = 50.0,
         ref: tuple[float, ...] = (0.0, 0.0, 0.0, 0.0),
+        # Linear skyline parameters (used when skyline_mode="linear")
+        skyline_mode: str = "pareto",
+        eviction_min_recency: float = 0.05,
+        hit_norm: float = 10.0,
     ) -> None:
         self.max_capacity = max_capacity
         self.sim_threshold = sim_threshold
         self.ewma_beta = ewma_beta
+        self.skyline_mode = skyline_mode
         self.entries: dict[str, CacheEntry] = {}
         self.index = PlanIndex()
-        self.maintainer = SkylineMaintainer(
-            max_size=max_capacity,
-            ref=ref,
-            decay_lambda=decay_lambda,
-            evidence_norm=evidence_norm,
-        )
+
+        if skyline_mode == "linear":
+            self.maintainer: SkylineMaintainer | LinearSkylineMaintainer = LinearSkylineMaintainer(
+                max_size=max_capacity,
+                decay_lambda=decay_lambda,
+                eviction_floor=eviction_min_recency,
+                evidence_norm=evidence_norm,
+                hit_norm=hit_norm,
+            )
+        else:
+            self.maintainer = SkylineMaintainer(
+                max_size=max_capacity,
+                ref=ref,
+                decay_lambda=decay_lambda,
+                evidence_norm=evidence_norm,
+            )
+
+        # Running mean of query embeddings — used by task_phi for semantic centrality.
+        # Maintained incrementally: _centroid_sum / _centroid_count = mean.
+        self._centroid_sum: np.ndarray | None = None
+        self._centroid_count: int = 0
+        # Running centroids for answer embeddings and attribute keyword embeddings.
+        self._answer_centroid_sum: np.ndarray | None = None
+        self._answer_centroid_count: int = 0
+        self._kw_centroid_sum: np.ndarray | None = None
+        self._kw_centroid_count: int = 0
+        # Running distribution of attribute types seen in incoming queries.
+        self._attr_dist_sum: np.ndarray | None = None
+        self._attr_dist_count: int = 0
+        # Thread lock for concurrent write-back.
+        self._lock = threading.Lock()
 
     # --------------- mutators -----------------------------------------------
 
+    def _query_centroid(self) -> np.ndarray | None:
+        """Return current centroid of all cached query embeddings, or None."""
+        if self._centroid_count == 0 or self._centroid_sum is None:
+            return None
+        return self._centroid_sum / self._centroid_count
+
+    def _answer_centroid(self) -> np.ndarray | None:
+        if self._answer_centroid_count == 0 or self._answer_centroid_sum is None:
+            return None
+        return self._answer_centroid_sum / self._answer_centroid_count
+
+    def _kw_centroid(self) -> np.ndarray | None:
+        if self._kw_centroid_count == 0 or self._kw_centroid_sum is None:
+            return None
+        return self._kw_centroid_sum / self._kw_centroid_count
+
+    def _global_attr_dist(self) -> np.ndarray | None:
+        if self._attr_dist_count == 0 or self._attr_dist_sum is None:
+            return None
+        return self._attr_dist_sum / self._attr_dist_count
+
     def insert(self, entry: CacheEntry) -> None:
-        self.entries[entry.entry_id] = entry
-        self.index.add(entry)
-        if len(self.entries) > self.max_capacity:
-            self._dropout()
+        with self._lock:
+            # Update query centroid (existing)
+            if self._centroid_sum is None:
+                self._centroid_sum = entry.query_embedding.astype(np.float64).copy()
+            else:
+                self._centroid_sum = self._centroid_sum + entry.query_embedding.astype(np.float64)
+            self._centroid_count += 1
+
+            # Update answer centroid
+            if entry.answer_embedding is not None:
+                a_emb = entry.answer_embedding.astype(np.float64)
+                if self._answer_centroid_sum is None:
+                    self._answer_centroid_sum = a_emb.copy()
+                else:
+                    self._answer_centroid_sum = self._answer_centroid_sum + a_emb
+                self._answer_centroid_count += 1
+
+            # Update keyword centroid (mean of attr payload embeddings)
+            kw_parts = [
+                p.embedding
+                for bk in entry.buckets.values()
+                for p in bk.payloads
+                if p.embedding is not None and p.embedding.size > 0
+            ]
+            if kw_parts:
+                kw_emb = np.mean(np.stack(kw_parts), axis=0).astype(np.float64)
+                if self._kw_centroid_sum is None:
+                    self._kw_centroid_sum = kw_emb.copy()
+                else:
+                    self._kw_centroid_sum = self._kw_centroid_sum + kw_emb
+                self._kw_centroid_count += 1
+
+            self.entries[entry.entry_id] = entry
+            self.index.add(entry)
+            if len(self.entries) > self.max_capacity:
+                self._dropout()
 
     def update_feedback(self, entry_id: str, evaluator_signal: float) -> None:
         e = self.entries.get(entry_id)
@@ -95,7 +180,16 @@ class AttrHC:
         e.touch()
 
     def _dropout(self) -> None:
-        kept = self.maintainer.maybe_dropout(list(self.entries.values()))
+        if self.skyline_mode == "linear":
+            kept = self.maintainer.maybe_dropout(
+                list(self.entries.values()),
+                centroid=self._query_centroid(),
+                answer_centroid=self._answer_centroid(),
+                kw_centroid=self._kw_centroid(),
+                global_attr_dist=self._global_attr_dist(),
+            )
+        else:
+            kept = self.maintainer.maybe_dropout(list(self.entries.values()))
         kept_ids = {e.entry_id for e in kept}
         for eid in list(self.entries.keys()):
             if eid not in kept_ids:
@@ -117,6 +211,20 @@ class AttrHC:
         respective vectors.
         """
         sub_goals = list(decomp.sub_goals)
+        # Track incoming query attribute distribution for α_attr computation.
+        _TYPE_ORDER = [AttrType.ENTITY, AttrType.TIME, AttrType.NUMERIC, AttrType.GEO, AttrType.CATEGORY]
+        active = decomp.active_types
+        if active:
+            vec = np.array([1.0 if t in active else 0.0 for t in _TYPE_ORDER], dtype=np.float64)
+            n = vec.sum()
+            if n > 0:
+                normalized = vec / n
+                with self._lock:
+                    if self._attr_dist_sum is None:
+                        self._attr_dist_sum = normalized.copy()
+                    else:
+                        self._attr_dist_sum = self._attr_dist_sum + normalized
+                    self._attr_dist_count += 1
         if not sub_goals:
             return LookupResult(state=LookupState.NONE)
 
@@ -135,11 +243,18 @@ class AttrHC:
             return bool(coverage[ci, gid])
 
         id_to_row = {c.entry_id: i for i, c in enumerate(cands)}
+        # P0 optimization: prefer entries with higher diversity_score
+        # Diversity score encourages selection of entries that cover multiple attribute types
+        def cost_fn(c: CacheEntry) -> float:
+            base_cost = max(1e-3, 1.0 - c.confidence) + 1e-3
+            diversity_bonus = (1.0 - c.attr_coverage.diversity_score) * 0.1
+            return base_cost + diversity_bonus
+
         chosen, covered = set_cover_greedy(
             cands,
             list(range(len(sub_goals))),
             coverage_fn=covers,
-            cost_fn=lambda c: max(1e-3, 1.0 - c.confidence) + 1e-3,
+            cost_fn=cost_fn,
         )
 
         if not covered:
