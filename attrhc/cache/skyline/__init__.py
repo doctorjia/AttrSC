@@ -2,7 +2,7 @@ from .dominance import dominates, pareto_skyline
 from .hssp import hssp_exact
 from .greedy_hv import greedy_hv_dropout, hypervolume
 from .maintainer import SkylineMaintainer
-from .linear import linear_skyline_mask, LinearSkylineMaintainer, BoundaryTracker
+from .linear import linear_skyline_mask, LinearSkylineMaintainer, BoundaryTracker, WelfordVarianceTracker
 
 __all__ = [
     "dominates",
@@ -14,4 +14,5 @@ __all__ = [
     "linear_skyline_mask",
     "LinearSkylineMaintainer",
     "BoundaryTracker",
+    "WelfordVarianceTracker",
 ]
