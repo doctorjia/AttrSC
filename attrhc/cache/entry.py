@@ -82,6 +82,74 @@ class CacheEntry:
     def types_covered(self) -> set[AttrType]:
         return {t for t, b in self.buckets.items() if b.payloads}
 
+    def _attr_dist(self) -> np.ndarray:
+        """5-dim normalized attribute-type distribution vector.
+
+        Order: [entity, time, numeric, geo, category].
+        Returns zero vector when no attributes are set.
+        """
+        type_order = [AttrType.ENTITY, AttrType.TIME, AttrType.NUMERIC, AttrType.GEO, AttrType.CATEGORY]
+        vec = np.array(
+            [float(bool(self.buckets.get(t) and self.buckets[t].payloads)) for t in type_order],
+            dtype=np.float64,
+        )
+        n = vec.sum()
+        return vec / n if n > 1e-9 else vec
+
+    def semantic_signals(
+        self,
+        *,
+        centroid: "np.ndarray | None" = None,
+        answer_centroid: "np.ndarray | None" = None,
+        kw_centroid: "np.ndarray | None" = None,
+    ) -> np.ndarray:
+        """Return (s_q, s_a, s_k) in [0,1]^3, each cosine-similarity mapped to [0,1].
+
+        s_q -- query embedding vs running query centroid
+        s_a -- answer embedding vs running answer centroid
+        s_k -- mean attribute-payload embedding vs running keyword centroid
+
+        Falls back to 0.5 (neutral) when the corresponding centroid or embedding
+        is unavailable.
+        """
+        def _cosine_to_01(u: np.ndarray, v: np.ndarray) -> float:
+            un = u / (np.linalg.norm(u) + 1e-9)
+            vn = v / (np.linalg.norm(v) + 1e-9)
+            return (float(np.dot(un, vn)) + 1.0) / 2.0
+
+        # s_q
+        if centroid is not None and centroid.size > 0:
+            s_q = _cosine_to_01(
+                self.query_embedding.astype(np.float64),
+                np.asarray(centroid, dtype=np.float64),
+            )
+        else:
+            s_q = 0.5
+
+        # s_a
+        if self.answer_embedding is not None and answer_centroid is not None and answer_centroid.size > 0:
+            s_a = _cosine_to_01(
+                self.answer_embedding.astype(np.float64),
+                np.asarray(answer_centroid, dtype=np.float64),
+            )
+        else:
+            s_a = 0.5
+
+        # s_k -- mean of all attribute payload embeddings
+        kw_parts = [
+            p.embedding
+            for bk in self.buckets.values()
+            for p in bk.payloads
+            if p.embedding is not None and p.embedding.size > 0
+        ]
+        if kw_parts and kw_centroid is not None and kw_centroid.size > 0:
+            kw_emb = np.mean(np.stack(kw_parts), axis=0).astype(np.float64)
+            s_k = _cosine_to_01(kw_emb, np.asarray(kw_centroid, dtype=np.float64))
+        else:
+            s_k = 0.5
+
+        return np.array([s_q, s_a, s_k], dtype=np.float64)
+
     def touch(self) -> None:
         self.last_hit_at = time.time()
         self.hit_count += 1
@@ -132,58 +200,39 @@ class CacheEntry:
         self,
         *,
         centroid: "np.ndarray | None" = None,
+        answer_centroid: "np.ndarray | None" = None,
+        kw_centroid: "np.ndarray | None" = None,
+        global_attr_dist: "np.ndarray | None" = None,
         hit_norm: float = 10.0,
         evidence_norm: float = 50.0,
     ) -> np.ndarray:
-        """4-dim task-aware feature vector for the linear skyline: (c_eff, b, e, diversity).
-
-        Recency is NOT a dimension here; it is applied externally as an eviction filter
-        via CacheEntry.recency().
+        """4-dim task-aware feature vector (tau_conf, b, e, alpha_attr).
 
         Dimensions
         ----------
-        c_eff  — effective confidence: evaluator score × task-relevance
-            task-relevance = 0.5 × semantic_centrality + 0.5 × freq_score
-            semantic_centrality = cosine(query_emb, global_centroid) mapped to [0, 1]
-            freq_score           = log(1 + hit_count) / log(1 + hit_norm) ∈ [0, 1]
-            Combining both: entries are valuable if they are *central* to the known
-            query distribution (serve most queries) OR *frequently hit* (empirically
-            useful).  A new entry with 0 hits gets c_eff from centrality alone.
+        tau_conf  -- geometric-mean semantic confidence (Product-of-Experts):
+                  c x (s_q * s_a * s_k)^{1/3}  with eps-floor on each signal.
+                  Both min/max extremes are skyline-worthy.
 
-        b      — attribute breadth = n_covered_types / 5  ∈ [0, 1]
+        b       -- attribute breadth  = n_covered_types / 5
 
-        e      — evidence richness = log(1+n_ev) / log(1+evidence_norm)  ∈ [0, 1]
+        e       -- evidence richness  = log(1+n_ev) / log(1+evidence_norm)
 
-        diversity — attribute-type entropy within this entry  ∈ [0, 1]
-            (from AttrCoverage.diversity_score)
-
-        Linear-skyline semantics: BOTH the minimum and maximum in each dimension are
-        the most representative boundary points.  The min extreme is kept because it
-        covers the "other end" of the spectrum — specialized single-attribute entries,
-        sparse-evidence entries, or niche peripheral queries that no other cached
-        entry can answer.
+        alpha_attr  -- attribute-type distribution affinity:
+                  cosine(coverage_vec(C), global_attr_dist) -> [0,1].
+                  Max = matches typical query attribute mix; Min = rare-type specialist.
         """
-        # ---- semantic centrality ------------------------------------------------
-        if centroid is not None and centroid.size > 0:
-            q = self.query_embedding.astype(np.float64)
-            c_vec = np.asarray(centroid, dtype=np.float64)
-            qn = q / (np.linalg.norm(q) + 1e-9)
-            cn = c_vec / (np.linalg.norm(c_vec) + 1e-9)
-            cosine = float(np.dot(qn, cn))
-            semantic_centrality = (cosine + 1.0) / 2.0  # map [-1,1] -> [0,1]
-        else:
-            semantic_centrality = 0.5  # neutral prior when centroid is unavailable
+        _EPS = 1e-6
 
-        # ---- frequency score ----------------------------------------------------
-        freq_score = min(1.0, math.log1p(self.hit_count) / math.log1p(hit_norm))
-
-        # ---- effective confidence -----------------------------------------------
+        # ---- tau_conf via geometric mean of semantic signals ----------------------
+        s_q, s_a, s_k = self.semantic_signals(
+            centroid=centroid,
+            answer_centroid=answer_centroid,
+            kw_centroid=kw_centroid,
+        )
+        geo_mean = (max(s_q, _EPS) * max(s_a, _EPS) * max(s_k, _EPS)) ** (1.0 / 3.0)
         c = float(max(0.0, min(1.0, self.confidence)))
-        task_relevance = 0.5 * semantic_centrality + 0.5 * freq_score
-        c_eff = float(min(1.0, c * (0.5 + task_relevance * 0.5)))
-        # Breakdown: c anchors quality; task_relevance scales it up by up to 50%.
-        # An entry with c=0.7 and perfect task relevance → c_eff = 0.7 × 1.0 = 0.7.
-        # An entry with c=0.7 and zero relevance → c_eff = 0.7 × 0.5 = 0.35.
+        tau_conf = float(min(1.0, c * (0.5 + geo_mean * 0.5)))
 
         # ---- breadth ------------------------------------------------------------
         n_cov = sum(1 for bk in self.buckets.values() if bk.payloads)
@@ -192,10 +241,20 @@ class CacheEntry:
         # ---- evidence richness --------------------------------------------------
         e = min(1.0, math.log1p(len(self.evidence_ids)) / math.log1p(max(evidence_norm, 1.0)))
 
-        # ---- attribute-type diversity -------------------------------------------
-        diversity = self.attr_coverage.diversity_score
+        # ---- alpha_attr -- attribute-type distribution affinity ----------------------
+        if global_attr_dist is not None:
+            my_dist = self._attr_dist()
+            gd = np.asarray(global_attr_dist, dtype=np.float64)
+            my_n = np.linalg.norm(my_dist)
+            gd_n = np.linalg.norm(gd)
+            if my_n > 1e-9 and gd_n > 1e-9:
+                alpha_attr = (float(np.dot(my_dist / my_n, gd / gd_n)) + 1.0) / 2.0
+            else:
+                alpha_attr = 0.5
+        else:
+            alpha_attr = 0.5
 
-        return np.array([c_eff, b, e, diversity], dtype=np.float32)
+        return np.array([tau_conf, b, e, alpha_attr], dtype=np.float32)
 
     @property
     def attr_coverage(self) -> AttrCoverage:

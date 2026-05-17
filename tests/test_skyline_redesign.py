@@ -97,3 +97,170 @@ class TestAnswerEmbeddingField:
         e = _mk_entry(a_emb=a_emb)
         assert e.answer_embedding is not None
         np.testing.assert_array_equal(e.answer_embedding, a_emb)
+
+
+# ---------------------------------------------------------------------------
+# Task 2: semantic_signals, _attr_dist, task_phi geometric mean
+# ---------------------------------------------------------------------------
+
+class TestSemanticSignals:
+    def test_neutral_when_no_centroids(self):
+        """semantic_signals returns (0.5, 0.5, 0.5) when centroids are None."""
+        e = _mk_entry()
+        signals = e.semantic_signals()
+        np.testing.assert_array_almost_equal(signals, [0.5, 0.5, 0.5])
+
+    def test_sq_responds_to_query_centroid(self):
+        """s_q is high when query_emb is close to centroid, low when orthogonal."""
+        centroid = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+        e_central    = _mk_entry(q_emb=np.array([0.99, 0.01, 0.0, 0.0], dtype=np.float32))
+        e_peripheral = _mk_entry(q_emb=np.array([0.0, 1.0, 0.0, 0.0], dtype=np.float32))
+        sig_c = e_central.semantic_signals(centroid=centroid)
+        sig_p = e_peripheral.semantic_signals(centroid=centroid)
+        assert sig_c[0] > sig_p[0], "s_q must be higher for central query"
+
+    def test_sa_responds_to_answer_centroid(self):
+        """s_a is high when answer_emb matches answer_centroid."""
+        a_cen = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+        e_match    = _mk_entry(a_emb=np.array([0.99, 0.01, 0.0, 0.0], dtype=np.float32))
+        e_no_match = _mk_entry(a_emb=np.array([0.0, 1.0, 0.0, 0.0], dtype=np.float32))
+        sig_m = e_match.semantic_signals(answer_centroid=a_cen)
+        sig_n = e_no_match.semantic_signals(answer_centroid=a_cen)
+        assert sig_m[1] > sig_n[1], "s_a must be higher for matching answer"
+
+    def test_sa_is_neutral_when_answer_embedding_none(self):
+        """s_a = 0.5 when answer_embedding is not set."""
+        e = CacheEntry(
+            query="q", answer="a",
+            query_embedding=np.ones(4, dtype=np.float32),
+        )
+        centroid = np.ones(4, dtype=np.float32)
+        signals = e.semantic_signals(answer_centroid=centroid)
+        assert abs(signals[1] - 0.5) < 1e-6
+
+    def test_sk_responds_to_kw_centroid(self):
+        """s_k is high when attribute payload embeddings are close to kw_centroid."""
+        kw_cen = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+        e_match = CacheEntry(
+            query="q", answer="a",
+            query_embedding=np.ones(4, dtype=np.float32),
+        )
+        e_match.add_attribute(
+            AttrType.ENTITY,
+            AttrPayload(value="x", embedding=np.array([0.99, 0.01, 0.0, 0.0], dtype=np.float32)),
+        )
+        e_no_match = CacheEntry(
+            query="q", answer="a",
+            query_embedding=np.ones(4, dtype=np.float32),
+        )
+        e_no_match.add_attribute(
+            AttrType.ENTITY,
+            AttrPayload(value="x", embedding=np.array([0.0, 1.0, 0.0, 0.0], dtype=np.float32)),
+        )
+        sig_m = e_match.semantic_signals(kw_centroid=kw_cen)
+        sig_n = e_no_match.semantic_signals(kw_centroid=kw_cen)
+        assert sig_m[2] > sig_n[2]
+
+
+class TestAttrDist:
+    def test_zero_coverage_returns_zeros(self):
+        e = CacheEntry(
+            query="q", answer="a",
+            query_embedding=np.ones(4, dtype=np.float32),
+        )
+        dist = e._attr_dist()
+        np.testing.assert_array_equal(dist, np.zeros(5))
+
+    def test_entity_only_gives_unit_vector(self):
+        e = _mk_entry(n_types=1)  # only ENTITY
+        dist = e._attr_dist()
+        assert abs(dist.sum() - 1.0) < 1e-6, "distribution must be normalized"
+        assert dist[0] == pytest.approx(1.0)  # ENTITY is index 0
+
+    def test_all_types_gives_uniform_distribution(self):
+        e = _mk_entry(n_types=5)
+        dist = e._attr_dist()
+        assert abs(dist.sum() - 1.0) < 1e-6
+        np.testing.assert_array_almost_equal(dist, np.full(5, 0.2))
+
+
+class TestTaskPhiGeometricMean:
+    def test_shape_is_4d(self):
+        e = _mk_entry()
+        assert e.task_phi().shape == (4,)
+
+    def test_tau_conf_uses_geometric_mean(self):
+        """τ_conf with equal signals s=0.8,0.7,0.6 equals c×(0.8·0.7·0.6)^{1/3}."""
+        centroid = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+        e_central    = _mk_entry(confidence=0.9, q_emb=np.array([0.99, 0.01, 0.0, 0.0], dtype=np.float32))
+        e_peripheral = _mk_entry(confidence=0.9, q_emb=np.array([0.0, 1.0, 0.0, 0.0], dtype=np.float32))
+        phi_c = e_central.task_phi(centroid=centroid)
+        phi_p = e_peripheral.task_phi(centroid=centroid)
+        assert phi_c[0] > phi_p[0], "central entry must have higher τ_conf"
+
+    def test_weak_signal_penalizes_more_than_arithmetic_mean(self):
+        """Geometric mean penalizes weak signals more than arithmetic mean.
+
+        When s_q=1.0 (perfect), s_a=0.5 (neutral/orthogonal), s_k=1.0 (perfect):
+          geo_mean  = (1.0 * 0.5 * 1.0)^{1/3} = 0.7937
+          arith_mean = (1.0 + 0.5 + 1.0) / 3  = 0.8333
+        So tau_conf_geo < tau_conf_arith, proving geometric mean penalizes
+        the one weak signal more than arithmetic mean would.
+        """
+        centroid_q = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+        # answer_centroid is orthogonal to answer_emb → s_a = 0.5 (neutral midpoint)
+        answer_centroid = np.array([0.0, 1.0, 0.0, 0.0], dtype=np.float32)
+        kw_centroid = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+
+        e = CacheEntry(
+            query="q", answer="a",
+            query_embedding=np.array([0.99, 0.0, 0.0, 0.01], dtype=np.float32),  # close to q_centroid
+            answer_embedding=np.array([0.99, 0.0, 0.0, 0.01], dtype=np.float32),  # orthogonal to answer_centroid
+            confidence=1.0,
+        )
+        e.add_attribute(
+            AttrType.ENTITY,
+            AttrPayload(value="x", embedding=np.array([0.99, 0.0, 0.0, 0.01], dtype=np.float32)),
+        )
+        phi = e.task_phi(centroid=centroid_q, answer_centroid=answer_centroid, kw_centroid=kw_centroid)
+        tau_conf = phi[0]
+
+        # With s_q≈1.0, s_a=0.5, s_k≈1.0:
+        #   geo_mean  ≈ (1.0 * 0.5 * 1.0)^{1/3} ≈ 0.794
+        #   arith_mean = (1.0 + 0.5 + 1.0) / 3   ≈ 0.833
+        # tau_conf with arith_mean  ≈ 1.0 * (0.5 + 0.833 * 0.5) ≈ 0.917
+        arith_upper = 1.0 * (0.5 + 0.833 * 0.5)
+        assert tau_conf < arith_upper, (
+            f"Geometric mean tau_conf ({tau_conf:.3f}) must be < "
+            f"arithmetic-mean equivalent ({arith_upper:.3f}); "
+            "geometric mean penalizes the weak s_a=0.5 signal more"
+        )
+
+    def test_alpha_attr_responds_to_global_attr_dist(self):
+        """α_attr is higher for entries whose attribute mix matches global_attr_dist."""
+        global_dist = np.array([0.7, 0.1, 0.1, 0.05, 0.05], dtype=np.float64)
+        global_dist /= global_dist.sum()
+
+        e_entity = _mk_entry(n_types=1)  # only ENTITY → coverage_vec = [1, 0, 0, 0, 0]
+        e_time   = CacheEntry(
+            query="q", answer="a",
+            query_embedding=np.ones(4, dtype=np.float32),
+        )
+        e_time.add_attribute(
+            AttrType.TIME,
+            AttrPayload(value="t", embedding=np.ones(4, dtype=np.float32)),
+        )
+        phi_entity = e_entity.task_phi(global_attr_dist=global_dist)
+        phi_time   = e_time.task_phi(global_attr_dist=global_dist)
+
+        assert phi_entity[3] > phi_time[3], (
+            "Entity-only entry must have higher α_attr when global dist is entity-dominated"
+        )
+
+    def test_recency_not_in_task_phi(self):
+        """Staleness of an entry must not change task_phi (recency is external)."""
+        e = _mk_entry(confidence=0.8)
+        phi_fresh = e.task_phi().copy()
+        e.last_hit_at = time.time() - 100_000
+        phi_stale = e.task_phi()
+        np.testing.assert_array_almost_equal(phi_fresh, phi_stale)

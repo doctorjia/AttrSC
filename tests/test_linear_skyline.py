@@ -189,26 +189,28 @@ class TestRecencyAsEvictionFilter:
 # ---------------------------------------------------------------------------
 
 class TestTaskPhi:
-    def test_c_eff_increases_with_hit_count(self):
-        """More hits → higher task relevance → higher c_eff."""
-        e_rare = _mk_entry(confidence=0.7, hit_count=0)
+    def test_tau_conf_responds_to_semantic_centrality_not_hit_count(self):
+        """With the geometric-mean design, tau_conf is NOT directly boosted by hit_count.
+        Hit-weighted behavior is in recency (eviction filter), not task_phi."""
+        e_rare    = _mk_entry(confidence=0.7, hit_count=0)
         e_popular = _mk_entry(confidence=0.7, hit_count=50)
-        phi_rare = e_rare.task_phi()
+        # Without centroids, both entries have identical semantic signals (all 0.5)
+        # so tau_conf depends only on confidence → they should be equal
+        phi_rare    = e_rare.task_phi()
         phi_popular = e_popular.task_phi()
-        # c_eff is index 0
-        assert phi_popular[0] > phi_rare[0], (
-            "Frequently-hit entry should have higher c_eff due to task relevance."
+        # tau_conf is index 0; without centroids, hit_count does NOT affect it
+        assert abs(phi_rare[0] - phi_popular[0]) < 1e-6, (
+            "Without semantic centroids, hit_count does not affect tau_conf. "
+            "Hit-frequency is encoded in hit-weighted recency, not task_phi."
         )
 
-    def test_c_eff_responds_to_semantic_centrality(self):
-        """Entry whose query is close to the centroid gets higher c_eff."""
+    def test_tau_conf_responds_to_semantic_centrality(self):
+        """Entry whose query is close to the centroid gets higher tau_conf."""
         centroid = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
-        # Central entry: query close to centroid
         e_central = _mk_entry(
             q_emb=np.array([0.99, 0.01, 0.0, 0.0], dtype=np.float32),
             confidence=0.7, hit_count=0,
         )
-        # Peripheral entry: query orthogonal to centroid
         e_peripheral = _mk_entry(
             q_emb=np.array([0.0, 1.0, 0.0, 0.0], dtype=np.float32),
             confidence=0.7, hit_count=0,
@@ -216,7 +218,7 @@ class TestTaskPhi:
         phi_c = e_central.task_phi(centroid=centroid)
         phi_p = e_peripheral.task_phi(centroid=centroid)
         assert phi_c[0] > phi_p[0], (
-            "Entry close to centroid must have higher c_eff (semantic centrality)."
+            "Entry close to centroid must have higher tau_conf (semantic centrality)."
         )
 
     def test_breadth_reflects_n_attribute_types(self):
@@ -236,29 +238,31 @@ class TestTaskPhi:
         assert phi_r[2] > phi_s[2]
         assert phi_r[2] <= 1.0
 
-    def test_diversity_reflects_attribute_entropy(self):
-        # Single attribute type → diversity ≈ 0
-        e_single = _mk_entry(n_types=1)
-        # Five balanced attribute types → diversity ≈ 1
-        e_diverse = _mk_entry(n_types=5)
-        phi_s = e_single.task_phi()
-        phi_d = e_diverse.task_phi()
-        # diversity is index 3
-        assert phi_d[3] > phi_s[3]
+    def test_alpha_attr_responds_to_global_attr_dist(self):
+        """alpha_attr (index 3) is 0.5 when no global_attr_dist is provided.
+        It rises when the entry's attribute mix matches the global distribution."""
+        e_entity = _mk_entry(n_types=1)  # only ENTITY
+        # Without global_attr_dist, alpha_attr defaults to 0.5
+        phi_no_dist = e_entity.task_phi()
+        assert abs(phi_no_dist[3] - 0.5) < 1e-6, "alpha_attr must be 0.5 without global_attr_dist"
 
-    def test_both_min_and_max_c_eff_are_linear_skyline(self):
-        """The entry with the lowest c_eff and the entry with the highest c_eff
-        must both be in the linear skyline (they are boundary representatives)."""
+        # With entity-dominated global_attr_dist, entity-only entry gets high alpha_attr
+        global_dist = np.array([0.7, 0.1, 0.1, 0.05, 0.05], dtype=np.float64)
+        phi_with_dist = e_entity.task_phi(global_attr_dist=global_dist)
+        assert phi_with_dist[3] > 0.5, "alpha_attr must exceed 0.5 when entry matches global dist"
+
+    def test_both_min_and_max_tau_conf_are_linear_skyline(self):
+        """The entry with the lowest tau_conf and highest tau_conf must both be in the linear skyline."""
         entries = [
-            _mk_entry(confidence=0.3, hit_count=0, n_types=1, n_evidence=1),   # low c_eff
-            _mk_entry(confidence=0.9, hit_count=20, n_types=3, n_evidence=30), # high c_eff
-            _mk_entry(confidence=0.6, hit_count=5, n_types=2, n_evidence=10),  # middle
+            _mk_entry(confidence=0.3, n_types=1, n_evidence=1),   # low tau_conf
+            _mk_entry(confidence=0.9, n_types=3, n_evidence=30),  # high tau_conf
+            _mk_entry(confidence=0.6, n_types=2, n_evidence=10),  # middle
         ]
         features = np.stack([e.task_phi() for e in entries]).astype(np.float64)
         mask = linear_skyline_mask(features)
-        c_effs = features[:, 0]
-        assert mask[int(np.argmin(c_effs))], "lowest c_eff entry must be in linear skyline"
-        assert mask[int(np.argmax(c_effs))], "highest c_eff entry must be in linear skyline"
+        tau_confs = features[:, 0]
+        assert mask[int(np.argmin(tau_confs))], "lowest tau_conf entry must be in linear skyline"
+        assert mask[int(np.argmax(tau_confs))], "highest tau_conf entry must be in linear skyline"
 
 
 # ---------------------------------------------------------------------------
