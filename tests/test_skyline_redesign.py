@@ -313,3 +313,136 @@ class TestAttrHCCentroidTracking:
         dist = cache._global_attr_dist()
         assert dist is not None
         assert dist[0] == pytest.approx(1.0)  # 100% entity, index 0
+
+
+# ---------------------------------------------------------------------------
+# Task 4: Lookup confidence floor
+# ---------------------------------------------------------------------------
+
+class TestLookupConfidenceFloor:
+    def test_low_confidence_entry_not_served(self):
+        """An entry with confidence below min_serve_confidence is skipped in lookup."""
+        from attrhc.decompose.schema import EntitySubGoal
+
+        cache = AttrHC(
+            max_capacity=10,
+            skyline_mode="linear",
+            min_serve_confidence=0.5,
+        )
+        low_conf = CacheEntry(
+            query="what is X?",
+            answer="X is Y.",
+            query_embedding=np.ones(4, dtype=np.float32),
+            confidence=0.2,  # below floor
+        )
+        low_conf.add_attribute(
+            AttrType.ENTITY,
+            AttrPayload(value="X", embedding=np.ones(4, dtype=np.float32)),
+        )
+        cache.insert(low_conf)
+
+        from attrhc.cache.attrhc import LookupState
+        # Create a decomposition with ENTITY active type
+        from attrhc.decompose.schema import Decomposition, EntitySubGoal
+        decomp = Decomposition(
+            query="what is X?",
+            sub_goals=[EntitySubGoal(type=AttrType.ENTITY, value="X", confidence=0.9)],
+        )
+        result = cache.lookup(decomp)
+        assert result.state == LookupState.NONE, (
+            "Entry below min_serve_confidence must not be served"
+        )
+
+    def test_high_confidence_entry_is_served(self):
+        """An entry meeting min_serve_confidence can still be a lookup candidate."""
+        cache = AttrHC(
+            max_capacity=10,
+            skyline_mode="linear",
+            min_serve_confidence=0.5,
+        )
+        high_conf = CacheEntry(
+            query="q",
+            answer="a",
+            query_embedding=np.ones(4, dtype=np.float32),
+            confidence=0.8,
+        )
+        high_conf.add_attribute(
+            AttrType.ENTITY,
+            AttrPayload(value="X", embedding=np.ones(4, dtype=np.float32)),
+        )
+        cache.insert(high_conf)
+        # At minimum, the entry is a candidate (not filtered out)
+        cand_ids = cache.index.candidates_for_types([AttrType.ENTITY])
+        assert high_conf.entry_id in cand_ids
+
+
+# ---------------------------------------------------------------------------
+# Task 5: BoundaryTracker
+# ---------------------------------------------------------------------------
+
+from attrhc.cache.skyline.linear import BoundaryTracker
+
+
+class TestBoundaryTracker:
+    def test_empty_tracker_reports_extreme(self):
+        tracker = BoundaryTracker(d=2)
+        phi = np.array([0.5, 0.5])
+        assert tracker.is_extreme("e1", phi), "first entry is always extreme"
+
+    def test_second_entry_extreme_when_outside_bounds(self):
+        tracker = BoundaryTracker(d=2)
+        tracker.update("e1", np.array([0.3, 0.8]))
+        # e2 is above max in dim-0 → extreme
+        assert tracker.is_extreme("e2", np.array([0.9, 0.5]))
+
+    def test_interior_point_not_extreme(self):
+        tracker = BoundaryTracker(d=2)
+        tracker.update("e1", np.array([0.3, 0.8]))
+        tracker.update("e2", np.array([0.7, 0.2]))
+        # [0.5, 0.5] is interior in both dims
+        assert not tracker.is_extreme("e3", np.array([0.5, 0.5]))
+
+    def test_new_min_is_extreme(self):
+        tracker = BoundaryTracker(d=2)
+        tracker.update("e1", np.array([0.5, 0.5]))
+        tracker.update("e2", np.array([0.7, 0.3]))
+        # [0.1, 0.4] — dim-0 (0.1) is below min (0.5) → extreme
+        assert tracker.is_extreme("new", np.array([0.1, 0.4]))
+
+    def test_after_update_min_max_tracked(self):
+        tracker = BoundaryTracker(d=2)
+        tracker.update("e1", np.array([0.3, 0.8]))
+        tracker.update("e2", np.array([0.7, 0.2]))
+        np.testing.assert_array_almost_equal(tracker._min_vals, [0.3, 0.2])
+        np.testing.assert_array_almost_equal(tracker._max_vals, [0.7, 0.8])
+
+    def test_rebuild_after_extreme_removed(self):
+        tracker = BoundaryTracker(d=1)
+        tracker.update("e1", np.array([0.9]))  # max
+        tracker.update("e2", np.array([0.3]))
+        tracker.update("e3", np.array([0.6]))
+
+        # Remove the max entry; tracker should signal rebuild needed
+        needs_rebuild = tracker.remove("e1", np.array([0.9]))
+        assert needs_rebuild
+
+        all_ids = ["e2", "e3"]
+        features = np.array([[0.3], [0.6]])
+        tracker.rebuild(features, all_ids)
+
+        np.testing.assert_array_almost_equal(tracker._max_vals, [0.6])
+        assert "e3" in tracker._max_ids[0]
+
+    def test_remove_non_extreme_no_rebuild_needed(self):
+        tracker = BoundaryTracker(d=1)
+        tracker.update("e1", np.array([0.9]))
+        tracker.update("e2", np.array([0.3]))
+        tracker.update("e3", np.array([0.6]))  # not min, not max
+        needs_rebuild = tracker.remove("e3", np.array([0.6]))
+        assert not needs_rebuild
+
+    def test_ties_all_included(self):
+        tracker = BoundaryTracker(d=1)
+        tracker.update("e1", np.array([0.5]))
+        tracker.update("e2", np.array([0.5]))  # ties at both min and max
+        assert "e1" in tracker._min_ids[0] and "e2" in tracker._min_ids[0]

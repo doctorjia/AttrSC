@@ -53,6 +53,83 @@ from ..entry import CacheEntry
 log = logging.getLogger(__name__)
 
 
+class BoundaryTracker:
+    """Per-dimension min/max boundary tracker for O(d) extremal detection.
+
+    Maintains the minimum and maximum observed value and the set of entry IDs
+    at those extremes for each dimension. When the sole occupant of a boundary
+    is evicted, the tracker signals that a full rebuild (O(n·d)) is required.
+    """
+
+    def __init__(self, d: int) -> None:
+        self.d = d
+        self._min_vals: np.ndarray = np.full(d, np.inf, dtype=np.float64)
+        self._max_vals: np.ndarray = np.full(d, -np.inf, dtype=np.float64)
+        self._min_ids: list[set[str]] = [set() for _ in range(d)]
+        self._max_ids: list[set[str]] = [set() for _ in range(d)]
+
+    def is_extreme(self, entry_id: str, phi: np.ndarray) -> bool:
+        """O(d): True if phi sets a new extreme (< current min or > current max) in any dim."""
+        if not self._is_initialized():
+            return True
+        for j in range(self.d):
+            if phi[j] < self._min_vals[j] or phi[j] > self._max_vals[j]:
+                return True
+        return False
+
+    def update(self, entry_id: str, phi: np.ndarray) -> None:
+        """Record entry_id's phi values; update boundaries if new extremes are set."""
+        for j in range(self.d):
+            v = float(phi[j])
+            if v < self._min_vals[j]:
+                self._min_vals[j] = v
+                self._min_ids[j] = {entry_id}
+            elif v == self._min_vals[j]:
+                self._min_ids[j].add(entry_id)
+            if v > self._max_vals[j]:
+                self._max_vals[j] = v
+                self._max_ids[j] = {entry_id}
+            elif v == self._max_vals[j]:
+                self._max_ids[j].add(entry_id)
+
+    def remove(self, entry_id: str, phi: np.ndarray) -> bool:
+        """Remove entry; return True if any dimension boundary is now empty (needs rebuild)."""
+        needs_rebuild = False
+        for j in range(self.d):
+            v = float(phi[j])
+            if v == self._min_vals[j]:
+                self._min_ids[j].discard(entry_id)
+                if not self._min_ids[j]:
+                    needs_rebuild = True
+            if v == self._max_vals[j]:
+                self._max_ids[j].discard(entry_id)
+                if not self._max_ids[j]:
+                    needs_rebuild = True
+        return needs_rebuild
+
+    def rebuild(self, features: np.ndarray, entry_ids: list[str]) -> None:
+        """O(n·d) full recomputation; called only when a boundary entry is evicted."""
+        if features.shape[0] == 0:
+            self._min_vals = np.full(self.d, np.inf, dtype=np.float64)
+            self._max_vals = np.full(self.d, -np.inf, dtype=np.float64)
+            self._min_ids = [set() for _ in range(self.d)]
+            self._max_ids = [set() for _ in range(self.d)]
+            return
+        self._min_vals = features.min(axis=0).astype(np.float64)
+        self._max_vals = features.max(axis=0).astype(np.float64)
+        self._min_ids = [set() for _ in range(self.d)]
+        self._max_ids = [set() for _ in range(self.d)]
+        for i, eid in enumerate(entry_ids):
+            for j in range(self.d):
+                if features[i, j] <= self._min_vals[j]:
+                    self._min_ids[j].add(eid)
+                if features[i, j] >= self._max_vals[j]:
+                    self._max_ids[j].add(eid)
+
+    def _is_initialized(self) -> bool:
+        return not np.any(np.isinf(self._min_vals))
+
+
 def linear_skyline_mask(features: np.ndarray) -> np.ndarray:
     """Return bool mask of entries that are extreme (min OR max) in >= 1 dim.
 
