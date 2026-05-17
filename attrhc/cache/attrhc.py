@@ -72,11 +72,13 @@ class AttrHC:
         skyline_mode: str = "pareto",
         eviction_min_recency: float = 0.05,
         hit_norm: float = 10.0,
+        min_serve_confidence: float = 0.0,
     ) -> None:
         self.max_capacity = max_capacity
         self.sim_threshold = sim_threshold
         self.ewma_beta = ewma_beta
         self.skyline_mode = skyline_mode
+        self.min_serve_confidence = min_serve_confidence
         self.entries: dict[str, CacheEntry] = {}
         self.index = PlanIndex()
 
@@ -233,6 +235,10 @@ class AttrHC:
         if not cand_ids:
             return LookupResult(state=LookupState.NONE, residual_goals=sub_goals)
         cands = [self.entries[i] for i in cand_ids if i in self.entries]
+        if self.min_serve_confidence > 0.0:
+            cands = [c for c in cands if c.confidence >= self.min_serve_confidence]
+        if not cands:
+            return LookupResult(state=LookupState.NONE, residual_goals=sub_goals)
 
         # build coverage matrix [n_cands x n_goals] of booleans
         coverage = self._coverage_matrix(cands, sub_goals, sub_goal_embeddings or {})

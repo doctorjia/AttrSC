@@ -52,8 +52,18 @@ class CacheConfig:
     similarity_threshold: float = 0.8
     decay_lambda: float = 1e-4  # per-second exponential decay for r(C)
     ewma_beta: float = 0.3  # confidence update rate
+    # Pareto skyline (legacy mode)
     skyline_dims: tuple = ("r", "c", "b", "e")
     hv_reference: tuple = (0.0, 0.0, 0.0, 0.0)
+    # Skyline mode: "pareto" (original) | "linear" (new extremal design)
+    skyline_mode: str = "pareto"
+    # Linear skyline params (only used when skyline_mode="linear")
+    eviction_min_recency: float = 0.05   # recency floor below which entries are eagerly evicted
+    hit_norm: float = 10.0               # normalization for hit-frequency score in task_phi
+    evidence_norm: float = 50.0          # normalization for evidence richness in task_phi
+    skyline_fusion: str = "geometric"      # "geometric" | "variance_adaptive"
+    min_serve_confidence: float = 0.0      # lookup candidates with c < this are skipped
+    async_write_back: bool = False         # route write-backs to ThreadPoolExecutor
 
 
 @dataclass
