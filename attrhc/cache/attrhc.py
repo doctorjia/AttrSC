@@ -72,12 +72,14 @@ class AttrHC:
         skyline_mode: str = "pareto",
         eviction_min_recency: float = 0.05,
         hit_norm: float = 10.0,
+        fusion: str = "geometric",
         min_serve_confidence: float = 0.0,
     ) -> None:
         self.max_capacity = max_capacity
         self.sim_threshold = sim_threshold
         self.ewma_beta = ewma_beta
         self.skyline_mode = skyline_mode
+        self.fusion = fusion
         self.min_serve_confidence = min_serve_confidence
         self.entries: dict[str, CacheEntry] = {}
         self.index = PlanIndex()
@@ -89,6 +91,7 @@ class AttrHC:
                 eviction_floor=eviction_min_recency,
                 evidence_norm=evidence_norm,
                 hit_norm=hit_norm,
+                fusion=fusion,
             )
         else:
             self.maintainer = SkylineMaintainer(

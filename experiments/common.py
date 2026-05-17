@@ -11,9 +11,10 @@ import uuid
 from dataclasses import dataclass
 from typing import Iterable
 
-from attrhc.cache import AttrHC
+from attrhc.cache import AttrHC, AttrPayload, CacheEntry
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose import Decomposer
+from attrhc.decompose.schema import AttrType, EntitySubGoal, GeoSubGoal, NumericSubGoal, TimeSubGoal
 from attrhc.encoders.geo_encoder import GeoEncoder
 from attrhc.encoders.numeric_encoder import NumericEncoder
 from attrhc.encoders.text_encoder import TextEncoder, OpenAIEmbedding
@@ -41,10 +42,12 @@ def build_pipeline(
     encoder_cfg: EncoderConfig | None = None,
     cache_cfg: CacheConfig | None = None,
     llm_cfg: LLMConfig | None = None,
+    decomp_llm_cfg: LLMConfig | None = None,
 ) -> PipelineBundle:
     encoder_cfg = encoder_cfg or EncoderConfig()
     cache_cfg = cache_cfg or CacheConfig()
     llm_cfg = llm_cfg or LLMConfig()
+    decomp_llm_cfg = decomp_llm_cfg or llm_cfg
 
     if encoder_cfg.encoder_type == "openai":
         text_enc = OpenAIEmbedding(
@@ -75,21 +78,28 @@ def build_pipeline(
         decay_lambda=cache_cfg.decay_lambda,
         ewma_beta=cache_cfg.ewma_beta,
         ref=tuple(cache_cfg.hv_reference),
+        skyline_mode=cache_cfg.skyline_mode,
+        eviction_min_recency=cache_cfg.eviction_min_recency,
+        hit_norm=cache_cfg.hit_norm,
+        fusion=getattr(cache_cfg, "skyline_fusion", "geometric"),
+        min_serve_confidence=getattr(cache_cfg, "min_serve_confidence", 0.0),
     )
-    llm = build_llm(llm_cfg)
-    decomposer = Decomposer(llm=llm)
-    evaluator = Evaluator(llm=llm)
+    gen_llm = build_llm(llm_cfg)
+    decomp_llm = build_llm(decomp_llm_cfg)
+    decomposer = Decomposer(llm=decomp_llm)
+    evaluator = Evaluator(llm=gen_llm)
 
     pipeline = AttrHCPipeline(
         decomposer=decomposer,
         cache=cache,
         retriever=retr,
-        gen_llm=llm,
+        gen_llm=gen_llm,
         evaluator=evaluator,
         text_encoder=text_enc,
         time_encoder=time_enc,
         numeric_encoder=num_enc,
         geo_encoder=geo_enc,
+        async_write_back=getattr(cache_cfg, "async_write_back", False),
     )
     return PipelineBundle(pipeline=pipeline, cache=cache, retriever=retr, db=db, text_enc=text_enc)
 
@@ -99,14 +109,91 @@ def warmup_cache(
     examples: list[QAExample],
     warmup_queries: int = 50,
 ) -> None:
-    """Pre-populate the cache by running warmup queries before timed evaluation."""
+    """Pre-populate the cache by running warmup queries before timed evaluation.
+
+    In warmup mode, evaluation is skipped and write-back is forced to fill cache.
+    """
     warmup_examples = examples[:warmup_queries]
     for ex in warmup_examples:
         try:
-            pipeline.run(ex.question)
+            pipeline.run(ex.question, warmup_mode=True)
         except Exception as e:
             log.warning("warmup query failed: %s", e)
     log.info("Cache warmup completed with %d queries", len(warmup_examples))
+
+
+def direct_inject_warmup(
+    pipeline: AttrHCPipeline,
+    examples: list[QAExample],
+    inject_count: int | None = None,
+    confidence: float = 0.85,
+) -> int:
+    """Directly inject examples with gold answers into the cache.
+
+    Bypasses LLM generation and evaluation entirely.  Each example's first gold
+    answer is inserted as a high-confidence CacheEntry after running only the
+    decomposer + type-specific encoders (the lightweight path).
+
+    NOTE – fairness caveat:
+        If the same examples are later evaluated in the benchmark the cache will
+        produce trivial ALL-hits for those exact questions, inflating cache-on
+        accuracy against cache-off.  Use a held-out split (see --warmup-split)
+        for a fair accuracy comparison.  For latency / hit-rate analysis this
+        approach is fine.
+
+    Returns the number of successfully injected entries.
+    """
+    if inject_count is not None:
+        examples = examples[:inject_count]
+
+    injected = 0
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        if not gold:
+            continue
+        try:
+            decomp = pipeline.decomposer(ex.question)
+            sg_emb = pipeline._encode_sub_goals(decomp.sub_goals)
+            q_emb = pipeline.text_enc.encode([ex.question])[0]
+            evidence_ids = [f"{ex.qid}::ctx{j}" for j in range(len(ex.contexts))]
+
+            entry = CacheEntry(
+                query=ex.question,
+                answer=gold,
+                query_embedding=q_emb,
+                evidence_ids=evidence_ids,
+                confidence=confidence,
+            )
+            for i, g in enumerate(decomp.sub_goals):
+                emb = sg_emb.get(i)
+                if emb is None:
+                    continue
+                if isinstance(g, EntitySubGoal):
+                    txt = str(g.value or "")
+                    if txt:
+                        entry.add_attribute(g.type, AttrPayload(value=g.value, embedding=emb, raw_text=txt))
+                elif isinstance(g, TimeSubGoal):
+                    entry.add_attribute(
+                        AttrType.TIME,
+                        AttrPayload(value=(g.start, g.end), embedding=emb, raw_text=f"{g.start}..{g.end}"),
+                    )
+                elif isinstance(g, NumericSubGoal):
+                    entry.add_attribute(
+                        AttrType.NUMERIC,
+                        AttrPayload(value=g.value, embedding=emb, raw_text=f"{g.value} {g.unit or ''}".strip()),
+                    )
+                elif isinstance(g, GeoSubGoal):
+                    entry.add_attribute(
+                        AttrType.GEO,
+                        AttrPayload(value=g.name, embedding=emb, raw_text=g.name or ""),
+                    )
+            pipeline.cache.insert(entry)
+            injected += 1
+        except Exception as exc:
+            log.warning("direct_inject failed for %s: %s", ex.qid, exc)
+
+    log.info("Direct injection done: %d/%d entries inserted", injected, len(examples))
+    return injected
 
 
 def seed_db_from_examples(db: ContentDB, text_enc: TextEncoder, examples: Iterable[QAExample]) -> None:
