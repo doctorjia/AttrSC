@@ -562,3 +562,76 @@ class TestVarianceAdaptiveTauConf:
         assert phi_g.shape == (4,)
         assert phi_v.shape == (4,)
         assert all(0.0 <= v <= 1.0 for v in phi_v), "all phi values must be in [0,1]"
+
+
+# ---------------------------------------------------------------------------
+# Task 8: Async write-back pipeline
+# ---------------------------------------------------------------------------
+
+import concurrent.futures
+
+
+class TestAsyncWriteBack:
+    def test_executor_submit_is_non_blocking(self):
+        """ThreadPoolExecutor.submit returns before the task completes."""
+        results = []
+        done_event = threading.Event()
+
+        def slow_task():
+            time.sleep(0.15)
+            results.append("done")
+            done_event.set()
+
+        executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        t0 = time.time()
+        executor.submit(slow_task)
+        t_submit = time.time() - t0
+
+        assert t_submit < 0.05, f"submit must return in <50ms, took {t_submit*1000:.1f}ms"
+        assert not done_event.is_set(), "task must not be done yet after submit"
+
+        executor.shutdown(wait=True)
+        assert done_event.is_set(), "task must be done after shutdown"
+
+    def test_pipeline_has_shutdown_method(self):
+        """AttrHCPipeline must expose a shutdown() method."""
+        from attrhc.rag.pipeline import AttrHCPipeline
+        assert hasattr(AttrHCPipeline, "shutdown"), "pipeline must have shutdown() method"
+
+    def test_pipeline_async_flag_default_false(self):
+        """async_write_back defaults to False for backward compatibility."""
+        from attrhc.rag.pipeline import AttrHCPipeline
+        import inspect
+        sig = inspect.signature(AttrHCPipeline.__init__)
+        assert "async_write_back" in sig.parameters
+        assert sig.parameters["async_write_back"].default is False
+
+    def test_answer_embedding_encoded_in_write_back(self):
+        """After _write_back runs, the cache entry has a non-None answer_embedding."""
+        import unittest.mock as mock
+
+        fake_emb = np.ones(4, dtype=np.float32)
+        text_enc = mock.MagicMock()
+        # encode([query, answer]) → returns 2 embeddings
+        text_enc.encode = mock.MagicMock(return_value=np.stack([fake_emb, fake_emb]))
+
+        cache = AttrHC(max_capacity=10, skyline_mode="linear")
+
+        from attrhc.rag.pipeline import AttrHCPipeline
+        from attrhc.decompose.schema import Decomposition
+
+        decomp = Decomposition(query="q", sub_goals=[])
+        pipeline = AttrHCPipeline(
+            decomposer=mock.MagicMock(),
+            cache=cache,
+            retriever=mock.MagicMock(),
+            gen_llm=mock.MagicMock(),
+            evaluator=mock.MagicMock(),
+            text_encoder=text_enc,
+            async_write_back=False,  # synchronous for test
+        )
+        pipeline._write_back("what is X?", decomp, "X is Y.", [], 0.9)
+
+        assert len(cache.entries) == 1
+        entry = next(iter(cache.entries.values()))
+        assert entry.answer_embedding is not None, "answer_embedding must be set after write-back"

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -45,8 +46,24 @@ from ..llm.base import LLMBackend
 from ..retrieval import DenseRetriever
 from .prompts import GEN_SYSTEM, GEN_USER_TMPL
 
-# Default write-back threshold (lowered from 0.6 to increase cache utilization)
-DEFAULT_WRITE_BACK_THRESHOLD = 0.3
+# Default write-back threshold - raised to only cache high-quality answers
+DEFAULT_WRITE_BACK_THRESHOLD = 0.7
+
+# Minimum ASR to consider caching (avoid caching "I don't know" responses)
+MIN_ASR_FOR_CACHE = 0.6
+
+# Phrases that indicate non-answers / low-quality responses
+NON_ANSWER_PATTERNS = [
+    "no information",
+    "no specific information",
+    "does not contain",
+    "cannot find",
+    "not enough information",
+    "i don't know",
+    "i cannot answer",
+    "unable to find",
+    "no relevant evidence",
+]
 
 log = logging.getLogger(__name__)
 
@@ -62,6 +79,11 @@ class PipelineResult:
     hcvr: float = 0.0
     overall: float = 0.0
     latency_ms: float = 0.0
+    # Detailed timing breakdown (ms)
+    decomp_time_ms: float = 0.0
+    lookup_time_ms: float = 0.0
+    retrieve_time_ms: float = 0.0
+    generate_time_ms: float = 0.0
     debug: dict[str, Any] = field(default_factory=dict)
 
 
@@ -81,6 +103,8 @@ class AttrHCPipeline:
         write_back: bool = True,
         write_back_threshold: float = DEFAULT_WRITE_BACK_THRESHOLD,
         decomp_cache_size: int = 200,
+        async_write_back: bool = False,
+        write_back_workers: int = 2,
     ) -> None:
         self.decomposer = decomposer
         self.cache = cache
@@ -98,6 +122,16 @@ class AttrHCPipeline:
         self._decomp_cache: dict[str, Decomposition] = {}
         self._decomp_cache_order: list[str] = []
         self._decomp_cache_size = decomp_cache_size
+        self._async_write_back = async_write_back
+        self._executor: ThreadPoolExecutor | None = (
+            ThreadPoolExecutor(max_workers=write_back_workers) if async_write_back else None
+        )
+
+    def shutdown(self, wait: bool = True) -> None:
+        """Gracefully drain pending async write-backs."""
+        if self._executor is not None:
+            self._executor.shutdown(wait=wait)
+            self._executor = None
 
     def _decomp_cache_key(self, query: str, decomp: Decomposition) -> str:
         """Create a cache key from query and decomposition for deduplication."""
@@ -135,16 +169,27 @@ class AttrHCPipeline:
                 oldest = self._decomp_cache_order.pop(0)
                 self._decomp_cache.pop(oldest, None)
 
-    def run(self, query: str) -> PipelineResult:
+    def run(self, query: str, *, warmup_mode: bool = False) -> PipelineResult:
         t0 = time.time()
+        # Detailed timing (ms)
+        t_decomp_start = time.time()
+        decomp_time_ms = 0.0
+        lookup_time_ms = 0.0
+        retrieve_time_ms = 0.0
+        generate_time_ms = 0.0
+
         # OPTIMIZATION: try to reuse cached decomposition
         decomp = self._get_cached_decomp(query)
         if decomp is None:
             decomp = self.decomposer(query)
             self._cache_decomp(query, decomp)
+        decomp_time_ms = (time.time() - t_decomp_start) * 1000.0
+
         sg_emb = self._encode_sub_goals(decomp.sub_goals)
 
+        t_lookup_start = time.time()
         lookup = self.cache.lookup(decomp, sub_goal_embeddings=sg_emb)
+        lookup_time_ms = (time.time() - t_lookup_start) * 1000.0
 
         if lookup.state == LookupState.ALL and lookup.answer:
             answer = lookup.answer
@@ -152,7 +197,6 @@ class AttrHCPipeline:
             evidence_ids = lookup.evidence_ids
             evidence_snips: list[str] = []
             # OPTIMIZATION: skip evaluation on cache_all if entries have high confidence
-            # Reuse cached decomposition from chosen entries
             high_conf = all(e.confidence >= 0.7 for e in lookup.chosen_entries)
             if high_conf and lookup.chosen_entries:
                 avg_conf = sum(e.confidence for e in lookup.chosen_entries) / len(lookup.chosen_entries)
@@ -167,10 +211,13 @@ class AttrHCPipeline:
                 overall = report.asr.overall
                 per_goal = report.asr.per_goal
         else:
+            t_retrieve_start = time.time()
             seed = lookup.evidence_ids
             hits = self.retriever.retrieve_with_seed(query, seed_ids=seed, top_k=self.top_k)
             evidence_snips = [d.text for d, _ in hits]
             evidence_ids = [d.doc_id for d, _ in hits]
+            retrieve_time_ms = (time.time() - t_retrieve_start) * 1000.0
+
             cached_str = "(none)" if not lookup.chosen_entries else "\n".join(
                 f"- {e.answer}" for e in lookup.chosen_entries
             )
@@ -179,18 +226,23 @@ class AttrHCPipeline:
                 cached=cached_str,
                 evidence="\n".join(f"[{i}] {s}" for i, s in enumerate(evidence_snips)) or "(none)",
             )
+
+            t_generate_start = time.time()
             resp = self.gen_llm.generate(prompt, system=GEN_SYSTEM)
+            generate_time_ms = (time.time() - t_generate_start) * 1000.0
+
             answer = resp.text.strip()
             state = "cache_partial" if lookup.state == LookupState.PARTIAL else "cache_none"
 
-            # OPTIMIZATION: skip evaluation when confidence would be very low
-            # (e.g., cache_none with poor retrieval, or simple factual queries)
-            # Use heuristic: if no evidence and cache_none, skip LLM evaluation
-            skip_eval = (state == "cache_none" and not evidence_snips) or (
+            # WARMUP MODE: skip evaluation for speed
+            if warmup_mode:
+                asr = 0.8 if (evidence_snips and not self._is_non_answer(answer)) else 0.3
+                hcvr = 0.0
+                overall = 0.5
+                per_goal = []
+            elif (state == "cache_none" and not evidence_snips) or (
                 state == "cache_none" and len(decomp.sub_goals) <= 1
-            )
-            if skip_eval:
-                # Heuristic: low confidence for cache_none with no evidence
+            ):
                 asr = 0.1
                 hcvr = 0.0
                 overall = 0.1
@@ -206,7 +258,13 @@ class AttrHCPipeline:
             self.cache.update_feedback(e.entry_id, overall)
 
         if self.write_back and overall >= self.write_back_threshold and state != "cache_all":
-            self._write_back(query, decomp, answer, evidence_ids, overall)
+            if not self._is_non_answer(answer):
+                if self._async_write_back and self._executor is not None:
+                    self._executor.submit(
+                        self._write_back, query, decomp, answer, evidence_ids, overall
+                    )
+                else:
+                    self._write_back(query, decomp, answer, evidence_ids, overall)
 
         return PipelineResult(
             query=query,
@@ -218,6 +276,10 @@ class AttrHCPipeline:
             hcvr=hcvr,
             overall=overall,
             latency_ms=(time.time() - t0) * 1000.0,
+            decomp_time_ms=decomp_time_ms,
+            lookup_time_ms=lookup_time_ms,
+            retrieve_time_ms=retrieve_time_ms,
+            generate_time_ms=generate_time_ms,
             debug={"per_goal": per_goal},
         )
 
@@ -274,19 +336,34 @@ class AttrHCPipeline:
 
         return out
 
+    def _is_non_answer(self, answer: str) -> bool:
+        """Check if answer is a non-answer / low-quality response."""
+        if not answer:
+            return True
+        answer_lower = answer.lower()
+        for pattern in NON_ANSWER_PATTERNS:
+            if pattern in answer_lower:
+                return True
+        return False
+
     def _write_back(
         self,
         query: str,
-        decomp: Decomposition,
+        decomp: "Decomposition",
         answer: str,
         evidence_ids: list[str],
         confidence: float,
     ) -> None:
-        q_emb = self.text_enc.encode([query])[0]
+        # Encode query and answer embeddings together in one batched call.
+        embeddings = self.text_enc.encode([query, answer])
+        q_emb = embeddings[0]
+        a_emb = embeddings[1]
+
         entry = CacheEntry(
             query=query,
             answer=answer,
             query_embedding=q_emb,
+            answer_embedding=a_emb,
             evidence_ids=list(evidence_ids),
             confidence=float(confidence),
         )
