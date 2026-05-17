@@ -53,6 +53,42 @@ from ..entry import CacheEntry
 log = logging.getLogger(__name__)
 
 
+class WelfordVarianceTracker:
+    """Online variance estimation via Welford's algorithm for n_signals signals.
+
+    Used by the variance-adaptive τ_conf ablation: signals with higher empirical
+    variance across cached entries are more discriminating and receive higher weight.
+    """
+
+    def __init__(self, n_signals: int = 3) -> None:
+        self.n_signals = n_signals
+        self._n: int = 0
+        self._mean: np.ndarray = np.zeros(n_signals, dtype=np.float64)
+        self._M2: np.ndarray = np.zeros(n_signals, dtype=np.float64)
+
+    def update(self, signals: np.ndarray) -> None:
+        """Welford online update with new signal vector of shape (n_signals,)."""
+        self._n += 1
+        delta = signals - self._mean
+        self._mean += delta / self._n
+        delta2 = signals - self._mean
+        self._M2 += delta * delta2
+
+    @property
+    def variance(self) -> np.ndarray:
+        """Sample variance (ddof=1); uniform prior when n < 2."""
+        if self._n < 2:
+            return np.ones(self.n_signals, dtype=np.float64) / self.n_signals
+        return self._M2 / (self._n - 1)
+
+    @property
+    def weights(self) -> np.ndarray:
+        """Variance-normalized weights; sum to 1."""
+        var = self.variance
+        total = var.sum() + 1e-9
+        return var / total
+
+
 class BoundaryTracker:
     """Per-dimension min/max boundary tracker for O(d) extremal detection.
 
@@ -185,6 +221,7 @@ class LinearSkylineMaintainer:
         evidence_norm: float = 50.0,
         hit_norm: float = 10.0,
         fill_by_c_eff: bool = True,
+        fusion: str = "geometric",
     ) -> None:
         self.max_size = max_size
         self.decay_lambda = decay_lambda
@@ -192,6 +229,9 @@ class LinearSkylineMaintainer:
         self.evidence_norm = evidence_norm
         self.hit_norm = hit_norm
         self.fill_by_c_eff = fill_by_c_eff
+        self.fusion = fusion
+        self._tracker = BoundaryTracker(d=4)  # 4 dims: τ_conf, b, e, α_attr
+        self._signal_tracker = WelfordVarianceTracker(n_signals=3)
 
     # ------------------------------------------------------------------
     # Incremental update helper (called by AttrHC.insert)
@@ -200,22 +240,13 @@ class LinearSkylineMaintainer:
     def is_new_extreme(
         self,
         entry: CacheEntry,
-        existing_features: np.ndarray,
+        existing_features: np.ndarray | None = None,
         centroid: np.ndarray | None = None,
         answer_centroid: np.ndarray | None = None,
         kw_centroid: np.ndarray | None = None,
         global_attr_dist: np.ndarray | None = None,
     ) -> bool:
-        """O(d) check: does `entry` set a new extreme in any dimension?
-
-        Used at insert time so newly arriving extreme entries are flagged
-        without a full batch recomputation.
-
-        existing_features: (n, d) matrix of current cache task_phi values.
-        Returns True if entry joins the linear skyline immediately.
-        """
-        if existing_features.shape[0] == 0:
-            return True  # first entry is trivially extreme
+        """O(d) check using BoundaryTracker when initialized; always True when empty."""
         phi = entry.task_phi(
             centroid=centroid,
             answer_centroid=answer_centroid,
@@ -224,14 +255,7 @@ class LinearSkylineMaintainer:
             hit_norm=self.hit_norm,
             evidence_norm=self.evidence_norm,
         ).astype(np.float64)
-        for j in range(phi.shape[0]):
-            col = existing_features[:, j]
-            col_range = col.max() - col.min()
-            if col_range < 1e-9:
-                continue
-            if phi[j] < col.min() or phi[j] > col.max():
-                return True
-        return False
+        return self._tracker.is_extreme(entry.entry_id, phi)
 
     # ------------------------------------------------------------------
     # Batch dropout (called by AttrHC._dropout when over capacity)
@@ -344,18 +368,66 @@ class LinearSkylineMaintainer:
     ) -> np.ndarray:
         if not entries:
             return np.zeros((0, 4), dtype=np.float64)
-        rows = [
-            e.task_phi(
-                centroid=centroid,
-                answer_centroid=answer_centroid,
-                kw_centroid=kw_centroid,
-                global_attr_dist=global_attr_dist,
-                hit_norm=self.hit_norm,
-                evidence_norm=self.evidence_norm,
-            )
-            for e in entries
-        ]
+        if self.fusion == "variance_adaptive":
+            rows = [
+                self._variance_adaptive_phi(e, centroid, answer_centroid, kw_centroid, global_attr_dist)
+                for e in entries
+            ]
+        else:  # geometric (default)
+            rows = [
+                e.task_phi(
+                    centroid=centroid,
+                    answer_centroid=answer_centroid,
+                    kw_centroid=kw_centroid,
+                    global_attr_dist=global_attr_dist,
+                    hit_norm=self.hit_norm,
+                    evidence_norm=self.evidence_norm,
+                )
+                for e in entries
+            ]
         return np.stack(rows).astype(np.float64)
+
+    def _variance_adaptive_phi(
+        self,
+        entry: CacheEntry,
+        centroid: np.ndarray | None,
+        answer_centroid: np.ndarray | None,
+        kw_centroid: np.ndarray | None,
+        global_attr_dist: np.ndarray | None,
+    ) -> np.ndarray:
+        """Variance-adaptive τ_conf: τ_conf = c × Σᵢ wᵢ(t)·sᵢ.
+
+        wᵢ(t) = σ²ᵢ(t) / Σⱼ σ²ⱼ(t) adapts online via Welford's algorithm.
+        b, e, α_attr are identical to the geometric variant.
+        """
+        signals = entry.semantic_signals(
+            centroid=centroid,
+            answer_centroid=answer_centroid,
+            kw_centroid=kw_centroid,
+        )
+        self._signal_tracker.update(signals)
+        weights = self._signal_tracker.weights
+        sem_aff = float(np.dot(weights, signals))
+
+        c = float(max(0.0, min(1.0, entry.confidence)))
+        tau_conf = float(min(1.0, c * (0.5 + sem_aff * 0.5)))
+
+        n_cov = sum(1 for bk in entry.buckets.values() if bk.payloads)
+        b = n_cov / 5.0
+        e_val = min(1.0, math.log1p(len(entry.evidence_ids)) / math.log1p(max(self.evidence_norm, 1.0)))
+
+        if global_attr_dist is not None:
+            my_dist = entry._attr_dist()
+            gd = np.asarray(global_attr_dist, dtype=np.float64)
+            my_n, gd_n = np.linalg.norm(my_dist), np.linalg.norm(gd)
+            if my_n > 1e-9 and gd_n > 1e-9:
+                alpha_attr = (float(np.dot(my_dist / my_n, gd / gd_n)) + 1.0) / 2.0
+            else:
+                alpha_attr = 0.5
+        else:
+            alpha_attr = 0.5
+
+        return np.array([tau_conf, b, e_val, alpha_attr], dtype=np.float32)
 
     def _fill_by_hv(
         self,

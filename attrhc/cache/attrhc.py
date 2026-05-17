@@ -37,7 +37,7 @@ from .entry import AttrPayload, CacheEntry
 from .plan_index import PlanIndex
 from .set_cover import set_cover_greedy
 from .skyline.maintainer import SkylineMaintainer
-from .skyline.linear import LinearSkylineMaintainer
+from .skyline.linear import BoundaryTracker, LinearSkylineMaintainer
 
 log = logging.getLogger(__name__)
 
@@ -171,6 +171,17 @@ class AttrHC:
 
             self.entries[entry.entry_id] = entry
             self.index.add(entry)
+            # Update O(d) boundary tracker for linear mode.
+            if self.skyline_mode == "linear" and isinstance(self.maintainer, LinearSkylineMaintainer):
+                phi = entry.task_phi(
+                    centroid=self._query_centroid(),
+                    answer_centroid=self._answer_centroid(),
+                    kw_centroid=self._kw_centroid(),
+                    global_attr_dist=self._global_attr_dist(),
+                    hit_norm=self.maintainer.hit_norm,
+                    evidence_norm=self.maintainer.evidence_norm,
+                ).astype(np.float64)
+                self.maintainer._tracker.update(entry.entry_id, phi)
             if len(self.entries) > self.max_capacity:
                 self._dropout()
 
@@ -197,6 +208,20 @@ class AttrHC:
             if eid not in kept_ids:
                 self.index.remove(self.entries[eid])
                 del self.entries[eid]
+        # Rebuild tracker after dropout — evicted entries may have been boundary extremes.
+        if self.skyline_mode == "linear" and isinstance(self.maintainer, LinearSkylineMaintainer):
+            surviving = list(self.entries.values())
+            if surviving:
+                features = self.maintainer._task_phi_matrix(
+                    surviving,
+                    self._query_centroid(),
+                    self._answer_centroid(),
+                    self._kw_centroid(),
+                    self._global_attr_dist(),
+                )
+                self.maintainer._tracker.rebuild(features, [e.entry_id for e in surviving])
+            else:
+                self.maintainer._tracker = BoundaryTracker(d=4)
 
     # --------------- lookup -------------------------------------------------
 

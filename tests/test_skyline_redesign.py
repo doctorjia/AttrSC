@@ -446,3 +446,119 @@ class TestBoundaryTracker:
         tracker.update("e1", np.array([0.5]))
         tracker.update("e2", np.array([0.5]))  # ties at both min and max
         assert "e1" in tracker._min_ids[0] and "e2" in tracker._min_ids[0]
+
+
+# ---------------------------------------------------------------------------
+# Task 6: BoundaryTracker wired into LinearSkylineMaintainer and insert
+# ---------------------------------------------------------------------------
+
+from attrhc.cache.skyline.linear import LinearSkylineMaintainer
+
+
+class TestLinearMaintainerWithTracker:
+    def test_maintainer_has_tracker(self):
+        m = LinearSkylineMaintainer(max_size=10)
+        assert hasattr(m, "_tracker"), "maintainer must expose _tracker"
+        assert isinstance(m._tracker, BoundaryTracker)
+
+    def test_insert_updates_tracker(self):
+        cache = AttrHC(max_capacity=10, skyline_mode="linear", eviction_min_recency=0.001)
+        e = _mk_entry(confidence=0.9)
+        cache.insert(e)
+        assert cache.maintainer._tracker._is_initialized()
+
+    def test_is_new_extreme_uses_tracker(self):
+        """is_new_extreme uses O(d) tracker check."""
+        m = LinearSkylineMaintainer(max_size=100)
+        phi_seed = np.array([0.3, 0.5, 0.4, 0.6], dtype=np.float64)
+        m._tracker.update("seed", phi_seed)
+
+        # A point outside current bounds must be detected as extreme
+        e_extreme = _mk_entry(confidence=0.95, n_types=5, n_evidence=50)
+        result = m.is_new_extreme(e_extreme)
+        assert result, "entry with high values must be detected as new extreme via tracker"
+
+    def test_dropout_rebuilds_tracker_if_extreme_evicted(self):
+        """After dropout, tracker is rebuilt with surviving entries."""
+        cache = AttrHC(max_capacity=2, skyline_mode="linear", eviction_min_recency=0.001)
+        a = _mk_entry(confidence=0.95, hit_count=50, n_types=1, age_s=5)
+        b = _mk_entry(confidence=0.1, hit_count=0, n_types=1, age_s=10)
+        c = _mk_entry(confidence=0.5, hit_count=5, n_types=1, age_s=15)
+
+        cache.insert(a)
+        cache.insert(b)
+        cache.insert(c)  # triggers dropout
+
+        surviving = set(cache.entries.keys())
+        assert a.entry_id in surviving, "max-τ_conf entry must survive"
+        assert b.entry_id in surviving, "min-τ_conf entry must survive"
+
+
+# ---------------------------------------------------------------------------
+# Task 7: WelfordVarianceTracker + variance-adaptive τ_conf (ablation)
+# ---------------------------------------------------------------------------
+
+from attrhc.cache.skyline.linear import WelfordVarianceTracker
+
+
+class TestWelfordVarianceTracker:
+    def test_uniform_weights_before_warmup(self):
+        """Before 2 samples, weights should be uniform (1/n_signals each)."""
+        tracker = WelfordVarianceTracker(n_signals=3)
+        w = tracker.weights
+        np.testing.assert_array_almost_equal(w, [1/3, 1/3, 1/3])
+
+    def test_high_variance_signal_gets_higher_weight(self):
+        """After many samples, signal with higher variance gets higher weight."""
+        tracker = WelfordVarianceTracker(n_signals=3)
+        rng = np.random.default_rng(42)
+        for _ in range(200):
+            s0 = rng.uniform(0.0, 1.0)    # high variance
+            s1 = rng.uniform(0.45, 0.55)  # low variance
+            s2 = rng.uniform(0.3, 0.7)    # medium variance
+            tracker.update(np.array([s0, s1, s2]))
+        w = tracker.weights
+        assert w[0] > w[1], f"high-variance signal (w={w[0]:.3f}) must outweigh low-variance (w={w[1]:.3f})"
+        assert w[0] > w[2], f"signal-0 must have highest weight"
+
+    def test_variance_adapts_as_distribution_shifts(self):
+        """Weights shift as new data arrives."""
+        tracker = WelfordVarianceTracker(n_signals=2)
+        rng = np.random.default_rng(0)
+        for _ in range(100):
+            tracker.update(np.array([rng.uniform(0, 1), rng.uniform(0.48, 0.52)]))
+        w_phase1 = tracker.weights.copy()
+        for _ in range(200):
+            tracker.update(np.array([rng.uniform(0.48, 0.52), rng.uniform(0, 1)]))
+        w_phase2 = tracker.weights
+        assert w_phase2[1] > w_phase1[1], "weight should increase for newly high-variance signal"
+
+
+class TestVarianceAdaptiveTauConf:
+    def test_linear_maintainer_with_variance_adaptive_fusion(self):
+        """LinearSkylineMaintainer with fusion='variance_adaptive' has _signal_tracker."""
+        m = LinearSkylineMaintainer(max_size=10, fusion="variance_adaptive")
+        assert hasattr(m, "_signal_tracker")
+        assert isinstance(m._signal_tracker, WelfordVarianceTracker)
+
+    def test_geometric_and_variance_adaptive_both_produce_4d_vectors(self):
+        """Both fusion modes produce valid 4-dim task_phi vectors."""
+        rng = np.random.default_rng(7)
+        entries = []
+        for _ in range(10):
+            e = _mk_entry(
+                confidence=float(rng.uniform(0.5, 0.9)),
+                n_types=int(rng.integers(1, 6)),
+                n_evidence=int(rng.integers(1, 20)),
+            )
+            entries.append(e)
+
+        m_geo = LinearSkylineMaintainer(max_size=100, fusion="geometric")
+        m_var = LinearSkylineMaintainer(max_size=100, fusion="variance_adaptive")
+
+        e_test = entries[-1]
+        phi_g = e_test.task_phi()
+        phi_v = m_var._variance_adaptive_phi(e_test, None, None, None, None)
+        assert phi_g.shape == (4,)
+        assert phi_v.shape == (4,)
+        assert all(0.0 <= v <= 1.0 for v in phi_v), "all phi values must be in [0,1]"
