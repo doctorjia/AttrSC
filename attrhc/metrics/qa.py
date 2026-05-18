@@ -10,8 +10,8 @@ from collections import Counter
 _ARTICLES = {"a", "an", "the"}
 
 
-def normalize_answer(s: str) -> str:
-    s = s.lower()
+def normalize_answer(s: str | int | float) -> str:
+    s = str(s).lower()
     s = "".join(ch for ch in s if ch not in string.punctuation)
     s = re.sub(r"\s+", " ", s).strip()
     s = " ".join(w for w in s.split() if w not in _ARTICLES)

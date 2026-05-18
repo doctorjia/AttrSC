@@ -93,20 +93,71 @@ Query → Decomposition → AttrHC Lookup (ALL/PARTIAL/NONE) → Content DB → 
 
 ## 5. 实验配置
 
-### 5.1 模型配置
+### 5.1 模型配置（基于本地实际运行的模型列表）
+
+#### Decomposer（查询分解器）
+| Backend | Model | 说明 |
+|---------|-------|------|
+| `ollama` (default) | `qwen2.5:1.5b-instruct` | 本地轻量级分解器，默认配置 |
+| `ollama` | `deepseek-r1:7b` | 更强但更慢的分解器 |
+| `qwen_local` | `Qwen/Qwen2.5-7B-Instruct` | 本地 HuggingFace 版本 |
+| `minimax` | `MiniMax-M2.7` | API 远程分解器 |
+
+#### Generative Model（生成器）
+| Backend | Model | 说明 |
+|---------|-------|------|
+| `ollama` (default) | `qwen2.5:7b-instruct` | 本地主力生成器，默认配置 |
+| `ollama` | `deepseek-r1:7b` | 更强但更慢的生成器 |
+| `qwen_local` | `Qwen/Qwen2.5-7B-Instruct` | 本地 HuggingFace transformers 版本 |
+| `minimax` | `MiniMax-M2.7` | API 远程生成器（M2.7 大杯） |
+| `openai_compat` | `gpt-4o-mini` / `gpt-4o` | OpenAI API 兼容端点 |
+| `anthropic_compat` | `claude-3-5-sonnet` | Anthropic API 兼容端点 |
+
+#### Embedding / Retriever
+| Type | Model | Dim | 说明 |
+|------|-------|-----|------|
+| `local` (default) | `BAAI/bge-base-en-v1.5` | 768 | 本地 SentenceTransformer |
+| `openai` | `text-embedding-3-small` | 1536 | OpenAI API |
+| `openai` | `text-embedding-3-large` | 3072 | OpenAI API 高精度 |
+
+#### 完整实验配置示例（本地默认）
 ```yaml
-embedding:
-  model: "text-embedding-3-large"  # OpenAI
-  dim: 3072
+# Decomposer
+decomp_backend: "ollama"
+decomp_model: "qwen2.5:1.5b-instruct"
+decomp_base_url: "http://127.0.0.1:11434/v1"
 
-generation:
-  backend: "minimax"
-  model: "MiniMax-M2.7"
-  api_key_env: "ANTHROPIC_AUTH_TOKEN"
+# Generator
+backend: "ollama"
+model: "qwen2.5:7b-instruct"
+base_url: "http://127.0.0.1:11434/v1"
 
-retrieval:
-  top_k: 8
-  similarity_threshold: 0.7
+# Embedding
+encoder_type: "local"
+text_model: "BAAI/bge-base-en-v1.5"
+
+# Retrieval
+top_k: 8
+similarity_threshold: 0.7
+
+# Cache
+capacity: 500  # AttrHC 缓存条目上限
+```
+
+#### MiniMax API 配置示例
+```yaml
+backend: "minimax"
+model: "MiniMax-M2.7"
+api_key_env: "ANTHROPIC_AUTH_TOKEN"
+base_url: "https://api.minimaxi.com/anthropic"
+```
+
+#### OpenAI-Compatible 配置示例
+```yaml
+backend: "openai_compat"
+model: "gpt-4o-mini"
+base_url: "https://api.deepseek.com/v1"
+api_key_env: "OPENAI_API_KEY"
 ```
 
 ### 5.2 数据集采样
@@ -120,69 +171,100 @@ retrieval:
 
 ## 6. 实验命令
 
-### 6.1 AttrHC (已配置)
+### 6.1 AttrHC（本地默认配置：Ollama qwen2.5）
+```bash
+python -m experiments.exp1_e2e \
+    --dataset hotpotqa --limit 100 \
+    --cache on --backend ollama \
+    --model qwen2.5:7b-instruct \
+    --decomp-backend ollama \
+    --decomp-model qwen2.5:1.5b-instruct \
+    --encoder-type local \
+    --text-model BAAI/bge-base-en-v1.5 \
+    --out results/exp1/hotpotqa
+```
+
+### 6.2 AttrHC（MiniMax API 配置）
 ```bash
 python -m experiments.exp1_e2e \
     --dataset hotpotqa --limit 100 \
     --cache on --backend minimax \
+    --model MiniMax-M2.7 \
     --encoder-type openai \
     --embedding-model text-embedding-3-large \
     --out results/exp1/hotpotqa
 ```
 
-### 6.2 NaiveRAG (基线)
+### 6.3 NaiveRAG (基线，Ollama qwen2.5)
 ```bash
 python -m experiments.exp1_rag_baselines \
     --dataset hotpotqa --limit 100 \
     --baseline naive \
-    --backend minimax \
-    --encoder-type openai \
-    --embedding-model text-embedding-3-large \
+    --backend ollama \
+    --model qwen2.5:7b-instruct \
+    --encoder-type local \
+    --embedding-model BAAI/bge-base-en-v1.5 \
     --out results/exp1_baselines/hotpotqa/naive
 ```
 
-### 6.3 SelfRAG
+### 6.4 SelfRAG
 ```bash
 python -m experiments.exp1_rag_baselines \
     --dataset hotpotqa --limit 100 \
     --baseline selfrag \
-    --backend minimax \
-    --encoder-type openai \
-    --embedding-model text-embedding-3-large \
+    --backend ollama \
+    --model qwen2.5:7b-instruct \
+    --encoder-type local \
+    --embedding-model BAAI/bge-base-en-v1.5 \
     --out results/exp1_baselines/hotpotqa/selfrag
 ```
 
-### 6.4 GraphRAG
+### 6.5 GraphRAG
 ```bash
 python -m experiments.exp1_rag_baselines \
     --dataset hotpotqa --limit 100 \
     --baseline graphrag \
-    --backend minimax \
-    --encoder-type openai \
-    --embedding-model text-embedding-3-large \
+    --backend ollama \
+    --model qwen2.5:7b-instruct \
+    --encoder-type local \
+    --embedding-model BAAI/bge-base-en-v1.5 \
     --out results/exp1_baselines/hotpotqa/graphrag
 ```
 
-### 6.5 LightRAG
+### 6.6 LightRAG
 ```bash
 python -m experiments.exp1_rag_baselines \
     --dataset hotpotqa --limit 100 \
     --baseline lightrag \
-    --backend minimax \
-    --encoder-type openai \
-    --embedding-model text-embedding-3-large \
+    --backend ollama \
+    --model qwen2.5:7b-instruct \
+    --encoder-type local \
+    --embedding-model BAAI/bge-base-en-v1.5 \
     --out results/exp1_baselines/hotpotqa/lightrag
 ```
 
-### 6.6 HybridRAG
+### 6.7 HybridRAG
 ```bash
 python -m experiments.exp1_rag_baselines \
     --dataset hotpotqa --limit 100 \
     --baseline hybrid \
-    --backend minimax \
-    --encoder-type openai \
-    --embedding-model text-embedding-3-large \
+    --backend ollama \
+    --model qwen2.5:7b-instruct \
+    --encoder-type local \
+    --embedding-model BAAI/bge-base-en-v1.5 \
     --out results/exp1_baselines/hotpotqa/hybrid
+```
+
+### 6.8 DeepRAG
+```bash
+python -m experiments.exp1_rag_baselines \
+    --dataset hotpotqa --limit 100 \
+    --baseline deeprag \
+    --backend ollama \
+    --model qwen2.5:7b-instruct \
+    --encoder-type local \
+    --embedding-model BAAI/bge-base-en-v1.5 \
+    --out results/exp1_baselines/hotpotqa/deeprag
 ```
 
 ## 7. 结果汇总
@@ -220,11 +302,13 @@ python -m experiments.exp1_rag_baselines \
 
 ## 10. 下一步行动
 
-1. [ ] 实现 `experiments/exp1_rag_baselines.py` 框架
-2. [ ] 实现 NaiveRAG 基线
-3. [ ] 实现 SelfRAG 简化版
-4. [ ] 实现 GraphRAG 简化版
-5. [ ] 实现 LightRAG 简化版
-6. [ ] 实现 HybridRAG
-7. [ ] 运行 HotpotQA 100 条对比实验
-8. [ ] 汇总结果并可视化
+1. [x] 实现 `experiments/exp1_rag_baselines.py` 框架 ✅
+2. [x] 实现 NaiveRAG 基线 ✅
+3. [x] 实现 SelfRAG 简化版 ✅
+4. [x] 实现 GraphRAG 简化版 ✅
+5. [x] 实现 LightRAG 简化版 ✅
+6. [x] 实现 HybridRAG ✅
+7. [x] 实现 DeepRAG ✅
+8. [x] 更新 RAG_BASELINES_DESIGN.md 模型配置（适配本地实际模型） ✅
+9. [ ] 运行 HotpotQA 100 条对比实验（使用 nohup 后台运行）
+10. [ ] 汇总结果并可视化

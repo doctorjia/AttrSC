@@ -157,12 +157,14 @@ class AttrHC:
                     self._answer_centroid_sum = self._answer_centroid_sum + a_emb
                 self._answer_centroid_count += 1
 
-            # Update keyword centroid (mean of attr payload embeddings)
+            # Update keyword centroid (text-space embeddings only; specialized
+            # encoders like TimeEncoder/NumericEncoder produce low-dim vectors
+            # in incompatible spaces, so filter to ≥64-dim to stay in text space)
             kw_parts = [
                 p.embedding
                 for bk in entry.buckets.values()
                 for p in bk.payloads
-                if p.embedding is not None and p.embedding.size > 0
+                if p.embedding is not None and p.embedding.ndim == 1 and p.embedding.size >= 64
             ]
             if kw_parts:
                 kw_emb = np.mean(np.stack(kw_parts), axis=0).astype(np.float64)

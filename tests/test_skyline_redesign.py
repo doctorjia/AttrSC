@@ -36,7 +36,8 @@ def _mk_entry(
         confidence=confidence,
     )
     for t in types[:n_types]:
-        e.add_attribute(t, AttrPayload(value="x", embedding=np.ones(4, dtype=np.float32)))
+        # Use 64-dim embeddings to pass the text-space filter (size >= 64)
+        e.add_attribute(t, AttrPayload(value="x", embedding=np.ones(64, dtype=np.float32)))
     e.last_hit_at = time.time() - age_s
     e.hit_count = hit_count
     return e
@@ -140,23 +141,21 @@ class TestSemanticSignals:
 
     def test_sk_responds_to_kw_centroid(self):
         """s_k is high when attribute payload embeddings are close to kw_centroid."""
-        kw_cen = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+        # 64-dim so embeddings pass the text-space filter (size >= 64)
+        d = 64
+        kw_cen = np.zeros(d, dtype=np.float32); kw_cen[0] = 1.0
+        match_emb = np.zeros(d, dtype=np.float32); match_emb[0] = 0.99; match_emb[1] = 0.01
+        nomatch_emb = np.zeros(d, dtype=np.float32); nomatch_emb[1] = 1.0
         e_match = CacheEntry(
             query="q", answer="a",
             query_embedding=np.ones(4, dtype=np.float32),
         )
-        e_match.add_attribute(
-            AttrType.ENTITY,
-            AttrPayload(value="x", embedding=np.array([0.99, 0.01, 0.0, 0.0], dtype=np.float32)),
-        )
+        e_match.add_attribute(AttrType.ENTITY, AttrPayload(value="x", embedding=match_emb))
         e_no_match = CacheEntry(
             query="q", answer="a",
             query_embedding=np.ones(4, dtype=np.float32),
         )
-        e_no_match.add_attribute(
-            AttrType.ENTITY,
-            AttrPayload(value="x", embedding=np.array([0.0, 1.0, 0.0, 0.0], dtype=np.float32)),
-        )
+        e_no_match.add_attribute(AttrType.ENTITY, AttrPayload(value="x", embedding=nomatch_emb))
         sig_m = e_match.semantic_signals(kw_centroid=kw_cen)
         sig_n = e_no_match.semantic_signals(kw_centroid=kw_cen)
         assert sig_m[2] > sig_n[2]

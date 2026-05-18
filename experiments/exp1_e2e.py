@@ -26,7 +26,7 @@ from attrhc.utils import ensure_dir, set_seed, write_jsonl
 
 from data_pipeline.common import build_loader, take
 
-from experiments.common import build_pipeline, seed_db_from_examples, warmup_cache
+from experiments.common import build_pipeline, direct_inject_warmup, seed_db_from_examples, warmup_cache
 
 log = logging.getLogger("exp1")
 
@@ -40,18 +40,49 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--capacity", type=int, default=1000)
     p.add_argument("--top-k", type=int, default=8)
     p.add_argument("--seed", type=int, default=42)
-    p.add_argument("--backend", default="mock")
-    p.add_argument("--model", default="Qwen/Qwen2.5-7B-Instruct")
-    p.add_argument("--base-url", default=None)
-    p.add_argument("--api-key-env", default="OPENAI_API_KEY")
+    p.add_argument("--backend", default="ollama")
+    p.add_argument("--model", default="qwen2.5:7b-instruct")
+    p.add_argument("--decomp-backend", default="ollama")
+    p.add_argument("--decomp-model", default="qwen2.5:1.5b-instruct")
+    p.add_argument("--base-url", default="http://127.0.0.1:11434/v1")
+    p.add_argument("--api-key-env", default="OLLAMA_API_KEY")
     p.add_argument("--text-model", default="BAAI/bge-base-en-v1.5")
     p.add_argument("--out", default="results/exp1")
     p.add_argument("--warmup", type=int, default=50, help="number of warmup queries before timed run")
+    p.add_argument(
+        "--warmup-strategy",
+        choices=["pipeline", "direct_gold", "none"],
+        default="pipeline",
+        help=(
+            "pipeline: run queries through full pipeline in warmup_mode (current default); "
+            "direct_gold: inject gold answers directly into cache, bypassing LLM generation "
+            "(fast, but unfair accuracy comparison when --warmup-split=0); "
+            "none: no warmup, track cold-start evolution via --window-size"
+        ),
+    )
+    p.add_argument(
+        "--warmup-split",
+        type=float,
+        default=0.0,
+        help=(
+            "Fraction [0,1) of examples to use exclusively for warmup (held out from evaluation). "
+            "0.0 means use same examples for warmup and test (see fairness caveat in docs). "
+            "E.g. 0.3 means first 30%% for warmup, last 70%% for evaluation."
+        ),
+    )
+    p.add_argument(
+        "--window-size",
+        type=int,
+        default=50,
+        help="Rolling window size for per-window metric snapshots (0 = disable)",
+    )
     p.add_argument("--data-path", default=None, help="local jsonl path (CRAG)")
     p.add_argument("--encoder-type", default="local", choices=["local", "openai"])
     p.add_argument("--embedding-model", default="text-embedding-3-small")
     p.add_argument("--embedding-api-key-env", default="OPENAI_API_KEY")
     p.add_argument("--embedding-base-url", default="https://api.openai.com/v1")
+    p.add_argument("--skyline-mode", default="pareto", choices=["pareto", "linear"],
+                   help="Skyline eviction strategy (linear = new τ_conf/α_attr architecture)")
     return p.parse_args()
 
 
@@ -68,14 +99,20 @@ def main() -> None:
         embedding_model=args.embedding_model,
     )
     capacity = 0 if args.cache == "off" else args.capacity
-    cache_cfg = CacheConfig(max_capacity=capacity)
+    cache_cfg = CacheConfig(max_capacity=capacity, skyline_mode=args.skyline_mode)
     llm_cfg = LLMConfig(
         backend=args.backend,
         model_id=args.model,
         base_url=args.base_url,
         api_key_env=args.api_key_env,
     )
-    bundle = build_pipeline(encoder_cfg, cache_cfg, llm_cfg)
+    decomp_llm_cfg = LLMConfig(
+        backend=args.decomp_backend,
+        model_id=args.decomp_model,
+        base_url=args.base_url,
+        api_key_env=args.api_key_env,
+    )
+    bundle = build_pipeline(encoder_cfg, cache_cfg, llm_cfg, decomp_llm_cfg)
     bundle.pipeline.top_k = args.top_k
 
     loader = build_loader(args.dataset)
@@ -84,24 +121,62 @@ def main() -> None:
         kw["split"] = args.split
     if args.dataset == "crag" and args.data_path:
         kw["path"] = args.data_path
-    examples = take(loader(limit=args.limit, **kw), args.limit)
+    all_examples = take(loader(limit=args.limit, **kw), args.limit)
 
-    log.info("seeding ContentDB with %d examples...", len(examples))
-    seed_db_from_examples(bundle.db, bundle.text_enc, examples)
+    # Split warmup corpus from evaluation corpus when requested.
+    warmup_split = max(0.0, min(0.99, args.warmup_split))
+    if warmup_split > 0.0:
+        n_warmup_corpus = int(len(all_examples) * warmup_split)
+        warmup_corpus = all_examples[:n_warmup_corpus]
+        examples = all_examples[n_warmup_corpus:]
+        log.info(
+            "warmup-split %.0f%%: %d warmup examples, %d test examples",
+            warmup_split * 100,
+            len(warmup_corpus),
+            len(examples),
+        )
+    else:
+        warmup_corpus = all_examples
+        examples = all_examples
 
-    if args.warmup > 0 and args.cache == "on":
-        log.info("warming up cache with %d queries...", args.warmup)
-        warmup_cache(bundle.pipeline, examples, warmup_queries=args.warmup)
+    log.info("seeding ContentDB with %d examples...", len(all_examples))
+    seed_db_from_examples(bundle.db, bundle.text_enc, all_examples)
+
+    warmup_strategy = args.warmup_strategy if args.cache == "on" else "none"
+    if warmup_strategy == "pipeline" and args.warmup > 0:
+        log.info("warmup[pipeline]: running %d queries through pipeline...", args.warmup)
+        warmup_cache(bundle.pipeline, warmup_corpus, warmup_queries=args.warmup)
+    elif warmup_strategy == "direct_gold":
+        inject_n = args.warmup if args.warmup > 0 else len(warmup_corpus)
+        log.info(
+            "warmup[direct_gold]: injecting %d gold answers into cache "
+            "(NOTE: unfair accuracy comparison when warmup-split=0)",
+            inject_n,
+        )
+        direct_inject_warmup(bundle.pipeline, warmup_corpus, inject_count=inject_n)
+    elif warmup_strategy == "none":
+        log.info("warmup[none]: cold start — tracking metric evolution via window-size=%d", args.window_size)
 
     lat = LatencyTracker()
+    decomp_lat = LatencyTracker()
+    lookup_lat = LatencyTracker()
+    retrieve_lat = LatencyTracker()
+    generate_lat = LatencyTracker()
     em_sum = f1_sum = asr_sum = hcvr_sum = 0.0
     rows: list[dict] = []
     cache_states = {"cache_all": 0, "cache_partial": 0, "cache_none": 0}
+    window_snapshots: list[dict] = []
+    window_size = args.window_size if args.window_size > 0 else 0
 
-    for ex in examples:
+    for idx, ex in enumerate(examples):
         t0 = time.time()
         result = bundle.pipeline.run(ex.question)
-        lat.record((time.time() - t0) * 1000.0)
+        total_lat = (time.time() - t0) * 1000.0
+        lat.record(total_lat)
+        decomp_lat.record(result.decomp_time_ms)
+        lookup_lat.record(result.lookup_time_ms)
+        retrieve_lat.record(result.retrieve_time_ms)
+        generate_lat.record(result.generate_time_ms)
         em = exact_match(result.answer, ex.answers)
         f1 = f1_score(result.answer, ex.answers)
         em_sum += em
@@ -110,6 +185,7 @@ def main() -> None:
         hcvr_sum += result.hcvr
         cache_states[result.state] = cache_states.get(result.state, 0) + 1
         rows.append({
+            "idx": idx,
             "qid": ex.qid,
             "question": ex.question,
             "answer": result.answer,
@@ -120,25 +196,77 @@ def main() -> None:
             "hcvr": result.hcvr,
             "state": result.state,
             "latency_ms": result.latency_ms,
+            "decomp_time_ms": result.decomp_time_ms,
+            "lookup_time_ms": result.lookup_time_ms,
+            "retrieve_time_ms": result.retrieve_time_ms,
+            "generate_time_ms": result.generate_time_ms,
+            "cache_size": len(bundle.cache.entries),
         })
+
+        # Emit a rolling-window snapshot at the end of each window.
+        if window_size > 0 and (idx + 1) % window_size == 0:
+            w_rows = rows[idx + 1 - window_size: idx + 1]
+            w_n = len(w_rows)
+            w_states = {"cache_all": 0, "cache_partial": 0, "cache_none": 0}
+            for r in w_rows:
+                w_states[r["state"]] = w_states.get(r["state"], 0) + 1
+            window_snapshots.append({
+                "window_end_idx": idx + 1,
+                "window_size": w_n,
+                "em": sum(r["em"] for r in w_rows) / w_n,
+                "f1": sum(r["f1"] for r in w_rows) / w_n,
+                "asr": sum(r["asr"] for r in w_rows) / w_n,
+                "latency_p50": sorted(r["latency_ms"] for r in w_rows)[w_n // 2],
+                "latency_p95": sorted(r["latency_ms"] for r in w_rows)[int(w_n * 0.95)],
+                "cache_all_rate": w_states["cache_all"] / w_n,
+                "cache_partial_rate": w_states["cache_partial"] / w_n,
+                "cache_none_rate": w_states["cache_none"] / w_n,
+                "cache_hit_rate": (w_states["cache_all"] + w_states["cache_partial"]) / w_n,
+                "cache_size": rows[idx]["cache_size"],
+                "state_counts": w_states,
+            })
+            log.info(
+                "window [%d-%d]: em=%.3f f1=%.3f hit_rate=%.3f cache_all=%.3f p50_ms=%.0f cache_sz=%d",
+                idx + 1 - window_size,
+                idx,
+                window_snapshots[-1]["em"],
+                window_snapshots[-1]["f1"],
+                window_snapshots[-1]["cache_hit_rate"],
+                window_snapshots[-1]["cache_all_rate"],
+                window_snapshots[-1]["latency_p50"],
+                window_snapshots[-1]["cache_size"],
+            )
 
     n = max(1, len(examples))
     summary = {
         "dataset": args.dataset,
         "n": n,
+        "warmup_strategy": warmup_strategy,
+        "warmup_split": warmup_split,
         "em": em_sum / n,
         "f1": f1_sum / n,
         "asr": asr_sum / n,
         "hcvr": hcvr_sum / n,
         "cache_state_counts": cache_states,
         "cache_hit_rate": (cache_states.get("cache_all", 0) + cache_states.get("cache_partial", 0)) / n,
+        "final_cache_size": len(bundle.cache.entries),
         "latency": lat.quantiles(),
+        "timing_breakdown": {
+            "decomp": decomp_lat.quantiles(),
+            "lookup": lookup_lat.quantiles(),
+            "retrieve": retrieve_lat.quantiles(),
+            "generate": generate_lat.quantiles(),
+        },
         "config": vars(args),
     }
     out_dir = ensure_dir(Path(args.out) / args.dataset)
-    write_jsonl(out_dir / f"per_query_{args.cache}.jsonl", rows)
-    with open(out_dir / f"summary_{args.cache}.json", "w") as f:
+    tag = f"{args.cache}_{warmup_strategy}"
+    write_jsonl(out_dir / f"per_query_{tag}.jsonl", rows)
+    with open(out_dir / f"summary_{tag}.json", "w") as f:
         json.dump(summary, f, indent=2)
+    if window_snapshots:
+        write_jsonl(out_dir / f"windows_{tag}.jsonl", window_snapshots)
+        log.info("wrote %d window snapshots to windows_%s.jsonl", len(window_snapshots), tag)
     log.info("done. summary=%s", summary)
 
 

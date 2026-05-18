@@ -68,8 +68,8 @@ class Evaluator:
             log.warning("evaluator LLM failed: %s; falling back to heuristic", e)
             data = self._heuristic(decomp, answer)
 
-        per_goal = data.get("per_goal", [])
-        asr = float(data.get("asr", _safe_asr(per_goal)))
+        per_goal = [g for g in data.get("per_goal", []) if g is not None]
+        asr = float(data.get("asr") if data.get("asr") is not None else _safe_asr(per_goal))
         hcvr = float(data.get("hcvr", _safe_hcvr(per_goal)))
         overall = float(data.get("overall", max(0.0, min(1.0, asr - 0.5 * hcvr))))
         return EvalReport(
@@ -101,10 +101,16 @@ class Evaluator:
 def _safe_asr(per_goal: list[dict[str, Any]]) -> float:
     if not per_goal:
         return 0.0
-    return sum(1 for g in per_goal if g.get("satisfied")) / len(per_goal)
+    valid = [g for g in per_goal if isinstance(g, dict) and g is not None]
+    if not valid:
+        return 0.0
+    return sum(1 for g in valid if g.get("satisfied")) / len(valid)
 
 
 def _safe_hcvr(per_goal: list[dict[str, Any]]) -> float:
     if not per_goal:
         return 0.0
-    return sum(1 for g in per_goal if g.get("hard_violation")) / len(per_goal)
+    valid = [g for g in per_goal if isinstance(g, dict) and g is not None]
+    if not valid:
+        return 0.0
+    return sum(1 for g in valid if g.get("hard_violation")) / len(valid)

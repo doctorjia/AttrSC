@@ -46,7 +46,12 @@ _TYPE_TO_MODEL = {
 
 
 def _strip_fence(text: str) -> str:
+    """Strip markdown fences and any think/block tags that Reasoning models emit."""
     text = text.strip()
+    # Remove think block content that Reasoning models (deepseek-r1, qwq, etc.) emit
+    text = re.sub(r"<think>\s*.*?\s*</think>\s*", "", text, flags=re.S)
+    text = re.sub(r"\[THINKING\]\s*.*?\s*\[/THINKING\]\s*", "", text, flags=re.S)
+    # Remove markdown code fences
     m = re.search(r"```(?:json)?\s*(.+?)\s*```", text, re.S)
     return m.group(1) if m else text
 

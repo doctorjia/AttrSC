@@ -79,4 +79,14 @@ def build_llm(cfg) -> LLMBackend:
             temperature=cfg.temperature,
             max_new_tokens=cfg.max_new_tokens,
         )
+    if backend == "ollama":
+        from .ollama import OllamaLLM
+
+        return OllamaLLM(
+            model_id=cfg.model_id,
+            base_url=cfg.base_url,
+            api_key_env=cfg.api_key_env,
+            temperature=cfg.temperature,
+            max_new_tokens=cfg.max_new_tokens,
+        )
     raise ValueError(f"Unknown LLM backend: {backend}")

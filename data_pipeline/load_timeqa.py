@@ -1,7 +1,7 @@
-"""TimeQA loader (HuggingFace `chenghao/time_sensitive_QA` mirror).
+"""TimeQA loader (HuggingFace `diwank/time-sensitive-qa`).
 
 TimeQA records have:
-    question, answer (list), context (list of passages), idx
+    question, targets (list), context, paragraphs, idx
 """
 
 from __future__ import annotations
@@ -11,8 +11,7 @@ from typing import Iterator
 from .common import QAExample
 
 CANDIDATE_SOURCES = (
-    ("chenghao/time_sensitive_QA", None),
-    ("HuggingFaceH4/timeqa", None),
+    ("diwank/time-sensitive-qa", None),
 )
 
 
@@ -34,7 +33,7 @@ def load_timeqa(split: str = "validation", limit: int | None = None) -> Iterator
     for row in ds:
         if limit is not None and n >= limit:
             break
-        answers = row.get("answer") or row.get("answers") or []
+        answers = row.get("targets") or row.get("answer") or row.get("answers") or []
         if isinstance(answers, str):
             answers = [answers]
         ctx = row.get("context") or row.get("paragraphs") or []

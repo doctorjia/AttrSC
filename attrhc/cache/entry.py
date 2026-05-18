@@ -135,12 +135,14 @@ class CacheEntry:
         else:
             s_a = 0.5
 
-        # s_k -- mean of all attribute payload embeddings
+        # s_k -- mean of text-space attribute payload embeddings only.
+        # Specialized encoders (TimeEncoder=6d, NumericEncoder=8d) produce
+        # incompatible low-dim vectors; filter to ≥64-dim to stay in text space.
         kw_parts = [
             p.embedding
             for bk in self.buckets.values()
             for p in bk.payloads
-            if p.embedding is not None and p.embedding.size > 0
+            if p.embedding is not None and p.embedding.ndim == 1 and p.embedding.size >= 64
         ]
         if kw_parts and kw_centroid is not None and kw_centroid.size > 0:
             kw_emb = np.mean(np.stack(kw_parts), axis=0).astype(np.float64)
