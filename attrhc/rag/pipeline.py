@@ -283,6 +283,47 @@ class AttrHCPipeline:
             debug={"per_goal": per_goal},
         )
 
+    def run_batch(self, queries: list[str]) -> list[PipelineResult]:
+        """Process a batch of queries with shared skyline cache lookup.
+
+        Steps:
+        1. Decompose all queries.
+        2. Encode query embeddings.
+        3. Call cache.lookup_batch() if v2 mode (triggers touch() on hit entries).
+        4. For each query: delegate to run() which handles cache hits internally.
+        """
+        # Step 1: Decompose all queries
+        decomps = []
+        for q in queries:
+            try:
+                decomp = self._get_cached_decomp(q)
+                if decomp is None:
+                    decomp = self.decomposer(q)
+                    self._cache_decomp(q, decomp)
+            except Exception:
+                decomp = Decomposition(raw_query=q, sub_goals=[])
+            decomps.append(decomp)
+
+        # Step 2: Encode query embeddings
+        q_embs = [
+            self.text_enc.encode([q])[0].astype("float32")
+            for q in queries
+        ]
+
+        # Step 3: Batch cache lookup (for shared LRU touch / warming effect)
+        if hasattr(self.cache, "lookup_batch") and getattr(self.cache, "skyline_mode", "") == "v2":
+            self.cache.lookup_batch(
+                decomps=decomps,
+                query_embeddings=q_embs,
+            )
+
+        # Step 4: Per-query results — delegate to run() for correct answer assembly
+        pipeline_results = []
+        for q in queries:
+            pipeline_results.append(self.run(q))
+
+        return pipeline_results
+
     # ------------------------------------------------------------------
 
     def _encode_sub_goals(self, sub_goals: list[SubGoal]) -> dict[int, np.ndarray]:
