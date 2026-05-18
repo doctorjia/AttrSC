@@ -81,8 +81,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--embedding-model", default="text-embedding-3-small")
     p.add_argument("--embedding-api-key-env", default="OPENAI_API_KEY")
     p.add_argument("--embedding-base-url", default="https://api.openai.com/v1")
-    p.add_argument("--skyline-mode", default="pareto", choices=["pareto", "linear"],
-                   help="Skyline eviction strategy (linear = new τ_conf/α_attr architecture)")
+    p.add_argument("--skyline-mode", default="pareto", choices=["pareto", "linear", "v2"],
+                   help="Skyline eviction strategy: pareto (4-dim HV), linear (task_phi), v2 (typed skyline + batch merge)")
     p.add_argument(
         "--batch-size", type=int, default=1,
         help="Number of queries per batch for v2 skyline lookup (only used with --skyline-mode v2)"

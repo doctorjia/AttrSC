@@ -27,7 +27,7 @@ from typing import Any
 
 import numpy as np
 
-from ..cache import AttrHC, AttrPayload, CacheEntry, LookupState
+from ..cache import AttrHC, AttrPayload, CacheEntry, LookupResult, LookupState
 from ..decompose import Decomposer, Decomposition
 from ..decompose.schema import (
     AttrType,
@@ -85,6 +85,42 @@ class PipelineResult:
     retrieve_time_ms: float = 0.0
     generate_time_ms: float = 0.0
     debug: dict[str, Any] = field(default_factory=dict)
+
+
+def _batch_result_to_lookup(decomp, br) -> LookupResult:
+    """Convert a BatchLookupResult for one query into a LookupResult for run()."""
+    from ..cache.attrhc import LookupState
+
+    if not br.chosen_entries:
+        state = LookupState.NONE
+    elif not br.uncovered_subgoal_idxs:
+        state = LookupState.ALL
+    else:
+        state = LookupState.PARTIAL
+
+    covered_k = {k for k in range(len(decomp.sub_goals)) if k not in br.uncovered_subgoal_idxs}
+    residual_goals = [decomp.sub_goals[k] for k in br.uncovered_subgoal_idxs]
+
+    evidence_ids: list[str] = []
+    seen: set[str] = set()
+    for e in br.chosen_entries:
+        for ev in e.evidence_ids:
+            if ev not in seen:
+                seen.add(ev)
+                evidence_ids.append(ev)
+
+    answer = None
+    if state == LookupState.ALL and br.chosen_entries:
+        answer = " ; ".join(e.answer for e in br.chosen_entries if e.answer) or None
+
+    return LookupResult(
+        state=state,
+        chosen_entries=br.chosen_entries,
+        covered_goal_idx=covered_k,
+        residual_goals=residual_goals,
+        evidence_ids=evidence_ids,
+        answer=answer,
+    )
 
 
 class AttrHCPipeline:
@@ -169,7 +205,13 @@ class AttrHCPipeline:
                 oldest = self._decomp_cache_order.pop(0)
                 self._decomp_cache.pop(oldest, None)
 
-    def run(self, query: str, *, warmup_mode: bool = False) -> PipelineResult:
+    def run(
+        self,
+        query: str,
+        *,
+        warmup_mode: bool = False,
+        _precomputed_lookup: LookupResult | None = None,
+    ) -> PipelineResult:
         t0 = time.time()
         # Detailed timing (ms)
         t_decomp_start = time.time()
@@ -185,11 +227,14 @@ class AttrHCPipeline:
             self._cache_decomp(query, decomp)
         decomp_time_ms = (time.time() - t_decomp_start) * 1000.0
 
-        sg_emb = self._encode_sub_goals(decomp.sub_goals)
-
-        t_lookup_start = time.time()
-        lookup = self.cache.lookup(decomp, sub_goal_embeddings=sg_emb)
-        lookup_time_ms = (time.time() - t_lookup_start) * 1000.0
+        if _precomputed_lookup is not None:
+            # v2 batch mode: skip sub-goal encoding + cache.lookup(); use pre-computed result
+            lookup = _precomputed_lookup
+        else:
+            sg_emb = self._encode_sub_goals(decomp.sub_goals)
+            t_lookup_start = time.time()
+            lookup = self.cache.lookup(decomp, sub_goal_embeddings=sg_emb)
+            lookup_time_ms = (time.time() - t_lookup_start) * 1000.0
 
         if lookup.state == LookupState.ALL and lookup.answer:
             answer = lookup.answer
@@ -284,13 +329,13 @@ class AttrHCPipeline:
         )
 
     def run_batch(self, queries: list[str]) -> list[PipelineResult]:
-        """Process a batch of queries with shared skyline cache lookup.
+        """Process a batch of queries with shared skyline cache lookup (v2 mode).
 
         Steps:
         1. Decompose all queries.
         2. Encode query embeddings.
-        3. Call cache.lookup_batch() if v2 mode (triggers touch() on hit entries).
-        4. For each query: delegate to run() which handles cache hits internally.
+        3. If v2 mode: call lookup_batch() and convert results to LookupResult per query.
+        4. Per-query: call run() with pre-computed lookup (skips sub-goal encoding + lookup).
         """
         # Step 1: Decompose all queries
         decomps = []
@@ -310,17 +355,17 @@ class AttrHCPipeline:
             for q in queries
         ]
 
-        # Step 3: Batch cache lookup (for shared LRU touch / warming effect)
+        # Step 3: v2 batch lookup → convert BatchLookupResult → LookupResult per query
+        precomputed: dict[int, LookupResult] = {}
         if hasattr(self.cache, "lookup_batch") and getattr(self.cache, "skyline_mode", "") == "v2":
-            self.cache.lookup_batch(
-                decomps=decomps,
-                query_embeddings=q_embs,
-            )
+            batch_results = self.cache.lookup_batch(decomps=decomps, query_embeddings=q_embs)
+            for br in batch_results:
+                precomputed[br.query_idx] = _batch_result_to_lookup(decomps[br.query_idx], br)
 
-        # Step 4: Per-query results — delegate to run() for correct answer assembly
+        # Step 4: Per-query results with pre-computed lookup where available
         pipeline_results = []
-        for q in queries:
-            pipeline_results.append(self.run(q))
+        for j, q in enumerate(queries):
+            pipeline_results.append(self.run(q, _precomputed_lookup=precomputed.get(j)))
 
         return pipeline_results
 
