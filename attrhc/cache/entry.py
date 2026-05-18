@@ -68,6 +68,10 @@ class CacheEntry:
     hit_count: int = 0
     confidence: float = 0.7  # EWMA-updated; seed value
     answer_embedding: np.ndarray | None = None  # encoded answer text; set at write-back
+    # v2 fields for per-type φ computation
+    time_ranges: list[tuple[float, float]] = field(default_factory=list)  # Unix ts pairs
+    numeric_vals: list[float] = field(default_factory=list)  # raw numeric values
+    answer_token_len: int = 0  # for Set-Cover cost
     entry_id: str = field(default_factory=lambda: uuid.uuid4().hex[:16])
 
     def __post_init__(self) -> None:
