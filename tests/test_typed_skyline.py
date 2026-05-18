@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from attrhc.cache.entry import CacheEntry, AttrPayload, AttributeBucket
 from attrhc.decompose.schema import AttrType
-from attrhc.cache.skyline.typed_skyline import compute_phi, compute_omega
+from attrhc.cache.skyline.typed_skyline import compute_phi, compute_omega, pareto_filter, skyline_retrieve
 
 
 def _base_entry(**kwargs):
@@ -146,3 +146,64 @@ def test_compute_omega_score_plateau_bins():
     o1 = compute_omega(entry, emb_a, B=10)
     o2 = compute_omega(entry, emb_b, B=10)
     assert o1 == o2  # score plateau: same bin → same ω
+
+
+def test_pareto_filter_removes_dominated():
+    # E_a dominates E_b: phi_a >= phi_b AND omega_a >= omega_b AND at least one strict
+    e_a = _base_entry(); e_a.entry_id = "a"
+    e_b = _base_entry(); e_b.entry_id = "b"
+    # (phi, omega): a=(0.9, 0.9), b=(0.7, 0.7) → a dominates b
+    scored = [(e_a, 0.9, 0.9), (e_b, 0.7, 0.7)]
+    result = pareto_filter(scored)
+    ids = {e.entry_id for e in result}
+    assert "a" in ids
+    assert "b" not in ids
+
+
+def test_pareto_filter_keeps_complementary():
+    # (0.9, 0.5) and (0.5, 0.9) are incomparable — both kept
+    e_a = _base_entry(); e_a.entry_id = "a"
+    e_b = _base_entry(); e_b.entry_id = "b"
+    scored = [(e_a, 0.9, 0.5), (e_b, 0.5, 0.9)]
+    result = pareto_filter(scored)
+    ids = {e.entry_id for e in result}
+    assert ids == {"a", "b"}
+
+
+def test_pareto_filter_plateau_equal_scores_all_kept():
+    # Same (phi, omega) → neither dominates the other → both kept
+    e_a = _base_entry(); e_a.entry_id = "a"
+    e_b = _base_entry(); e_b.entry_id = "b"
+    scored = [(e_a, 0.8, 0.8), (e_b, 0.8, 0.8)]
+    result = pareto_filter(scored)
+    assert len(result) == 2
+
+
+def test_skyline_retrieve_returns_pareto_optimal():
+    """An entry with (phi=0, omega=high) and one with (phi=high, omega=0) are both returned."""
+    emb_q = np.ones(768, dtype=np.float32)
+
+    e_high_phi = _base_entry(query_embedding=np.zeros(768, dtype=np.float32))
+    e_high_phi.entry_id = "high_phi"
+    emb_entity = np.ones(768, dtype=np.float32)
+    e_high_phi.buckets[AttrType.ENTITY] = _bucket_with_emb(AttrType.ENTITY, emb_entity)
+
+    e_high_omega = _base_entry(query_embedding=emb_q)
+    e_high_omega.entry_id = "high_omega"
+    e_high_omega.buckets[AttrType.ENTITY] = _bucket_with_emb(
+        AttrType.ENTITY, np.zeros(768, dtype=np.float32)
+    )
+
+    e_dominated = _base_entry(query_embedding=np.zeros(768, dtype=np.float32))
+    e_dominated.entry_id = "dominated"
+    e_dominated.buckets[AttrType.ENTITY] = _bucket_with_emb(
+        AttrType.ENTITY, np.zeros(768, dtype=np.float32)
+    )
+
+    entries = [e_high_phi, e_high_omega, e_dominated]
+    goal = FakeSubGoal(AttrType.ENTITY, emb=emb_entity)
+    result = skyline_retrieve(entries, goal, emb_q, B=10)
+    ids = {e.entry_id for e in result}
+    assert "high_phi" in ids
+    assert "high_omega" in ids
+    assert "dominated" not in ids

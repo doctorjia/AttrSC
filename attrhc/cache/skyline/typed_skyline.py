@@ -150,3 +150,46 @@ def compute_omega(entry: "CacheEntry", query_emb: np.ndarray, B: int = 10) -> fl
     # Discretise: map [0,1] → {0/B, 1/B, ..., B/B}
     # Use round() so near-identical values land in the same bin (score plateau).
     return round(raw * B) / B
+
+
+def pareto_filter(
+    scored: list[tuple["CacheEntry", float, float]],
+) -> list["CacheEntry"]:
+    """Return entries not dominated by any other in (phi, omega) space.
+
+    An entry E_i is dominated by E_j iff:
+        phi_j >= phi_i AND omega_j >= omega_i AND at least one strict.
+    """
+    result = []
+    for i, (e_i, phi_i, omega_i) in enumerate(scored):
+        dominated = False
+        for j, (e_j, phi_j, omega_j) in enumerate(scored):
+            if j == i:
+                continue
+            if phi_j >= phi_i and omega_j >= omega_i and (phi_j > phi_i or omega_j > omega_i):
+                dominated = True
+                break
+        if not dominated:
+            result.append(e_i)
+    return result
+
+
+def skyline_retrieve(
+    entries: list["CacheEntry"],
+    subgoal: Any,
+    query_emb: np.ndarray,
+    *,
+    B: int = 10,
+    numeric_scale: float = 1.0,
+) -> list["CacheEntry"]:
+    """Retrieve Pareto-optimal entries for a single sub-goal.
+
+    Returns the set of entries in `entries` not dominated in (φ_τ, ω_binned) space.
+    """
+    tau = subgoal.type
+    scored: list[tuple["CacheEntry", float, float]] = []
+    for e in entries:
+        phi = compute_phi(tau, e, subgoal, numeric_scale=numeric_scale)
+        omega = compute_omega(e, query_emb, B=B)
+        scored.append((e, phi, omega))
+    return pareto_filter(scored)
