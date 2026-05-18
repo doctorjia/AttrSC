@@ -47,6 +47,24 @@ VARIANTS: dict[str, dict] = {
     },
 }
 
+V2_VARIANTS: dict[str, dict] = {
+    "v2_full": {
+        "skyline_mode": "v2",
+        "batch_size": 16,
+        "score_plateau_bins": 10,
+    },
+    "v2_no_plateau": {
+        "skyline_mode": "v2",
+        "batch_size": 16,
+        "score_plateau_bins": 1,
+    },
+    "v2_online": {
+        "skyline_mode": "v2",
+        "batch_size": 1,
+        "score_plateau_bins": 10,
+    },
+}
+
 
 def run_variant(variant_name: str, variant_cfg: dict, args: argparse.Namespace) -> dict:
     cache_cfg = CacheConfig(
@@ -54,8 +72,12 @@ def run_variant(variant_name: str, variant_cfg: dict, args: argparse.Namespace) 
         skyline_mode=variant_cfg.get("skyline_mode", "linear"),
         skyline_fusion=variant_cfg.get("skyline_fusion", "geometric"),
         async_write_back=False,  # sync for reproducibility
+        score_plateau_bins=variant_cfg.get("score_plateau_bins", 10),
     )
-    encoder_cfg = EncoderConfig(text_model=args.text_model)
+    encoder_cfg = EncoderConfig(
+        text_model=args.text_model,
+        batch_size=variant_cfg.get("batch_size", 64),
+    )
     llm_cfg = LLMConfig(backend=args.backend, model_id=args.model, base_url=args.base_url)
 
     bundle = build_pipeline(encoder_cfg=encoder_cfg, cache_cfg=cache_cfg, llm_cfg=llm_cfg)
@@ -97,6 +119,7 @@ def run_variant(variant_name: str, variant_cfg: dict, args: argparse.Namespace) 
 
 
 def parse_args() -> argparse.Namespace:
+    all_variants = {**VARIANTS, **V2_VARIANTS}
     p = argparse.ArgumentParser(description="AttrHC skyline fusion ablation study")
     p.add_argument("--dataset", required=True, choices=["crag", "hotpotqa", "timeqa"])
     p.add_argument("--split", default=None)
@@ -111,7 +134,7 @@ def parse_args() -> argparse.Namespace:
         "--variants",
         nargs="+",
         default=list(VARIANTS.keys()),
-        choices=list(VARIANTS.keys()),
+        choices=list(all_variants.keys()),
     )
     return p.parse_args()
 
@@ -122,10 +145,11 @@ def main() -> None:
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    all_variants = {**VARIANTS, **V2_VARIANTS}
     all_results = []
     for name in args.variants:
         log.info("Running variant: %s", name)
-        res = run_variant(name, VARIANTS[name], args)
+        res = run_variant(name, all_variants[name], args)
         all_results.append(res)
         log.info(
             "  %s: EM=%.3f F1=%.3f hit_rate=%.3f p50=%.0fms",
