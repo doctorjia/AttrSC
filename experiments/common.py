@@ -83,6 +83,10 @@ def build_pipeline(
         hit_norm=cache_cfg.hit_norm,
         fusion=getattr(cache_cfg, "skyline_fusion", "geometric"),
         min_serve_confidence=getattr(cache_cfg, "min_serve_confidence", 0.0),
+        theta_tau=getattr(cache_cfg, "theta_tau", 0.5),
+        theta_omega=getattr(cache_cfg, "theta_omega", 0.7),
+        score_plateau_bins=getattr(cache_cfg, "score_plateau_bins", 10),
+        eviction_alpha=getattr(cache_cfg, "eviction_alpha", 0.3),
     )
     gen_llm = build_llm(llm_cfg)
     decomp_llm = build_llm(decomp_llm_cfg)

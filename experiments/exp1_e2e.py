@@ -83,6 +83,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--embedding-base-url", default="https://api.openai.com/v1")
     p.add_argument("--skyline-mode", default="pareto", choices=["pareto", "linear"],
                    help="Skyline eviction strategy (linear = new τ_conf/α_attr architecture)")
+    p.add_argument(
+        "--batch-size", type=int, default=1,
+        help="Number of queries per batch for v2 skyline lookup (only used with --skyline-mode v2)"
+    )
     return p.parse_args()
 
 
@@ -99,7 +103,7 @@ def main() -> None:
         embedding_model=args.embedding_model,
     )
     capacity = 0 if args.cache == "off" else args.capacity
-    cache_cfg = CacheConfig(max_capacity=capacity, skyline_mode=args.skyline_mode)
+    cache_cfg = CacheConfig(max_capacity=capacity, skyline_mode=args.skyline_mode, lookup_batch_size=args.batch_size)
     llm_cfg = LLMConfig(
         backend=args.backend,
         model_id=args.model,
