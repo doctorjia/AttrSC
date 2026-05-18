@@ -49,8 +49,13 @@ def _max_cosine_phi(entry: "CacheEntry", tau: AttrType, goal_emb: np.ndarray) ->
 
 def _jaccard_interval(a0: float, a1: float, b0: float, b1: float) -> float:
     """Jaccard overlap of intervals [a0, a1] and [b0, b1]."""
-    inter = max(0.0, min(a1, b1) - max(a0, b0))
-    union = max(a1, a0) - min(a1, a0) + max(b1, b0) - min(b1, b0) - inter
+    # Normalize to ensure start <= end
+    a_lo, a_hi = min(a0, a1), max(a0, a1)
+    b_lo, b_hi = min(b0, b1), max(b0, b1)
+    inter = max(0.0, min(a_hi, b_hi) - max(a_lo, b_lo))
+    len_a = a_hi - a_lo
+    len_b = b_hi - b_lo
+    union = len_a + len_b - inter
     if union <= 0:
         return 1.0 if inter > 0 else 0.0
     return inter / union
