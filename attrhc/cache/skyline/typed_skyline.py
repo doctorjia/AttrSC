@@ -1,0 +1,147 @@
+"""Per-type attribute presence (φ_τ) and semantic (ω) scoring for v2 skyline retrieval.
+
+For each AttrType, φ_τ ∈ [0,1] has a type-specific definition:
+  ENTITY / GEO / CATEGORY : max cosine similarity to payloads in that bucket, mapped to [0,1]
+  TIME                    : Jaccard overlap of Unix-timestamp intervals
+  NUMERIC                 : proximity 1 / (1 + |Δ| / scale)
+
+ω ∈ [0,1] is always cosine(entry.query_embedding, incoming_query_emb) mapped to [0,1],
+then discretized into B bins (score plateau) to retain near-ties.
+"""
+from __future__ import annotations
+
+from typing import Any, TYPE_CHECKING
+
+import numpy as np
+
+from ...decompose.schema import AttrType
+
+if TYPE_CHECKING:
+    from ..entry import CacheEntry
+
+
+# ── helpers ──────────────────────────────────────────────────────────────────
+
+def _cosine_to_01(u: np.ndarray, v: np.ndarray) -> float:
+    un = u / (np.linalg.norm(u) + 1e-9)
+    vn = v / (np.linalg.norm(v) + 1e-9)
+    return (float(np.dot(un, vn)) + 1.0) / 2.0
+
+
+def _max_cosine_phi(entry: "CacheEntry", tau: AttrType, goal_emb: np.ndarray) -> float:
+    """Max cosine similarity across text-space payloads in bucket τ, mapped to [0,1]."""
+    bucket = entry.buckets.get(tau)
+    if bucket is None or not bucket.payloads:
+        return 0.0
+    parts = [
+        p.embedding for p in bucket.payloads
+        if p.embedding is not None and p.embedding.ndim == 1 and p.embedding.size >= 64
+    ]
+    if not parts:
+        return 0.0
+    M = np.stack(parts).astype(np.float64)
+    g = np.asarray(goal_emb, dtype=np.float64)
+    Mn = M / (np.linalg.norm(M, axis=1, keepdims=True) + 1e-9)
+    gn = g / (np.linalg.norm(g) + 1e-9)
+    sims = Mn @ gn
+    return (float(np.max(sims)) + 1.0) / 2.0
+
+
+def _jaccard_interval(a0: float, a1: float, b0: float, b1: float) -> float:
+    """Jaccard overlap of intervals [a0, a1] and [b0, b1]."""
+    inter = max(0.0, min(a1, b1) - max(a0, b0))
+    union = max(a1, a0) - min(a1, a0) + max(b1, b0) - min(b1, b0) - inter
+    if union <= 0:
+        return 1.0 if inter > 0 else 0.0
+    return inter / union
+
+
+def _parse_iso_to_ts(s: str | None) -> float | None:
+    """Parse ISO datetime string to Unix timestamp."""
+    if s is None:
+        return None
+    from datetime import datetime, timezone
+    try:
+        if len(s) == 4:
+            return datetime(int(s), 1, 1, tzinfo=timezone.utc).timestamp()
+        if len(s) == 7:
+            y, m = s.split("-")
+            return datetime(int(y), int(m), 1, tzinfo=timezone.utc).timestamp()
+        return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+    except Exception:
+        return None
+
+
+# ── public API ────────────────────────────────────────────────────────────────
+
+def compute_phi(
+    tau: AttrType,
+    entry: "CacheEntry",
+    subgoal: Any,
+    *,
+    numeric_scale: float = 1.0,
+) -> float:
+    """Compute φ_τ(entry, subgoal) ∈ [0, 1].
+
+    subgoal must expose:
+      .embedding  (np.ndarray | None)  — for ENTITY/GEO/CATEGORY
+      .start, .end (str | None)        — for TIME
+      .value (float | None)            — for NUMERIC
+    """
+    if tau in (AttrType.ENTITY, AttrType.CATEGORY):
+        emb = getattr(subgoal, "embedding", None)
+        if emb is None:
+            return 0.0
+        return _max_cosine_phi(entry, tau, emb)
+
+    if tau == AttrType.GEO:
+        emb = getattr(subgoal, "embedding", None)
+        if emb is None:
+            return 0.0
+        return _max_cosine_phi(entry, AttrType.GEO, emb)
+
+    if tau == AttrType.TIME:
+        if not entry.time_ranges:
+            return 0.0
+        t0 = _parse_iso_to_ts(getattr(subgoal, "start", None))
+        t1 = _parse_iso_to_ts(getattr(subgoal, "end", None))
+        if t0 is None and t1 is None:
+            return 0.0
+        if t0 is None:
+            t0 = t1
+        if t1 is None:
+            t1 = t0
+        return max(
+            _jaccard_interval(a0, a1, float(t0), float(t1))
+            for (a0, a1) in entry.time_ranges
+        )
+
+    if tau == AttrType.NUMERIC:
+        if not entry.numeric_vals:
+            return 0.0
+        goal_val = getattr(subgoal, "value", None)
+        if goal_val is None:
+            return 0.0
+        goal_val = float(goal_val)
+        return max(
+            1.0 / (1.0 + abs(goal_val - v) / max(1e-9, numeric_scale))
+            for v in entry.numeric_vals
+        )
+
+    # RAW or unknown: return neutral 0.5
+    return 0.5
+
+
+def compute_omega(entry: "CacheEntry", query_emb: np.ndarray, B: int = 10) -> float:
+    """Semantic score ω ∈ [0,1] with score plateau (discretised into B bins).
+
+    The plateau prevents minor cosine differences from splitting near-identical entries
+    into different Pareto tiers, as described in the paper §3.3.
+    """
+    raw = _cosine_to_01(
+        entry.query_embedding.astype(np.float64),
+        np.asarray(query_emb, dtype=np.float64),
+    )
+    # Discretise: map [0,1] → {0/B, 1/B, ..., B/B}
+    # Use round() so near-identical values land in the same bin (score plateau).
+    return round(raw * B) / B
