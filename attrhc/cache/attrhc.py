@@ -38,6 +38,9 @@ from .plan_index import PlanIndex
 from .set_cover import set_cover_greedy
 from .skyline.maintainer import SkylineMaintainer
 from .skyline.linear import BoundaryTracker, LinearSkylineMaintainer
+from .skyline.typed_skyline import compute_phi, compute_omega
+from .batch_merge import greedy_batch_merge, compute_covers
+from .eviction import evict_to_capacity
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +62,15 @@ class LookupResult:
     debug: dict = field(default_factory=dict)
 
 
+@dataclass
+class BatchLookupResult:
+    """Result for one query in a batch lookup."""
+    query_idx: int
+    chosen_entries: list = field(default_factory=list)
+    covered_pairs: set = field(default_factory=set)
+    uncovered_subgoal_idxs: list = field(default_factory=list)
+
+
 class AttrHC:
     def __init__(
         self,
@@ -74,6 +86,12 @@ class AttrHC:
         hit_norm: float = 10.0,
         fusion: str = "geometric",
         min_serve_confidence: float = 0.0,
+        # v2 lookup_batch parameters
+        theta_tau: float = 0.5,
+        theta_omega: float = 0.7,
+        score_plateau_bins: int = 10,
+        eviction_alpha: float = 0.3,
+        numeric_scale: float = 1.0,
     ) -> None:
         self.max_capacity = max_capacity
         self.sim_threshold = sim_threshold
@@ -81,6 +99,11 @@ class AttrHC:
         self.skyline_mode = skyline_mode
         self.fusion = fusion
         self.min_serve_confidence = min_serve_confidence
+        self._theta_tau = theta_tau
+        self._theta_omega = theta_omega
+        self._score_plateau_bins = score_plateau_bins
+        self._eviction_alpha = eviction_alpha
+        self._numeric_scale = numeric_scale
         self.entries: dict[str, CacheEntry] = {}
         self.index = PlanIndex()
 
@@ -198,6 +221,14 @@ class AttrHC:
         e.touch()
 
     def _dropout(self) -> None:
+        if self.skyline_mode == "v2":
+            to_remove = evict_to_capacity(
+                self.entries, self.max_capacity, alpha=self._eviction_alpha
+            )
+            for eid in to_remove:
+                self.index.remove(self.entries[eid])
+                del self.entries[eid]
+            return
         if self.skyline_mode == "linear":
             kept = self.maintainer.maybe_dropout(
                 list(self.entries.values()),
@@ -327,6 +358,98 @@ class AttrHC:
             evidence_ids=evidence,
             answer=None,
         )
+
+    def lookup_batch(
+        self,
+        decomps,
+        query_embeddings,
+        *,
+        theta_tau=None,
+        theta_omega=None,
+        score_plateau_bins=None,
+    ):
+        """Batch lookup using typed skyline retrieval + greedy set-cover merge."""
+        _theta_tau = theta_tau if theta_tau is not None else self._theta_tau
+        _theta_omega = theta_omega if theta_omega is not None else self._theta_omega
+        _B = score_plateau_bins if score_plateau_bins is not None else self._score_plateau_bins
+
+        all_entries = list(self.entries.values())
+        if not all_entries:
+            return [
+                BatchLookupResult(
+                    query_idx=j,
+                    uncovered_subgoal_idxs=list(range(len(decomps[j].sub_goals))),
+                )
+                for j in range(len(decomps))
+            ]
+
+        # Build all (j, k) pairs
+        all_pairs = set()
+        subgoal_map = {}
+        for j, decomp in enumerate(decomps):
+            for k, sg in enumerate(decomp.sub_goals):
+                all_pairs.add((j, k))
+                subgoal_map[(j, k)] = sg
+
+        # Pre-compute phi and omega scores
+        phi_cache = {}
+        omega_cache = {}
+
+        for e in all_entries:
+            for (j, k), sg in subgoal_map.items():
+                phi_cache[(e.entry_id, j, k)] = compute_phi(
+                    sg.type, e, sg, numeric_scale=self._numeric_scale
+                )
+            for j, q_emb in enumerate(query_embeddings):
+                omega_cache[(e.entry_id, j)] = compute_omega(e, q_emb, B=_B)
+
+        def phi_fn(entry, j, k):
+            return phi_cache.get((entry.entry_id, j, k), 0.0)
+
+        def omega_fn(entry, j):
+            return omega_cache.get((entry.entry_id, j), 0.0)
+
+        # Greedy batch merge
+        chosen = greedy_batch_merge(
+            all_entries,
+            all_pairs,
+            phi_fn=phi_fn,
+            omega_fn=omega_fn,
+            theta_tau=_theta_tau,
+            theta_omega=_theta_omega,
+        )
+
+        # Determine coverage per chosen entry
+        chosen_covers = {}
+        for e in chosen:
+            chosen_covers[e.entry_id] = compute_covers(
+                e, all_pairs, phi_fn, omega_fn,
+                theta_tau=_theta_tau, theta_omega=_theta_omega,
+            )
+
+        # Aggregate per-query results
+        results = []
+        for j, decomp in enumerate(decomps):
+            covered = set()
+            used_entries = []
+            for e in chosen:
+                pair_coverage = {p for p in chosen_covers.get(e.entry_id, set()) if p[0] == j}
+                if pair_coverage:
+                    covered |= pair_coverage
+                    used_entries.append(e)
+                    e.touch()
+
+            covered_k = {k for (jj, k) in covered if jj == j}
+            uncovered_k = [k for k in range(len(decomp.sub_goals)) if k not in covered_k]
+
+            results.append(BatchLookupResult(
+                query_idx=j,
+                chosen_entries=used_entries,
+                covered_pairs=covered,
+                uncovered_subgoal_idxs=uncovered_k,
+            ))
+
+        return results
 
     # --------------- internals ----------------------------------------------
 
