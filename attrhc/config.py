@@ -64,6 +64,12 @@ class CacheConfig:
     skyline_fusion: str = "geometric"      # "geometric" | "variance_adaptive"
     min_serve_confidence: float = 0.0      # lookup candidates with c < this are skipped
     async_write_back: bool = False         # route write-backs to ThreadPoolExecutor
+    # v2: typed skyline retrieval parameters
+    theta_tau: float = 0.5         # minimum φ_τ to count as covering a sub-goal
+    theta_omega: float = 0.7       # minimum ω to count as covering a sub-goal
+    score_plateau_bins: int = 10   # number of ω bins for score plateau
+    eviction_alpha: float = 0.3    # confidence boost weight in LRU eviction
+    lookup_batch_size: int = 16    # number of queries processed per batch merge
 
 
 @dataclass

@@ -31,3 +31,18 @@ def test_entry_has_answer_token_len():
     e = _base_entry()
     assert hasattr(e, "answer_token_len")
     assert e.answer_token_len == 0
+
+
+def test_cache_config_v2_params():
+    from attrhc.config import CacheConfig
+    cfg = CacheConfig()
+    assert hasattr(cfg, "theta_tau")
+    assert hasattr(cfg, "theta_omega")
+    assert hasattr(cfg, "score_plateau_bins")
+    assert hasattr(cfg, "eviction_alpha")
+    assert hasattr(cfg, "lookup_batch_size")
+    assert cfg.theta_tau == 0.5
+    assert cfg.theta_omega == 0.7
+    assert cfg.score_plateau_bins == 10
+    assert cfg.eviction_alpha == 0.3
+    assert cfg.lookup_batch_size == 16
