@@ -34,6 +34,7 @@ from ..decompose.schema import (
     EntitySubGoal,
     GeoSubGoal,
     NumericSubGoal,
+    SemanticSubGoal,
     SubGoal,
     TimeSubGoal,
 )
@@ -43,7 +44,7 @@ from ..encoders.text_encoder import TextEncoder
 from ..encoders.time_encoder import TimeEncoder
 from ..evaluator import Evaluator
 from ..llm.base import LLMBackend
-from ..retrieval import DenseRetriever
+from ..retrieval import SkylineRetriever
 from .prompts import GEN_SYSTEM, GEN_USER_TMPL
 
 # Default write-back threshold - raised to only cache high-quality answers
@@ -128,7 +129,7 @@ class AttrHCPipeline:
         self,
         decomposer: Decomposer,
         cache: AttrHC,
-        retriever: DenseRetriever,
+        retriever: SkylineRetriever,
         gen_llm: LLMBackend,
         evaluator: Evaluator,
         text_encoder: TextEncoder,
@@ -162,6 +163,12 @@ class AttrHCPipeline:
         self._executor: ThreadPoolExecutor | None = (
             ThreadPoolExecutor(max_workers=write_back_workers) if async_write_back else None
         )
+        # Cumulative LLM token counts across all run() calls.
+        self._token_stats: dict[str, int] = {
+            "decomp_prompt": 0, "decomp_completion": 0,
+            "gen_prompt": 0, "gen_completion": 0,
+            "eval_prompt": 0, "eval_completion": 0,
+        }
 
     def shutdown(self, wait: bool = True) -> None:
         """Gracefully drain pending async write-backs."""
@@ -225,13 +232,16 @@ class AttrHCPipeline:
         if decomp is None:
             decomp = self.decomposer(query)
             self._cache_decomp(query, decomp)
+            self._add_usage("decomp", self.decomposer._last_usage)
         decomp_time_ms = (time.time() - t_decomp_start) * 1000.0
 
+        # Always encode sub-goals: needed for cache lookup (pareto mode) AND skyline retrieval.
+        sg_emb = self._encode_sub_goals(decomp.sub_goals)
+
         if _precomputed_lookup is not None:
-            # v2 batch mode: skip sub-goal encoding + cache.lookup(); use pre-computed result
             lookup = _precomputed_lookup
+            lookup_time_ms = 0.0
         else:
-            sg_emb = self._encode_sub_goals(decomp.sub_goals)
             t_lookup_start = time.time()
             lookup = self.cache.lookup(decomp, sub_goal_embeddings=sg_emb)
             lookup_time_ms = (time.time() - t_lookup_start) * 1000.0
@@ -251,14 +261,43 @@ class AttrHCPipeline:
                 per_goal = []
             else:
                 report = self.evaluator.evaluate(query, decomp, answer, evidence_snippets=evidence_snips)
+                self._add_usage("eval", self.evaluator._last_usage)
                 asr = report.asr.asr
                 hcvr = report.asr.hcvr
                 overall = report.asr.overall
                 per_goal = report.asr.per_goal
         else:
             t_retrieve_start = time.time()
-            seed = lookup.evidence_ids
-            hits = self.retriever.retrieve_with_seed(query, seed_ids=seed, top_k=self.top_k)
+            # Sub-goals that still need document coverage.
+            # PARTIAL: only residual (uncovered) goals; NONE: all goals.
+            target_goals = (
+                lookup.residual_goals
+                if lookup.state == LookupState.PARTIAL
+                else list(decomp.sub_goals)
+            )
+            # Re-index pre-computed embeddings for the target sub-goal subset.
+            all_goals = list(decomp.sub_goals)
+            goal_emb_by_id = {
+                id(g): sg_emb[k] for k, g in enumerate(all_goals) if k in sg_emb
+            }
+            target_sg_emb = {
+                k: goal_emb_by_id[id(g)]
+                for k, g in enumerate(target_goals)
+                if id(g) in goal_emb_by_id
+            }
+            query_emb = self.text_enc.encode([query])[0].astype("float32")
+            sky_hits = self.retriever.retrieve_for_subgoals(
+                target_goals, target_sg_emb, query_emb, top_k=self.top_k
+            )
+            # PARTIAL: prepend cached evidence for already-covered sub-goals.
+            seen = {d.doc_id for d, _ in sky_hits}
+            seed_extra: list[tuple] = []
+            for ev in lookup.evidence_ids:
+                doc = self.retriever.db.get(ev)
+                if doc and doc.doc_id not in seen:
+                    seed_extra.append((doc, 1.0))
+                    seen.add(doc.doc_id)
+            hits = (seed_extra + sky_hits)[: self.top_k]
             evidence_snips = [d.text for d, _ in hits]
             evidence_ids = [d.doc_id for d, _ in hits]
             retrieve_time_ms = (time.time() - t_retrieve_start) * 1000.0
@@ -275,6 +314,7 @@ class AttrHCPipeline:
             t_generate_start = time.time()
             resp = self.gen_llm.generate(prompt, system=GEN_SYSTEM)
             generate_time_ms = (time.time() - t_generate_start) * 1000.0
+            self._add_usage("gen", resp.usage)
 
             answer = resp.text.strip()
             state = "cache_partial" if lookup.state == LookupState.PARTIAL else "cache_none"
@@ -294,6 +334,7 @@ class AttrHCPipeline:
                 per_goal = []
             else:
                 report = self.evaluator.evaluate(query, decomp, answer, evidence_snippets=evidence_snips)
+                self._add_usage("eval", self.evaluator._last_usage)
                 asr = report.asr.asr
                 hcvr = report.asr.hcvr
                 overall = report.asr.overall
@@ -393,6 +434,10 @@ class AttrHCPipeline:
                 numeric_goals.append((i, g))
             elif isinstance(g, GeoSubGoal):
                 geo_goals.append((i, g))
+            elif isinstance(g, SemanticSubGoal):
+                txt = g.description or ""
+                if txt:
+                    raw_texts.append((i, txt))
             else:
                 txt = getattr(g, "description", "") or ""
                 if txt:
@@ -421,6 +466,12 @@ class AttrHCPipeline:
             out[i] = self.geo_enc.encode(g.name, g.lat, g.lon)
 
         return out
+
+    def _add_usage(self, prefix: str, usage: dict | None) -> None:
+        if not usage:
+            return
+        self._token_stats[f"{prefix}_prompt"] += usage.get("prompt_tokens", 0)
+        self._token_stats[f"{prefix}_completion"] += usage.get("completion_tokens", 0)
 
     def _is_non_answer(self, answer: str) -> bool:
         """Check if answer is a non-answer / low-quality response."""
@@ -479,5 +530,14 @@ class AttrHCPipeline:
                 entry.add_attribute(
                     AttrType.GEO,
                     AttrPayload(value=g.name, embedding=emb, raw_text=g.name or ""),
+                )
+            elif isinstance(g, SemanticSubGoal):
+                txt = g.description or ""
+                if not txt:
+                    continue
+                emb = self.text_enc.encode([txt])[0]
+                entry.add_attribute(
+                    AttrType.SEMANTIC,
+                    AttrPayload(value=txt, embedding=emb, raw_text=txt),
                 )
         self.cache.insert(entry)

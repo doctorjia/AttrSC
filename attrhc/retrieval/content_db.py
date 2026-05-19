@@ -24,6 +24,12 @@ class Document:
     text: str
     embedding: np.ndarray
     meta: dict[str, Any] = field(default_factory=dict)
+    # Typed attribute fields populated by DocEnricher.
+    # When empty, SkylineRetriever falls back to text-cosine phi.
+    entity_embs: list[np.ndarray] = field(default_factory=list)
+    time_ranges: list[tuple[float, float]] = field(default_factory=list)
+    numeric_vals: list[float] = field(default_factory=list)
+    geo_embs: list[np.ndarray] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.embedding = np.asarray(self.embedding, dtype=np.float32)
@@ -48,6 +54,14 @@ class ContentDB:
         d = Document(doc_id=doc_id, text=text, embedding=embedding, meta=meta or {})
         self._docs[doc_id] = d
         self._ids.append(doc_id)
+        self._dirty = True
+
+    def add_attributed(self, doc: Document) -> None:
+        """Insert a Document that already has typed attribute fields populated."""
+        if doc.doc_id in self._docs:
+            return
+        self._docs[doc.doc_id] = doc
+        self._ids.append(doc.doc_id)
         self._dirty = True
 
     def add_many(self, docs: Iterable[Document]) -> None:

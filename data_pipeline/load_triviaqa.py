@@ -1,76 +1,65 @@
-"""TriviaQA loader (local parquet from mandarjoshi/trivia_qa).
+"""TriviaQA rc loader (HuggingFace: mandarjoshi/trivia_qa, config rc).
 
-TriviaQA records have:
-    question, answer (dict with aliases, normalized_aliases, text), context (list of strings)
+Fields used:
+    question        → question
+    question_id     → qid
+    answer          → answers (value + aliases, deduplicated)
+    search_results.search_context  → contexts (web snippets)
+    entity_pages.wiki_context      → contexts (Wikipedia passages)
 """
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Iterator
 
 from .common import QAExample
 
 
 def load_triviaqa(
-    path: str | None = None, split: str = "train", limit: int | None = None
+    path: str | None = None,
+    split: str = "validation",
+    limit: int | None = None,
 ) -> Iterator[QAExample]:
-    """Load TriviaQA from local parquet files.
+    """Load TriviaQA rc from HuggingFace (auto-cached locally).
 
     Args:
-        path: Local datasets directory (default: ~/Documents/AttrHC/datasets/TriviaQA)
-        split: One of "train", "validation", "test"
-        limit: Maximum number of examples to return
+        path: Unused (kept for loader interface compatibility).
+        split: One of "train", "validation", "test".
+        limit: Maximum number of examples to return.
     """
-    import pandas as pd
+    from datasets import load_dataset
 
-    if path is None:
-        path = Path.home() / "Documents/AttrHC/datasets/TriviaQA"
-    else:
-        path = Path(path)
-
-    # Find parquet files for the split
-    if split == "train":
-        pattern = "rc-train-*.parquet"
-    elif split == "validation":
-        pattern = "rc-validation-*.parquet"
-    elif split == "test":
-        pattern = "rc-test-*.parquet"
-    else:
-        raise ValueError(f"Unknown split: {split}")
-
-    parquet_files = sorted(path.glob(pattern))
-    if not parquet_files:
-        raise FileNotFoundError(f"No parquet files found in {path} matching {pattern}")
+    ds = load_dataset("mandarjoshi/trivia_qa", "rc", split=split)
 
     n = 0
-    for pf in parquet_files:
-        df = pd.read_parquet(pf)
-        for _, row in df.iterrows():
-            if limit is not None and n >= limit:
-                return
+    for row in ds:
+        if limit is not None and n >= limit:
+            return
 
-            answer_data = row.get("answer", {})
-            if isinstance(answer_data, dict):
-                answer_texts = answer_data.get("aliases", []) + [answer_data.get("text", "")]
-                answers = [str(a) for a in answer_texts if a]
-            else:
-                answers = [str(answer_data)] if answer_data else []
+        answer_data = row.get("answer") or {}
+        value = answer_data.get("value", "")
+        aliases: list[str] = list(answer_data.get("aliases") or [])
+        # Deduplicate while preserving order; canonical value first.
+        seen: set[str] = set()
+        answers: list[str] = []
+        for a in ([value] + aliases):
+            if a and a not in seen:
+                answers.append(a)
+                seen.add(a)
 
-            ctx = row.get("context", [])
-            if isinstance(ctx, list):
-                contexts = [c.get("text", str(c)) if isinstance(c, dict) else str(c) for c in ctx]
-            else:
-                contexts = []
+        contexts: list[str] = []
+        sr = row.get("search_results") or {}
+        if isinstance(sr, dict):
+            contexts.extend(c for c in (sr.get("search_context") or []) if c)
+        ep = row.get("entity_pages") or {}
+        if isinstance(ep, dict):
+            contexts.extend(c for c in (ep.get("wiki_context") or []) if c)
 
-            yield QAExample(
-                qid=str(row.get("question_id", n)),
-                question=row.get("question", ""),
-                answers=answers,
-                contexts=contexts,
-                meta={
-                    "source": row.get("source", ""),
-                    "url": row.get("url", ""),
-                },
-            )
-            n += 1
+        yield QAExample(
+            qid=str(row.get("question_id", n)),
+            question=row.get("question", ""),
+            answers=answers,
+            contexts=contexts,
+            meta={"source": row.get("question_source", "")},
+        )
+        n += 1

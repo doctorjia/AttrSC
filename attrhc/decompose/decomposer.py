@@ -29,6 +29,7 @@ from .schema import (
     NumericSubGoal,
     Op,
     RawSubGoal,
+    SemanticSubGoal,
     SubGoal,
     TimeSubGoal,
 )
@@ -42,6 +43,7 @@ _TYPE_TO_MODEL = {
     AttrType.NUMERIC: NumericSubGoal,
     AttrType.GEO: GeoSubGoal,
     AttrType.RAW: RawSubGoal,
+    AttrType.SEMANTIC: SemanticSubGoal,
 }
 
 
@@ -86,6 +88,7 @@ class Decomposer:
         self.m_max = m_max
         self.confidence_threshold = confidence_threshold
         self.max_refinement = max_refinement
+        self._last_usage: dict | None = None  # usage from the most recent LLM call
 
     def __call__(self, query: str) -> Decomposition:
         # Stage 1: structured LLM extraction
@@ -114,6 +117,7 @@ class Decomposer:
         try:
             prompt = build_user_prompt(query, shots=shots)
             resp = self.llm.generate(prompt, system=DECOMPOSE_SYSTEM, json_mode=True)
+            self._last_usage = resp.usage
             text = _strip_fence(resp.text)
             data = json.loads(text)
         except Exception as e:

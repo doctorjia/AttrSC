@@ -81,6 +81,7 @@ class OpenAIEmbedding:
         self._client = None
         self._api_key = api_key or ("OPENAI_API_KEY" if api_key is None else api_key)
         self._base_url = base_url
+        self._total_tokens: int = 0  # cumulative embedding token count
 
     @property
     def dim(self) -> int:
@@ -111,6 +112,8 @@ class OpenAIEmbedding:
             input=items,
             model=self.model,
         )
+        if response.usage:
+            self._total_tokens += response.usage.total_tokens
 
         embeddings = [item.embedding for item in response.data]
         result = np.array(embeddings, dtype=np.float32)

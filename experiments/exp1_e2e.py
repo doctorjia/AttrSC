@@ -81,6 +81,14 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--embedding-model", default="text-embedding-3-small")
     p.add_argument("--embedding-api-key-env", default="OPENAI_API_KEY")
     p.add_argument("--embedding-base-url", default="https://api.openai.com/v1")
+    p.add_argument("--enrich-docs", action="store_true", default=False,
+                   help="Enable DocEnricher for typed attribute extraction (entity/time/numeric/geo)")
+    p.add_argument("--sim-threshold", type=float, default=0.8,
+                   help="Cache sub-goal matching similarity threshold (higher = more precise, fewer hits)")
+    p.add_argument("--min-serve-confidence", type=float, default=0.0,
+                   help="Only serve cache entries with confidence >= this value")
+    p.add_argument("--write-back-threshold", type=float, default=0.7,
+                   help="Minimum overall score required to write an answer back to cache")
     p.add_argument("--skyline-mode", default="pareto", choices=["pareto", "linear", "v2"],
                    help="Skyline eviction strategy: pareto (4-dim HV), linear (task_phi), v2 (typed skyline + batch merge)")
     p.add_argument(
@@ -103,7 +111,13 @@ def main() -> None:
         embedding_model=args.embedding_model,
     )
     capacity = 0 if args.cache == "off" else args.capacity
-    cache_cfg = CacheConfig(max_capacity=capacity, skyline_mode=args.skyline_mode, lookup_batch_size=args.batch_size)
+    cache_cfg = CacheConfig(
+        max_capacity=capacity,
+        skyline_mode=args.skyline_mode,
+        lookup_batch_size=args.batch_size,
+        similarity_threshold=args.sim_threshold,
+        min_serve_confidence=args.min_serve_confidence,
+    )
     llm_cfg = LLMConfig(
         backend=args.backend,
         model_id=args.model,
@@ -116,14 +130,15 @@ def main() -> None:
         base_url=args.base_url,
         api_key_env=args.api_key_env,
     )
-    bundle = build_pipeline(encoder_cfg, cache_cfg, llm_cfg, decomp_llm_cfg)
+    bundle = build_pipeline(encoder_cfg, cache_cfg, llm_cfg, decomp_llm_cfg, enrich_docs=args.enrich_docs)
     bundle.pipeline.top_k = args.top_k
+    bundle.pipeline.write_back_threshold = args.write_back_threshold
 
     loader = build_loader(args.dataset)
     kw: dict = {}
     if args.split:
         kw["split"] = args.split
-    if args.dataset == "crag" and args.data_path:
+    if args.data_path:
         kw["path"] = args.data_path
     all_examples = take(loader(limit=args.limit, **kw), args.limit)
 
@@ -143,8 +158,11 @@ def main() -> None:
         warmup_corpus = all_examples
         examples = all_examples
 
-    log.info("seeding ContentDB with %d examples...", len(all_examples))
-    seed_db_from_examples(bundle.db, bundle.text_enc, all_examples)
+    log.info("seeding ContentDB with %d examples%s...", len(all_examples), " (with enrichment)" if bundle.enricher else "")
+    t_enrich0 = time.time()
+    seed_db_from_examples(bundle.db, bundle.text_enc, all_examples, enricher=bundle.enricher)
+    enrich_time_ms = (time.time() - t_enrich0) * 1000.0
+    log.info("ContentDB ready in %.0fms (enrich=%s)", enrich_time_ms, bundle.enricher is not None)
 
     warmup_strategy = args.warmup_strategy if args.cache == "on" else "none"
     if warmup_strategy == "pipeline" and args.warmup > 0:
@@ -242,6 +260,33 @@ def main() -> None:
             )
 
     n = max(1, len(examples))
+
+    # ── token & cost accounting ────────────────────────────────────────────────
+    ts = bundle.pipeline._token_stats
+    emb_tokens = getattr(bundle.text_enc, "_total_tokens", 0)
+    # gpt-4o-mini pricing (per 1M tokens): input $0.15, output $0.60
+    # text-embedding-3-small pricing: $0.02 / 1M tokens
+    _GPT_IN  = 0.15 / 1_000_000
+    _GPT_OUT = 0.60 / 1_000_000
+    _EMB     = 0.02 / 1_000_000
+    total_input  = ts["decomp_prompt"]  + ts["gen_prompt"]  + ts["eval_prompt"]
+    total_output = ts["decomp_completion"] + ts["gen_completion"] + ts["eval_completion"]
+    cost_usd = (total_input * _GPT_IN + total_output * _GPT_OUT + emb_tokens * _EMB)
+
+    token_stats = {
+        "decomp_prompt":      ts["decomp_prompt"],
+        "decomp_completion":  ts["decomp_completion"],
+        "gen_prompt":         ts["gen_prompt"],
+        "gen_completion":     ts["gen_completion"],
+        "eval_prompt":        ts["eval_prompt"],
+        "eval_completion":    ts["eval_completion"],
+        "total_input":        total_input,
+        "total_output":       total_output,
+        "embedding_tokens":   emb_tokens,
+        "cost_usd":           round(cost_usd, 4),
+        "cost_per_query_usd": round(cost_usd / n, 6),
+    }
+
     summary = {
         "dataset": args.dataset,
         "n": n,
@@ -254,6 +299,8 @@ def main() -> None:
         "cache_state_counts": cache_states,
         "cache_hit_rate": (cache_states.get("cache_all", 0) + cache_states.get("cache_partial", 0)) / n,
         "final_cache_size": len(bundle.cache.entries),
+        "enrich_time_ms": enrich_time_ms,
+        "token_stats": token_stats,
         "latency": lat.quantiles(),
         "timing_breakdown": {
             "decomp": decomp_lat.quantiles(),

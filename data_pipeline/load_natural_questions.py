@@ -1,82 +1,86 @@
-"""Natural Questions loader (local parquet from google-research-datasets/natural_questions).
+"""Natural Questions loader (HuggingFace: google-research-datasets/natural_questions).
 
-NQ records have:
-    question_text, answer (dict with short/long/all_text), annotations (list of annotations)
+HF stores annotations in columnar format (dict-of-lists, not list-of-dicts).
+Answers are extracted from short_answers[*].text across all annotators.
+Contexts are built from the article's non-HTML tokens (first ~500 words).
 """
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Iterator
 
 from .common import QAExample
 
 
 def load_natural_questions(
-    path: str | None = None, split: str = "validation", limit: int | None = None
+    path: str | None = None,
+    split: str = "validation",
+    limit: int | None = None,
 ) -> Iterator[QAExample]:
-    """Load Natural Questions from local parquet files.
+    """Load Natural Questions from HuggingFace (auto-cached locally).
 
     Args:
-        path: Local datasets directory (default: ~/Documents/AttrHC/datasets/Natural_Questions)
-        split: One of "validation", "test", or "train"
-        limit: Maximum number of examples to return
+        path: Unused (kept for loader interface compatibility).
+        split: One of "train", "validation".
+        limit: Maximum number of examples to return.
     """
-    import pandas as pd
+    from datasets import load_dataset
 
-    if path is None:
-        path = Path.home() / "Documents/AttrHC/datasets/Natural_Questions"
-    else:
-        path = Path(path)
-
-    # Map split to parquet file pattern
-    if split == "train":
-        pattern = "partial-train-*.parquet"
-    elif split == "validation":
-        pattern = "partial-validation-*.parquet"
-    elif split == "test":
-        pattern = "dev-validation-*.parquet"
-    else:
-        raise ValueError(f"Unknown split: {split}")
-
-    parquet_files = sorted(path.glob(pattern))
-    if not parquet_files:
-        raise FileNotFoundError(f"No parquet files found in {path} matching {pattern}")
+    ds = load_dataset("google-research-datasets/natural_questions", split=split)
 
     n = 0
-    for pf in parquet_files:
-        df = pd.read_parquet(pf)
-        for _, row in df.iterrows():
-            if limit is not None and n >= limit:
-                return
+    for row in ds:
+        if limit is not None and n >= limit:
+            return
 
-            answer_data = row.get("annotations", {})
-            if isinstance(answer_data, list) and len(answer_data) > 0:
-                answer_data = answer_data[0]
+        # --- answers ----------------------------------------------------------
+        # annotations is a dict-of-lists: {'short_answers': [per-annotator dicts], ...}
+        anns = row.get("annotations") or {}
+        short_ann_list = anns.get("short_answers") or []
+        yes_no_list = anns.get("yes_no_answer") or []
 
-            short_ans = answer_data.get("short_answers", [])
-            long_ans = answer_data.get("long_answers", [])
+        answers: list[str] = []
+        seen: set[str] = set()
+        for sa_ann in short_ann_list:
+            for text in (sa_ann.get("text") or []):
+                if text and text not in seen:
+                    answers.append(text)
+                    seen.add(text)
 
-            answers = []
-            if short_ans and isinstance(short_ans, list):
-                answers = [str(a) for a in short_ans if a]
-            elif long_ans and isinstance(long_ans, dict):
-                answers = [str(long_ans.get("text", ""))]
-            else:
-                all_text = answer_data.get("long_answer", {})
-                if isinstance(all_text, dict):
-                    answers = [all_text.get("text", "")]
-                elif isinstance(answer_data, dict):
-                    answers = [answer_data.get("short_answer", "")]
+        if not answers:
+            for yn in yes_no_list:
+                if yn == 1:
+                    answers = ["yes"]
+                    break
+                elif yn == 0:
+                    answers = ["no"]
+                    break
 
-            yield QAExample(
-                qid=str(row.get("id", n)),
-                question=row.get("question_text", ""),
-                answers=[a for a in answers if a],
-                contexts=[],
-                meta={
-                    "document_url": row.get("document_url", ""),
-                    "example_type": answer_data.get("example_type", "") if isinstance(answer_data, dict) else "",
-                },
-            )
-            n += 1
+        # --- context ----------------------------------------------------------
+        # Extract readable text by filtering out HTML tokens, then take the
+        # first ~500 words as a single passage.
+        doc = row.get("document") or {}
+        toks = doc.get("tokens") or {}
+        tokens: list[str] = list(toks.get("token") or [])
+        is_html: list[bool] = list(toks.get("is_html") or [False] * len(tokens))
+
+        text_words = [t for t, h in zip(tokens, is_html) if not h][:500]
+        context_str = " ".join(text_words).strip()
+
+        contexts = [context_str] if context_str else []
+
+        # --- question ---------------------------------------------------------
+        q_field = row.get("question") or {}
+        question = q_field.get("text", "") if isinstance(q_field, dict) else str(q_field)
+
+        yield QAExample(
+            qid=str(row.get("id", n)),
+            question=question,
+            answers=answers,
+            contexts=contexts,
+            meta={
+                "title": doc.get("title", ""),
+                "url": doc.get("url", ""),
+            },
+        )
+        n += 1

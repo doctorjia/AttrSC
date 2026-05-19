@@ -22,7 +22,7 @@ from attrhc.encoders.time_encoder import TimeEncoder
 from attrhc.evaluator import Evaluator
 from attrhc.llm.base import build_llm
 from attrhc.rag.pipeline import AttrHCPipeline
-from attrhc.retrieval import ContentDB, DenseRetriever
+from attrhc.retrieval import ContentDB, DocEnricher, SkylineRetriever
 
 from data_pipeline.common import QAExample
 
@@ -33,9 +33,10 @@ log = logging.getLogger(__name__)
 class PipelineBundle:
     pipeline: AttrHCPipeline
     cache: AttrHC
-    retriever: DenseRetriever
+    retriever: SkylineRetriever
     db: ContentDB
     text_enc: TextEncoder
+    enricher: DocEnricher | None = None
 
 
 def build_pipeline(
@@ -43,6 +44,7 @@ def build_pipeline(
     cache_cfg: CacheConfig | None = None,
     llm_cfg: LLMConfig | None = None,
     decomp_llm_cfg: LLMConfig | None = None,
+    enrich_docs: bool = False,
 ) -> PipelineBundle:
     encoder_cfg = encoder_cfg or EncoderConfig()
     cache_cfg = cache_cfg or CacheConfig()
@@ -69,8 +71,20 @@ def build_pipeline(
     num_enc = NumericEncoder()
     geo_enc = GeoEncoder()
 
-    db = ContentDB(dim=encoder_cfg.text_dim)
-    retr = DenseRetriever(db=db, encoder=text_enc)
+    # Infer actual embedding dim from the encoder object (OpenAIEmbedding has .dim property;
+    # sentence-transformers TextEncoder exposes get_sentence_embedding_dimension() lazily).
+    # Fall back to encoder_cfg.text_dim only when both are unavailable.
+    if hasattr(text_enc, "dim"):
+        actual_dim = int(text_enc.dim)
+    else:
+        actual_dim = encoder_cfg.text_dim
+    db = ContentDB(dim=actual_dim)
+    retr = SkylineRetriever(
+        db=db,
+        encoder=text_enc,
+        theta_tau=getattr(cache_cfg, "theta_tau", 0.5),
+        theta_omega=getattr(cache_cfg, "theta_omega", 0.7),
+    )
 
     cache = AttrHC(
         max_capacity=cache_cfg.max_capacity,
@@ -105,7 +119,8 @@ def build_pipeline(
         geo_encoder=geo_enc,
         async_write_back=getattr(cache_cfg, "async_write_back", False),
     )
-    return PipelineBundle(pipeline=pipeline, cache=cache, retriever=retr, db=db, text_enc=text_enc)
+    enricher = DocEnricher(text_enc) if enrich_docs else None
+    return PipelineBundle(pipeline=pipeline, cache=cache, retriever=retr, db=db, text_enc=text_enc, enricher=enricher)
 
 
 def warmup_cache(
@@ -200,8 +215,18 @@ def direct_inject_warmup(
     return injected
 
 
-def seed_db_from_examples(db: ContentDB, text_enc: TextEncoder, examples: Iterable[QAExample]) -> None:
-    """Insert each context passage of each example as a doc with a stable id."""
+def seed_db_from_examples(
+    db: ContentDB,
+    text_enc: TextEncoder,
+    examples: Iterable[QAExample],
+    enricher: DocEnricher | None = None,
+) -> None:
+    """Insert each context passage of each example as a doc with a stable id.
+
+    If enricher is provided, each batch of documents is enriched with typed
+    attribute fields (entity_embs, time_ranges, numeric_vals, geo_embs) before
+    insertion so SkylineRetriever can use typed phi scores.
+    """
     pending_texts: list[str] = []
     pending_ids: list[str] = []
     for ex in examples:
@@ -212,14 +237,32 @@ def seed_db_from_examples(db: ContentDB, text_enc: TextEncoder, examples: Iterab
             pending_ids.append(doc_id)
             pending_texts.append(ctx if isinstance(ctx, str) else str(ctx))
             if len(pending_texts) >= 256:
-                _flush(db, text_enc, pending_ids, pending_texts)
+                _flush(db, text_enc, pending_ids, pending_texts, enricher)
                 pending_ids.clear()
                 pending_texts.clear()
     if pending_texts:
-        _flush(db, text_enc, pending_ids, pending_texts)
+        _flush(db, text_enc, pending_ids, pending_texts, enricher)
 
 
-def _flush(db: ContentDB, text_enc: TextEncoder, ids: list[str], texts: list[str]) -> None:
+def _flush(
+    db: ContentDB,
+    text_enc: TextEncoder,
+    ids: list[str],
+    texts: list[str],
+    enricher: DocEnricher | None = None,
+) -> None:
+    from attrhc.retrieval.content_db import Document
+    import numpy as np
+
     embs = text_enc.encode(texts)
-    for did, txt, emb in zip(ids, texts, embs):
-        db.add(did, txt, emb)
+    if enricher is not None:
+        docs = [
+            Document(doc_id=did, text=txt, embedding=np.asarray(emb, dtype=np.float32))
+            for did, txt, emb in zip(ids, texts, embs)
+        ]
+        enricher.enrich_batch(docs)
+        for doc in docs:
+            db.add_attributed(doc)
+    else:
+        for did, txt, emb in zip(ids, texts, embs):
+            db.add(did, txt, emb)

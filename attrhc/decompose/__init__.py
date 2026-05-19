@@ -7,6 +7,7 @@ from .schema import (
     NumericSubGoal,
     GeoSubGoal,
     RawSubGoal,
+    SemanticSubGoal,
     Decomposition,
 )
 from .decomposer import Decomposer
@@ -20,6 +21,7 @@ __all__ = [
     "NumericSubGoal",
     "GeoSubGoal",
     "RawSubGoal",
+    "SemanticSubGoal",
     "Decomposition",
     "Decomposer",
 ]

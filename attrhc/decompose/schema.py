@@ -22,6 +22,7 @@ class AttrType(str, Enum):
     NUMERIC = "numeric"
     GEO = "geo"
     RAW = "raw"
+    SEMANTIC = "semantic"
 
 
 class Op(str, Enum):
@@ -83,7 +84,21 @@ class RawSubGoal(BaseModel):
     confidence: float = Field(default=0.5, ge=0.0, le=1.0)
 
 
-SubGoal = Union[EntitySubGoal, TimeSubGoal, NumericSubGoal, GeoSubGoal, RawSubGoal]
+class SemanticSubGoal(BaseModel):
+    """Captures the overall semantic intent of a query beyond typed attributes.
+
+    Used when the query has no discrete entities/time/numeric values but has
+    a clear semantic topic (e.g. "explain the differences between X and Y").
+    Matching is done against the cache entry's query_embedding (not a bucket),
+    making this a semantic recall gate over the whole cache.
+    """
+    type: Literal[AttrType.SEMANTIC] = AttrType.SEMANTIC
+    description: str  # free-form semantic intent description
+    op: Op = Op.LOOKUP
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+
+
+SubGoal = Union[EntitySubGoal, TimeSubGoal, NumericSubGoal, GeoSubGoal, RawSubGoal, SemanticSubGoal]
 
 
 class Decomposition(BaseModel):

@@ -30,6 +30,7 @@ from ..decompose.schema import (
     EntitySubGoal,
     GeoSubGoal,
     NumericSubGoal,
+    SemanticSubGoal,
     SubGoal,
     TimeSubGoal,
 )
@@ -472,6 +473,13 @@ class AttrHC:
         goal: SubGoal,
         goal_emb: np.ndarray | None,
     ) -> bool:
+        # SemanticSubGoal matches against the entry's query_embedding directly —
+        # no bucket needed; the stored query embedding IS the semantic representation.
+        if isinstance(goal, SemanticSubGoal):
+            if goal_emb is None:
+                return False
+            return self._cosine_entry_query(entry, goal_emb, threshold=self.sim_threshold)
+
         t = goal.type
         bucket = entry.buckets.get(t)
         if bucket is None or not bucket.payloads:
@@ -510,6 +518,19 @@ class AttrHC:
         if goal_emb is None:
             return False
         return self._cosine_any(bucket, goal_emb, threshold=threshold)
+
+    @staticmethod
+    def _cosine_entry_query(entry: "CacheEntry", q: np.ndarray, threshold: float) -> bool:
+        """Semantic coverage: cosine(entry.query_embedding, q) >= threshold."""
+        eq = entry.query_embedding
+        if eq is None or eq.size == 0:
+            return False
+        q = np.asarray(q, dtype=np.float32)
+        if q.shape != eq.shape:
+            return False
+        qn = q / (np.linalg.norm(q) + 1e-9)
+        eqn = eq / (np.linalg.norm(eq) + 1e-9)
+        return float(np.dot(qn, eqn)) >= threshold
 
     @staticmethod
     def _cosine_any(bucket, q: np.ndarray, threshold: float) -> bool:

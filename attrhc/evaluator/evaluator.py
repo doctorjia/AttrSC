@@ -46,6 +46,7 @@ def _strip_fence(text: str) -> str:
 class Evaluator:
     def __init__(self, llm: LLMBackend) -> None:
         self.llm = llm
+        self._last_usage: dict | None = None  # usage from the most recent LLM call
 
     def evaluate(
         self,
@@ -63,6 +64,7 @@ class Evaluator:
         )
         try:
             resp = self.llm.generate(prompt, system=EVAL_SYSTEM, json_mode=True)
+            self._last_usage = resp.usage
             data = json.loads(_strip_fence(resp.text))
         except Exception as e:
             log.warning("evaluator LLM failed: %s; falling back to heuristic", e)
