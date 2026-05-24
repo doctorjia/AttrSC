@@ -18,6 +18,13 @@ from collections import Counter
 from pathlib import Path
 
 
+# ── Constants ─────────────────────────────────────────────────────────────────
+
+CONSTRAINT_TYPES = ["LOOKUP", "MAX/MIN", "RANK", "THRESHOLD", "PARTITION", "CATEGORICAL", "CHAIN/NONE"]
+LEVELS  = [1, 2, 3, 4]
+DOMAINS = ["financial", "legal", "paper"]
+
+
 # ── Constraint classifier ─────────────────────────────────────────────────────
 
 _MAX_MIN     = re.compile(r"(最高|最低|最大|最小|highest|lowest|maximum|minimum)", re.I)
@@ -56,12 +63,18 @@ def main():
     parser.add_argument("--out", default="results/constraint_analysis.json")
     args = parser.parse_args()
 
-    with open(args.loong_jsonl) as f:
-        records = [json.loads(line) for line in f]
+    jsonl_path = Path(args.loong_jsonl)
+    if not jsonl_path.exists():
+        print(f"Error: input file not found: {jsonl_path}")
+        return
 
-    CONSTRAINT_TYPES = ["LOOKUP", "MAX/MIN", "RANK", "THRESHOLD", "PARTITION", "CATEGORICAL", "CHAIN/NONE"]
-    LEVELS  = [1, 2, 3, 4]
-    DOMAINS = ["financial", "legal", "paper"]
+    with open(jsonl_path) as f:
+        records = []
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            records.append(json.loads(line))
 
     # Per cell: {(level, domain): Counter}
     cells: dict[tuple, Counter] = {}
@@ -97,11 +110,11 @@ def main():
             )
             print(f"L{lv}-{dom:<14}{cells_str}")
 
-    # Overall totals
-    total_all = len(records)
-    total_constrained = sum(1 for r in records if classify_query(r.get("question", "")) != "CHAIN/NONE")
+    # Overall totals derived from already-classified rows (avoids re-calling classify_query)
+    total_constrained = sum(r["constrained"] for r in rows)
+    total_all = sum(r["total"] for r in rows)
     print("-" * (18 + 14 * len(CONSTRAINT_TYPES)))
-    print(f"{'TOTAL':<18}  n={total_all}, constrained={total_constrained} ({100*total_constrained//total_all}%)")
+    print(f"{'TOTAL':<18}  n={total_all}, constrained={total_constrained} ({100*total_constrained/total_all:.1f}%)")
 
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps({"rows": rows}, indent=2, ensure_ascii=False))
