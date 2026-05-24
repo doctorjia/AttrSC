@@ -202,3 +202,32 @@ def test_phi_meta_partition_miss():
     spec = ConstraintSpec(attribute="total_assets", operator="partition",
                           partition_boundaries=[("高", 1e9), ("低", 0.0)])
     assert idx.phi_meta("c_missing", spec) == 0.5
+
+
+from attrhc.retrieval.fact_extractor import CJKLegalExtractor
+
+
+def test_cjk_legal_extractor_finds_case_type():
+    ext = CJKLegalExtractor()
+    text = "案件名称：某某合同纠纷案\n案由：合同，无因管理，不当得利纠纷\n当事人：张某"
+    facts = ext.extract("chunk1", "Doc1", text)
+    assert len(facts) == 1
+    f = facts[0]
+    assert f.fact_type == "categorical"
+    assert f.attribute == "case_type"
+    assert "合同" in f.value_text
+    assert f.chunk_id == "chunk1"
+    assert f.entity == "Doc1"
+
+
+def test_cjk_legal_extractor_no_match_returns_empty():
+    ext = CJKLegalExtractor()
+    text = "这是一份没有案由信息的普通文本。"
+    assert ext.extract("c1", "E1", text) == []
+
+
+def test_cjk_legal_extractor_colon_variant():
+    ext = CJKLegalExtractor()
+    text = "案由:行政行为-行政登记"
+    facts = ext.extract("c1", "E1", text)
+    assert facts and facts[0].value_text == "行政行为-行政登记"

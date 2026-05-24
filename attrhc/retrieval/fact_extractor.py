@@ -357,20 +357,56 @@ class LLMFactExtractor:
         return result
 
 
+# ── CJK legal categorical extractor ───────────────────────────────────────────
+
+_CASE_TYPE_PATTERNS = [
+    re.compile(r"案由[：:]\s*(.+?)(?:\n|$)", re.UNICODE),
+    re.compile(r"案件类型[：:]\s*(.+?)(?:\n|$)", re.UNICODE),
+]
+
+
+class CJKLegalExtractor:
+    """Extract case-type categorical facts from Chinese legal documents."""
+
+    def extract(self, chunk_id: str, entity: str, text: str) -> list[Fact]:
+        facts: list[Fact] = []
+        for pat in _CASE_TYPE_PATTERNS:
+            for m in pat.finditer(text):
+                value_text = m.group(1).strip()
+                if not value_text:
+                    continue
+                facts.append(Fact(
+                    chunk_id=chunk_id,
+                    entity=entity,
+                    attribute_raw="案由",
+                    attribute="case_type",
+                    value=float("nan"),
+                    unit="",
+                    period="",
+                    confidence=0.9,
+                    source_type="categorical",
+                    raw_text=m.group(0)[:120],
+                    fact_type="categorical",
+                    value_text=value_text,
+                ))
+        return facts
+
+
 # ── Hybrid extractor (regex first, LLM fallback) ──────────────────────────────
 
 class HybridFactExtractor:
-    """Run regex extraction first; fall back to LLM for chunks with < min_facts results."""
+    """Run regex + CJK legal extraction first; fall back to LLM for sparse results."""
 
     def __init__(self, llm=None, min_facts: int = 3) -> None:
         self._llm_extractor = LLMFactExtractor(llm) if llm is not None else None
+        self._legal_extractor = CJKLegalExtractor()
         self._min_facts = min_facts
 
     def extract(self, chunk_id: str, entity: str, text: str) -> list[Fact]:
         facts = extract_facts_regex(chunk_id, entity, text)
+        facts += self._legal_extractor.extract(chunk_id, entity, text)
         if len(facts) < self._min_facts and self._llm_extractor is not None:
             llm_facts = self._llm_extractor.extract(chunk_id, entity, text)
-            # Merge: prefer LLM facts; add regex facts not covered by LLM
             llm_attrs = {f.attribute for f in llm_facts}
             extra = [f for f in facts if f.attribute not in llm_attrs]
             facts = llm_facts + extra
