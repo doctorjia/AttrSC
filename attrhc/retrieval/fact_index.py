@@ -224,33 +224,61 @@ class FactIndex:
             return self.query_rank(attr, ascending=True)
         if op == "rank_desc":
             return self.query_rank(attr, ascending=False)
-        # Threshold operators
+        if op == "lookup":
+            return self.query_lookup(attr, constraint.lookup_value)
+        if op == "partition":
+            buckets = self.query_partition(attr, constraint.partition_boundaries)
+            return [f for facts in buckets.values() for f in facts]
+        if op == "categorical":
+            groups = self.query_categorical(attr, constraint.target_categories)
+            return [f for facts in groups.values() for f in facts]
         return self.query_threshold(attr, op, constraint.threshold)
 
     # ── φ_meta constraint satisfaction score ──────────────────────────────────
 
     def phi_meta(self, chunk_id: str, constraint: ConstraintSpec) -> float:
-        """Return constraint satisfaction score for a chunk ∈ [0, 1].
+        """Return constraint satisfaction score for a chunk in [0, 1]."""
+        op = constraint.operator
 
-        For MAX/MIN: score = normalised rank position of the chunk's value
-          (1.0 for the best chunk, decreasing toward 0 for worse).
-        For threshold: 1.0 if satisfies, 0.0 if not (with fallback 0.5 if missing).
-        For rank: normalised value rank.
-        """
+        # ── Lookup: exact text match ───────────────────────────────────────────
+        if op == "lookup":
+            cat_map = self._categorical.get(constraint.attribute, {})
+            if chunk_id not in cat_map:
+                return 0.5
+            return 1.0 if cat_map[chunk_id] == constraint.lookup_value else 0.0
+
+        # ── Categorical: any target category match ─────────────────────────────
+        if op == "categorical":
+            cat_map = self._categorical.get(constraint.attribute, {})
+            if chunk_id not in cat_map:
+                return 0.5
+            return 1.0 if cat_map[chunk_id] in constraint.target_categories else 0.0
+
+        # ── Partition: chunk value falls in any bucket ─────────────────────────
+        if op == "partition":
+            facts = self._by_chunk.get(chunk_id, [])
+            relevant = [f for f in facts if f.attribute == constraint.attribute
+                        and f.fact_type == "numerical" and f.is_valid()]
+            if not relevant:
+                return 0.5
+            v = max(relevant, key=lambda f: f.confidence).value
+            for _label, min_val in constraint.partition_boundaries:
+                if v >= min_val:
+                    return 1.0
+            return 0.0
+
+        # ── Numerical: MAX/MIN/RANK/THRESHOLD (existing logic) ─────────────────
         facts = self._by_chunk.get(chunk_id, [])
-        relevant = [f for f in facts if f.attribute == constraint.attribute and f.is_valid()]
+        relevant = [f for f in facts if f.attribute == constraint.attribute
+                    and f.fact_type == "numerical" and f.is_valid()]
         if not relevant:
-            return 0.5  # unknown: include with neutral score
-
-        # Use the highest-confidence fact for this attribute in this chunk
+            return 0.5
         best = max(relevant, key=lambda f: f.confidence)
         v = best.value
-
-        all_facts = [f for f in self._by_attr.get(constraint.attribute, []) if f.is_valid()]
+        all_facts = [f for f in self._by_attr.get(constraint.attribute, [])
+                     if f.is_valid() and f.fact_type == "numerical"]
         if not all_facts:
             return 0.5
-
-        op = constraint.operator
         if op in ("max", "rank_desc"):
             values = sorted([f.value for f in all_facts], reverse=True)
             try:
@@ -258,7 +286,6 @@ class FactIndex:
                 return max(0.0, 1.0 - rank / len(values))
             except ValueError:
                 return 0.0
-
         if op in ("min", "rank_asc"):
             values = sorted([f.value for f in all_facts])
             try:
@@ -266,8 +293,6 @@ class FactIndex:
                 return max(0.0, 1.0 - rank / len(values))
             except ValueError:
                 return 0.0
-
-        # Threshold
         op_fn = _OPS.get(op)
         if op_fn and op_fn(v, constraint.threshold):
             return 1.0

@@ -160,3 +160,45 @@ def test_query_partition_empty_bucket_absent():
     assert "高" in buckets
     assert "中" not in buckets
     assert "低" not in buckets
+
+
+def test_phi_meta_lookup_match():
+    idx = _make_index_with_cats()
+    spec = ConstraintSpec(attribute="case_type", operator="lookup",
+                          lookup_value="行政行为-行政登记")
+    assert idx.phi_meta("c1", spec) == 1.0
+    assert idx.phi_meta("c2", spec) == 0.0
+
+
+def test_phi_meta_lookup_unknown_chunk():
+    idx = _make_index_with_cats()
+    spec = ConstraintSpec(attribute="case_type", operator="lookup",
+                          lookup_value="行政行为-行政登记")
+    assert idx.phi_meta("c_unknown", spec) == 0.5
+
+
+def test_phi_meta_categorical_match():
+    idx = _make_index_with_cats()
+    spec = ConstraintSpec(attribute="case_type", operator="categorical",
+                          target_categories=["行政行为-行政登记"])
+    assert idx.phi_meta("c1", spec) == 1.0
+    assert idx.phi_meta("c2", spec) == 0.0
+
+
+def test_phi_meta_partition_hit():
+    from attrhc.retrieval.fact_extractor import Fact
+    idx = FactIndex()
+    idx.add_facts([
+        Fact(chunk_id="c1", entity="A", attribute_raw="x", attribute="total_assets",
+             value=2e9, unit="CNY", period="2024"),
+    ])
+    spec = ConstraintSpec(attribute="total_assets", operator="partition",
+                          partition_boundaries=[("高", 1e9), ("低", 0.0)])
+    assert idx.phi_meta("c1", spec) == 1.0
+
+
+def test_phi_meta_partition_miss():
+    idx = FactIndex()
+    spec = ConstraintSpec(attribute="total_assets", operator="partition",
+                          partition_boundaries=[("高", 1e9), ("低", 0.0)])
+    assert idx.phi_meta("c_missing", spec) == 0.5
