@@ -41,3 +41,40 @@ def test_fact_default_fact_type_is_numerical():
     f = _num_fact()
     assert f.fact_type == "numerical"
     assert f.value_text == ""
+
+
+from attrhc.retrieval.fact_index import ConstraintSpec
+
+
+def test_constraint_spec_lookup():
+    spec = ConstraintSpec(attribute="case_type", operator="lookup",
+                          lookup_value="行政行为-行政登记")
+    assert spec.is_lookup()
+    assert not spec.is_threshold()
+    assert not spec.is_partition()
+    assert not spec.is_categorical()
+
+
+def test_constraint_spec_partition():
+    spec = ConstraintSpec(
+        attribute="total_assets", operator="partition",
+        partition_boundaries=[("高", 1e9), ("中", 5e8), ("低", 0.0)]
+    )
+    assert spec.is_partition()
+    assert len(spec.partition_boundaries) == 3
+
+
+def test_constraint_spec_categorical():
+    spec = ConstraintSpec(
+        attribute="case_type", operator="categorical",
+        target_categories=["行政行为-行政登记", "执行案由-刑事"]
+    )
+    assert spec.is_categorical()
+    assert "行政行为-行政登记" in spec.target_categories
+
+
+def test_existing_operators_unchanged():
+    spec = ConstraintSpec(attribute="total_revenue", operator="max")
+    assert spec.is_comparative()
+    spec2 = ConstraintSpec(attribute="total_revenue", operator=">=", threshold=1e8)
+    assert spec2.is_threshold()
