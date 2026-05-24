@@ -231,3 +231,44 @@ def test_cjk_legal_extractor_colon_variant():
     text = "案由:行政行为-行政登记"
     facts = ext.extract("c1", "E1", text)
     assert facts and facts[0].value_text == "行政行为-行政登记"
+
+
+from attrhc.retrieval.constraint_retriever import parse_constraint_regex
+
+
+def test_parse_lookup_chinese():
+    spec = parse_constraint_regex("银河电子的'交易性金融资产'是多少？")
+    assert spec is not None
+    assert spec.operator == "lookup"
+    assert spec.attribute == "trading_financial_assets"
+
+
+def test_parse_lookup_english():
+    spec = parse_constraint_regex("What is the Basic Earnings Per Share of Alpha Corp?")
+    assert spec is not None
+    assert spec.operator == "lookup"
+
+
+def test_parse_partition():
+    spec = parse_constraint_regex(
+        "请按照'total_assets'将公司分组：高（10亿以上），中（5亿以上），低（5亿以下）"
+    )
+    assert spec is not None
+    assert spec.operator == "partition"
+    assert len(spec.partition_boundaries) >= 2
+
+
+def test_parse_categorical():
+    spec = parse_constraint_regex(
+        "按照'行政行为-行政登记''执行案由-刑事'这2种案由对判决文书进行分类"
+    )
+    assert spec is not None
+    assert spec.operator == "categorical"
+    assert "行政行为-行政登记" in spec.target_categories
+    assert "执行案由-刑事" in spec.target_categories
+
+
+def test_existing_max_min_unchanged():
+    spec = parse_constraint_regex("请回答'营业总收入'最高的公司是哪一个？")
+    assert spec is not None
+    assert spec.operator == "max"
