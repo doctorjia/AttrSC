@@ -87,6 +87,8 @@ class FactIndex:
         self._by_attr: dict[str, list[Fact]] = defaultdict(list)
         self._by_chunk: dict[str, list[Fact]] = defaultdict(list)
         self._by_entity: dict[str, list[Fact]] = defaultdict(list)
+        # secondary index for categorical facts: {attribute: {chunk_id: value_text}}
+        self._categorical: dict[str, dict[str, str]] = defaultdict(dict)
         self._n_facts: int = 0
 
     # ── Ingestion ─────────────────────────────────────────────────────────────
@@ -98,6 +100,8 @@ class FactIndex:
             self._by_attr[f.attribute].append(f)
             self._by_chunk[f.chunk_id].append(f)
             self._by_entity[f.entity].append(f)
+            if f.fact_type == "categorical":
+                self._categorical[f.attribute][f.chunk_id] = f.value_text
             self._n_facts += 1
 
     def add_chunk_facts(self, chunk_id: str, facts: list[Fact]) -> None:
@@ -161,6 +165,52 @@ class FactIndex:
         facts = [f for f in self._by_attr.get(attribute, []) if f.is_valid()]
         facts.sort(key=lambda f: f.value, reverse=not ascending)
         return facts
+
+    def query_lookup(self, attribute: str, value_text: str) -> list[Fact]:
+        """Return facts whose value_text exactly matches the target (categorical)."""
+        return [
+            f for f in self._by_attr.get(attribute, [])
+            if f.fact_type == "categorical" and f.value_text == value_text
+        ]
+
+    def query_partition(
+        self,
+        attribute: str,
+        boundaries: list[tuple[str, float]],
+    ) -> dict[str, list[Fact]]:
+        """Assign numerical facts to named buckets defined by (label, min_value) pairs.
+
+        boundaries must be sorted high→low, e.g.:
+            [("高", 1e9), ("中", 5e8), ("低", 0.0)]
+        A fact is assigned to the first bucket whose min_value it meets or exceeds.
+        """
+        facts = [f for f in self._by_attr.get(attribute, []) if f.is_valid()
+                 and f.fact_type == "numerical"]
+        result: dict[str, list[Fact]] = {}
+        for f in facts:
+            for label, min_val in boundaries:
+                if f.value >= min_val:
+                    result.setdefault(label, []).append(f)
+                    break
+        return result
+
+    def query_categorical(
+        self,
+        attribute: str,
+        target_categories: list[str],
+    ) -> dict[str, list[Fact]]:
+        """Return {category: [Fact]} for each target category that has matches."""
+        result: dict[str, list[Fact]] = {}
+        cat_index = self._categorical.get(attribute, {})
+        for chunk_id, value_text in cat_index.items():
+            if value_text in target_categories:
+                facts_for_chunk = [
+                    f for f in self._by_chunk.get(chunk_id, [])
+                    if f.attribute == attribute and f.fact_type == "categorical"
+                ]
+                if facts_for_chunk:
+                    result.setdefault(value_text, []).extend(facts_for_chunk)
+        return result
 
     def apply(self, constraint: ConstraintSpec) -> list[Fact]:
         """Dispatch to the appropriate query method based on constraint operator."""

@@ -78,3 +78,85 @@ def test_existing_operators_unchanged():
     assert spec.is_comparative()
     spec2 = ConstraintSpec(attribute="total_revenue", operator=">=", threshold=1e8)
     assert spec2.is_threshold()
+
+
+from attrhc.retrieval.fact_index import FactIndex
+
+
+def _make_index_with_cats():
+    idx = FactIndex()
+    from attrhc.retrieval.fact_extractor import Fact
+    idx.add_facts([
+        Fact(chunk_id="c1", entity="Doc1", attribute_raw="案由", attribute="case_type",
+             value=float("nan"), unit="", period="", fact_type="categorical",
+             value_text="行政行为-行政登记"),
+        Fact(chunk_id="c2", entity="Doc2", attribute_raw="案由", attribute="case_type",
+             value=float("nan"), unit="", period="", fact_type="categorical",
+             value_text="执行案由-刑事"),
+        Fact(chunk_id="c3", entity="Doc3", attribute_raw="案由", attribute="case_type",
+             value=float("nan"), unit="", period="", fact_type="categorical",
+             value_text="合同纠纷"),
+    ])
+    return idx
+
+
+def test_add_categorical_facts_counted():
+    idx = _make_index_with_cats()
+    assert idx.n_facts == 3
+
+
+def test_query_lookup_match():
+    idx = _make_index_with_cats()
+    results = idx.query_lookup("case_type", "行政行为-行政登记")
+    assert len(results) == 1
+    assert results[0].chunk_id == "c1"
+
+
+def test_query_lookup_no_match():
+    idx = _make_index_with_cats()
+    assert idx.query_lookup("case_type", "不存在的案由") == []
+
+
+def test_query_categorical_returns_matching_groups():
+    idx = _make_index_with_cats()
+    result = idx.query_categorical("case_type", ["行政行为-行政登记", "执行案由-刑事"])
+    assert set(result.keys()) == {"行政行为-行政登记", "执行案由-刑事"}
+    assert result["行政行为-行政登记"][0].chunk_id == "c1"
+    assert result["执行案由-刑事"][0].chunk_id == "c2"
+
+
+def test_query_categorical_missing_category_omitted():
+    idx = _make_index_with_cats()
+    result = idx.query_categorical("case_type", ["行政行为-行政登记", "不存在"])
+    assert "不存在" not in result
+
+
+def test_query_partition_assigns_buckets():
+    from attrhc.retrieval.fact_extractor import Fact
+    idx = FactIndex()
+    idx.add_facts([
+        Fact(chunk_id="c1", entity="A", attribute_raw="x", attribute="total_assets",
+             value=2e9, unit="CNY", period="2024"),
+        Fact(chunk_id="c2", entity="B", attribute_raw="x", attribute="total_assets",
+             value=7e8, unit="CNY", period="2024"),
+        Fact(chunk_id="c3", entity="C", attribute_raw="x", attribute="total_assets",
+             value=1e8, unit="CNY", period="2024"),
+    ])
+    buckets = idx.query_partition("total_assets",
+                                  [("高", 1e9), ("中", 5e8), ("低", 0.0)])
+    assert buckets["高"][0].chunk_id == "c1"
+    assert buckets["中"][0].chunk_id == "c2"
+    assert buckets["低"][0].chunk_id == "c3"
+
+
+def test_query_partition_empty_bucket_absent():
+    from attrhc.retrieval.fact_extractor import Fact
+    idx = FactIndex()
+    idx.add_facts([
+        Fact(chunk_id="c1", entity="A", attribute_raw="x", attribute="revenue",
+             value=5e9, unit="CNY", period="2024"),
+    ])
+    buckets = idx.query_partition("revenue", [("高", 1e9), ("中", 5e8), ("低", 0.0)])
+    assert "高" in buckets
+    assert "中" not in buckets
+    assert "低" not in buckets
