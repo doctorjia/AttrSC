@@ -161,16 +161,22 @@ def _build_fact_index_inline(
         fi.save(cache_path)
         return fi
 
-    llm = None
-    if llm_cfg is not None:
+    if llm_cfg is None:
+        log.warning("CARA: no LLM config for %s — using regex-only extraction", domain)
+        extractor = HybridFactExtractor(llm=None)
+    else:
         try:
             from attrhc.llm.base import build_llm
             llm = build_llm(llm_cfg)
+            # Use LLMFactExtractor directly: regex alone extracts mostly noise
+            # metadata (证券代码, 公告编号) from SEC filings, which prevents LLM
+            # fallback from triggering in HybridFactExtractor.
+            from attrhc.retrieval.fact_extractor import LLMFactExtractor
+            extractor = LLMFactExtractor(llm)
+            log.info("CARA: using LLM extraction for %s (model=%s)", domain, llm_cfg.model_id)
         except Exception as e:
-            log.warning("CARA: could not build LLM for extraction: %s — using regex only", e)
-    # min_facts=0: always invoke LLM on every doc (regex alone extracts mostly
-    # noise metadata like 证券代码 from SEC filings, suppressing real metrics)
-    extractor = HybridFactExtractor(llm=llm, min_facts=0)
+            log.warning("CARA: LLM build failed: %s — falling back to regex", e)
+            extractor = HybridFactExtractor(llm=None)
 
     fi = FactIndex()
     for i, (doc_id, text) in enumerate(domain_docs):
