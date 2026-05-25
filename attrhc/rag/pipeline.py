@@ -45,7 +45,7 @@ from ..encoders.time_encoder import TimeEncoder
 from ..evaluator import Evaluator
 from ..llm.base import LLMBackend
 from ..retrieval import SkylineRetriever
-from .prompts import GEN_SYSTEM, GEN_USER_TMPL
+from .prompts import GEN_SYSTEM, GEN_USER_TMPL, MEMORY_HEADER, CACHED_HEADER
 
 # Default write-back threshold - raised to only cache high-quality answers
 DEFAULT_WRITE_BACK_THRESHOLD = 0.7
@@ -144,6 +144,8 @@ class AttrHCPipeline:
         write_back_workers: int = 2,
         semantic_only: bool = False,
         no_partial: bool = False,
+        soft_top_k: int = 3,
+        soft_min_score: float = 0.15,
     ) -> None:
         self.decomposer = decomposer
         self.cache = cache
@@ -160,6 +162,10 @@ class AttrHCPipeline:
         # Ablation flags
         self.semantic_only = semantic_only  # collapse all sub-goals to SemanticSubGoal
         self.no_partial = no_partial        # downgrade PARTIAL cache hits to NONE
+        # Soft retrieval: historical Q&A injected as memory context even when
+        # no strict cache hit occurs. Set soft_top_k=0 to disable.
+        self.soft_top_k = soft_top_k
+        self.soft_min_score = soft_min_score
         # OPTIMIZATION: cache decompositions by query key (entity+time+numeric terms)
         self._decomp_cache: dict[str, Decomposition] = {}
         self._decomp_cache_order: list[str] = []
@@ -263,6 +269,21 @@ class AttrHCPipeline:
             lookup = self.cache.lookup(decomp, sub_goal_embeddings=sg_emb)
             lookup_time_ms = (time.time() - t_lookup_start) * 1000.0
 
+        # Soft retrieval: find additional relevant historical Q&A as memory context.
+        # Runs regardless of strict lookup state (even cache_none benefits from hints).
+        # Encodes query here so we can reuse query_emb later in the retrieve path.
+        query_emb = self.text_enc.encode([query])[0].astype("float32")
+        strict_ids = {e.entry_id for e in lookup.chosen_entries}
+        soft_hits: list[tuple] = []
+        if self.soft_top_k > 0:
+            soft_hits = self.cache.soft_lookup(
+                decomp,
+                query_emb,
+                top_k=self.soft_top_k,
+                min_score=self.soft_min_score,
+                exclude_ids=strict_ids,
+            )
+
         # Ablation: treat PARTIAL hits as NONE (disable cached-fragment injection).
         if self.no_partial and lookup.state == LookupState.PARTIAL:
             from ..cache.attrhc import LookupResult as _LR
@@ -314,7 +335,6 @@ class AttrHCPipeline:
                 for k, g in enumerate(target_goals)
                 if id(g) in goal_emb_by_id
             }
-            query_emb = self.text_enc.encode([query])[0].astype("float32")
             sky_hits = self.retriever.retrieve_for_subgoals(
                 target_goals, target_sg_emb, query_emb, top_k=self.top_k
             )
@@ -331,12 +351,24 @@ class AttrHCPipeline:
             evidence_ids = [d.doc_id for d, _ in hits]
             retrieve_time_ms = (time.time() - t_retrieve_start) * 1000.0
 
-            cached_str = "(none)" if not lookup.chosen_entries else "\n".join(
-                f"- {e.answer}" for e in lookup.chosen_entries
-            )
+            # Build memory_section: strict hits (high-confidence) + soft hints.
+            memory_parts: list[str] = []
+            if lookup.chosen_entries:
+                # cache_partial: strict-match entries — mark as high-confidence
+                strict_block = "\n".join(
+                    f"Q: {e.query}\nA: {e.answer}" for e in lookup.chosen_entries
+                )
+                memory_parts.append(f"{CACHED_HEADER}\n{strict_block}")
+            if soft_hits:
+                soft_block = "\n".join(
+                    f"Q: {e.query}\nA: {e.answer}" for e, _ in soft_hits
+                )
+                memory_parts.append(f"{MEMORY_HEADER}\n{soft_block}")
+            memory_section = ("\n\n".join(memory_parts) + "\n\n") if memory_parts else ""
+
             prompt = GEN_USER_TMPL.format(
                 query=query,
-                cached=cached_str,
+                memory_section=memory_section,
                 evidence="\n".join(f"[{i}] {s}" for i, s in enumerate(evidence_snips)) or "(none)",
             )
 

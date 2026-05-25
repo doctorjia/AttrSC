@@ -360,6 +360,61 @@ class AttrHC:
             answer=None,
         )
 
+    def soft_lookup(
+        self,
+        decomp: Decomposition,
+        query_emb: np.ndarray,
+        *,
+        top_k: int = 3,
+        min_score: float = 0.15,
+        exclude_ids: set[str] | None = None,
+    ) -> list[tuple["CacheEntry", float]]:
+        """Soft retrieval for memory context injection.
+
+        Scores every cache entry by max_phi(sub-goals) × omega(query) without
+        hard thresholds. Returns top-k entries above min_score, sorted by score
+        descending. Intended as a read-only adjunct to strict lookup(): results
+        are passed to the LLM as historical context hints, not used for cache
+        hit state decisions.
+
+        Args:
+            decomp:      decomposed query (sub-goals used for phi computation)
+            query_emb:   encoded query vector (used for omega computation)
+            top_k:       maximum entries to return (default 3)
+            min_score:   floor for max_phi × omega (default 0.15, ~cosine 0.3
+                         with phi 0.5 — catches related but not identical queries)
+            exclude_ids: entry IDs already selected by strict lookup(); skipped
+                         here to avoid duplicating context in the prompt
+        """
+        from .skyline.typed_skyline import compute_phi, compute_omega
+
+        all_entries = list(self.entries.values())
+        if not all_entries:
+            return []
+        exclude = exclude_ids or set()
+
+        scored: list[tuple[CacheEntry, float]] = []
+        for e in all_entries:
+            if e.entry_id in exclude:
+                continue
+            if self.min_serve_confidence > 0.0 and e.confidence < self.min_serve_confidence:
+                continue
+
+            # phi = max across all sub-goals; captures best-matching dimension
+            max_phi = 0.0
+            for sg in decomp.sub_goals:
+                phi = compute_phi(sg.type, e, sg, numeric_scale=self._numeric_scale)
+                if phi > max_phi:
+                    max_phi = phi
+
+            omega = compute_omega(e, query_emb, B=self._score_plateau_bins)
+            score = max_phi * omega
+            if score >= min_score:
+                scored.append((e, score))
+
+        scored.sort(key=lambda x: -x[1])
+        return scored[:top_k]
+
     def lookup_batch(
         self,
         decomps,

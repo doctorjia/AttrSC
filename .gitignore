@@ -25,8 +25,8 @@ experiments/runs/
 # large model checkpoints (tracked via DVC or external storage)
 models/
 
-# runtime caches (GraphRAG, LightRAG, HippoRAG)
-cache/
-input/
-output/
-logs/
+# runtime caches (GraphRAG, LightRAG, HippoRAG) — top-level only
+/cache/
+/input/
+/output/
+/logs/
