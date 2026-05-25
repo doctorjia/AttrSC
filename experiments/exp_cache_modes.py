@@ -273,7 +273,7 @@ def main() -> None:
 
         rows, agg = evaluate_config(cfg, test_examples, bundle, args.soft_min_score)
 
-        write_jsonl(rows, out_dir / f"{name}_per_query.jsonl")
+        write_jsonl(out_dir / f"{name}_per_query.jsonl", rows)
         summary[name] = agg
         log.info(
             "%s → EM=%.3f F1=%.3f hit_full=%.2f hit_partial=%.2f lat_p50=%.0fms",
