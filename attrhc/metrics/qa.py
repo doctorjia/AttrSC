@@ -39,3 +39,24 @@ def f1_score(pred: str, gold: str | list[str]) -> float:
     pr = same / len(p)
     rc = same / len(g)
     return 2 * pr * rc / (pr + rc)
+
+
+def char_f1_score(pred: str, gold: str | list[str]) -> float:
+    """Character-level F1 for Chinese/mixed text (no tokenizer needed).
+
+    Strips whitespace and ASCII punctuation, then computes F1 over the
+    multiset of characters.  Works for both Chinese and English answers.
+    """
+    if isinstance(gold, list):
+        return max((char_f1_score(pred, g) for g in gold), default=0.0)
+    p_chars = list(re.sub(r"[\s\W]+", "", pred.lower()))
+    g_chars = list(re.sub(r"[\s\W]+", "", gold.lower()))
+    if not p_chars or not g_chars:
+        return float(p_chars == g_chars)
+    common = Counter(p_chars) & Counter(g_chars)
+    same = sum(common.values())
+    if same == 0:
+        return 0.0
+    pr = same / len(p_chars)
+    rc = same / len(g_chars)
+    return 2 * pr * rc / (pr + rc)
