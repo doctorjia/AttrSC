@@ -269,21 +269,6 @@ class AttrHCPipeline:
             lookup = self.cache.lookup(decomp, sub_goal_embeddings=sg_emb)
             lookup_time_ms = (time.time() - t_lookup_start) * 1000.0
 
-        # Soft retrieval: find additional relevant historical Q&A as memory context.
-        # Runs regardless of strict lookup state (even cache_none benefits from hints).
-        # Encodes query here so we can reuse query_emb later in the retrieve path.
-        query_emb = self.text_enc.encode([query])[0].astype("float32")
-        strict_ids = {e.entry_id for e in lookup.chosen_entries}
-        soft_hits: list[tuple] = []
-        if self.soft_top_k > 0:
-            soft_hits = self.cache.soft_lookup(
-                decomp,
-                query_emb,
-                top_k=self.soft_top_k,
-                min_score=self.soft_min_score,
-                exclude_ids=strict_ids,
-            )
-
         # Ablation: treat PARTIAL hits as NONE (disable cached-fragment injection).
         if self.no_partial and lookup.state == LookupState.PARTIAL:
             from ..cache.attrhc import LookupResult as _LR
@@ -317,6 +302,23 @@ class AttrHCPipeline:
                 overall = report.asr.overall
                 per_goal = report.asr.per_goal
         else:
+            # Encode query vector once; reused by soft_lookup and skyline retrieval.
+            query_emb = self.text_enc.encode([query])[0].astype("float32")
+
+            # Soft retrieval: relevant historical Q&A as memory context hints.
+            # Only runs on the retrieve+generate path (cache_partial / cache_none);
+            # cache_all returns immediately without retrieval or generation.
+            strict_ids = {e.entry_id for e in lookup.chosen_entries}
+            soft_hits: list[tuple] = []
+            if self.soft_top_k > 0:
+                soft_hits = self.cache.soft_lookup(
+                    decomp,
+                    query_emb,
+                    top_k=self.soft_top_k,
+                    min_score=self.soft_min_score,
+                    exclude_ids=strict_ids,
+                )
+
             t_retrieve_start = time.time()
             # Sub-goals that still need document coverage.
             # PARTIAL: only residual (uncovered) goals; NONE: all goals.
