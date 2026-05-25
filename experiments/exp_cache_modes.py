@@ -93,6 +93,16 @@ def parse_args() -> argparse.Namespace:
                    help="Subset of config names to run (default: all 6)")
     p.add_argument("--soft-min-score", type=float, default=0.15,
                    help="Minimum soft_lookup score threshold")
+    # Cache matching thresholds
+    p.add_argument("--theta-tau", type=float, default=0.5,
+                   help="Per-type φ_τ threshold (lower = more hits)")
+    p.add_argument("--theta-omega", type=float, default=0.7,
+                   help="Query similarity ω threshold (lower = more hits)")
+    # Ablation flags
+    p.add_argument("--no-partial", action="store_true",
+                   help="Downgrade PARTIAL cache hits to NONE (no evidence injection)")
+    p.add_argument("--store-evidence-ids", action="store_true",
+                   help="Store warmup example contexts as evidence_ids (default: disabled)")
     return p.parse_args()
 
 
@@ -204,7 +214,11 @@ def main() -> None:
         embedding_api_key_env=args.embedding_api_key_env,
         embedding_base_url=args.embedding_base_url,
     )
-    cache_cfg = CacheConfig(max_capacity=args.capacity)
+    cache_cfg = CacheConfig(
+        max_capacity=args.capacity,
+        theta_tau=args.theta_tau,
+        theta_omega=args.theta_omega,
+    )
     llm_cfg = LLMConfig(
         backend=args.backend,
         model_id=args.model,
@@ -225,6 +239,7 @@ def main() -> None:
         decomp_llm_cfg=decomp_cfg,
     )
     bundle.pipeline.top_k = args.top_k
+    bundle.pipeline.no_partial = args.no_partial
 
     # ── Load data ─────────────────────────────────────────────────────────────
     loader = build_loader(args.dataset)
@@ -252,6 +267,7 @@ def main() -> None:
             warmup_examples,
             inject_count=len(warmup_examples),
             confidence=0.85,
+            store_evidence_ids=args.store_evidence_ids,
         )
         log.info("Cache pre-populated with %d entries", injected)
 

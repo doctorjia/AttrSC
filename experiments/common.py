@@ -146,12 +146,19 @@ def direct_inject_warmup(
     examples: list[QAExample],
     inject_count: int | None = None,
     confidence: float = 0.85,
+    store_evidence_ids: bool = False,
 ) -> int:
     """Directly inject examples with gold answers into the cache.
 
     Bypasses LLM generation and evaluation entirely.  Each example's first gold
     answer is inserted as a high-confidence CacheEntry after running only the
     decomposer + type-specific encoders (the lightweight path).
+
+    store_evidence_ids: if True, store the example's own context IDs as
+        evidence_ids in the cache entry.  Disabled by default because those IDs
+        refer to the *warmup* question's documents — injecting them as seeds for
+        a *different* test query's partial hit produces irrelevant context and
+        degrades generation quality.
 
     NOTE – fairness caveat:
         If the same examples are later evaluated in the benchmark the cache will
@@ -174,7 +181,10 @@ def direct_inject_warmup(
             decomp = pipeline.decomposer(ex.question)
             sg_emb = pipeline._encode_sub_goals(decomp.sub_goals)
             q_emb = pipeline.text_enc.encode([ex.question])[0]
-            evidence_ids = [f"{ex.qid}::ctx{j}" for j in range(len(ex.contexts))]
+            evidence_ids = (
+                [f"{ex.qid}::ctx{j}" for j in range(len(ex.contexts))]
+                if store_evidence_ids else []
+            )
 
             entry = CacheEntry(
                 query=ex.question,

@@ -288,6 +288,19 @@ class AttrHCPipeline:
         if _precomputed_lookup is not None:
             lookup = _precomputed_lookup
             lookup_time_ms = 0.0
+        elif self.cache_mode == CacheMode.DISABLED:
+            # Pure RAG baseline: bypass cache entirely so routing and evidence
+            # injection are unaffected by any cached entries.
+            from ..cache.attrhc import LookupResult as _LR
+            lookup = _LR(
+                state=LookupState.NONE,
+                chosen_entries=[],
+                covered_goal_idx=set(),
+                residual_goals=list(decomp.sub_goals),
+                evidence_ids=[],
+                answer=None,
+            )
+            lookup_time_ms = 0.0
         else:
             t_lookup_start = time.time()
             lookup = self.cache.lookup(decomp, sub_goal_embeddings=sg_emb)
