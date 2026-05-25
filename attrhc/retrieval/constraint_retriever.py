@@ -167,6 +167,14 @@ def parse_constraint_regex(query: str) -> ConstraintSpec | None:
         entity_en = m_lu_en.group("entity").strip()
         return ConstraintSpec(attribute=attr_en, operator="lookup", lookup_value=entity_en)
 
+    # LOOKUP (Chinese) — "X的'attr'是多少" (must be before _extract_attribute since
+    # these queries carry no quoted attribute and _extract_attribute returns None)
+    m_lu_zh = _LOOKUP_ZH.search(query)
+    if m_lu_zh:
+        attr_zh = normalise_attribute(m_lu_zh.group("attr"))
+        entity_zh = m_lu_zh.group("entity")
+        return ConstraintSpec(attribute=attr_zh, operator="lookup", lookup_value=entity_zh)
+
     # ── From here on, require an identifiable attribute ───────────────────────
     attr_raw = _extract_attribute(query)
     if attr_raw is None:
@@ -189,13 +197,6 @@ def parse_constraint_regex(query: str) -> ConstraintSpec | None:
         return ConstraintSpec(attribute=attr, operator="rank_desc")
     if re.search(r"(排序|排名|rank|sort|order|按.*顺序)", query):
         return ConstraintSpec(attribute=attr, operator="rank_asc")  # default asc
-
-    # LOOKUP (Chinese) — "X的'attr'是多少"
-    m_lu_zh = _LOOKUP_ZH.search(query)
-    if m_lu_zh:
-        attr_zh = normalise_attribute(m_lu_zh.group("attr"))
-        entity_zh = m_lu_zh.group("entity")
-        return ConstraintSpec(attribute=attr_zh, operator="lookup", lookup_value=entity_zh)
 
     # THRESHOLD
     thresh = _parse_threshold(query)
@@ -291,8 +292,9 @@ class ConstraintRetriever:
         return {doc.doc_id: score for doc, score in hits}
 
     def _sufficient_coverage(self, attribute: str) -> bool:
-        """True if enough chunks have facts for this attribute."""
-        n_with_facts = len(self.fact_index.facts_for_attribute(attribute))
+        """True if enough distinct chunks have facts for this attribute."""
+        facts = self.fact_index.facts_for_attribute(attribute)
+        n_with_facts = len(set(f.chunk_id for f in facts))
         n_total = len(self.db)
         if n_total == 0:
             return False

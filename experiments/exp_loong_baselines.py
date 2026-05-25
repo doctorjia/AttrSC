@@ -60,6 +60,7 @@ from attrhc.encoders.text_encoder import TextEncoder
 from attrhc.metrics import char_f1_score
 from attrhc.retrieval.constraint_retriever import ConstraintRetriever, parse_constraint_regex
 from attrhc.retrieval.content_db import ContentDB, Document
+from attrhc.retrieval.fact_extractor import HybridFactExtractor, extract_facts_regex
 from attrhc.retrieval.fact_index import FactIndex
 from attrhc.utils import ensure_dir, set_seed, write_jsonl
 
@@ -137,22 +138,85 @@ def build_semantic_index(
     return db
 
 
+def _build_fact_index_inline(
+    domain: str,
+    domain_docs: list[tuple[str, str]],
+    llm_cfg: LLMConfig | None,
+    cache_path: Path,
+) -> FactIndex:
+    """Extract facts from domain_docs and build a FactIndex.
+
+    Uses the same doc_ids as ContentDB so chunk_id lookups succeed.
+    Cached to cache_path; loaded on subsequent runs.
+    """
+    if cache_path.exists():
+        fi = FactIndex.load(cache_path)
+        log.info("CARA: loaded cached FactIndex for %s (%d facts)", domain, fi.n_facts)
+        return fi
+
+    log.info("CARA: building FactIndex for %s (%d docs)...", domain, len(domain_docs))
+    if domain == "paper":
+        log.info("CARA: paper domain has no structured facts — returning empty index")
+        fi = FactIndex()
+        fi.save(cache_path)
+        return fi
+
+    llm = None
+    if llm_cfg is not None:
+        try:
+            from attrhc.llm.base import build_llm
+            llm = build_llm(llm_cfg)
+        except Exception as e:
+            log.warning("CARA: could not build LLM for extraction: %s — using regex only", e)
+    # min_facts=0: always invoke LLM on every doc (regex alone extracts mostly
+    # noise metadata like 证券代码 from SEC filings, suppressing real metrics)
+    extractor = HybridFactExtractor(llm=llm, min_facts=0)
+
+    fi = FactIndex()
+    for i, (doc_id, text) in enumerate(domain_docs):
+        # entity = company/case name extracted from prefix line if present
+        entity = doc_id.split("::", 1)[-1]  # strip "fin::" / "legal::" / "paper::"
+        facts = extractor.extract(doc_id, entity, text)
+        fi.add_facts(facts)
+        if (i + 1) % 50 == 0:
+            log.info("  %d/%d docs, %d facts so far", i + 1, len(domain_docs), fi.n_facts)
+
+    log.info("CARA: FactIndex built for %s: %d facts", domain, fi.n_facts)
+    fi.save(cache_path)
+    return fi
+
+
 def build_cara_retriever(
     domain: str,
     domain_docs: list[tuple[str, str]],
     text_enc: TextEncoder,
     fact_index_path: str | Path | None,
     db: ContentDB,
+    llm_cfg: LLMConfig | None = None,
+    inline_cache_path: Path | None = None,
 ) -> CARARetrieverWrapper | None:
-    """Build CARA retriever.  Returns None if no FactIndex is available."""
-    if fact_index_path is None or not Path(fact_index_path).exists():
-        log.warning(
-            "CARA: no FactIndex for domain=%s (path=%s) — skipping CARA",
-            domain, fact_index_path,
-        )
+    """Build CARA retriever.
+
+    Priority:
+    1. Load from explicit fact_index_path if provided and exists.
+    2. Build inline from domain_docs (using consistent doc_ids) and cache.
+    3. Return None (skip CARA) only if both options fail.
+    """
+    fi: FactIndex | None = None
+
+    if fact_index_path is not None and Path(fact_index_path).exists():
+        fi = FactIndex.load(fact_index_path)
+        log.info("CARA: loaded FactIndex from %s (%d facts)", fact_index_path, fi.n_facts)
+    elif inline_cache_path is not None:
+        fi = _build_fact_index_inline(domain, domain_docs, llm_cfg, inline_cache_path)
+    else:
+        log.warning("CARA: no FactIndex source for domain=%s — skipping", domain)
         return None
-    fi = FactIndex.load(fact_index_path)
-    log.info("CARA: loaded FactIndex for %s (%d facts)", domain, fi.n_facts)
+
+    if fi is None or fi.n_facts == 0:
+        log.warning("CARA: empty FactIndex for domain=%s — skipping", domain)
+        return None
+
     cr = ConstraintRetriever(db=db, text_enc=text_enc, fact_index=fi, min_coverage=0.15)
     return CARARetrieverWrapper(cr)
 
@@ -370,8 +434,8 @@ def main() -> None:
     else:
         text_enc = TextEncoder(model_name=args.text_model)
 
-    # LLM config (needed only for graph-based methods)
-    needs_llm = any(m in methods for m in ("graphrag", "lightrag", "raptor", "hipporag"))
+    # LLM config (needed for graph-based methods, CARA fact extraction, and generation)
+    needs_llm = any(m in methods for m in ("graphrag", "lightrag", "raptor", "hipporag", "cara"))
     if needs_llm or args.generate:
         from attrhc.llm.base import build_llm
         llm_cfg = LLMConfig(
@@ -412,7 +476,12 @@ def main() -> None:
                 else args.fact_index_legal if domain == "legal"
                 else None
             )
-            cara = build_cara_retriever(domain, domain_docs, text_enc, fi_path, db)
+            inline_cache = ensure_dir(idx_root) / f"cara_factindex_{domain}.json"
+            cara = build_cara_retriever(
+                domain, domain_docs, text_enc, fi_path, db,
+                llm_cfg=llm_cfg,
+                inline_cache_path=inline_cache,
+            )
             retrievers["cara"] = cara  # may be None → will be skipped
 
         if "graphrag" in methods:
