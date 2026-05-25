@@ -5,7 +5,8 @@ that mirrors the cache lookup design:
 
   For each sub-goal g_k with type τ:
     phi(doc, g_k)  — type-specific score ∈ [0,1]:
-      ENTITY / SEMANTIC  → max cosine(doc.entity_embs, g_k.emb)
+      SEMANTIC           → cosine(doc.embedding, g_k.emb)  [full doc text cosine]
+      ENTITY             → max cosine(doc.entity_embs, g_k.emb)
                            fallback to cosine(doc.embedding, g_k.emb) if no entity_embs
       TIME               → Jaccard(doc.time_ranges, [g_k.start, g_k.end])
                            fallback to omega if no time_ranges extracted
@@ -259,8 +260,18 @@ class SkylineRetriever:
                     phi[i] = (float(doc_embs[i] @ sg_n) + 1.0) / 2.0
             return phi
 
-        # ── ENTITY / SEMANTIC: max cosine over doc.entity_embs ─────────
-        if isinstance(sg, (EntitySubGoal, SemanticSubGoal)):
+        # ── SEMANTIC: full doc embedding cosine (= omega for this sub-goal) ──
+        if isinstance(sg, SemanticSubGoal):
+            if sg_emb is None:
+                return None
+            sg_arr = np.asarray(sg_emb, dtype=np.float32)
+            if sg_arr.shape[0] < _TEXT_DIM_MIN or doc_embs.ndim != 2 or doc_embs.shape[1] != sg_arr.shape[0]:
+                return None
+            sg_n = sg_arr / (np.linalg.norm(sg_arr) + 1e-9)
+            return (doc_embs @ sg_n + 1.0) / 2.0
+
+        # ── ENTITY: max cosine over doc.entity_embs ────────────────────
+        if isinstance(sg, EntitySubGoal):
             if sg_emb is None:
                 return None
             sg_arr = np.asarray(sg_emb, dtype=np.float32)

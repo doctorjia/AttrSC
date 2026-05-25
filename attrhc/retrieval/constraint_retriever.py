@@ -444,7 +444,7 @@ class ConstraintRetriever:
         if use_constraint and constraint.operator in ("max", "min"):
             phi = {
                 doc_id: self.fact_index.phi_meta(doc_id, constraint)
-                for doc_id in self.db._docs
+                for doc_id in self.db.doc_ids()
             }
             omega = self._semantic_scores(q_vec)
             pareto_ids = self._skyline(phi, omega, self.score_plateau_eps)

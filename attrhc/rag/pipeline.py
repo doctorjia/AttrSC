@@ -142,6 +142,8 @@ class AttrHCPipeline:
         decomp_cache_size: int = 200,
         async_write_back: bool = False,
         write_back_workers: int = 2,
+        semantic_only: bool = False,
+        no_partial: bool = False,
     ) -> None:
         self.decomposer = decomposer
         self.cache = cache
@@ -155,6 +157,9 @@ class AttrHCPipeline:
         self.top_k = top_k
         self.write_back = write_back
         self.write_back_threshold = write_back_threshold
+        # Ablation flags
+        self.semantic_only = semantic_only  # collapse all sub-goals to SemanticSubGoal
+        self.no_partial = no_partial        # downgrade PARTIAL cache hits to NONE
         # OPTIMIZATION: cache decompositions by query key (entity+time+numeric terms)
         self._decomp_cache: dict[str, Decomposition] = {}
         self._decomp_cache_order: list[str] = []
@@ -238,6 +243,18 @@ class AttrHCPipeline:
         # Always encode sub-goals: needed for cache lookup (pareto mode) AND skyline retrieval.
         sg_emb = self._encode_sub_goals(decomp.sub_goals)
 
+        # Ablation: replace all typed sub-goals with ONE SemanticSubGoal over the
+        # full raw query. Coverage becomes query-to-query cosine similarity, which
+        # mirrors what a pure semantic cache (GPTCache style) does — no typed dims.
+        if self.semantic_only:
+            from ..decompose.schema import Decomposition as _Decomp
+            raw = decomp.raw_query or query
+            decomp = _Decomp(
+                sub_goals=[SemanticSubGoal(description=raw, confidence=1.0)],
+                raw_query=raw,
+            )
+            sg_emb = self._encode_sub_goals(decomp.sub_goals)
+
         if _precomputed_lookup is not None:
             lookup = _precomputed_lookup
             lookup_time_ms = 0.0
@@ -245,6 +262,18 @@ class AttrHCPipeline:
             t_lookup_start = time.time()
             lookup = self.cache.lookup(decomp, sub_goal_embeddings=sg_emb)
             lookup_time_ms = (time.time() - t_lookup_start) * 1000.0
+
+        # Ablation: treat PARTIAL hits as NONE (disable cached-fragment injection).
+        if self.no_partial and lookup.state == LookupState.PARTIAL:
+            from ..cache.attrhc import LookupResult as _LR
+            lookup = _LR(
+                state=LookupState.NONE,
+                chosen_entries=[],
+                covered_goal_idx=set(),
+                residual_goals=list(decomp.sub_goals),
+                evidence_ids=[],
+                answer=None,
+            )
 
         if lookup.state == LookupState.ALL and lookup.answer:
             answer = lookup.answer
@@ -366,7 +395,10 @@ class AttrHCPipeline:
             lookup_time_ms=lookup_time_ms,
             retrieve_time_ms=retrieve_time_ms,
             generate_time_ms=generate_time_ms,
-            debug={"per_goal": per_goal},
+            debug={
+                "per_goal": per_goal,
+                "subgoal_types": [sg.type.value for sg in decomp.sub_goals],
+            },
         )
 
     def run_batch(self, queries: list[str]) -> list[PipelineResult]:

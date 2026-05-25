@@ -75,6 +75,9 @@ class ContentDB:
     def get(self, doc_id: str) -> Document | None:
         return self._docs.get(doc_id)
 
+    def doc_ids(self) -> list[str]:
+        return list(self._docs.keys())
+
     def _rebuild(self) -> None:
         if not self._ids:
             self._matrix = np.zeros((0, self.dim), dtype=np.float32)

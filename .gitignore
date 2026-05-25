@@ -21,3 +21,12 @@ cache_store/
 # experiment outputs
 experiments/runs/
 *.log
+
+# large model checkpoints (tracked via DVC or external storage)
+models/
+
+# runtime caches (GraphRAG, LightRAG, HippoRAG)
+cache/
+input/
+output/
+logs/

@@ -95,6 +95,21 @@ def parse_args() -> argparse.Namespace:
         "--batch-size", type=int, default=1,
         help="Number of queries per batch for v2 skyline lookup (only used with --skyline-mode v2)"
     )
+    # ── verification ablation flags ───────────────────────────────────────────
+    p.add_argument(
+        "--semantic-only", action="store_true", default=False,
+        help="[Ablation] Collapse all typed sub-goals to SemanticSubGoal before cache lookup. "
+             "Measures marginal value of typed dimensions (TIME/NUMERIC/GEO/ENTITY) vs pure semantic."
+    )
+    p.add_argument(
+        "--no-partial", action="store_true", default=False,
+        help="[Ablation] Downgrade PARTIAL cache hits to NONE (full retrieval+generation). "
+             "Measures whether PARTIAL-state fragment injection is the primary F1 drag."
+    )
+    p.add_argument(
+        "--log-subgoal-types", action="store_true", default=False,
+        help="Log per-query sub-goal type breakdown in per_query.jsonl for post-hoc hit-quality analysis."
+    )
     return p.parse_args()
 
 
@@ -133,6 +148,8 @@ def main() -> None:
     bundle = build_pipeline(encoder_cfg, cache_cfg, llm_cfg, decomp_llm_cfg, enrich_docs=args.enrich_docs)
     bundle.pipeline.top_k = args.top_k
     bundle.pipeline.write_back_threshold = args.write_back_threshold
+    bundle.pipeline.semantic_only = getattr(args, "semantic_only", False)
+    bundle.pipeline.no_partial = getattr(args, "no_partial", False)
 
     loader = build_loader(args.dataset)
     kw: dict = {}
@@ -206,7 +223,7 @@ def main() -> None:
         asr_sum += result.asr
         hcvr_sum += result.hcvr
         cache_states[result.state] = cache_states.get(result.state, 0) + 1
-        rows.append({
+        row: dict = {
             "idx": idx,
             "qid": ex.qid,
             "question": ex.question,
@@ -223,7 +240,10 @@ def main() -> None:
             "retrieve_time_ms": result.retrieve_time_ms,
             "generate_time_ms": result.generate_time_ms,
             "cache_size": len(bundle.cache.entries),
-        })
+        }
+        if getattr(args, "log_subgoal_types", False):
+            row["subgoal_types"] = result.debug.get("subgoal_types", [])
+        rows.append(row)
 
         # Emit a rolling-window snapshot at the end of each window.
         if window_size > 0 and (idx + 1) % window_size == 0:

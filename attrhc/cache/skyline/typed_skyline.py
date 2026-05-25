@@ -106,7 +106,17 @@ def compute_phi(
         return _max_cosine_phi(entry, AttrType.GEO, emb)
 
     if tau == AttrType.TIME:
-        if not entry.time_ranges:
+        # Read time intervals from buckets (value is a (start_ts, end_ts) tuple).
+        time_bucket = entry.buckets.get(AttrType.TIME)
+        time_ranges = []
+        if time_bucket:
+            for p in time_bucket.payloads:
+                try:
+                    a0, a1 = float(p.value[0]), float(p.value[1])
+                    time_ranges.append((a0, a1))
+                except Exception:
+                    pass
+        if not time_ranges:
             return 0.0
         t0 = _parse_iso_to_ts(getattr(subgoal, "start", None))
         t1 = _parse_iso_to_ts(getattr(subgoal, "end", None))
@@ -118,11 +128,20 @@ def compute_phi(
             t1 = t0
         return max(
             _jaccard_interval(a0, a1, float(t0), float(t1))
-            for (a0, a1) in entry.time_ranges
+            for (a0, a1) in time_ranges
         )
 
     if tau == AttrType.NUMERIC:
-        if not entry.numeric_vals:
+        # Read numeric values from buckets (value is a raw float).
+        num_bucket = entry.buckets.get(AttrType.NUMERIC)
+        numeric_vals = []
+        if num_bucket:
+            for p in num_bucket.payloads:
+                try:
+                    numeric_vals.append(float(p.value))
+                except Exception:
+                    pass
+        if not numeric_vals:
             return 0.0
         goal_val = getattr(subgoal, "value", None)
         if goal_val is None:
@@ -130,7 +149,7 @@ def compute_phi(
         goal_val = float(goal_val)
         return max(
             1.0 / (1.0 + abs(goal_val - v) / max(1e-9, numeric_scale))
-            for v in entry.numeric_vals
+            for v in numeric_vals
         )
 
     # RAW or unknown: return neutral 0.5

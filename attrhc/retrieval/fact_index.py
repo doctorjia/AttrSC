@@ -16,6 +16,7 @@ comparison queries where the keyword appears in every candidate chunk.
 
 from __future__ import annotations
 
+import bisect
 import json
 import math
 import operator as _op
@@ -281,18 +282,18 @@ class FactIndex:
             return 0.5
         if op in ("max", "rank_desc"):
             values = sorted([f.value for f in all_facts], reverse=True)
-            try:
-                rank = values.index(v)
-                return max(0.0, 1.0 - rank / len(values))
-            except ValueError:
+            # Use bisect on negated values for correct rank with duplicates.
+            neg_values = [-x for x in values]
+            rank = bisect.bisect_left(neg_values, -v)
+            if rank >= len(values):
                 return 0.0
+            return max(0.0, 1.0 - rank / len(values))
         if op in ("min", "rank_asc"):
             values = sorted([f.value for f in all_facts])
-            try:
-                rank = values.index(v)
-                return max(0.0, 1.0 - rank / len(values))
-            except ValueError:
+            rank = bisect.bisect_left(values, v)
+            if rank >= len(values):
                 return 0.0
+            return max(0.0, 1.0 - rank / len(values))
         op_fn = _OPS.get(op)
         if op_fn and op_fn(v, constraint.threshold):
             return 1.0

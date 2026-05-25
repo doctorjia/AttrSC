@@ -325,7 +325,10 @@ class LLMFactExtractor:
         period_from_text = _extract_period(text)
         for d in raw.get("facts", []):
             try:
-                value = float(d.get("value", float("nan")))
+                try:
+                    value = float(d.get("value", float("nan")))
+                except (TypeError, ValueError):
+                    continue
                 import math
                 if math.isnan(value):
                     continue
