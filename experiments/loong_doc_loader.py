@@ -51,30 +51,26 @@ class LoongDocLoader:
     # ── Financial ─────────────────────────────────────────────────────────────
 
     def _build_fin_index(self) -> dict[str, Path]:
+        """Index all financial .txt files by their filename stem (case-insensitive)."""
         fin_dir = self._root / "financial"
         index: dict[str, Path] = {}
         for p in fin_dir.glob("*.txt"):
-            # filename: report_XXXXXX-YYYY-公司名-标题.txt
-            # company name is the 3rd "-" separated segment
-            parts = p.stem.split("-")
-            if len(parts) >= 3:
-                entity = parts[2]
-                # Keep longest match when multiple files exist for same entity
-                if entity not in index or p.stat().st_size > index[entity].stat().st_size:
-                    index[entity] = p
+            index[p.stem.lower()] = p
         return index
 
     def _fin_entity_to_path(self, entity: str) -> Path | None:
+        """Match entity name to file via case-insensitive substring search on filename."""
         if self._fin_index is None:
             self._fin_index = self._build_fin_index()
-        # Exact match first
-        if entity in self._fin_index:
-            return self._fin_index[entity]
-        # Substring fallback (entity is contained in index key or vice versa)
-        for key, path in self._fin_index.items():
-            if entity in key or key in entity:
-                return path
-        return None
+        el = entity.lower()
+        # Substring: entity name appears in filename
+        best: Path | None = None
+        for stem, path in self._fin_index.items():
+            if el in stem:
+                # Prefer larger file when multiple matches
+                if best is None or path.stat().st_size > best.stat().st_size:
+                    best = path
+        return best
 
     # ── Legal ─────────────────────────────────────────────────────────────────
 
@@ -158,9 +154,9 @@ class LoongDocLoader:
         if domain == "financial":
             if self._fin_index is None:
                 self._fin_index = self._build_fin_index()
-            for entity, path in self._fin_index.items():
+            for stem, path in self._fin_index.items():
                 text = _truncate(path.read_text(encoding="utf-8", errors="replace"))
-                results.append((f"fin::{path.stem}", f"Company: {entity}\n\n{text}"))
+                results.append((f"fin::{stem}", f"Company: {path.stem}\n\n{text}"))
 
         elif domain == "legal":
             store = self._ensure_legal()
