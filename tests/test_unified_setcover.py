@@ -205,3 +205,36 @@ def test_set_cover_respects_top_k():
     sg = SemanticSubGoal(description="hello", confidence=1.0)
     selected = unified_set_cover(cands, [sg], {0: emb}, query_emb, top_k=3, theta_omega=0.0)
     assert len(selected) == 3
+
+
+# ── SkylineRetriever.get_doc_candidates ─────────────────────────────────────
+
+from attrhc.retrieval.content_db import ContentDB
+from attrhc.retrieval.skyline_retriever import SkylineRetriever
+
+
+def _make_retriever(docs: list):
+    """Build a SkylineRetriever with given docs, no real encoder needed."""
+    dim = docs[0].embedding.shape[0] if docs else 2
+    db = ContentDB(dim=dim)
+    for doc in docs:
+        db.add_attributed(doc)
+    return SkylineRetriever(db=db, encoder=None, theta_tau=0.5, theta_omega=0.0)
+
+
+def test_get_doc_candidates_returns_candidate_items():
+    emb = np.array([1.0] + [0.0] * 63, dtype=np.float32)
+    docs = [_doc(f"d{i}", f"doc {i}", emb) for i in range(5)]
+    retr = _make_retriever(docs)
+    items = retr.get_doc_candidates(emb, top_k=3)
+    assert len(items) == 3
+    assert all(item.source == "doc" for item in items)
+    assert all(len(item.doc_ids) == 1 for item in items)
+    assert all(item._doc is not None for item in items)
+
+
+def test_get_doc_candidates_empty_db():
+    db = ContentDB(dim=64)
+    retr = SkylineRetriever(db=db, encoder=None, theta_tau=0.5, theta_omega=0.0)
+    items = retr.get_doc_candidates(np.zeros(64, dtype=np.float32), top_k=5)
+    assert items == []

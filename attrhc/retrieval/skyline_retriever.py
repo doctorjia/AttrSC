@@ -304,3 +304,20 @@ class SkylineRetriever:
     ) -> list[tuple[Document, float]]:
         hits = self.db.search(query_emb, top_k=top_k + len(exclude))
         return [(d, s) for d, s in hits if d.doc_id not in exclude][:top_k]
+
+    def get_doc_candidates(
+        self,
+        query_emb: np.ndarray,
+        top_k: int = 20,
+    ) -> list:
+        """Return top-k documents by semantic similarity as CandidateItems."""
+        from .set_cover import CandidateItem
+        if self.db._dirty:
+            self.db._rebuild()
+        if not self.db._ids:
+            return []
+        hits = self.db.search(np.asarray(query_emb, dtype=np.float32), top_k=top_k)
+        return [
+            CandidateItem(source="doc", doc_ids=[doc.doc_id], _doc=doc)
+            for doc, _score in hits
+        ]
