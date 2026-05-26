@@ -1,7 +1,26 @@
-# tests/test_unified_setcover.py — GeoCoordLookup tests
+# tests/test_unified_setcover.py — GeoCoordLookup tests + unified set-cover tests
+"""Tests for GeoCoordLookup (Task 0) and unified set-cover over mixed doc+cache candidates (Task 1)."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+import numpy as np
+import pytest
+
 from attrhc.retrieval.geo_lookup import GeoCoordLookup
 from attrhc.encoders.geo_encoder import GeoEncoder
+from attrhc.decompose.schema import (
+    EntitySubGoal,
+    GeoSubGoal,
+    NumericSubGoal,
+    SemanticSubGoal,
+    TimeSubGoal,
+)
+from attrhc.retrieval.content_db import Document
+from attrhc.retrieval.set_cover import CandidateItem, phi_doc, unified_set_cover
 
+
+# ── GeoCoordLookup (Task 0) ──────────────────────────────────────────────────
 
 def test_geo_coord_lookup_returns_float_pair_or_none():
     lookup = GeoCoordLookup()
@@ -36,8 +55,6 @@ def test_geo_coord_lookup_encode_batch_produces_8d():
 
 def test_geo_coord_lookup_encode_batch_consistent_space():
     """Encoding with known lat/lon directly and via lookup give same xyz component."""
-    import numpy as np
-    import pytest
     lookup = GeoCoordLookup()
     enc = GeoEncoder()
     coords = lookup.lookup("Paris")
@@ -47,3 +64,144 @@ def test_geo_coord_lookup_encode_batch_consistent_space():
     direct = enc.encode(lat=lat, lon=lon, name="Paris")
     batch_result = lookup.encode_batch(["Paris"], enc)[0]
     np.testing.assert_allclose(direct, batch_result, atol=1e-6)
+
+
+# ── helpers ───────────────────────────────────────────────────────────────────
+
+def _doc(doc_id, text, embedding, *, entity_embs=(), time_ranges=(), numeric_vals=(), geo_embs=()):
+    return Document(
+        doc_id=doc_id,
+        text=text,
+        embedding=np.asarray(embedding, dtype=np.float32),
+        entity_embs=list(entity_embs),
+        time_ranges=list(time_ranges),
+        numeric_vals=list(numeric_vals),
+        geo_embs=list(geo_embs),
+    )
+
+
+# ── CandidateItem ─────────────────────────────────────────────────────────────
+
+def test_candidate_item_doc():
+    doc = _doc("d1", "hello", [1.0, 0.0])
+    item = CandidateItem(source="doc", doc_ids=["d1"], _doc=doc)
+    assert item.source == "doc"
+    assert item.doc_ids == ["d1"]
+    assert item._doc is doc
+
+
+# ── phi_doc ─────────────────────────────────────────────────────────────────
+
+def test_phi_doc_semantic():
+    doc = _doc("d1", "hello", [1.0, 0.0])
+    sg = SemanticSubGoal(description="hello", confidence=1.0)
+    sg_emb = np.array([0.9, 0.1], dtype=np.float32)
+    score = phi_doc(doc, sg, sg_emb)
+    assert score is not None
+    assert 0.0 <= score <= 1.0
+
+
+def test_phi_doc_semantic_no_emb_returns_none():
+    doc = _doc("d1", "hello", [1.0, 0.0])
+    sg = SemanticSubGoal(description="hello", confidence=1.0)
+    assert phi_doc(doc, sg, None) is None
+
+
+def test_phi_doc_entity_with_entity_embs():
+    ent_emb = np.array([1.0, 0.0] * 32, dtype=np.float32)  # dim=64 >= _TEXT_DIM_MIN
+    doc = _doc("d1", "Alice info", [1.0] + [0.0] * 63, entity_embs=[ent_emb])
+    sg = EntitySubGoal(type="entity", value="Alice", confidence=1.0)
+    sg_emb = np.array([0.99, 0.01] * 32, dtype=np.float32)
+    score = phi_doc(doc, sg, sg_emb)
+    assert score is not None and score > 0.5
+
+
+def test_phi_doc_entity_falls_back_to_text_emb():
+    # No entity_embs: falls back to doc.embedding cosine
+    emb = np.array([1.0] + [0.0] * 63, dtype=np.float32)
+    doc = _doc("d1", "hello", emb)
+    sg = EntitySubGoal(type="entity", value="Alice", confidence=1.0)
+    sg_emb = np.array([1.0] + [0.0] * 63, dtype=np.float32)
+    score = phi_doc(doc, sg, sg_emb)
+    assert score is not None and score > 0.9
+
+
+def test_phi_doc_time_perfect_match():
+    ts0 = datetime(2020, 1, 1, tzinfo=timezone.utc).timestamp()
+    ts1 = datetime(2021, 1, 1, tzinfo=timezone.utc).timestamp()
+    doc = _doc("d1", "2020 event", [1.0, 0.0], time_ranges=[(ts0, ts1)])
+    sg = TimeSubGoal(start="2020", end="2021", confidence=1.0)
+    score = phi_doc(doc, sg, None)
+    assert score is not None and score > 0.9
+
+
+def test_phi_doc_time_no_ranges_returns_none():
+    doc = _doc("d1", "hello", [1.0, 0.0])
+    sg = TimeSubGoal(start="2020", end="2021", confidence=1.0)
+    assert phi_doc(doc, sg, None) is None
+
+
+def test_phi_doc_numeric_exact():
+    doc = _doc("d1", "42 items", [1.0, 0.0], numeric_vals=[42.0])
+    sg = NumericSubGoal(value=42.0, unit="", confidence=1.0)
+    score = phi_doc(doc, sg, None)
+    assert score == 1.0
+
+
+def test_phi_doc_numeric_no_vals_returns_none():
+    doc = _doc("d1", "hello", [1.0, 0.0])
+    sg = NumericSubGoal(value=42.0, unit="", confidence=1.0)
+    assert phi_doc(doc, sg, None) is None
+
+
+# ── unified_set_cover ─────────────────────────────────────────────────────────
+
+def test_set_cover_picks_covering_doc():
+    emb_a = np.array([1.0] + [0.0] * 63, dtype=np.float32)
+    emb_b = np.array([0.0] + [1.0] + [0.0] * 62, dtype=np.float32)
+    query_emb = np.array([1.0] + [0.0] * 63, dtype=np.float32)
+
+    doc1 = _doc("d1", "alice", emb_a, entity_embs=[emb_a])
+    doc2 = _doc("d2", "other", emb_b)
+
+    sg = EntitySubGoal(type="entity", value="Alice", confidence=1.0)
+    c1 = CandidateItem(source="doc", doc_ids=["d1"], _doc=doc1)
+    c2 = CandidateItem(source="doc", doc_ids=["d2"], _doc=doc2)
+
+    selected = unified_set_cover(
+        [c1, c2], [sg], {0: emb_a}, query_emb,
+        top_k=2, theta_tau=0.5, theta_omega=0.0,
+    )
+    assert any(item.doc_ids == ["d1"] for item in selected)
+
+
+def test_set_cover_fills_with_omega_when_no_coverage():
+    emb = np.array([1.0] + [0.0] * 63, dtype=np.float32)
+    query_emb = np.array([1.0] + [0.0] * 63, dtype=np.float32)
+    doc = _doc("d1", "hello", emb)
+    sg = EntitySubGoal(type="entity", value="Alice", confidence=1.0)
+    c1 = CandidateItem(source="doc", doc_ids=["d1"], _doc=doc)
+
+    # theta_tau=0.99 so nothing covers — but item still included via omega fill
+    selected = unified_set_cover(
+        [c1], [sg], {0: emb}, query_emb,
+        top_k=1, theta_tau=0.99, theta_omega=0.0,
+    )
+    assert len(selected) == 1
+
+
+def test_set_cover_empty_candidates():
+    query_emb = np.array([1.0, 0.0], dtype=np.float32)
+    sg = SemanticSubGoal(description="hello", confidence=1.0)
+    selected = unified_set_cover([], [sg], {0: np.array([1.0, 0.0])}, query_emb, top_k=5)
+    assert selected == []
+
+
+def test_set_cover_respects_top_k():
+    emb = np.array([1.0] + [0.0] * 63, dtype=np.float32)
+    query_emb = emb.copy()
+    docs = [_doc(f"d{i}", f"doc {i}", emb) for i in range(10)]
+    cands = [CandidateItem(source="doc", doc_ids=[d.doc_id], _doc=d) for d in docs]
+    sg = SemanticSubGoal(description="hello", confidence=1.0)
+    selected = unified_set_cover(cands, [sg], {0: emb}, query_emb, top_k=3)
+    assert len(selected) <= 3
