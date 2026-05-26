@@ -142,9 +142,14 @@ class DocEnricher:
         Number of texts per encoder.encode() call.
     """
 
-    def __init__(self, text_encoder, batch_size: int = 256) -> None:
+    def __init__(self, text_encoder, batch_size: int = 256, geo_encoder=None) -> None:
         self.text_encoder = text_encoder
         self.batch_size = batch_size
+        self.geo_encoder = geo_encoder
+        self._geo_lookup = None
+        if geo_encoder is not None:
+            from .geo_lookup import GeoCoordLookup
+            self._geo_lookup = GeoCoordLookup()
 
     # ------------------------------------------------------------------
 
@@ -179,7 +184,10 @@ class DocEnricher:
 
         # Single encode call for entities
         entity_embs_flat = self._encode_texts(all_entity_texts)
-        geo_embs_flat = self._encode_texts(all_geo_texts)
+        if self.geo_encoder is not None and self._geo_lookup is not None:
+            geo_embs_flat = self._geo_lookup.encode_batch(all_geo_texts, self.geo_encoder)
+        else:
+            geo_embs_flat = self._encode_texts(all_geo_texts)
 
         # Distribute back to documents
         for i, (doc, ann) in enumerate(zip(docs, annotations)):
@@ -218,4 +226,7 @@ class DocEnricher:
         doc.time_ranges = ann.time_ranges
         doc.numeric_vals = ann.numeric_vals
         doc.entity_embs = self._encode_texts(entity_texts)
-        doc.geo_embs = self._encode_texts(geo_texts)
+        if self.geo_encoder is not None and self._geo_lookup is not None:
+            doc.geo_embs = self._geo_lookup.encode_batch(geo_texts, self.geo_encoder)
+        else:
+            doc.geo_embs = self._encode_texts(geo_texts)

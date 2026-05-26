@@ -189,6 +189,9 @@ class AttrHCPipeline:
         self._executor: ThreadPoolExecutor | None = (
             ThreadPoolExecutor(max_workers=write_back_workers) if async_write_back else None
         )
+        # GeoCoordLookup for resolving place-name sub-goals to (lat, lon)
+        from ..retrieval.geo_lookup import GeoCoordLookup
+        self._geo_lookup = GeoCoordLookup() if geo_encoder is not None else None
         # Cumulative LLM token counts across all run() calls.
         self._token_stats: dict[str, int] = {
             "decomp_prompt": 0, "decomp_completion": 0,
@@ -551,7 +554,12 @@ class AttrHCPipeline:
         for i, g in numeric_goals:
             out[i] = self.num_enc.encode(g.value, g.unit)
         for i, g in geo_goals:
-            out[i] = self.geo_enc.encode(g.name, g.lat, g.lon)
+            lat, lon = g.lat, g.lon
+            if (lat is None or lon is None) and self._geo_lookup is not None:
+                coords = self._geo_lookup.lookup(g.name or "")
+                if coords:
+                    lat, lon = coords
+            out[i] = self.geo_enc.encode(lat=lat, lon=lon, name=g.name)
 
         return out
 
@@ -614,7 +622,7 @@ class AttrHCPipeline:
                     AttrPayload(value=g.value, embedding=emb, raw_text=f"{g.value} {g.unit or ''}".strip()),
                 )
             elif isinstance(g, GeoSubGoal):
-                emb = self.geo_enc.encode(g.name, g.lat, g.lon)
+                emb = self.geo_enc.encode(lat=g.lat, lon=g.lon, name=g.name)
                 entry.add_attribute(
                     AttrType.GEO,
                     AttrPayload(value=g.name, embedding=emb, raw_text=g.name or ""),
