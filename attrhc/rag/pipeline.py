@@ -46,27 +46,19 @@ from ..encoders.time_encoder import TimeEncoder
 from ..evaluator import Evaluator
 from ..llm.base import LLMBackend
 from ..retrieval import SkylineRetriever
-from .prompts import GEN_SYSTEM, GEN_USER_TMPL, MEMORY_HEADER, CACHED_HEADER
+from .prompts import GEN_SYSTEM, GEN_USER_TMPL
 
 class CacheMode(str, Enum):
-    """Controls how historical cache information is used during generation.
+    """Controls how historical cache is used during generation.
 
-    ANSWER_ALL   — strict match → return cached answer directly, skip retrieval
-                   and generation entirely. Falls back to ANSWER_HINT when no
-                   strict ALL hit exists. (default, matches original behaviour)
-    ANSWER_HINT  — inject matched cache answers as LLM context hints; always
-                   perform fresh retrieval and generation. Strictly-matched
-                   answers get CACHED_HEADER; soft matches get MEMORY_HEADER.
-    DOC_INDEX    — use evidence_ids from matched cache entries as the retrieval
-                   result; skip retrieve_for_subgoals(). Generate fresh from
-                   those documents. Combines strict and soft hit evidence pools.
-    DISABLED     — pure RAG baseline; cache is never consulted for generation.
-                   (Cache write-back still runs if write_back=True.)
+    ENABLED  — use cached evidence_ids to skip retrieval on hit; always
+               generates a fresh LLM answer from those documents. Falls back
+               to full retrieval when no suitable entries are found.
+    DISABLED — pure RAG baseline; cache is never consulted for generation.
+               (Cache write-back still runs if write_back=True.)
     """
-    ANSWER_ALL  = "answer_all"
-    ANSWER_HINT = "answer_hint"
-    DOC_INDEX   = "doc_index"
-    DISABLED    = "disabled"
+    ENABLED  = "enabled"
+    DISABLED = "disabled"
 
 
 # Default write-back threshold - raised to only cache high-quality answers
@@ -168,7 +160,7 @@ class AttrHCPipeline:
         no_partial: bool = False,
         soft_top_k: int = 3,
         soft_min_score: float = 0.15,
-        cache_mode: CacheMode = CacheMode.ANSWER_ALL,
+        cache_mode: CacheMode = CacheMode.ENABLED,
     ) -> None:
         self.decomposer = decomposer
         self.cache = cache
