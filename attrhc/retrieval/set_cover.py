@@ -10,7 +10,7 @@ Provides:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
@@ -19,6 +19,7 @@ from ..cache.skyline.typed_skyline import (
     _max_cosine_phi,
     _parse_iso_to_ts,
     compute_omega,
+    compute_phi,
 )
 from ..decompose.schema import (
     AttrType,
@@ -40,7 +41,7 @@ _TEXT_DIM_MIN = 64
 
 @dataclass
 class CandidateItem:
-    source: str          # "doc" | "cache"
+    source: Literal["doc", "cache"]
     doc_ids: list[str]
     _doc: Document | None = field(default=None, repr=False)
     _entry: "CacheEntry | None" = field(default=None, repr=False)
@@ -64,7 +65,7 @@ def phi_doc(
       ENTITY  — cosine(entity_embs or doc.embedding, sg_emb) in text space
       SEMANTIC — cosine(doc.embedding, sg_emb) in text space
       GEO     — cosine(geo_embs, sg_emb) in GeoEncoder 8d space;
-                returns None if dimension mismatch (legacy docs)
+                returns None if no geo_embs → omega-gate passthrough (dimension mismatch for mismatched encoder also returns None)
     """
     if isinstance(sg, TimeSubGoal):
         t0 = _parse_iso_to_ts(sg.start)
@@ -164,17 +165,16 @@ def _cache_phi(
         return (float(np.dot(qe_n, se_n)) + 1.0) / 2.0
 
     # TIME and NUMERIC: compute_phi reads .start/.end/.value from the subgoal object
-    from ..cache.skyline.typed_skyline import compute_phi
     return compute_phi(sg.type, entry, sg, numeric_scale=numeric_scale)
 
 
 def _item_omega(item: CandidateItem, query_emb: np.ndarray, B: int) -> float:
     """Semantic relevance ∈ [0, 1] between an item and the query."""
-    q = np.asarray(query_emb, dtype=np.float32)
-    q_n = q / (np.linalg.norm(q) + 1e-9)
     if item.source == "cache" and item._entry is not None:
         return compute_omega(item._entry, query_emb, B=B)
     if item.source == "doc" and item._doc is not None:
+        q = np.asarray(query_emb, dtype=np.float32)
+        q_n = q / (np.linalg.norm(q) + 1e-9)
         emb = item._doc.embedding.astype(np.float32)
         emb_n = emb / (np.linalg.norm(emb) + 1e-9)
         raw = (float(np.dot(emb_n, q_n)) + 1.0) / 2.0

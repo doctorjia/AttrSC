@@ -203,5 +203,5 @@ def test_set_cover_respects_top_k():
     docs = [_doc(f"d{i}", f"doc {i}", emb) for i in range(10)]
     cands = [CandidateItem(source="doc", doc_ids=[d.doc_id], _doc=d) for d in docs]
     sg = SemanticSubGoal(description="hello", confidence=1.0)
-    selected = unified_set_cover(cands, [sg], {0: emb}, query_emb, top_k=3)
-    assert len(selected) <= 3
+    selected = unified_set_cover(cands, [sg], {0: emb}, query_emb, top_k=3, theta_omega=0.0)
+    assert len(selected) == 3
