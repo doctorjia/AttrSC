@@ -4,15 +4,14 @@ For each query:
 1. Decompose Q -> Decomposition with typed sub-goals.
 2. Encode each sub-goal with the appropriate type-specific encoder.
 3. AttrHC.lookup -> {ALL, PARTIAL, NONE}.
-   - ALL:     use cached evidence_ids directly; skip retrieval; generate fresh.
-   - PARTIAL: use cached evidence_ids as seed + retrieve residual; generate fresh.
-   - NONE:    full retrieval; generate.
+   - ALL:     ENABLED: skip retrieval, use cached evidence_ids; DISABLED: full retrieval.
+   - PARTIAL: ENABLED: skip retrieval, use cached evidence_ids only; DISABLED: retrieve residual goals.
+   - NONE:    full retrieval regardless of mode.
 4. Evaluator scores answer; EWMA-update confidences of contributing entries.
 5. (Optional) insert the new (Q, A, attrs, evidence) tuple back into AttrHC.
 
 OPTIMIZATIONS:
 - Batched sub-goal encoding (single encode() call for all sub-goals of same type)
-- Skip evaluation on high-confidence cache_all (reuse cached confidence)
 - Skip evaluation on low-confidence cache_none (use heuristic)
 - Cache decomposition results to avoid re-decomposing similar queries
 """
@@ -328,33 +327,35 @@ class AttrHCPipeline:
 
         t_retrieve_start = time.time()
 
-        # ── ENABLED: use cached evidence_ids, skip dense retrieval ─────────────
-        if self.cache_mode == CacheMode.ENABLED and (
-            lookup.chosen_entries or soft_hits
-        ):
-            seen: set[str] = set()
-            doc_pool: list[tuple] = []
+        # ── ENABLED: try to serve from cached evidence_ids ─────────────────────
+        _use_cache_docs = False
+        doc_pool: list[tuple] = []
+        if self.cache_mode == CacheMode.ENABLED and lookup.chosen_entries:
+            seen_pool: set[str] = set()
             for e in lookup.chosen_entries:
                 for ev in e.evidence_ids:
-                    if ev not in seen:
+                    if ev not in seen_pool:
                         doc = self.retriever.db.get(ev)
                         if doc:
                             doc_pool.append((doc, 1.0))
-                            seen.add(ev)
+                            seen_pool.add(ev)
             for e, _score in soft_hits:
                 for ev in e.evidence_ids:
-                    if ev not in seen:
+                    if ev not in seen_pool:
                         doc = self.retriever.db.get(ev)
                         if doc:
                             doc_pool.append((doc, _score))
-                            seen.add(ev)
+                            seen_pool.add(ev)
+            _use_cache_docs = bool(doc_pool)
+
+        if _use_cache_docs:
             hits = doc_pool[: self.top_k]
             evidence_snips = [d.text for d, _ in hits]
             evidence_ids = [d.doc_id for d, _ in hits]
             state_suffix = (
                 "cache_all" if lookup.state == LookupState.ALL else "cache_partial"
             )
-        # ── Fresh retrieval: DISABLED mode or no cache hits ─────────────────────
+        # ── Fresh retrieval: DISABLED mode, no strict hits, or all docs evicted ──
         else:
             target_goals = (
                 lookup.residual_goals
