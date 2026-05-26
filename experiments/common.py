@@ -119,7 +119,7 @@ def build_pipeline(
         geo_encoder=geo_enc,
         async_write_back=getattr(cache_cfg, "async_write_back", False),
     )
-    enricher = DocEnricher(text_encoder=text_enc, geo_encoder=GeoEncoder()) if enrich_docs else None
+    enricher = DocEnricher(text_encoder=text_enc, geo_encoder=geo_enc) if enrich_docs else None
     return PipelineBundle(pipeline=pipeline, cache=cache, retriever=retr, db=db, text_enc=text_enc, enricher=enricher)
 
 

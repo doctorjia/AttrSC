@@ -45,6 +45,7 @@ from ..encoders.time_encoder import TimeEncoder
 from ..evaluator import Evaluator
 from ..llm.base import LLMBackend
 from ..retrieval import SkylineRetriever
+from ..retrieval.geo_lookup import GeoCoordLookup
 from .prompts import GEN_SYSTEM, GEN_USER_TMPL
 
 class CacheMode(str, Enum):
@@ -190,7 +191,6 @@ class AttrHCPipeline:
             ThreadPoolExecutor(max_workers=write_back_workers) if async_write_back else None
         )
         # GeoCoordLookup for resolving place-name sub-goals to (lat, lon)
-        from ..retrieval.geo_lookup import GeoCoordLookup
         self._geo_lookup = GeoCoordLookup() if geo_encoder is not None else None
         # Cumulative LLM token counts across all run() calls.
         self._token_stats: dict[str, int] = {

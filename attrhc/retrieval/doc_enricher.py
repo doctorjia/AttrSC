@@ -140,6 +140,10 @@ class DocEnricher:
         Used to encode entity and geo strings.
     batch_size : int
         Number of texts per encoder.encode() call.
+    geo_encoder : GeoEncoder | None
+        When provided, uses GeoCoordLookup (coordinate-based) instead of
+        text_encoder for geo entity name embeddings. Produces 8d vectors
+        in GeoEncoder space. Default None uses text_encoder (768d).
     """
 
     def __init__(self, text_encoder, batch_size: int = 256, geo_encoder=None) -> None:

@@ -34,7 +34,9 @@ class GeoCoordLookup:
         self._cache: dict[str, tuple[float, float] | None] = {}
         try:
             from geopy.geocoders import Nominatim
-            self._geolocator = Nominatim(user_agent=user_agent, timeout=timeout)
+            from geopy.extra.rate_limiter import RateLimiter
+            _geocoder = Nominatim(user_agent=user_agent, timeout=timeout)
+            self._geolocator = RateLimiter(_geocoder.geocode, min_delay_seconds=1.0, error_wait_seconds=2.0)
         except ImportError:
             log.warning("geopy not installed; GeoCoordLookup disabled. pip install geopy")
             self._geolocator = None
@@ -50,7 +52,7 @@ class GeoCoordLookup:
             self._cache[key] = None
             return None
         try:
-            loc = self._geolocator.geocode(name)
+            loc = self._geolocator(name)   # RateLimiter is callable
             result: tuple[float, float] | None = (
                 (float(loc.latitude), float(loc.longitude)) if loc else None
             )
