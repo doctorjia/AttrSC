@@ -211,3 +211,17 @@ def test_numeric_matching_with_scale():
     # With scale=10: 1/(1+5/10) = 0.67 ≥ 0.5 → True
     result = cache._covers_subgoal(entry, goal, None)
     assert result is True
+
+
+def test_exp_cache_modes_configs_are_valid():
+    """All CONFIGS in exp_cache_modes use valid CacheMode values."""
+    from experiments.exp_cache_modes import CONFIGS
+    from attrhc.rag.pipeline import CacheMode
+    valid_modes = {m.value for m in CacheMode}
+    for cfg in CONFIGS:
+        assert cfg["cache_mode"].value in valid_modes, (
+            f"Config {cfg['name']!r} uses invalid mode {cfg['cache_mode']!r}"
+        )
+    names = [cfg["name"] for cfg in CONFIGS]
+    assert "rag_base" in names
+    assert len(CONFIGS) == 3, f"Expected 3 configs, got {len(CONFIGS)}: {names}"

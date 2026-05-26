@@ -1,19 +1,13 @@
 """Experiment: Cache-mode ablation.
 
-Compares six configurations that differ in how historical cache information is
-used during retrieval and generation:
+Compares three configurations:
 
-  rag_base           — DISABLED, no cache read  (pure RAG baseline)
-  strict_answer_all  — ANSWER_ALL,  soft_top_k=0  (original default behaviour)
-  strict_answer_hint — ANSWER_HINT, soft_top_k=0  (strict hits as LLM hints)
-  strict_doc         — DOC_INDEX,   soft_top_k=0  (strict hits as doc pointer)
-  soft_answer_hint   — ANSWER_HINT, soft_top_k=3  (strict + soft hits as hints)
-  soft_doc           — DOC_INDEX,   soft_top_k=3  (strict + soft hits as doc ptr)
+  rag_base       — DISABLED, no cache read  (pure RAG baseline)
+  strict_enabled — ENABLED, soft_top_k=0   (strict hits as doc pointer)
+  soft_enabled   — ENABLED, soft_top_k=3   (strict + soft hits as doc pointer)
 
-Each config is evaluated on the same test examples.  The cache is pre-populated
-by directly injecting the warmup examples (no LLM cost, avoids cache read during
-warmup).  Write-back is disabled during the test phase to keep cache states
-comparable.
+Cache is pre-populated via direct warmup injection; write-back disabled during
+test phase to keep cache states comparable.
 
 Usage:
     python -m experiments.exp_cache_modes \
@@ -51,12 +45,9 @@ log = logging.getLogger("exp_cache_modes")
 # ──────────────────────────────────────────────────────────────────────────────
 
 CONFIGS: list[dict] = [
-    dict(name="rag_base",           cache_mode=CacheMode.DISABLED,    soft_top_k=0, write_back=False),
-    dict(name="strict_answer_all",  cache_mode=CacheMode.ANSWER_ALL,  soft_top_k=0, write_back=False),
-    dict(name="strict_answer_hint", cache_mode=CacheMode.ANSWER_HINT, soft_top_k=0, write_back=False),
-    dict(name="strict_doc",         cache_mode=CacheMode.DOC_INDEX,   soft_top_k=0, write_back=False),
-    dict(name="soft_answer_hint",   cache_mode=CacheMode.ANSWER_HINT, soft_top_k=3, write_back=False),
-    dict(name="soft_doc",           cache_mode=CacheMode.DOC_INDEX,   soft_top_k=3, write_back=False),
+    dict(name="rag_base",       cache_mode=CacheMode.DISABLED, soft_top_k=0, write_back=False),
+    dict(name="strict_enabled", cache_mode=CacheMode.ENABLED,  soft_top_k=0, write_back=False),
+    dict(name="soft_enabled",   cache_mode=CacheMode.ENABLED,  soft_top_k=3, write_back=False),
 ]
 
 
@@ -90,7 +81,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--data-path", default=None)
     p.add_argument("--out", default="results/exp_cache_modes")
     p.add_argument("--configs", nargs="*", default=None,
-                   help="Subset of config names to run (default: all 6)")
+                   help="Subset of config names to run (default: all 3)")
     p.add_argument("--soft-min-score", type=float, default=0.15,
                    help="Minimum soft_lookup score threshold")
     # Cache matching thresholds
