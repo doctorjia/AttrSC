@@ -622,7 +622,12 @@ class AttrHCPipeline:
                     AttrPayload(value=g.value, embedding=emb, raw_text=f"{g.value} {g.unit or ''}".strip()),
                 )
             elif isinstance(g, GeoSubGoal):
-                emb = self.geo_enc.encode(lat=g.lat, lon=g.lon, name=g.name)
+                lat, lon = g.lat, g.lon
+                if (lat is None or lon is None) and self._geo_lookup is not None:
+                    coords = self._geo_lookup.lookup(g.name or "")
+                    if coords:
+                        lat, lon = coords
+                emb = self.geo_enc.encode(lat=lat, lon=lon, name=g.name)
                 entry.add_attribute(
                     AttrType.GEO,
                     AttrPayload(value=g.name, embedding=emb, raw_text=g.name or ""),
