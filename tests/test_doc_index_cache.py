@@ -189,3 +189,25 @@ def test_numeric_matching_far_values():
     goal = NumericSubGoal(value=100.0, unit="", confidence=1.0)
     result = cache._covers_subgoal(entry, goal, None)
     assert result is False
+
+
+def test_time_matching_point_goal_contained():
+    """Point goal (start == end) contained within cached interval → True."""
+    cache = AttrHC()
+    entry = _make_time_entry("2010-01-01", "2020-12-31")
+    # Point goal: same start and end
+    goal = TimeSubGoal(start="2015-06-01", end="2015-06-01", confidence=1.0)
+    result = cache._covers_subgoal(entry, goal, None)
+    assert result is True
+
+
+def test_numeric_matching_with_scale():
+    """Proximity with scale=10: |Δ|=5, proximity=1/(1+5/10)=0.67 ≥ 0.5 → True."""
+    from attrhc.cache.attrhc import AttrHC
+    cache = AttrHC(numeric_scale=10.0)
+    entry = _make_numeric_entry(100.0)
+    goal = NumericSubGoal(value=105.0, unit="", confidence=1.0)
+    # Without scale: 1/(1+5) = 0.17 < 0.5 → False
+    # With scale=10: 1/(1+5/10) = 0.67 ≥ 0.5 → True
+    result = cache._covers_subgoal(entry, goal, None)
+    assert result is True

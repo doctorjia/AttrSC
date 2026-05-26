@@ -34,12 +34,12 @@ from ..decompose.schema import (
     SubGoal,
     TimeSubGoal,
 )
-from .entry import AttrPayload, CacheEntry
+from .entry import AttrPayload, AttributeBucket, CacheEntry
 from .plan_index import PlanIndex
 from .set_cover import set_cover_greedy
 from .skyline.maintainer import SkylineMaintainer
 from .skyline.linear import BoundaryTracker, LinearSkylineMaintainer
-from .skyline.typed_skyline import compute_phi, compute_omega
+from .skyline.typed_skyline import compute_phi, compute_omega, _jaccard_interval, _parse_iso_to_ts
 from .batch_merge import greedy_batch_merge, compute_covers
 from .eviction import evict_to_capacity
 
@@ -551,7 +551,7 @@ class AttrHC:
         if isinstance(goal, TimeSubGoal):
             return self._match_time(bucket, goal)
         if isinstance(goal, NumericSubGoal):
-            return self._match_numeric(bucket, goal)
+            return self._match_numeric(bucket, goal, self._numeric_scale)
         if isinstance(goal, GeoSubGoal):
             return self._match_vec(bucket, goal_emb, threshold=0.85)
         # raw / unknown: allow text-match
@@ -602,11 +602,7 @@ class AttrHC:
 
     @staticmethod
     def _match_time(bucket: "AttributeBucket", goal: "TimeSubGoal") -> bool:
-        """Jaccard interval overlap between cache payload and goal time range.
-
-        Threshold 0.5: at least half of the union must be shared.
-        """
-        from .skyline.typed_skyline import _jaccard_interval, _parse_iso_to_ts
+        """Time interval matching: Jaccard ≥ 0.5 for range goals, containment for point goals."""
         t0 = _parse_iso_to_ts(goal.start)
         t1 = _parse_iso_to_ts(goal.end)
         if t0 is None and t1 is None:
@@ -615,6 +611,7 @@ class AttrHC:
             t0 = t1
         if t1 is None:
             t1 = t0
+        point_goal = (t0 == t1)
         for p in bucket.payloads:
             if not isinstance(p.value, (tuple, list)) or len(p.value) < 2:
                 continue
@@ -626,15 +623,20 @@ class AttrHC:
                 pe = ps
             if ps is None:
                 continue
-            if _jaccard_interval(float(ps), float(pe), float(t0), float(t1)) >= 0.5:
-                return True
+            if point_goal:
+                # Point goal: check if the cached interval contains the target timestamp
+                if float(ps) <= float(t0) <= float(pe):
+                    return True
+            else:
+                if _jaccard_interval(float(ps), float(pe), float(t0), float(t1)) >= 0.5:
+                    return True
         return False
 
     @staticmethod
-    def _match_numeric(bucket: "AttributeBucket", goal: "NumericSubGoal") -> bool:
-        """Proximity 1/(1+|Δ|) between cache payload value and goal value.
+    def _match_numeric(bucket: "AttributeBucket", goal: "NumericSubGoal", scale: float = 1.0) -> bool:
+        """Proximity 1/(1+|Δ|/scale) between cache payload value and goal value.
 
-        Threshold 0.5: equivalent to |Δ| <= 1.0 in native units.
+        Threshold 0.5: equivalent to |Δ| <= scale in native units.
         """
         try:
             goal_val = float(goal.value)
@@ -645,7 +647,7 @@ class AttrHC:
                 entry_val = float(p.value)
             except (TypeError, ValueError):
                 continue
-            if 1.0 / (1.0 + abs(goal_val - entry_val)) >= 0.5:
+            if 1.0 / (1.0 + abs(goal_val - entry_val) / max(scale, 1e-9)) >= 0.5:
                 return True
         return False
 
