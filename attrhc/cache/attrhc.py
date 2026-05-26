@@ -415,6 +415,62 @@ class AttrHC:
         scored.sort(key=lambda x: -x[1])
         return scored[:top_k]
 
+    def get_cache_candidates(
+        self,
+        sub_goals: list,
+        query_emb: np.ndarray,
+        top_k: int = 20,
+    ) -> list:
+        """Retrieve top-k cache entries ranked by phi×omega as CandidateItems.
+
+        Uses the plan index to narrow to entries with relevant attribute types,
+        then ranks by max_phi × omega:
+          - max_phi = max over all sub-goals of compute_phi(sg.type, entry, sg)
+          - omega   = semantic relevance of entry to query
+
+        This composite score prioritises entries that both have a matching
+        attribute value (phi) and are semantically close to the query (omega).
+        """
+        from ..retrieval.set_cover import CandidateItem
+
+        if not self.entries:
+            return []
+
+        active_types = list({sg.type for sg in sub_goals})
+        cand_ids = self.index.candidates_for_types(active_types)
+        if cand_ids:
+            cands = [self.entries[i] for i in cand_ids if i in self.entries]
+        else:
+            cands = list(self.entries.values())
+
+        if self.min_serve_confidence > 0.0:
+            cands = [c for c in cands if c.confidence >= self.min_serve_confidence]
+
+        if not cands:
+            return []
+
+        scored = []
+        for c in cands:
+            if sub_goals:
+                max_phi = max(
+                    compute_phi(sg.type, c, sg, numeric_scale=self._numeric_scale)
+                    for sg in sub_goals
+                )
+            else:
+                max_phi = 0.5
+            omega_val = compute_omega(c, query_emb, B=self._score_plateau_bins)
+            scored.append((c, max_phi * omega_val))
+        scored.sort(key=lambda x: -x[1])
+
+        return [
+            CandidateItem(
+                source="cache",
+                doc_ids=list(e.evidence_ids),
+                _entry=e,
+            )
+            for e, _ in scored[:top_k]
+        ]
+
     def lookup_batch(
         self,
         decomps,

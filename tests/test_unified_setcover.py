@@ -238,3 +238,71 @@ def test_get_doc_candidates_empty_db():
     retr = SkylineRetriever(db=db, encoder=None, theta_tau=0.5, theta_omega=0.0)
     items = retr.get_doc_candidates(np.zeros(64, dtype=np.float32), top_k=5)
     assert items == []
+
+
+# ── AttrHC.get_cache_candidates ──────────────────────────────────────────────
+
+from attrhc.cache import AttrHC
+from attrhc.cache.entry import AttrPayload, CacheEntry
+
+
+def _make_cache_with_entry(query: str, q_emb: np.ndarray, entity_val: str, entity_emb: np.ndarray):
+    cache = AttrHC(max_capacity=100, theta_tau=0.5, theta_omega=0.0)
+    entry = CacheEntry(
+        query=query,
+        answer="test answer",
+        query_embedding=q_emb,
+        evidence_ids=["doc_a"],
+        confidence=0.9,
+    )
+    from attrhc.decompose.schema import AttrType
+    entry.add_attribute(
+        AttrType.ENTITY,
+        AttrPayload(value=entity_val, embedding=entity_emb, raw_text=entity_val),
+    )
+    cache.insert(entry)
+    return cache
+
+
+def test_get_cache_candidates_returns_items():
+    emb = np.array([1.0] + [0.0] * 63, dtype=np.float32)
+    cache = _make_cache_with_entry("Alice director", emb, "Alice", emb)
+    sg = EntitySubGoal(type="entity", value="Alice", confidence=1.0)
+    items = cache.get_cache_candidates([sg], emb, top_k=5)
+    assert len(items) == 1
+    assert items[0].source == "cache"
+    assert items[0].doc_ids == ["doc_a"]
+    assert items[0]._entry is not None
+
+
+def test_get_cache_candidates_empty_cache():
+    cache = AttrHC(max_capacity=100)
+    emb = np.array([1.0, 0.0], dtype=np.float32)
+    sg = SemanticSubGoal(description="test", confidence=1.0)
+    items = cache.get_cache_candidates([sg], emb, top_k=5)
+    assert items == []
+
+
+def test_get_cache_candidates_phi_omega_ordering():
+    """Entry with matching attribute type ranks above unrelated entry."""
+    emb_a = np.array([1.0] + [0.0] * 63, dtype=np.float32)
+    emb_b = np.array([0.0] + [1.0] + [0.0] * 62, dtype=np.float32)
+    query_emb = emb_a.copy()
+
+    from attrhc.decompose.schema import AttrType
+    cache = AttrHC(max_capacity=100, theta_tau=0.3, theta_omega=0.0)
+
+    # Entry A: has matching entity payload, high entity phi
+    entry_a = CacheEntry(query="Alice q", answer="ans_a", query_embedding=emb_a,
+                         evidence_ids=["doc_a"], confidence=0.9)
+    entry_a.add_attribute(AttrType.ENTITY, AttrPayload(value="Alice", embedding=emb_a, raw_text="Alice"))
+    cache.insert(entry_a)
+
+    # Entry B: no entity payload, low phi for EntitySubGoal
+    entry_b = CacheEntry(query="Bob q", answer="ans_b", query_embedding=emb_b,
+                         evidence_ids=["doc_b"], confidence=0.9)
+    cache.insert(entry_b)
+
+    sg = EntitySubGoal(type="entity", value="Alice", confidence=1.0)
+    items = cache.get_cache_candidates([sg], query_emb, top_k=2)
+    assert items[0].doc_ids == ["doc_a"]
