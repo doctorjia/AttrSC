@@ -87,7 +87,7 @@ log = logging.getLogger(__name__)
 class PipelineResult:
     query: str
     answer: str
-    state: str  # "cache_partial" | "cache_none"
+    state: str  # "cache_all" | "cache_partial" | "cache_none"
     decomposition: Decomposition | None = None
     evidence_ids: list[str] = field(default_factory=list)
     asr: float = 0.0
@@ -328,38 +328,65 @@ class AttrHCPipeline:
 
         t_retrieve_start = time.time()
 
-        # ── Fresh retrieval for all cache modes ────────────────────────────────
-        target_goals = (
-            lookup.residual_goals
-            if lookup.state == LookupState.PARTIAL
-            else list(decomp.sub_goals)
-        )
-        all_goals = list(decomp.sub_goals)
-        goal_emb_by_id = {
-            id(g): sg_emb[k] for k, g in enumerate(all_goals) if k in sg_emb
-        }
-        target_sg_emb = {
-            k: goal_emb_by_id[id(g)]
-            for k, g in enumerate(target_goals)
-            if id(g) in goal_emb_by_id
-        }
-        sky_hits = self.retriever.retrieve_for_subgoals(
-            target_goals, target_sg_emb, query_emb, top_k=self.top_k
-        )
-        # PARTIAL: prepend cached evidence for already-covered sub-goals.
-        seen = {d.doc_id for d, _ in sky_hits}
-        seed_extra: list[tuple] = []
-        for ev in lookup.evidence_ids:
-            doc = self.retriever.db.get(ev)
-            if doc and doc.doc_id not in seen:
-                seed_extra.append((doc, 1.0))
-                seen.add(doc.doc_id)
-        hits = (seed_extra + sky_hits)[: self.top_k]
-        evidence_snips = [d.text for d, _ in hits]
-        evidence_ids = [d.doc_id for d, _ in hits]
-        state_suffix = (
-            "cache_partial" if lookup.state == LookupState.PARTIAL else "cache_none"
-        )
+        # ── ENABLED: use cached evidence_ids, skip dense retrieval ─────────────
+        if self.cache_mode == CacheMode.ENABLED and (
+            lookup.chosen_entries or soft_hits
+        ):
+            seen: set[str] = set()
+            doc_pool: list[tuple] = []
+            for e in lookup.chosen_entries:
+                for ev in e.evidence_ids:
+                    if ev not in seen:
+                        doc = self.retriever.db.get(ev)
+                        if doc:
+                            doc_pool.append((doc, 1.0))
+                            seen.add(ev)
+            for e, _score in soft_hits:
+                for ev in e.evidence_ids:
+                    if ev not in seen:
+                        doc = self.retriever.db.get(ev)
+                        if doc:
+                            doc_pool.append((doc, _score))
+                            seen.add(ev)
+            hits = doc_pool[: self.top_k]
+            evidence_snips = [d.text for d, _ in hits]
+            evidence_ids = [d.doc_id for d, _ in hits]
+            state_suffix = (
+                "cache_all" if lookup.state == LookupState.ALL else "cache_partial"
+            )
+        # ── Fresh retrieval: DISABLED mode or no cache hits ─────────────────────
+        else:
+            target_goals = (
+                lookup.residual_goals
+                if lookup.state == LookupState.PARTIAL
+                else list(decomp.sub_goals)
+            )
+            all_goals = list(decomp.sub_goals)
+            goal_emb_by_id = {
+                id(g): sg_emb[k] for k, g in enumerate(all_goals) if k in sg_emb
+            }
+            target_sg_emb = {
+                k: goal_emb_by_id[id(g)]
+                for k, g in enumerate(target_goals)
+                if id(g) in goal_emb_by_id
+            }
+            sky_hits = self.retriever.retrieve_for_subgoals(
+                target_goals, target_sg_emb, query_emb, top_k=self.top_k
+            )
+            # Prepend cached evidence for already-covered sub-goals (PARTIAL hit).
+            seen = {d.doc_id for d, _ in sky_hits}
+            seed_extra: list[tuple] = []
+            for ev in lookup.evidence_ids:
+                doc = self.retriever.db.get(ev)
+                if doc and doc.doc_id not in seen:
+                    seed_extra.append((doc, 1.0))
+                    seen.add(doc.doc_id)
+            hits = (seed_extra + sky_hits)[: self.top_k]
+            evidence_snips = [d.text for d, _ in hits]
+            evidence_ids = [d.doc_id for d, _ in hits]
+            state_suffix = (
+                "cache_partial" if lookup.state == LookupState.PARTIAL else "cache_none"
+            )
 
         retrieve_time_ms = (time.time() - t_retrieve_start) * 1000.0
 

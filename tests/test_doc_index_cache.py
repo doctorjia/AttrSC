@@ -1,5 +1,9 @@
 """Tests for doc-index cache refactor."""
-from attrhc.rag.pipeline import CacheMode
+import numpy as np
+from unittest.mock import MagicMock, patch
+from attrhc.cache.attrhc import LookupResult, LookupState
+from attrhc.decompose.schema import Decomposition, SemanticSubGoal
+from attrhc.rag.pipeline import AttrHCPipeline, CacheMode
 
 
 def test_cache_mode_no_answer_modes():
@@ -16,3 +20,97 @@ def test_prompt_renders_without_memory_section():
     rendered = GEN_USER_TMPL.format(query="What year?", evidence="[0] doc text")
     assert "What year?" in rendered
     assert "[0] doc text" in rendered
+
+
+def _make_pipeline(cache_mode: CacheMode) -> AttrHCPipeline:
+    """Minimal pipeline with all dependencies mocked."""
+    decomposer = MagicMock()
+    decomp = Decomposition(
+        sub_goals=[SemanticSubGoal(description="test", confidence=1.0)],
+        raw_query="test query",
+    )
+    decomposer.return_value = decomp
+    decomposer._last_usage = {}
+
+    cache = MagicMock()
+    cache.soft_lookup.return_value = []
+
+    retriever = MagicMock()
+    retriever.retrieve_for_subgoals.return_value = []
+    retriever.db = MagicMock()
+    retriever.db.get.return_value = None
+
+    gen_llm = MagicMock()
+    resp = MagicMock()
+    resp.text = "generated answer"
+    resp.usage = {}
+    gen_llm.generate.return_value = resp
+
+    evaluator = MagicMock()
+    eval_report = MagicMock()
+    eval_report.asr.asr = 0.8
+    eval_report.asr.hcvr = 0.0
+    eval_report.asr.overall = 0.8
+    eval_report.asr.per_goal = []
+    evaluator.evaluate.return_value = eval_report
+    evaluator._last_usage = {}
+
+    text_encoder = MagicMock()
+    text_encoder.encode.return_value = [np.zeros(128, dtype=np.float32)]
+
+    pipeline = AttrHCPipeline(
+        decomposer=decomposer,
+        cache=cache,
+        retriever=retriever,
+        gen_llm=gen_llm,
+        evaluator=evaluator,
+        text_encoder=text_encoder,
+        cache_mode=cache_mode,
+        write_back=False,
+        soft_top_k=0,
+    )
+    return pipeline
+
+
+def test_enabled_all_hit_still_calls_llm():
+    """Cache ALL hit with ENABLED must call LLM — never return cached answer directly."""
+    pipeline = _make_pipeline(CacheMode.ENABLED)
+    entry = MagicMock()
+    entry.entry_id = "e1"
+    entry.evidence_ids = ["doc1", "doc2"]
+    entry.confidence = 0.9
+    all_hit = LookupResult(
+        state=LookupState.ALL,
+        chosen_entries=[entry],
+        covered_goal_idx={0},
+        residual_goals=[],
+        evidence_ids=["doc1", "doc2"],
+        answer="cached old answer",
+    )
+    pipeline.cache.lookup.return_value = all_hit
+    doc = MagicMock()
+    doc.doc_id = "doc1"
+    doc.text = "some doc text"
+    pipeline.retriever.db.get.return_value = doc
+
+    result = pipeline.run("test query")
+
+    assert result.answer == "generated answer"
+    pipeline.gen_llm.generate.assert_called_once()
+    assert result.state == "cache_all"
+
+
+def test_disabled_never_calls_cache_lookup():
+    """DISABLED mode must skip cache.lookup() entirely."""
+    pipeline = _make_pipeline(CacheMode.DISABLED)
+    pipeline.cache.lookup.return_value = LookupResult(
+        state=LookupState.NONE,
+        chosen_entries=[],
+        covered_goal_idx=set(),
+        residual_goals=[],
+        evidence_ids=[],
+        answer=None,
+    )
+    result = pipeline.run("test query")
+    pipeline.cache.lookup.assert_not_called()
+    assert result.state == "cache_none"
