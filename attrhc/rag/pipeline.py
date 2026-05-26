@@ -4,9 +4,9 @@ For each query:
 1. Decompose Q -> Decomposition with typed sub-goals.
 2. Encode each sub-goal with the appropriate type-specific encoder.
 3. AttrHC.lookup -> {ALL, PARTIAL, NONE}.
-   - ALL: short-circuit; emit cached answer.
-   - PARTIAL: take cached evidence ids as seed, retrieve more, generate.
-   - NONE: full dense retrieval, generate.
+   - ALL:     use cached evidence_ids directly; skip retrieval; generate fresh.
+   - PARTIAL: use cached evidence_ids as seed + retrieve residual; generate fresh.
+   - NONE:    full retrieval; generate.
 4. Evaluator scores answer; EWMA-update confidences of contributing entries.
 5. (Optional) insert the new (Q, A, attrs, evidence) tuple back into AttrHC.
 
@@ -87,7 +87,7 @@ log = logging.getLogger(__name__)
 class PipelineResult:
     query: str
     answer: str
-    state: str  # "cache_all" | "cache_partial" | "cache_none"
+    state: str  # "cache_partial" | "cache_none"
     decomposition: Decomposition | None = None
     evidence_ids: list[str] = field(default_factory=list)
     asr: float = 0.0
@@ -362,8 +362,6 @@ class AttrHCPipeline:
         )
 
         retrieve_time_ms = (time.time() - t_retrieve_start) * 1000.0
-
-        memory_section = ""
 
         prompt = GEN_USER_TMPL.format(
             query=query,

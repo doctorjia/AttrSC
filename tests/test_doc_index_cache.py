@@ -1,18 +1,9 @@
 """Tests for doc-index cache refactor."""
-import pytest
 from attrhc.rag.pipeline import CacheMode
 
 
-def test_cache_mode_has_enabled_and_disabled():
-    assert CacheMode.ENABLED == "enabled"
-    assert CacheMode.DISABLED == "disabled"
-
-
 def test_cache_mode_no_answer_modes():
-    names = {m.name for m in CacheMode}
-    assert "ANSWER_ALL" not in names
-    assert "ANSWER_HINT" not in names
-    assert "DOC_INDEX" not in names
+    assert {m.name for m in CacheMode} == {"ENABLED", "DISABLED"}
 
 
 def test_prompt_template_no_memory_section():
