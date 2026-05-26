@@ -310,167 +310,99 @@ class AttrHCPipeline:
                 answer=None,
             )
 
-        # ── ANSWER_ALL: strict full-hit → return cached answer immediately ──────
-        use_answer_all = (
-            self.cache_mode == CacheMode.ANSWER_ALL
-            and lookup.state == LookupState.ALL
-            and lookup.answer
-        )
-        if use_answer_all:
-            answer = lookup.answer
-            state = "cache_all"
-            evidence_ids = lookup.evidence_ids
-            evidence_snips: list[str] = []
-            high_conf = all(e.confidence >= 0.7 for e in lookup.chosen_entries)
-            if high_conf and lookup.chosen_entries:
-                avg_conf = sum(e.confidence for e in lookup.chosen_entries) / len(lookup.chosen_entries)
-                asr = avg_conf
-                hcvr = 0.0
-                overall = avg_conf
-                per_goal = []
-            else:
-                report = self.evaluator.evaluate(query, decomp, answer, evidence_snippets=evidence_snips)
-                self._add_usage("eval", self.evaluator._last_usage)
-                asr = report.asr.asr
-                hcvr = report.asr.hcvr
-                overall = report.asr.overall
-                per_goal = report.asr.per_goal
+        # ── Retrieve + generate ─────────────────────────────────
+        # Encode query vector once; reused by soft_lookup and skyline retrieval.
+        query_emb = self.text_enc.encode([query])[0].astype("float32")
 
-        # ── All other modes: retrieve + generate ─────────────────────────────────
-        else:
-            # Encode query vector once; reused by soft_lookup and skyline retrieval.
-            query_emb = self.text_enc.encode([query])[0].astype("float32")
-
-            # Soft retrieval: relevant historical Q&A for context / doc pooling.
-            strict_ids = {e.entry_id for e in lookup.chosen_entries}
-            soft_hits: list[tuple] = []
-            if self.soft_top_k > 0 and self.cache_mode != CacheMode.DISABLED:
-                soft_hits = self.cache.soft_lookup(
-                    decomp,
-                    query_emb,
-                    top_k=self.soft_top_k,
-                    min_score=self.soft_min_score,
-                    exclude_ids=strict_ids,
-                )
-
-            t_retrieve_start = time.time()
-
-            # ── DOC_INDEX: use cached evidence_ids, skip dense retrieval ─────────
-            if self.cache_mode == CacheMode.DOC_INDEX and (
-                lookup.chosen_entries or soft_hits
-            ):
-                seen: set[str] = set()
-                doc_pool: list[tuple] = []
-                # Strict hits first (higher confidence), then soft hits.
-                for e in lookup.chosen_entries:
-                    for ev in e.evidence_ids:
-                        if ev not in seen:
-                            doc = self.retriever.db.get(ev)
-                            if doc:
-                                doc_pool.append((doc, 1.0))
-                                seen.add(ev)
-                for e, _score in soft_hits:
-                    for ev in e.evidence_ids:
-                        if ev not in seen:
-                            doc = self.retriever.db.get(ev)
-                            if doc:
-                                doc_pool.append((doc, _score))
-                                seen.add(ev)
-                hits = doc_pool[: self.top_k]
-                evidence_snips = [d.text for d, _ in hits]
-                evidence_ids = [d.doc_id for d, _ in hits]
-                state_suffix = "cache_doc"
-
-            # ── ANSWER_HINT / ANSWER_ALL-fallback / DISABLED: fresh retrieval ────
-            else:
-                target_goals = (
-                    lookup.residual_goals
-                    if lookup.state == LookupState.PARTIAL
-                    else list(decomp.sub_goals)
-                )
-                all_goals = list(decomp.sub_goals)
-                goal_emb_by_id = {
-                    id(g): sg_emb[k] for k, g in enumerate(all_goals) if k in sg_emb
-                }
-                target_sg_emb = {
-                    k: goal_emb_by_id[id(g)]
-                    for k, g in enumerate(target_goals)
-                    if id(g) in goal_emb_by_id
-                }
-                sky_hits = self.retriever.retrieve_for_subgoals(
-                    target_goals, target_sg_emb, query_emb, top_k=self.top_k
-                )
-                # PARTIAL: prepend cached evidence for already-covered sub-goals.
-                seen = {d.doc_id for d, _ in sky_hits}
-                seed_extra: list[tuple] = []
-                for ev in lookup.evidence_ids:
-                    doc = self.retriever.db.get(ev)
-                    if doc and doc.doc_id not in seen:
-                        seed_extra.append((doc, 1.0))
-                        seen.add(doc.doc_id)
-                hits = (seed_extra + sky_hits)[: self.top_k]
-                evidence_snips = [d.text for d, _ in hits]
-                evidence_ids = [d.doc_id for d, _ in hits]
-                state_suffix = (
-                    "cache_partial" if lookup.state == LookupState.PARTIAL else "cache_none"
-                )
-
-            retrieve_time_ms = (time.time() - t_retrieve_start) * 1000.0
-
-            # ── Build memory_section for ANSWER_HINT (no-op for DOC_INDEX/DISABLED)
-            memory_parts: list[str] = []
-            if self.cache_mode == CacheMode.ANSWER_HINT:
-                if lookup.chosen_entries:
-                    strict_block = "\n".join(
-                        f"Q: {e.query}\nA: {e.answer}" for e in lookup.chosen_entries
-                    )
-                    memory_parts.append(f"{CACHED_HEADER}\n{strict_block}")
-                if soft_hits:
-                    soft_block = "\n".join(
-                        f"Q: {e.query}\nA: {e.answer}" for e, _ in soft_hits
-                    )
-                    memory_parts.append(f"{MEMORY_HEADER}\n{soft_block}")
-            memory_section = ("\n\n".join(memory_parts) + "\n\n") if memory_parts else ""
-
-            prompt = GEN_USER_TMPL.format(
-                query=query,
-                memory_section=memory_section,
-                evidence="\n".join(f"[{i}] {s}" for i, s in enumerate(evidence_snips)) or "(none)",
+        # Soft retrieval: relevant historical Q&A for context / doc pooling.
+        strict_ids = {e.entry_id for e in lookup.chosen_entries}
+        soft_hits: list[tuple] = []
+        if self.soft_top_k > 0 and self.cache_mode != CacheMode.DISABLED:
+            soft_hits = self.cache.soft_lookup(
+                decomp,
+                query_emb,
+                top_k=self.soft_top_k,
+                min_score=self.soft_min_score,
+                exclude_ids=strict_ids,
             )
 
-            t_generate_start = time.time()
-            resp = self.gen_llm.generate(prompt, system=GEN_SYSTEM)
-            generate_time_ms = (time.time() - t_generate_start) * 1000.0
-            self._add_usage("gen", resp.usage)
+        t_retrieve_start = time.time()
 
-            answer = resp.text.strip()
-            state = state_suffix
+        # ── Fresh retrieval for all cache modes ────────────────────────────────
+        target_goals = (
+            lookup.residual_goals
+            if lookup.state == LookupState.PARTIAL
+            else list(decomp.sub_goals)
+        )
+        all_goals = list(decomp.sub_goals)
+        goal_emb_by_id = {
+            id(g): sg_emb[k] for k, g in enumerate(all_goals) if k in sg_emb
+        }
+        target_sg_emb = {
+            k: goal_emb_by_id[id(g)]
+            for k, g in enumerate(target_goals)
+            if id(g) in goal_emb_by_id
+        }
+        sky_hits = self.retriever.retrieve_for_subgoals(
+            target_goals, target_sg_emb, query_emb, top_k=self.top_k
+        )
+        # PARTIAL: prepend cached evidence for already-covered sub-goals.
+        seen = {d.doc_id for d, _ in sky_hits}
+        seed_extra: list[tuple] = []
+        for ev in lookup.evidence_ids:
+            doc = self.retriever.db.get(ev)
+            if doc and doc.doc_id not in seen:
+                seed_extra.append((doc, 1.0))
+                seen.add(doc.doc_id)
+        hits = (seed_extra + sky_hits)[: self.top_k]
+        evidence_snips = [d.text for d, _ in hits]
+        evidence_ids = [d.doc_id for d, _ in hits]
+        state_suffix = (
+            "cache_partial" if lookup.state == LookupState.PARTIAL else "cache_none"
+        )
 
-            # WARMUP MODE: skip evaluation for speed
-            if warmup_mode:
-                asr = 0.8 if (evidence_snips and not self._is_non_answer(answer)) else 0.3
-                hcvr = 0.0
-                overall = 0.5
-                per_goal = []
-            elif (state == "cache_none" and not evidence_snips) or (
-                state == "cache_none" and len(decomp.sub_goals) <= 1
-            ):
-                asr = 0.1
-                hcvr = 0.0
-                overall = 0.1
-                per_goal = []
-            else:
-                report = self.evaluator.evaluate(query, decomp, answer, evidence_snippets=evidence_snips)
-                self._add_usage("eval", self.evaluator._last_usage)
-                asr = report.asr.asr
-                hcvr = report.asr.hcvr
-                overall = report.asr.overall
-                per_goal = report.asr.per_goal
+        retrieve_time_ms = (time.time() - t_retrieve_start) * 1000.0
+
+        memory_section = ""
+
+        prompt = GEN_USER_TMPL.format(
+            query=query,
+            evidence="\n".join(f"[{i}] {s}" for i, s in enumerate(evidence_snips)) or "(none)",
+        )
+
+        t_generate_start = time.time()
+        resp = self.gen_llm.generate(prompt, system=GEN_SYSTEM)
+        generate_time_ms = (time.time() - t_generate_start) * 1000.0
+        self._add_usage("gen", resp.usage)
+
+        answer = resp.text.strip()
+        state = state_suffix
+
+        # WARMUP MODE: skip evaluation for speed
+        if warmup_mode:
+            asr = 0.8 if (evidence_snips and not self._is_non_answer(answer)) else 0.3
+            hcvr = 0.0
+            overall = 0.5
+            per_goal = []
+        elif (state == "cache_none" and not evidence_snips) or (
+            state == "cache_none" and len(decomp.sub_goals) <= 1
+        ):
+            asr = 0.1
+            hcvr = 0.0
+            overall = 0.1
+            per_goal = []
+        else:
+            report = self.evaluator.evaluate(query, decomp, answer, evidence_snippets=evidence_snips)
+            self._add_usage("eval", self.evaluator._last_usage)
+            asr = report.asr.asr
+            hcvr = report.asr.hcvr
+            overall = report.asr.overall
+            per_goal = report.asr.per_goal
 
         for e in lookup.chosen_entries:
             self.cache.update_feedback(e.entry_id, overall)
 
-        if self.write_back and overall >= self.write_back_threshold and state != "cache_all":
+        if self.write_back and overall >= self.write_back_threshold:
             if not self._is_non_answer(answer):
                 if self._async_write_back and self._executor is not None:
                     self._executor.submit(
