@@ -549,9 +549,9 @@ class AttrHC:
         if isinstance(goal, EntitySubGoal):
             return self._match_text(bucket, goal_emb, goal.value)
         if isinstance(goal, TimeSubGoal):
-            return self._match_vec(bucket, goal_emb, threshold=0.85)
+            return self._match_time(bucket, goal)
         if isinstance(goal, NumericSubGoal):
-            return self._match_vec(bucket, goal_emb, threshold=0.85)
+            return self._match_numeric(bucket, goal)
         if isinstance(goal, GeoSubGoal):
             return self._match_vec(bucket, goal_emb, threshold=0.85)
         # raw / unknown: allow text-match
@@ -599,6 +599,55 @@ class AttrHC:
         Mn = M / (np.linalg.norm(M, axis=1, keepdims=True) + 1e-9)
         sims = Mn @ qn
         return bool(np.max(sims) >= threshold)
+
+    @staticmethod
+    def _match_time(bucket: "AttributeBucket", goal: "TimeSubGoal") -> bool:
+        """Jaccard interval overlap between cache payload and goal time range.
+
+        Threshold 0.5: at least half of the union must be shared.
+        """
+        from .skyline.typed_skyline import _jaccard_interval, _parse_iso_to_ts
+        t0 = _parse_iso_to_ts(goal.start)
+        t1 = _parse_iso_to_ts(goal.end)
+        if t0 is None and t1 is None:
+            return False
+        if t0 is None:
+            t0 = t1
+        if t1 is None:
+            t1 = t0
+        for p in bucket.payloads:
+            if not isinstance(p.value, (tuple, list)) or len(p.value) < 2:
+                continue
+            ps = _parse_iso_to_ts(str(p.value[0]))
+            pe = _parse_iso_to_ts(str(p.value[1]))
+            if ps is None:
+                ps = pe
+            if pe is None:
+                pe = ps
+            if ps is None:
+                continue
+            if _jaccard_interval(float(ps), float(pe), float(t0), float(t1)) >= 0.5:
+                return True
+        return False
+
+    @staticmethod
+    def _match_numeric(bucket: "AttributeBucket", goal: "NumericSubGoal") -> bool:
+        """Proximity 1/(1+|Δ|) between cache payload value and goal value.
+
+        Threshold 0.5: equivalent to |Δ| <= 1.0 in native units.
+        """
+        try:
+            goal_val = float(goal.value)
+        except (TypeError, ValueError):
+            return False
+        for p in bucket.payloads:
+            try:
+                entry_val = float(p.value)
+            except (TypeError, ValueError):
+                continue
+            if 1.0 / (1.0 + abs(goal_val - entry_val)) >= 0.5:
+                return True
+        return False
 
     @staticmethod
     def _fuse_answer(entries: list[CacheEntry]) -> str:

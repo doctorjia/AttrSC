@@ -114,3 +114,78 @@ def test_disabled_never_calls_cache_lookup():
     result = pipeline.run("test query")
     pipeline.cache.lookup.assert_not_called()
     assert result.state == "cache_none"
+
+
+# ---------------------------------------------------------------------------
+# Task 3: TIME / NUMERIC _covers_subgoal metric tests
+# ---------------------------------------------------------------------------
+
+from attrhc.cache.attrhc import AttrHC
+from attrhc.cache.entry import AttrPayload, CacheEntry
+from attrhc.decompose.schema import AttrType, TimeSubGoal, NumericSubGoal
+
+
+def _make_time_entry(start_iso: str, end_iso: str) -> CacheEntry:
+    """CacheEntry with one TIME bucket payload using ISO string tuple values."""
+    from attrhc.encoders.time_encoder import TimeEncoder
+    enc = TimeEncoder()
+    emb = enc.encode(start_iso, end_iso)
+    entry = CacheEntry(
+        query="dummy",
+        answer="",
+        query_embedding=np.zeros(128, dtype=np.float32),
+    )
+    payload = AttrPayload(value=(start_iso, end_iso), embedding=emb, raw_text=f"{start_iso}..{end_iso}")
+    entry.add_attribute(AttrType.TIME, payload)
+    return entry
+
+
+def _make_numeric_entry(val: float) -> CacheEntry:
+    """CacheEntry with one NUMERIC bucket payload."""
+    from attrhc.encoders.numeric_encoder import NumericEncoder
+    enc = NumericEncoder()
+    emb = enc.encode(val, "")
+    entry = CacheEntry(
+        query="dummy",
+        answer="",
+        query_embedding=np.zeros(128, dtype=np.float32),
+    )
+    payload = AttrPayload(value=val, embedding=emb, raw_text=str(val))
+    entry.add_attribute(AttrType.NUMERIC, payload)
+    return entry
+
+
+def test_time_matching_overlapping_intervals():
+    """Goal interval fully within cached interval → Jaccard = 6/10 = 0.6 ≥ 0.5."""
+    cache = AttrHC()
+    entry = _make_time_entry("2010-01-01", "2020-12-31")
+    goal = TimeSubGoal(start="2012-01-01", end="2018-12-31", confidence=1.0)
+    result = cache._covers_subgoal(entry, goal, None)
+    assert result is True
+
+
+def test_time_matching_non_overlapping_intervals():
+    """Non-overlapping time intervals should not match."""
+    cache = AttrHC()
+    entry = _make_time_entry("1990-01-01", "1999-12-31")
+    goal = TimeSubGoal(start="2010-01-01", end="2020-12-31", confidence=1.0)
+    result = cache._covers_subgoal(entry, goal, None)
+    assert result is False
+
+
+def test_numeric_matching_close_values():
+    """|Δ|=0.5 → proximity=0.67 ≥ 0.5."""
+    cache = AttrHC()
+    entry = _make_numeric_entry(42.0)
+    goal = NumericSubGoal(value=42.5, unit="", confidence=1.0)
+    result = cache._covers_subgoal(entry, goal, None)
+    assert result is True
+
+
+def test_numeric_matching_far_values():
+    """|Δ|=58 → proximity≈0.017 < 0.5."""
+    cache = AttrHC()
+    entry = _make_numeric_entry(42.0)
+    goal = NumericSubGoal(value=100.0, unit="", confidence=1.0)
+    result = cache._covers_subgoal(entry, goal, None)
+    assert result is False
