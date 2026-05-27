@@ -84,3 +84,10 @@ def test_high_cosine_different_year():
     answer, score = result
     assert answer == "Green Book"   # WRONG answer, but cache returns it
     assert score > 0.85
+
+
+def test_exp_motive_capacity_importable():
+    import importlib
+    mod = importlib.import_module("experiments.exp_motive_capacity")
+    assert hasattr(mod, "run_sweep")
+    assert hasattr(mod, "main")
