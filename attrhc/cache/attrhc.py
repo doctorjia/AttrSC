@@ -36,7 +36,6 @@ from ..decompose.schema import (
 )
 from .entry import AttrPayload, AttributeBucket, CacheEntry
 from .plan_index import PlanIndex
-from .set_cover import set_cover_greedy
 from .skyline.maintainer import SkylineMaintainer
 from .skyline.linear import BoundaryTracker, LinearSkylineMaintainer
 from .skyline.typed_skyline import compute_phi, compute_omega, _jaccard_interval, _parse_iso_to_ts
@@ -302,63 +301,38 @@ class AttrHC:
         if not cands:
             return LookupResult(state=LookupState.NONE, residual_goals=sub_goals)
 
-        # build coverage matrix [n_cands x n_goals] of booleans
-        coverage = self._coverage_matrix(cands, sub_goals, sub_goal_embeddings or {})
+        # Rank candidates by their worst-case attribute match (min_phi) so the
+        # best all-round entry is tried first.
+        scored_cands: list[tuple[float, CacheEntry]] = []
+        for c in cands:
+            phis = [
+                compute_phi(sg.type, c, sg, numeric_scale=self._numeric_scale)
+                for sg in sub_goals
+            ]
+            scored_cands.append((min(phis), c))
+        scored_cands.sort(key=lambda x: -x[0])
+        sorted_cands = [c for _, c in scored_cands]
 
-        # run set cover by row-indexed lookup
-        def covers(c: CacheEntry, gid: int) -> bool:
-            ci = id_to_row[c.entry_id]
-            return bool(coverage[ci, gid])
+        # Build binary coverage matrix after re-ordering.
+        coverage = self._coverage_matrix(sorted_cands, sub_goals, sub_goal_embeddings or {})
 
-        id_to_row = {c.entry_id: i for i, c in enumerate(cands)}
-        # P0 optimization: prefer entries with higher diversity_score
-        # Diversity score encourages selection of entries that cover multiple attribute types
-        def cost_fn(c: CacheEntry) -> float:
-            base_cost = max(1e-3, 1.0 - c.confidence) + 1e-3
-            diversity_bonus = (1.0 - c.attr_coverage.diversity_score) * 0.1
-            return base_cost + diversity_bonus
-
-        chosen, covered = set_cover_greedy(
-            cands,
-            list(range(len(sub_goals))),
-            coverage_fn=covers,
-            cost_fn=cost_fn,
-        )
-
-        if not covered:
-            return LookupResult(state=LookupState.NONE, residual_goals=sub_goals)
-
-        residual = [g for i, g in enumerate(sub_goals) if i not in covered]
-        evidence: list[str] = []
-        seen_ev: set[str] = set()
-        for c in chosen:
-            for ev in c.evidence_ids:
-                if ev not in seen_ev:
-                    seen_ev.add(ev)
-                    evidence.append(ev)
-
-        if len(covered) == len(sub_goals):
-            answer = self._fuse_answer(chosen)
-            for c in chosen:
+        # Accept only a single entry that covers ALL sub-goals simultaneously.
+        # Allowing multiple entries to cover different sub-goals would fuse answers
+        # from different contexts, reproducing the attribute-mismatch errors that
+        # set-cover-based lookup was meant to prevent.
+        for i, c in enumerate(sorted_cands):
+            if coverage[i].all():
                 c.touch()
-            return LookupResult(
-                state=LookupState.ALL,
-                chosen_entries=chosen,
-                covered_goal_idx=covered,
-                residual_goals=[],
-                evidence_ids=evidence,
-                answer=answer,
-            )
-        for c in chosen:
-            c.touch()
-        return LookupResult(
-            state=LookupState.PARTIAL,
-            chosen_entries=chosen,
-            covered_goal_idx=covered,
-            residual_goals=residual,
-            evidence_ids=evidence,
-            answer=None,
-        )
+                return LookupResult(
+                    state=LookupState.ALL,
+                    chosen_entries=[c],
+                    covered_goal_idx=set(range(len(sub_goals))),
+                    residual_goals=[],
+                    evidence_ids=list(c.evidence_ids),
+                    answer=self._fuse_answer([c]),
+                )
+
+        return LookupResult(state=LookupState.NONE, residual_goals=sub_goals)
 
     def soft_lookup(
         self,
@@ -421,15 +395,18 @@ class AttrHC:
         query_emb: np.ndarray,
         top_k: int = 20,
     ) -> list:
-        """Retrieve top-k cache entries ranked by phi×omega as CandidateItems.
+        """Retrieve top-k cache entries ranked by min_phi×omega as CandidateItems.
 
         Uses the plan index to narrow to entries with relevant attribute types,
-        then ranks by max_phi × omega:
-          - max_phi = max over all sub-goals of compute_phi(sg.type, entry, sg)
+        then ranks by min_phi × omega:
+          - min_phi = min over all sub-goals of compute_phi(sg.type, entry, sg)
           - omega   = semantic relevance of entry to query
 
-        This composite score prioritises entries that both have a matching
-        attribute value (phi) and are semantically close to the query (omega).
+        Using min (bottleneck) rather than max ensures that an entry ranks high
+        only when ALL active attribute dimensions match well.  A strong entity
+        match cannot compensate for a poor temporal or numeric match, which
+        mirrors the finding that cosine similarity is blind to attribute-level
+        differences.
         """
         from ..retrieval.set_cover import CandidateItem
 
@@ -452,14 +429,14 @@ class AttrHC:
         scored = []
         for c in cands:
             if sub_goals:
-                max_phi = max(
+                min_phi = min(
                     compute_phi(sg.type, c, sg, numeric_scale=self._numeric_scale)
                     for sg in sub_goals
                 )
             else:
-                max_phi = 0.5
+                min_phi = 0.5
             omega_val = compute_omega(c, query_emb, B=self._score_plateau_bins)
-            scored.append((c, max_phi * omega_val))
+            scored.append((c, min_phi * omega_val))
         scored.sort(key=lambda x: -x[1])
 
         return [
