@@ -28,14 +28,19 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import random
 import time
 from pathlib import Path
+
+import numpy as np
 
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.metrics import exact_match, f1_score
 from attrhc.rag.pipeline import CacheMode
 
+from data_pipeline.load_popqa import load_popqa
 from experiments.common import (
+    PipelineBundle,
     build_pipeline,
     direct_inject_warmup_with_retrieval,
 )
@@ -87,7 +92,6 @@ def parse_args() -> argparse.Namespace:
 
 def seed_db_from_corpus_jsonl(db, text_enc, corpus_path: str, enricher=None, batch_size: int = 256) -> int:
     """Load passages.jsonl into ContentDB with optional DocEnricher."""
-    import numpy as np
     from attrhc.retrieval.content_db import Document
 
     pending_ids: list[str] = []
@@ -136,7 +140,7 @@ def seed_db_from_corpus_jsonl(db, text_enc, corpus_path: str, enricher=None, bat
 def _cache_hit_state(state: str) -> str:
     if state == "cache_all":
         return "full"
-    if state in ("cache_partial", "cache_doc"):
+    if state == "cache_partial":
         return "partial"
     return "none"
 
@@ -149,59 +153,69 @@ def _percentile(vals: list[float], p: int) -> float:
     return round(vs[idx], 1)
 
 
-def evaluate_config(cfg: dict, test_examples: list, bundle) -> tuple[list[dict], dict]:
+def evaluate_config(cfg: dict, test_examples: list, bundle: PipelineBundle) -> tuple[list[dict], dict]:
     """Run one config on test_examples; return per-query rows + aggregate metrics."""
     pipeline = bundle.pipeline
-    pipeline.cache_mode = CacheMode(cfg["cache_mode"])
-    pipeline.cache._theta_tau = cfg["theta_tau"]
-    pipeline.cache._theta_omega = cfg["theta_omega"]
-    pipeline.write_back = False
+    orig_cache_mode = pipeline.cache_mode
+    orig_theta_tau = pipeline.cache._theta_tau
+    orig_theta_omega = pipeline.cache._theta_omega
+    orig_write_back = pipeline.write_back
+    try:
+        pipeline.cache_mode = CacheMode(cfg["cache_mode"])
+        pipeline.cache._theta_tau = cfg["theta_tau"]
+        pipeline.cache._theta_omega = cfg["theta_omega"]
+        pipeline.write_back = False
 
-    rows: list[dict] = []
-    hit_counts = {"full": 0, "partial": 0, "none": 0}
+        rows: list[dict] = []
+        hit_counts = {"full": 0, "partial": 0, "none": 0}
 
-    for ex in test_examples:
-        try:
-            t0 = time.time()
-            result = pipeline.run(ex.question)
-            latency_ms = (time.time() - t0) * 1000.0
-            gold = ex.answers[0] if ex.answers else ""
-            em = exact_match(result.answer, [gold])
-            f1 = f1_score(result.answer, [gold])
-            hit_cat = _cache_hit_state(result.state)
-            hit_counts[hit_cat] += 1
-            rows.append({
-                "qid": getattr(ex, "qid", ""),
-                "query": ex.question,
-                "gold": gold,
-                "answer": result.answer,
-                "state": result.state,
-                "hit": hit_cat,
-                "em": em,
-                "f1": f1,
-                "latency_ms": round(latency_ms, 1),
-                "asr": round(result.asr, 4),
-                "retrieve_ms": round(result.retrieve_time_ms, 1),
-                "generate_ms": round(result.generate_time_ms, 1),
-            })
-        except Exception as exc:
-            log.warning("query %s failed: %s", getattr(ex, "qid", "?"), exc)
-            rows.append({"qid": getattr(ex, "qid", "?"), "error": str(exc)})
+        for ex in test_examples:
+            try:
+                t0 = time.time()
+                result = pipeline.run(ex.question)
+                latency_ms = (time.time() - t0) * 1000.0
+                gold = ex.answers[0] if ex.answers else ""
+                em = exact_match(result.answer, [gold])
+                f1 = f1_score(result.answer, [gold])
+                hit_cat = _cache_hit_state(result.state)
+                hit_counts[hit_cat] += 1
+                rows.append({
+                    "qid": getattr(ex, "qid", ""),
+                    "query": ex.question,
+                    "gold": gold,
+                    "answer": result.answer,
+                    "state": result.state,
+                    "hit": hit_cat,
+                    "em": em,
+                    "f1": f1,
+                    "latency_ms": round(latency_ms, 1),
+                    "asr": round(result.asr, 4),
+                    "retrieve_ms": round(result.retrieve_time_ms, 1),
+                    "generate_ms": round(result.generate_time_ms, 1),
+                })
+            except Exception as exc:
+                log.warning("query %s failed: %s", getattr(ex, "qid", "?"), exc)
+                rows.append({"qid": getattr(ex, "qid", "?"), "error": str(exc)})
 
-    n_valid = sum(1 for r in rows if "error" not in r)
-    agg = {
-        "n": len(rows),
-        "n_valid": n_valid,
-        "em": round(sum(r.get("em", 0) for r in rows) / max(n_valid, 1), 4),
-        "f1": round(sum(r.get("f1", 0) for r in rows) / max(n_valid, 1), 4),
-        "latency_p50_ms": _percentile([r["latency_ms"] for r in rows if "latency_ms" in r], 50),
-        "latency_p95_ms": _percentile([r["latency_ms"] for r in rows if "latency_ms" in r], 95),
-        "cache_hit_full": round(hit_counts["full"] / max(n_valid, 1), 4),
-        "cache_hit_partial": round(hit_counts["partial"] / max(n_valid, 1), 4),
-        "cache_hit_none": round(hit_counts["none"] / max(n_valid, 1), 4),
-        "asr_mean": round(sum(r.get("asr", 0) for r in rows) / max(n_valid, 1), 4),
-    }
-    return rows, agg
+        n_valid = sum(1 for r in rows if "error" not in r)
+        agg = {
+            "n": len(rows),
+            "n_valid": n_valid,
+            "em": round(sum(r.get("em", 0) for r in rows) / max(n_valid, 1), 4),
+            "f1": round(sum(r.get("f1", 0) for r in rows) / max(n_valid, 1), 4),
+            "latency_p50_ms": _percentile([r["latency_ms"] for r in rows if "latency_ms" in r], 50),
+            "latency_p95_ms": _percentile([r["latency_ms"] for r in rows if "latency_ms" in r], 95),
+            "cache_hit_full": round(hit_counts["full"] / max(n_valid, 1), 4),
+            "cache_hit_partial": round(hit_counts["partial"] / max(n_valid, 1), 4),
+            "cache_hit_none": round(hit_counts["none"] / max(n_valid, 1), 4),
+            "asr_mean": round(sum(r.get("asr", 0) for r in rows) / max(n_valid, 1), 4),
+        }
+        return rows, agg
+    finally:
+        pipeline.cache_mode = orig_cache_mode
+        pipeline.cache._theta_tau = orig_theta_tau
+        pipeline.cache._theta_omega = orig_theta_omega
+        pipeline.write_back = orig_write_back
 
 
 # ── Main ───────────────────────────────────────────────────────────────────────
@@ -213,8 +227,8 @@ def main() -> None:
     )
     args = parse_args()
 
-    import random
     random.seed(args.seed)
+    np.random.seed(args.seed)
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -262,7 +276,6 @@ def main() -> None:
     log.info("ContentDB seeded with %d passages", n_docs)
 
     # ── Load PopQA examples ───────────────────────────────────────────────────
-    from data_pipeline.load_popqa import load_popqa
     all_examples = list(load_popqa(split="test", limit=args.limit))
     log.info("Loaded %d PopQA examples", len(all_examples))
 
