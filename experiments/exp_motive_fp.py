@@ -32,8 +32,6 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-import numpy as np
-
 from attrhc.metrics import f1_score
 from attrhc.utils import ensure_dir, set_seed
 from data_pipeline.common import build_loader, take
