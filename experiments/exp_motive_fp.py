@@ -159,6 +159,9 @@ def run_fp_analysis(
                 "mismatch_type": mismatch,
             })
 
+        if not would_be_hit:
+            cache.insert(ex.question, ex.answers[0])  # online: write back on miss
+
     # Build bucket summary
     bucket_summary: dict[str, dict] = {}
     for label, lo, hi in BUCKETS:

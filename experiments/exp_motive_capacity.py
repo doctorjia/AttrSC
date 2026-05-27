@@ -87,6 +87,7 @@ def _eval_one(
         else:
             returned = ex.answers[0]  # oracle: perfect LLM
             f = f1_score(returned, gold)
+            cache.insert(ex.question, returned)  # online: write back on miss
         f1_all.append(f)
 
     return {
