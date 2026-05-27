@@ -92,7 +92,7 @@ def _eval_one(
     return {
         "hit_rate": round(cache.hit_rate, 4),
         "f1_on_hits": round(mean(f1_hits), 4) if f1_hits else 0.0,
-        "f1_overall": round(mean(f1_all), 4),
+        "f1_overall": round(mean(f1_all), 4) if f1_all else 0.0,
         "n_hits": cache.hits,
         "n_misses": cache.misses,
         "n_test": len(test_examples),
