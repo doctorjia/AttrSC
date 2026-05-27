@@ -225,6 +225,77 @@ def direct_inject_warmup(
     return injected
 
 
+def direct_inject_warmup_with_retrieval(
+    pipeline: "AttrHCPipeline",
+    examples: list,
+    inject_count: int | None = None,
+    confidence: float = 0.85,
+    retrieve_k: int = 5,
+) -> int:
+    """Inject warmup cache entries, retrieving evidence doc_ids from the database.
+
+    Unlike direct_inject_warmup(), this variant retrieves relevant passages from
+    ContentDB using the query embedding rather than using ex.contexts. Required
+    when ex.contexts is empty (e.g. PopQA, which has no bundled passages).
+    """
+    import numpy as np
+
+    if inject_count is not None:
+        examples = examples[:inject_count]
+
+    injected = 0
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        if not gold:
+            continue
+        try:
+            decomp = pipeline.decomposer(ex.question)
+            sg_emb = pipeline._encode_sub_goals(decomp.sub_goals)
+            q_emb = pipeline.text_enc.encode([ex.question])[0]
+
+            hits = pipeline.retriever.db.search(q_emb.astype("float32"), top_k=retrieve_k)
+            evidence_ids = [d.doc_id for d, _ in hits]
+
+            entry = CacheEntry(
+                query=ex.question,
+                answer=gold,
+                query_embedding=q_emb,
+                evidence_ids=evidence_ids,
+                confidence=confidence,
+            )
+            for i, g in enumerate(decomp.sub_goals):
+                emb = sg_emb.get(i)
+                if isinstance(g, EntitySubGoal):
+                    txt = str(g.value or "")
+                    if txt and emb is not None:
+                        entry.add_attribute(
+                            g.type, AttrPayload(value=g.value, embedding=emb, raw_text=txt)
+                        )
+                elif isinstance(g, TimeSubGoal):
+                    entry.add_attribute(
+                        AttrType.TIME,
+                        AttrPayload(value=(g.start, g.end), embedding=np.zeros(1, dtype=np.float32), raw_text=f"{g.start}..{g.end}"),
+                    )
+                elif isinstance(g, NumericSubGoal):
+                    entry.add_attribute(
+                        AttrType.NUMERIC,
+                        AttrPayload(value=g.value, embedding=np.zeros(1, dtype=np.float32), raw_text=f"{g.value} {g.unit or ''}".strip()),
+                    )
+                elif isinstance(g, GeoSubGoal):
+                    if emb is not None:
+                        entry.add_attribute(
+                            AttrType.GEO,
+                            AttrPayload(value=g.name, embedding=emb, raw_text=g.name or ""),
+                        )
+            pipeline.cache.insert(entry)
+            injected += 1
+        except Exception as exc:
+            log.warning("direct_inject_with_retrieval failed for %s: %s", getattr(ex, 'qid', '?'), exc)
+
+    log.info("Direct injection with retrieval done: %d/%d entries inserted", injected, len(examples))
+    return injected
+
+
 def seed_db_from_examples(
     db: ContentDB,
     text_enc: TextEncoder,
