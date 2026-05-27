@@ -91,3 +91,11 @@ def test_exp_motive_capacity_importable():
     mod = importlib.import_module("experiments.exp_motive_capacity")
     assert hasattr(mod, "run_sweep")
     assert hasattr(mod, "main")
+
+
+def test_exp_motive_fp_importable():
+    import importlib
+    mod = importlib.import_module("experiments.exp_motive_fp")
+    assert hasattr(mod, "classify_mismatch")
+    assert hasattr(mod, "run_fp_analysis")
+    assert hasattr(mod, "main")
