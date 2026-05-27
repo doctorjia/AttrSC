@@ -1,17 +1,16 @@
-"""End-to-end AttrHC + RAG pipeline (PDF slide 22).
+"""End-to-end AttrHC + RAG pipeline.
 
 For each query:
-1. Decompose Q -> Decomposition with typed sub-goals.
+1. Decompose Q → Decomposition with typed sub-goals.
 2. Encode each sub-goal with the appropriate type-specific encoder.
-3. AttrHC.lookup -> {ALL, PARTIAL, NONE}.
-   - ALL:     ENABLED: skip retrieval, use cached evidence_ids; DISABLED: full retrieval.
-   - PARTIAL: ENABLED: skip retrieval, use cached evidence_ids only; DISABLED: retrieve residual goals.
-   - NONE:    full retrieval regardless of mode.
-4. Evaluator scores answer; EWMA-update confidences of contributing entries.
-5. (Optional) insert the new (Q, A, attrs, evidence) tuple back into AttrHC.
+3. Get doc candidates (SkylineRetriever ANN) + cache candidates (AttrHC phi×omega ranking).
+4. Unified set-cover over the mixed pool: greedy coverage maximisation by typed φ,
+   omega as tiebreaker. Returns up to top_k CandidateItems.
+5. Evaluator scores answer; EWMA-update confidences of contributing cache entries.
+6. (Optional) insert the new (Q, A, attrs, evidence) tuple back into AttrHC.
 
 OPTIMIZATIONS:
-- Batched sub-goal encoding (single encode() call for all sub-goals of same type)
+- Batched sub-goal encoding (single encode() call per type)
 - Skip evaluation on low-confidence cache_none (use heuristic)
 - Cache decomposition results to avoid re-decomposing similar queries
 """
@@ -159,8 +158,6 @@ class AttrHCPipeline:
         write_back_workers: int = 2,
         semantic_only: bool = False,
         no_partial: bool = False,
-        soft_top_k: int = 3,
-        soft_min_score: float = 0.15,
         cache_mode: CacheMode = CacheMode.ENABLED,
     ) -> None:
         self.decomposer = decomposer
@@ -179,10 +176,6 @@ class AttrHCPipeline:
         # Ablation flags
         self.semantic_only = semantic_only  # collapse all sub-goals to SemanticSubGoal
         self.no_partial = no_partial        # downgrade PARTIAL cache hits to NONE
-        # Soft retrieval: historical Q&A injected as memory context even when
-        # no strict cache hit occurs. Set soft_top_k=0 to disable.
-        self.soft_top_k = soft_top_k
-        self.soft_min_score = soft_min_score
         # OPTIMIZATION: cache decompositions by query key (entity+time+numeric terms)
         self._decomp_cache: dict[str, Decomposition] = {}
         self._decomp_cache_order: list[str] = []
@@ -318,6 +311,7 @@ class AttrHCPipeline:
         # ── Extract evidence (validate doc IDs exist in db) ─────────────────
         seen_ev: set[str] = set()
         evidence_ids: list[str] = []
+        _ev_texts: dict[str, str] = {}
         for item in selected:
             for did in item.doc_ids:
                 if did not in seen_ev:
@@ -325,11 +319,9 @@ class AttrHCPipeline:
                     if doc is not None:
                         seen_ev.add(did)
                         evidence_ids.append(did)
+                        _ev_texts[did] = doc.text
         evidence_ids = evidence_ids[: self.top_k]
-        evidence_snips = [
-            self.retriever.db.get(did).text
-            for did in evidence_ids
-        ]
+        evidence_snips = [_ev_texts[did] for did in evidence_ids]
 
         # ── State ───────────────────────────────────────────────────────────
         n_cache = sum(1 for item in selected if item.source == "cache")
@@ -351,13 +343,17 @@ class AttrHCPipeline:
                         doc_only.append(item)
             seen_ev2: set[str] = set()
             evidence_ids = []
+            _ev_texts = {}
             for item in doc_only:
                 for did in item.doc_ids:
-                    if did not in seen_ev2 and self.retriever.db.get(did) is not None:
-                        seen_ev2.add(did)
-                        evidence_ids.append(did)
+                    if did not in seen_ev2:
+                        doc = self.retriever.db.get(did)
+                        if doc is not None:
+                            seen_ev2.add(did)
+                            evidence_ids.append(did)
+                            _ev_texts[did] = doc.text
             evidence_ids = evidence_ids[: self.top_k]
-            evidence_snips = [self.retriever.db.get(did).text for did in evidence_ids]
+            evidence_snips = [_ev_texts[did] for did in evidence_ids]
             state_suffix = "cache_none"
 
         retrieve_time_ms = (time.time() - t_retrieve_start) * 1000.0

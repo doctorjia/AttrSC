@@ -379,7 +379,6 @@ def _make_pipeline(cache_mode=CacheMode.ENABLED):
         cache_mode=cache_mode,
         top_k=5,
         write_back=False,
-        soft_top_k=0,
     )
     return pipeline
 

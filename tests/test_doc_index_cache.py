@@ -73,7 +73,6 @@ def _make_pipeline(cache_mode: CacheMode) -> AttrHCPipeline:
         text_encoder=text_encoder,
         cache_mode=cache_mode,
         write_back=False,
-        soft_top_k=0,
     )
     return pipeline
 
