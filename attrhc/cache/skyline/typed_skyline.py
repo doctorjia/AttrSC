@@ -106,9 +106,11 @@ def compute_phi(
         return _max_cosine_phi(entry, AttrType.GEO, emb)
 
     if tau == AttrType.TIME:
-        # Read time intervals from buckets (value is a (start_ts, end_ts) tuple).
+        # Merge time ranges from both storage paths:
+        # - entry.time_ranges: v2 direct field (set at construction time)
+        # - entry.buckets[TIME].payloads: v1 payload path (set via add_attribute)
+        time_ranges: list[tuple[float, float]] = list(getattr(entry, "time_ranges", []) or [])
         time_bucket = entry.buckets.get(AttrType.TIME)
-        time_ranges = []
         if time_bucket:
             for p in time_bucket.payloads:
                 try:
@@ -132,9 +134,11 @@ def compute_phi(
         )
 
     if tau == AttrType.NUMERIC:
-        # Read numeric values from buckets (value is a raw float).
+        # Merge numeric values from both storage paths:
+        # - entry.numeric_vals: v2 direct field (set at construction time)
+        # - entry.buckets[NUMERIC].payloads: v1 payload path (set via add_attribute)
+        numeric_vals: list[float] = list(getattr(entry, "numeric_vals", []) or [])
         num_bucket = entry.buckets.get(AttrType.NUMERIC)
-        numeric_vals = []
         if num_bucket:
             for p in num_bucket.payloads:
                 try:
