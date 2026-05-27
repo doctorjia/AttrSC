@@ -306,3 +306,91 @@ def test_get_cache_candidates_phi_omega_ordering():
     sg = EntitySubGoal(type="entity", value="Alice", confidence=1.0)
     items = cache.get_cache_candidates([sg], query_emb, top_k=2)
     assert items[0].doc_ids == ["doc_a"]
+
+
+# ── Pipeline integration ─────────────────────────────────────────────────────
+
+from unittest.mock import MagicMock
+from attrhc.rag.pipeline import AttrHCPipeline, CacheMode
+
+
+def _make_pipeline(cache_mode=CacheMode.ENABLED):
+    """Build a minimal pipeline with mock LLM/evaluator."""
+    emb_dim = 64
+    emb = np.zeros(emb_dim, dtype=np.float32)
+    emb[0] = 1.0
+
+    db = ContentDB(dim=emb_dim)
+    doc = _doc("d1", "Alice directed it", emb, entity_embs=[emb])
+    db.add_attributed(doc)
+
+    retr = SkylineRetriever(db=db, encoder=None, theta_tau=0.5, theta_omega=0.0)
+
+    from attrhc.cache.entry import AttrPayload, CacheEntry
+    cache = AttrHC(max_capacity=100, theta_tau=0.5, theta_omega=0.0)
+
+    # Inject a cache entry with doc_ids
+    entry = CacheEntry(
+        query="Who directed Alice?",
+        answer="Bob",
+        query_embedding=emb,
+        evidence_ids=["d1"],
+        confidence=0.9,
+    )
+    from attrhc.decompose.schema import AttrType
+    entry.add_attribute(
+        AttrType.ENTITY,
+        AttrPayload(value="Alice", embedding=emb, raw_text="Alice"),
+    )
+    cache.insert(entry)
+
+    mock_decomposer = MagicMock()
+    from attrhc.decompose.schema import Decomposition
+    mock_decomp = Decomposition(
+        sub_goals=[EntitySubGoal(type="entity", value="Alice", confidence=1.0)],
+        raw_query="Who directed Alice?",
+    )
+    mock_decomposer.return_value = mock_decomp
+    mock_decomposer._last_usage = {}
+
+    mock_llm = MagicMock()
+    mock_resp = MagicMock()
+    mock_resp.text = "Bob"
+    mock_resp.usage = {}
+    mock_llm.generate.return_value = mock_resp
+
+    mock_eval = MagicMock()
+    from attrhc.evaluator import EvalReport, ASRReport
+    mock_eval.evaluate.return_value = EvalReport(
+        asr=ASRReport(asr=0.9, hcvr=0.8, overall=0.85, per_goal=[])
+    )
+    mock_eval._last_usage = {}
+
+    mock_text_enc = MagicMock()
+    mock_text_enc.encode.return_value = [emb]
+
+    pipeline = AttrHCPipeline(
+        decomposer=mock_decomposer,
+        cache=cache,
+        retriever=retr,
+        gen_llm=mock_llm,
+        evaluator=mock_eval,
+        text_encoder=mock_text_enc,
+        cache_mode=cache_mode,
+        top_k=5,
+        write_back=False,
+        soft_top_k=0,
+    )
+    return pipeline
+
+
+def test_pipeline_run_cache_none_when_disabled():
+    pipeline = _make_pipeline(cache_mode=CacheMode.DISABLED)
+    result = pipeline.run("Who directed Alice?")
+    assert result.state == "cache_none"
+
+
+def test_pipeline_run_state_is_valid():
+    pipeline = _make_pipeline(cache_mode=CacheMode.ENABLED)
+    result = pipeline.run("Who directed Alice?")
+    assert result.state in ("cache_all", "cache_partial", "cache_none")

@@ -46,6 +46,7 @@ from ..evaluator import Evaluator
 from ..llm.base import LLMBackend
 from ..retrieval import SkylineRetriever
 from ..retrieval.geo_lookup import GeoCoordLookup
+from ..retrieval.set_cover import CandidateItem, unified_set_cover
 from .prompts import GEN_SYSTEM, GEN_USER_TMPL
 
 class CacheMode(str, Enum):
@@ -279,118 +280,85 @@ class AttrHCPipeline:
             )
             sg_emb = self._encode_sub_goals(decomp.sub_goals)
 
-        if _precomputed_lookup is not None:
-            lookup = _precomputed_lookup
-            lookup_time_ms = 0.0
-        elif self.cache_mode == CacheMode.DISABLED:
-            # Pure RAG baseline: bypass cache entirely so routing and evidence
-            # injection are unaffected by any cached entries.
-            from ..cache.attrhc import LookupResult as _LR
-            lookup = _LR(
-                state=LookupState.NONE,
-                chosen_entries=[],
-                covered_goal_idx=set(),
-                residual_goals=list(decomp.sub_goals),
-                evidence_ids=[],
-                answer=None,
-            )
-            lookup_time_ms = 0.0
-        else:
-            t_lookup_start = time.time()
-            lookup = self.cache.lookup(decomp, sub_goal_embeddings=sg_emb)
-            lookup_time_ms = (time.time() - t_lookup_start) * 1000.0
-
-        # Ablation: treat PARTIAL hits as NONE (disable cached-fragment injection).
-        if self.no_partial and lookup.state == LookupState.PARTIAL:
-            from ..cache.attrhc import LookupResult as _LR
-            lookup = _LR(
-                state=LookupState.NONE,
-                chosen_entries=[],
-                covered_goal_idx=set(),
-                residual_goals=list(decomp.sub_goals),
-                evidence_ids=[],
-                answer=None,
-            )
-
-        # ── Retrieve + generate ─────────────────────────────────
-        # Encode query vector once; reused by soft_lookup and skyline retrieval.
+        # ── Candidate generation ────────────────────────────────────────────
         query_emb = self.text_enc.encode([query])[0].astype("float32")
-
-        # Soft retrieval: relevant historical Q&A for context / doc pooling.
-        strict_ids = {e.entry_id for e in lookup.chosen_entries}
-        soft_hits: list[tuple] = []
-        if self.soft_top_k > 0 and self.cache_mode != CacheMode.DISABLED:
-            soft_hits = self.cache.soft_lookup(
-                decomp,
-                query_emb,
-                top_k=self.soft_top_k,
-                min_score=self.soft_min_score,
-                exclude_ids=strict_ids,
-            )
 
         t_retrieve_start = time.time()
 
-        # ── ENABLED: try to serve from cached evidence_ids ─────────────────────
-        _use_cache_docs = False
-        doc_pool: list[tuple] = []
-        if self.cache_mode == CacheMode.ENABLED and lookup.chosen_entries:
-            seen_pool: set[str] = set()
-            for e in lookup.chosen_entries:
-                for ev in e.evidence_ids:
-                    if ev not in seen_pool:
-                        doc = self.retriever.db.get(ev)
-                        if doc:
-                            doc_pool.append((doc, 1.0))
-                            seen_pool.add(ev)
-            for e, _score in soft_hits:
-                for ev in e.evidence_ids:
-                    if ev not in seen_pool:
-                        doc = self.retriever.db.get(ev)
-                        if doc:
-                            doc_pool.append((doc, _score))
-                            seen_pool.add(ev)
-            _use_cache_docs = bool(doc_pool)
+        doc_cands = self.retriever.get_doc_candidates(query_emb, top_k=self.top_k * 3)
 
-        if _use_cache_docs:
-            hits = doc_pool[: self.top_k]
-            evidence_snips = [d.text for d, _ in hits]
-            evidence_ids = [d.doc_id for d, _ in hits]
-            state_suffix = (
-                "cache_all" if lookup.state == LookupState.ALL else "cache_partial"
-            )
-        # ── Fresh retrieval: DISABLED mode, no strict hits, or all docs evicted ──
+        if self.cache_mode == CacheMode.DISABLED:
+            cache_cands: list[CandidateItem] = []
+        elif _precomputed_lookup is not None:
+            # Backward compat with run_batch() pre-computed lookup
+            cache_cands = [
+                CandidateItem(source="cache", doc_ids=list(e.evidence_ids), _entry=e)
+                for e in _precomputed_lookup.chosen_entries
+                if e.evidence_ids
+            ]
         else:
-            target_goals = (
-                lookup.residual_goals
-                if lookup.state == LookupState.PARTIAL
-                else list(decomp.sub_goals)
+            cache_cands = self.cache.get_cache_candidates(
+                list(decomp.sub_goals), query_emb, top_k=20
             )
-            all_goals = list(decomp.sub_goals)
-            goal_emb_by_id = {
-                id(g): sg_emb[k] for k, g in enumerate(all_goals) if k in sg_emb
-            }
-            target_sg_emb = {
-                k: goal_emb_by_id[id(g)]
-                for k, g in enumerate(target_goals)
-                if id(g) in goal_emb_by_id
-            }
-            sky_hits = self.retriever.retrieve_for_subgoals(
-                target_goals, target_sg_emb, query_emb, top_k=self.top_k
-            )
-            # Prepend cached evidence for already-covered sub-goals (PARTIAL hit).
-            seen = {d.doc_id for d, _ in sky_hits}
-            seed_extra: list[tuple] = []
-            for ev in lookup.evidence_ids:
-                doc = self.retriever.db.get(ev)
-                if doc and doc.doc_id not in seen:
-                    seed_extra.append((doc, 1.0))
-                    seen.add(doc.doc_id)
-            hits = (seed_extra + sky_hits)[: self.top_k]
-            evidence_snips = [d.text for d, _ in hits]
-            evidence_ids = [d.doc_id for d, _ in hits]
-            state_suffix = (
-                "cache_partial" if lookup.state == LookupState.PARTIAL else "cache_none"
-            )
+            cache_cands = [c for c in cache_cands if c.doc_ids]
+
+        # ── Unified set-cover ───────────────────────────────────────────────
+        selected = unified_set_cover(
+            doc_cands + cache_cands,
+            list(decomp.sub_goals),
+            sg_emb,
+            query_emb,
+            top_k=self.top_k,
+            theta_tau=self.cache._theta_tau,
+            theta_omega=self.cache._theta_omega,
+            B=self.cache._score_plateau_bins,
+            numeric_scale=self.cache._numeric_scale,
+        )
+
+        # ── Extract evidence (validate doc IDs exist in db) ─────────────────
+        seen_ev: set[str] = set()
+        evidence_ids: list[str] = []
+        for item in selected:
+            for did in item.doc_ids:
+                if did not in seen_ev:
+                    doc = self.retriever.db.get(did)
+                    if doc is not None:
+                        seen_ev.add(did)
+                        evidence_ids.append(did)
+        evidence_ids = evidence_ids[: self.top_k]
+        evidence_snips = [
+            self.retriever.db.get(did).text
+            for did in evidence_ids
+        ]
+
+        # ── State ───────────────────────────────────────────────────────────
+        n_cache = sum(1 for item in selected if item.source == "cache")
+        n_doc = sum(1 for item in selected if item.source == "doc")
+        if n_cache > 0 and n_doc == 0:
+            state_suffix = "cache_all"
+        elif n_cache > 0:
+            state_suffix = "cache_partial"
+        else:
+            state_suffix = "cache_none"
+
+        # Ablation: downgrade cache_partial → cache_none
+        if self.no_partial and state_suffix == "cache_partial":
+            doc_only = [item for item in selected if item.source == "doc"]
+            if len(doc_only) < self.top_k:
+                used = {id(item) for item in doc_only}
+                for item in doc_cands:
+                    if id(item) not in used and len(doc_only) < self.top_k:
+                        doc_only.append(item)
+            seen_ev2: set[str] = set()
+            evidence_ids = []
+            for item in doc_only:
+                for did in item.doc_ids:
+                    if did not in seen_ev2 and self.retriever.db.get(did) is not None:
+                        seen_ev2.add(did)
+                        evidence_ids.append(did)
+            evidence_ids = evidence_ids[: self.top_k]
+            evidence_snips = [self.retriever.db.get(did).text for did in evidence_ids]
+            state_suffix = "cache_none"
 
         retrieve_time_ms = (time.time() - t_retrieve_start) * 1000.0
 
@@ -428,8 +396,9 @@ class AttrHCPipeline:
             overall = report.asr.overall
             per_goal = report.asr.per_goal
 
-        for e in lookup.chosen_entries:
-            self.cache.update_feedback(e.entry_id, overall)
+        for item in selected:
+            if item.source == "cache" and item._entry is not None:
+                self.cache.update_feedback(item._entry.entry_id, overall)
 
         if self.write_back and overall >= self.write_back_threshold:
             if not self._is_non_answer(answer):
@@ -548,11 +517,7 @@ class AttrHCPipeline:
             for idx, emb in zip(indices, embeddings):
                 out[idx] = emb
 
-        # Encode time/numeric/geo individually (specialized encoders)
-        for i, g in time_goals:
-            out[i] = self.time_enc.encode(g.start, g.end)
-        for i, g in numeric_goals:
-            out[i] = self.num_enc.encode(g.value, g.unit)
+        # Encode geo individually (TIME/NUMERIC use raw value comparison, not embeddings)
         for i, g in geo_goals:
             lat, lon = g.lat, g.lon
             if (lat is None or lon is None) and self._geo_lookup is not None:
@@ -610,16 +575,14 @@ class AttrHCPipeline:
                     g.type, AttrPayload(value=g.value, embedding=emb, raw_text=txt)
                 )
             elif isinstance(g, TimeSubGoal):
-                emb = self.time_enc.encode(g.start, g.end)
                 entry.add_attribute(
                     AttrType.TIME,
-                    AttrPayload(value=(g.start, g.end), embedding=emb, raw_text=f"{g.start}..{g.end}"),
+                    AttrPayload(value=(g.start, g.end), embedding=np.zeros(1, dtype=np.float32), raw_text=f"{g.start}..{g.end}"),
                 )
             elif isinstance(g, NumericSubGoal):
-                emb = self.num_enc.encode(g.value, g.unit)
                 entry.add_attribute(
                     AttrType.NUMERIC,
-                    AttrPayload(value=g.value, embedding=emb, raw_text=f"{g.value} {g.unit or ''}".strip()),
+                    AttrPayload(value=g.value, embedding=np.zeros(1, dtype=np.float32), raw_text=f"{g.value} {g.unit or ''}".strip()),
                 )
             elif isinstance(g, GeoSubGoal):
                 lat, lon = g.lat, g.lon

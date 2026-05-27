@@ -34,9 +34,15 @@ def _make_pipeline(cache_mode: CacheMode) -> AttrHCPipeline:
 
     cache = MagicMock()
     cache.soft_lookup.return_value = []
+    cache.get_cache_candidates.return_value = []
+    cache._theta_tau = 0.5
+    cache._theta_omega = 0.0
+    cache._score_plateau_bins = 10
+    cache._numeric_scale = 1.0
 
     retriever = MagicMock()
     retriever.retrieve_for_subgoals.return_value = []
+    retriever.get_doc_candidates.return_value = []
     retriever.db = MagicMock()
     retriever.db.get.return_value = None
 
@@ -74,20 +80,26 @@ def _make_pipeline(cache_mode: CacheMode) -> AttrHCPipeline:
 
 def test_enabled_all_hit_still_calls_llm():
     """Cache ALL hit with ENABLED must call LLM — never return cached answer directly."""
+    from attrhc.retrieval.set_cover import CandidateItem
+    from attrhc.cache.entry import CacheEntry
+
     pipeline = _make_pipeline(CacheMode.ENABLED)
-    entry = MagicMock()
-    entry.entry_id = "e1"
-    entry.evidence_ids = ["doc1", "doc2"]
-    entry.confidence = 0.9
-    all_hit = LookupResult(
-        state=LookupState.ALL,
-        chosen_entries=[entry],
-        covered_goal_idx={0},
-        residual_goals=[],
-        evidence_ids=["doc1", "doc2"],
+
+    # Use a real CacheEntry so compute_omega can work on its query_embedding.
+    entry = CacheEntry(
+        query="test query",
         answer="cached old answer",
+        query_embedding=np.zeros(128, dtype=np.float32),
+        evidence_ids=["doc1"],
+        confidence=0.9,
     )
-    pipeline.cache.lookup.return_value = all_hit
+
+    # Provide a cache candidate (source="cache") and no doc candidates so
+    # state resolves to "cache_all" (all selected items are from cache).
+    cache_item = CandidateItem(source="cache", doc_ids=["doc1"], _entry=entry)
+    pipeline.cache.get_cache_candidates.return_value = [cache_item]
+    pipeline.retriever.get_doc_candidates.return_value = []
+
     doc = MagicMock()
     doc.doc_id = "doc1"
     doc.text = "some doc text"
