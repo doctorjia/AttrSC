@@ -1,28 +1,24 @@
-"""Sub-goal-aware Skyline Retriever.
+"""Sub-goal-aware Skyline Retriever — simplified three-signal scoring.
 
-Replaces dense retrieval with a Pareto skyline + greedy set-cover approach
-that mirrors the cache lookup design:
+For each query with sub-goals, assigns each document a score:
 
-  For each sub-goal g_k with type τ:
-    phi(doc, g_k)  — type-specific score ∈ [0,1]:
-      SEMANTIC           → cosine(doc.embedding, g_k.emb)  [full doc text cosine]
-      ENTITY             → max cosine(doc.entity_embs, g_k.emb)
-                           fallback to cosine(doc.embedding, g_k.emb) if no entity_embs
-      TIME               → Jaccard(doc.time_ranges, [g_k.start, g_k.end])
-                           fallback to omega if no time_ranges extracted
-      NUMERIC            → proximity 1/(1+|Δ|) over doc.numeric_vals
-                           fallback to omega if no numeric_vals extracted
-      GEO                → max cosine(doc.geo_embs, g_k.emb)
-                           fallback to cosine(doc.embedding, g_k.emb) if no geo_embs
-      RAW / unknown      → cosine(doc.embedding, g_k.emb)
+    score(doc, q) = ω(doc, q)  +  α × [φ_attr(doc) + φ_pres(doc)]
 
-    omega(doc, q)  = cosine(doc.embedding, q_emb) discretised into B bins ∈ [0,1]
+where:
+    ω        — Semantics: cosine(doc.embedding, q_emb), score-plateau binned.
+                Single BLAS call over all N docs. (RAG-Sketch ω)
+    φ_attr   — Attributes: fraction of sub-goal types that doc has annotated
+                attribute fields for (entity_embs / time_ranges / numeric_vals /
+                geo_embs). O(N × K_sg) scalar checks.
+    φ_pres   — Presence: fraction of sub-goal key terms (entity names, years,
+                numeric values) that appear in doc.text via string matching.
+                O(N × |text| × K_sg). (RAG-Sketch φ, soft version)
+    α        — Bonus weight (default 0.15). Presence/attribute signals re-rank
+                within the same semantic plateau without overriding semantics.
 
-  Coverage condition for doc i over sub-goal k:
-    phi[i,k] >= theta_tau AND omega[i] >= theta_omega
+Documents with ω < theta_omega are excluded. Returns top-k by score.
 
-  Greedy set-cover selects the minimum set of docs covering all sub-goals.
-  Remaining quota is filled by omega-ranked (dense-fallback) documents.
+DocumentSkylineCache building uses φ_attr (type richness 0–4) for FPS seeding.
 """
 
 from __future__ import annotations
@@ -46,7 +42,7 @@ class SkylineRetriever:
         db: ContentDB,
         encoder,  # TextEncoder | OpenAIEmbedding
         B: int = 10,
-        theta_tau: float = 0.5,
+        theta_tau: float = 0.5,    # kept for API compat; no longer used in scoring
         theta_omega: float = 0.7,
         alpha: float = 0.15,
     ) -> None:
