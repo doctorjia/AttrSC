@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from attrhc.retrieval.content_db import ContentDB, Document
 from attrhc.retrieval.skyline_retriever import (
-    SkylineRetriever, _key_terms, _phi_attr_vector, _phi_pres_vector,
+    SkylineRetriever, _key_terms, _phi_attr_vector, _phi_pres_vector, _pareto_skyline,
 )
 from attrhc.decompose.schema import EntitySubGoal, TimeSubGoal, NumericSubGoal, AttrType
 
@@ -101,3 +101,22 @@ def test_retrieve_for_subgoals_presence_boosts_rank():
 
     ids = [d.doc_id for d, _ in results]
     assert ids[0] == "mention", f"Expected 'mention' first, got {ids}"
+
+
+def test_pareto_skyline_excludes_dominated():
+    """A doc dominated in all three dims must not be in skyline."""
+    omega = np.array([0.9, 0.5], dtype=np.float32)
+    attr  = np.array([1.0, 0.5], dtype=np.float32)
+    pres  = np.array([1.0, 0.5], dtype=np.float32)
+    mask = _pareto_skyline(omega, attr, pres)
+    assert mask[0] == True
+    assert mask[1] == False
+
+
+def test_pareto_skyline_keeps_tradeoffs():
+    """Docs with different strengths are all non-dominated."""
+    omega = np.array([0.9, 0.5, 0.5], dtype=np.float32)
+    attr  = np.array([0.5, 1.0, 0.5], dtype=np.float32)
+    pres  = np.array([0.5, 0.5, 1.0], dtype=np.float32)
+    mask = _pareto_skyline(omega, attr, pres)
+    assert mask.all()

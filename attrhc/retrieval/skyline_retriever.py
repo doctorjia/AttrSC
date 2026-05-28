@@ -1,10 +1,7 @@
-"""Sub-goal-aware Skyline Retriever — simplified three-signal scoring.
+"""Sub-goal-aware Skyline Retriever — three-signal Pareto skyline scoring.
 
-For each query with sub-goals, assigns each document a score:
+For each query with sub-goals, assigns each document three scalar signals:
 
-    score(doc, q) = ω(doc, q)  +  α × [φ_attr(doc) + φ_pres(doc)]
-
-where:
     ω        — Semantics: cosine(doc.embedding, q_emb), score-plateau binned.
                 Single BLAS call over all N docs. (RAG-Sketch ω)
     φ_attr   — Attributes: fraction of sub-goal types that doc has annotated
@@ -13,10 +10,10 @@ where:
     φ_pres   — Presence: fraction of sub-goal key terms (entity names, years,
                 numeric values) that appear in doc.text via string matching.
                 O(N × |text| × K_sg). (RAG-Sketch φ, soft version)
-    α        — Bonus weight (default 0.15). Presence/attribute signals re-rank
-                within the same semantic plateau without overriding semantics.
 
-Documents with ω < theta_omega are excluded. Returns top-k by score.
+Retrieval selects the Pareto non-dominated set (docs where no other doc weakly
+dominates them in all three dims with at least one strict inequality), then ranks
+within the skyline by combined score = ω + α × (φ_attr + φ_pres).
 
 DocumentSkylineCache building uses φ_attr (type richness 0–4) for FPS seeding.
 """
@@ -64,10 +61,10 @@ class SkylineRetriever:
         query_emb: np.ndarray,
         top_k: int = 8,
     ) -> list[tuple[Document, float]]:
-        """Retrieval via three scalar signals: Semantics (BLAS) + Attributes + Presence.
+        """Pareto skyline retrieval via three scalar signals: Semantics + Attributes + Presence.
 
-        score(doc) = ω(doc, q)  +  alpha × [φ_attr(doc) + φ_pres(doc)]
-        Documents below theta_omega are excluded. Returns top-k by score.
+        Computes ω, φ_attr, φ_pres for all N docs. Returns top-k from the Pareto
+        non-dominated set. Combined score ω + α(φ_attr + φ_pres) ranks within the skyline.
         """
         if self.db._dirty:
             self.db._rebuild()
@@ -95,22 +92,19 @@ class SkylineRetriever:
         terms = _key_terms(sub_goals)
         pres = _phi_pres_vector(docs, terms)       # (N,)
 
-        # ── Combined score with semantic gate ────────────────────────────
-        score = omega + self.alpha * (attr + pres)
-        score[omega < self.theta_omega] = 0.0      # gate: below threshold → excluded
+        score = omega + self.alpha * (attr + pres)   # secondary ranking score
 
-        # ── Sort and return top-k ─────────────────────────────────────────
-        order = np.argsort(-score)
-        result = []
-        for i in order:
-            if len(result) >= top_k:
-                break
-            if score[i] > 0:
-                result.append((docs[i], float(score[i])))
-        if not result:
-            # All docs below semantic threshold — fall back to omega-ranked
+        # ── Pareto skyline ─────────────────────────────────────────────────
+        skyline = _pareto_skyline(omega, attr, pres)  # (N,) bool
+        if not skyline.any():
             return self._dense_fill(query_emb, top_k, exclude=set())
-        return result
+
+        # top-k from skyline by combined score
+        sky_indices = np.where(skyline)[0]
+        sky_scores  = score[sky_indices]
+        order = sky_indices[np.argsort(-sky_scores)]
+        result = [(docs[int(i)], float(score[int(i)])) for i in order[:top_k]]
+        return result if result else self._dense_fill(query_emb, top_k, exclude=set())
 
     # ------------------------------------------------------------------
     # Dense fallback (no sub-goals, or empty db)
@@ -231,3 +225,33 @@ def _phi_pres_vector(docs: list, terms: list[str]) -> "np.ndarray":
         text_lower = doc.text.lower()
         out[i] = sum(1 for t in terms if t in text_lower) / len(terms)
     return out
+
+
+def _pareto_skyline(
+    omega: "np.ndarray",
+    attr: "np.ndarray",
+    pres: "np.ndarray",
+) -> "np.ndarray":
+    """Return boolean mask of Pareto-optimal (non-dominated) documents.
+
+    doc j dominates doc i iff omega[j]>=omega[i] AND attr[j]>=attr[i] AND
+    pres[j]>=pres[i], with at least one strict inequality.
+    Skyline = {i | no j dominates i}.  O(N²) — fine for N <= 10_000.
+    """
+    import numpy as np
+    N = len(omega)
+    if N == 0:
+        return np.zeros(0, dtype=bool)
+    all_geq = (
+        (omega[:, None] >= omega[None, :]) &
+        (attr[:, None]  >= attr[None, :]) &
+        (pres[:, None]  >= pres[None, :])
+    )
+    any_strict = (
+        (omega[:, None] > omega[None, :]) |
+        (attr[:, None]  > attr[None, :]) |
+        (pres[:, None]  > pres[None, :])
+    )
+    dom = all_geq & any_strict          # dom[j, i] = j dominates i
+    np.fill_diagonal(dom, False)
+    return ~dom.any(axis=0)             # i in skyline iff no j dominates i
