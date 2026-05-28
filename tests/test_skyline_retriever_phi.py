@@ -72,3 +72,32 @@ def test_phi_pres_vector_no_terms():
     # SemanticSubGoal has no key terms → default 1.0
     result = _phi_pres_vector([_make_doc("a", "anything")], [])
     assert result[0] == pytest.approx(1.0)
+
+
+from unittest.mock import MagicMock
+
+
+def test_retrieve_for_subgoals_presence_boosts_rank():
+    """A doc mentioning the entity name should rank above an equally semantic doc without it."""
+    from attrhc.decompose.schema import AttrType
+    dim = 4
+    db = ContentDB(dim=dim)
+
+    # Both docs have same embedding (identical semantics)
+    emb = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+    doc_mention = _make_doc("mention", "Apple Inc is headquartered in Cupertino.", entity_embs=[emb])
+    doc_silent  = _make_doc("silent",  "A technology company reported strong results.", entity_embs=[emb])
+
+    db.add_attributed(doc_mention)
+    db.add_attributed(doc_silent)
+
+    enc = MagicMock()
+    enc.encode = MagicMock(return_value=[emb])
+    retr = SkylineRetriever(db=db, encoder=enc, theta_omega=0.0, alpha=0.15)
+
+    sg = EntitySubGoal(value="Apple Inc", type=AttrType.ENTITY)
+    q_emb = emb.copy()
+    results = retr.retrieve_for_subgoals([sg], {0: emb}, q_emb, top_k=2)
+
+    ids = [d.doc_id for d, _ in results]
+    assert ids[0] == "mention", f"Expected 'mention' first, got {ids}"

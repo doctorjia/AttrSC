@@ -53,12 +53,14 @@ class SkylineRetriever:
         B: int = 10,
         theta_tau: float = 0.5,
         theta_omega: float = 0.7,
+        alpha: float = 0.15,
     ) -> None:
         self.db = db
         self.encoder = encoder
         self.B = B
         self.theta_tau = theta_tau
         self.theta_omega = theta_omega
+        self.alpha = alpha
 
     # ------------------------------------------------------------------
     # Primary interface
@@ -71,88 +73,53 @@ class SkylineRetriever:
         query_emb: np.ndarray,
         top_k: int = 8,
     ) -> list[tuple[Document, float]]:
-        """Skyline retrieval covering all sub-goals.
+        """Retrieval via three scalar signals: Semantics (BLAS) + Attributes + Presence.
 
-        Args:
-            sub_goals:     ordered list of sub-goals to cover (residual or all).
-            sg_embeddings: dict k → embedding for sub-goal k.
-            query_emb:     query-level text embedding for omega computation.
-            top_k:         maximum documents to return.
-
-        Returns:
-            List of (Document, score) sorted by coverage priority then omega.
+        score(doc) = ω(doc, q)  +  alpha × [φ_attr(doc) + φ_pres(doc)]
+        Documents below theta_omega are excluded. Returns top-k by score.
         """
         if self.db._dirty:
             self.db._rebuild()
         if not self.db._ids or not sub_goals:
             return self._dense_fill(query_emb, top_k, exclude=set())
 
-        doc_embs = self.db._matrix  # (N, dim), row-normalised
-        N = len(self.db._ids)
-        K = len(sub_goals)
-        doc_dim = doc_embs.shape[1] if doc_embs.ndim == 2 and doc_embs.shape[0] > 0 else 0
+        docs = [self.db._docs[did] for did in self.db._ids]
+        N = len(docs)
+        doc_embs = self.db._matrix   # (N, dim) row-normalised
 
-        # ── omega: semantic score ──────────────────────────────────────
+        # ── ω: Semantics — single BLAS call ──────────────────────────────
         q_n = np.asarray(query_emb, dtype=np.float32)
         q_n = q_n / (np.linalg.norm(q_n) + 1e-9)
+        doc_dim = doc_embs.shape[1] if doc_embs.ndim == 2 and N > 0 else 0
         if q_n.shape[0] == doc_dim:
-            raw_omega = (doc_embs @ q_n + 1.0) / 2.0   # (N,) → [0,1]
+            raw_omega = (doc_embs @ q_n + 1.0) / 2.0   # (N,)
         else:
             raw_omega = np.full(N, 0.5, dtype=np.float32)
         omega = np.round(raw_omega * self.B) / self.B   # score plateau
 
-        # ── phi + coverage matrix ─────────────────────────────────────
-        # covers[i, k] = True if doc i covers sub-goal k
-        docs = [self.db._docs[did] for did in self.db._ids]
-        covers = np.zeros((N, K), dtype=bool)
-        for k, sg in enumerate(sub_goals):
-            sg_emb = sg_embeddings.get(k)
-            phi = self._compute_phi_for_goal(sg, sg_emb, doc_embs, docs)
-            if phi is None:
-                # No usable phi → fall back to semantic-only (omega gate)
-                covers[:, k] = omega >= self.theta_omega
-            else:
-                covers[:, k] = (phi >= self.theta_tau) & (omega >= self.theta_omega)
+        # ── φ_attr: Attribute type coverage — O(N × K_sg) scalar ─────────
+        attr = _phi_attr_vector(docs, sub_goals)   # (N,)
 
-        # ── greedy set-cover ──────────────────────────────────────────
-        remaining = set(range(K))
-        chosen_idx: list[int] = []
-        used: set[int] = set()
+        # ── φ_pres: Keyword presence — O(N × |text| × K_sg) string ops ───
+        terms = _key_terms(sub_goals)
+        pres = _phi_pres_vector(docs, terms)       # (N,)
 
-        while remaining and len(chosen_idx) < top_k:
-            best_i, best_score = -1, -1.0
-            for i in range(N):
-                if i in used:
-                    continue
-                newly = int(np.sum(covers[i] & np.array([k in remaining for k in range(K)])))
-                if newly == 0:
-                    continue
-                # tiebreak by omega; score > 1 impossible from newly alone
-                score = float(newly) + float(omega[i]) * 1e-3
-                if score > best_score:
-                    best_score = score
-                    best_i = i
-            if best_i < 0:
+        # ── Combined score with semantic gate ────────────────────────────
+        score = omega + self.alpha * (attr + pres)
+        score[omega < self.theta_omega] = 0.0      # gate: below threshold → excluded
+
+        # ── Sort and return top-k ─────────────────────────────────────────
+        order = np.argsort(-score)
+        result = []
+        for i in order:
+            if len(result) >= top_k:
                 break
-            chosen_idx.append(best_i)
-            for k in list(remaining):
-                if covers[best_i, k]:
-                    remaining.discard(k)
-            used.add(best_i)
-
-        # ── fill remaining quota with omega-ranked docs ────────────────
-        if len(chosen_idx) < top_k:
-            order = np.argsort(-omega)
-            for i in order:
-                if len(chosen_idx) >= top_k:
-                    break
-                if i not in used:
-                    chosen_idx.append(i)
-                    used.add(i)
-
-        docs = [self.db._docs[self.db._ids[i]] for i in chosen_idx]
-        scores = [float(omega[i]) for i in chosen_idx]
-        return list(zip(docs, scores))
+            if score[i] > 0:
+                result.append((docs[i], float(score[i])))
+        if not result:
+            # All docs below semantic threshold — fall back to omega-ranked
+            return self._dense_fill(query_emb, top_k, exclude=set())
+        return result
 
     # ------------------------------------------------------------------
     # Dense fallback (no sub-goals, or empty db)
