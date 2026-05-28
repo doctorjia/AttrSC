@@ -257,4 +257,5 @@ def test_exp_cache_modes_configs_are_valid():
         )
     names = [cfg["name"] for cfg in CONFIGS]
     assert "rag_base" in names
-    assert len(CONFIGS) == 3, f"Expected 3 configs, got {len(CONFIGS)}: {names}"
+    assert "skyline_new" in names, "skyline_new config must be present"
+    assert len(CONFIGS) >= 4, f"Expected at least 4 configs, got {len(CONFIGS)}: {names}"
