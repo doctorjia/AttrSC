@@ -159,6 +159,8 @@ class AttrHCPipeline:
         semantic_only: bool = False,
         no_partial: bool = False,
         cache_mode: CacheMode = CacheMode.ENABLED,
+        use_skyline_retrieval: bool = True,
+        hit_threshold: float = 0.85,
     ) -> None:
         self.decomposer = decomposer
         self.cache = cache
@@ -173,6 +175,8 @@ class AttrHCPipeline:
         self.write_back = write_back
         self.write_back_threshold = write_back_threshold
         self.cache_mode = CacheMode(cache_mode)
+        self.use_skyline_retrieval = use_skyline_retrieval
+        self.hit_threshold = hit_threshold
         # Ablation flags
         self.semantic_only = semantic_only  # collapse all sub-goals to SemanticSubGoal
         self.no_partial = no_partial        # downgrade PARTIAL cache hits to NONE
@@ -242,6 +246,113 @@ class AttrHCPipeline:
         warmup_mode: bool = False,
         _precomputed_lookup: LookupResult | None = None,
     ) -> PipelineResult:
+        if not self.use_skyline_retrieval:
+            return self._run_legacy(query, warmup_mode=warmup_mode, _precomputed_lookup=_precomputed_lookup)
+        return self._run_skyline(query, warmup_mode=warmup_mode)
+
+    def _run_skyline(self, query: str, *, warmup_mode: bool = False) -> PipelineResult:
+        """Path A: three-signal cache lookup + Pareto skyline retrieval."""
+        t0 = time.time()
+        decomp_time_ms = 0.0
+        lookup_time_ms = 0.0
+        retrieve_time_ms = 0.0
+        generate_time_ms = 0.0
+
+        # ── 1. Decompose ───────────────────────────────────────────────────────
+        t_decomp = time.time()
+        decomp = self._get_cached_decomp(query)
+        if decomp is None:
+            decomp = self.decomposer(query)
+            self._cache_decomp(query, decomp)
+            self._add_usage("decomp", self.decomposer._last_usage)
+        decomp_time_ms = (time.time() - t_decomp) * 1000.0
+
+        if self.semantic_only:
+            from ..decompose.schema import Decomposition as _Decomp
+            raw = decomp.raw_query or query
+            decomp = _Decomp(
+                sub_goals=[SemanticSubGoal(description=raw, confidence=1.0)],
+                raw_query=raw,
+            )
+
+        query_emb = self.text_enc.encode([query])[0].astype("float32")
+        sg_emb = self._encode_sub_goals(decomp.sub_goals)
+
+        # ── 2. Three-signal cache lookup ───────────────────────────────────────
+        t_lookup = time.time()
+        if self.cache_mode == CacheMode.ENABLED:
+            lookup = self.cache.lookup_three_signal(
+                list(decomp.sub_goals), query_emb,
+                hit_threshold=self.hit_threshold,
+                alpha=self.retriever.alpha,
+            )
+            lookup_time_ms = (time.time() - t_lookup) * 1000.0
+            if lookup.state == LookupState.ALL:
+                return PipelineResult(
+                    query=query,
+                    answer=lookup.answer or "",
+                    state="cache_all",
+                    decomposition=decomp,
+                    evidence_ids=lookup.evidence_ids,
+                    latency_ms=(time.time() - t0) * 1000.0,
+                    decomp_time_ms=decomp_time_ms,
+                    lookup_time_ms=lookup_time_ms,
+                    debug={"subgoal_types": [sg.type.value for sg in decomp.sub_goals]},
+                )
+        lookup_time_ms = (time.time() - t_lookup) * 1000.0
+
+        # ── 3. Pareto skyline retrieval (cache miss) ───────────────────────────
+        t_retrieve = time.time()
+        doc_hits = self.retriever.retrieve_for_subgoals(
+            list(decomp.sub_goals), sg_emb, query_emb, top_k=self.top_k
+        )
+        evidence_snips = [doc.text for doc, _ in doc_hits]
+        evidence_ids = [doc.doc_id for doc, _ in doc_hits]
+        retrieve_time_ms = (time.time() - t_retrieve) * 1000.0
+
+        # ── 4. LLM generation ──────────────────────────────────────────────────
+        prompt = GEN_USER_TMPL.format(
+            query=query,
+            evidence="\n".join(f"[{i}] {s}" for i, s in enumerate(evidence_snips)) or "(none)",
+        )
+        t_gen = time.time()
+        resp = self.gen_llm.generate(prompt, system=GEN_SYSTEM)
+        generate_time_ms = (time.time() - t_gen) * 1000.0
+        self._add_usage("gen", resp.usage)
+        answer = resp.text.strip()
+
+        # ── 5. Write-back ──────────────────────────────────────────────────────
+        if self.write_back and not self._is_non_answer(answer):
+            confidence = 0.8  # fixed confidence for new-path write-back
+            if self._async_write_back and self._executor is not None:
+                self._executor.submit(
+                    self._write_back, query, decomp, answer, evidence_ids, confidence
+                )
+            else:
+                self._write_back(query, decomp, answer, evidence_ids, confidence)
+
+        return PipelineResult(
+            query=query,
+            answer=answer,
+            state="cache_none",
+            decomposition=decomp,
+            evidence_ids=evidence_ids,
+            latency_ms=(time.time() - t0) * 1000.0,
+            decomp_time_ms=decomp_time_ms,
+            lookup_time_ms=lookup_time_ms,
+            retrieve_time_ms=retrieve_time_ms,
+            generate_time_ms=generate_time_ms,
+            debug={"subgoal_types": [sg.type.value for sg in decomp.sub_goals]},
+        )
+
+    def _run_legacy(
+        self,
+        query: str,
+        *,
+        warmup_mode: bool = False,
+        _precomputed_lookup: LookupResult | None = None,
+    ) -> PipelineResult:
+        """Path B (ablation): old unified_set_cover pipeline."""
         t0 = time.time()
         # Detailed timing (ms)
         t_decomp_start = time.time()
