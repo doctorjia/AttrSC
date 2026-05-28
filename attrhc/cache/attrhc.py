@@ -540,6 +540,89 @@ class AttrHC:
 
         return results
 
+    def lookup_three_signal(
+        self,
+        sub_goals: list,
+        query_emb: np.ndarray,
+        *,
+        hit_threshold: float = 0.85,
+        alpha: float = 0.15,
+    ) -> "LookupResult":
+        """Three-signal cache lookup: ω + α(φ_attr + φ_pres).
+
+        Scores every cache entry against the current query's sub-goals:
+          ω       — cosine(entry.query_embedding, query_emb), plateau-binned
+          φ_attr  — fraction of sub-goal types that the entry has attribute buckets for
+          φ_pres  — fraction of key terms from sub-goals that appear in entry.query text
+
+        Returns LookupState.ALL (with cached answer) if the top-scoring entry meets
+        hit_threshold; otherwise LookupState.NONE.
+        """
+        from ..retrieval.skyline_retriever import _key_terms
+
+        if not self.entries:
+            return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
+
+        q_n = np.asarray(query_emb, dtype=np.float32)
+        q_n = q_n / (np.linalg.norm(q_n) + 1e-9)
+        terms = _key_terms(sub_goals)
+        B = self._score_plateau_bins
+
+        scored: list[tuple[CacheEntry, float]] = []
+        for entry in self.entries.values():
+            # ω: semantic relevance (plateau-binned cosine)
+            eq = entry.query_embedding
+            eq_n = eq / (np.linalg.norm(eq) + 1e-9)
+            raw_cos = float(np.dot(eq_n, q_n))
+            omega = round(((raw_cos + 1.0) / 2.0) * B) / B
+
+            # φ_attr: fraction of sub-goal types that entry has attribute buckets for
+            if sub_goals:
+                covered = 0
+                for g in sub_goals:
+                    if isinstance(g, EntitySubGoal):
+                        bk = entry.buckets.get(AttrType.ENTITY)
+                        covered += 1 if (bk and bk.payloads) else 0
+                    elif isinstance(g, TimeSubGoal):
+                        bk = entry.buckets.get(AttrType.TIME)
+                        covered += 1 if (bk and bk.payloads) else 0
+                    elif isinstance(g, NumericSubGoal):
+                        bk = entry.buckets.get(AttrType.NUMERIC)
+                        covered += 1 if (bk and bk.payloads) else 0
+                    elif isinstance(g, GeoSubGoal):
+                        bk = entry.buckets.get(AttrType.GEO)
+                        covered += 1 if (bk and bk.payloads) else 0
+                    else:
+                        covered += 1  # SemanticSubGoal: always covered
+                phi_attr = covered / len(sub_goals)
+            else:
+                phi_attr = 1.0
+
+            # φ_pres: fraction of key terms that appear in the stored query text
+            if terms:
+                entry_q_lower = entry.query.lower()
+                phi_pres = sum(1 for t in terms if t in entry_q_lower) / len(terms)
+            else:
+                phi_pres = 1.0
+
+            total = omega + alpha * (phi_attr + phi_pres)
+            scored.append((entry, total))
+
+        scored.sort(key=lambda x: -x[1])
+        best_entry, best_score = scored[0]
+
+        if best_score >= hit_threshold:
+            best_entry.touch()
+            return LookupResult(
+                state=LookupState.ALL,
+                chosen_entries=[best_entry],
+                covered_goal_idx=set(range(len(sub_goals))),
+                residual_goals=[],
+                evidence_ids=list(best_entry.evidence_ids),
+                answer=best_entry.answer,
+            )
+        return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
+
     # --------------- internals ----------------------------------------------
 
     def _coverage_matrix(
