@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..cache.skyline.typed_skyline import _jaccard_interval, _parse_iso_to_ts
 from ..decompose.schema import (
     EntitySubGoal,
     GeoSubGoal,
@@ -39,10 +38,6 @@ from ..decompose.schema import (
     TimeSubGoal,
 )
 from .content_db import ContentDB, Document
-
-# Minimum text embedding dimension to be considered "text-space".
-# TIME / NUMERIC encoders produce vectors with fewer dimensions.
-_TEXT_DIM_MIN = 64
 
 
 class SkylineRetriever:
@@ -152,116 +147,6 @@ class SkylineRetriever:
             if len(out) >= top_k:
                 break
         return out
-
-    # ------------------------------------------------------------------
-    # Typed phi computation
-    # ------------------------------------------------------------------
-
-    def _compute_phi_for_goal(
-        self,
-        sg: SubGoal,
-        sg_emb: np.ndarray | None,
-        doc_embs: np.ndarray,   # (N, dim) row-normalised text matrix
-        docs: list[Document],
-    ) -> np.ndarray | None:     # (N,) ∈ [0,1], or None → omega-only fallback
-        N = len(docs)
-
-        # ── TIME: Jaccard (range goals) or containment (point goals) ────
-        if isinstance(sg, TimeSubGoal):
-            t0 = _parse_iso_to_ts(sg.start)
-            t1 = _parse_iso_to_ts(sg.end)
-            if t0 is None and t1 is None:
-                return None
-            if t0 is None:
-                t0 = t1
-            if t1 is None:
-                t1 = t0
-            point_goal = (t0 == t1)
-            phi = np.zeros(N, dtype=np.float32)
-            for i, doc in enumerate(docs):
-                if not doc.time_ranges:
-                    continue
-                if point_goal:
-                    # Point goal: score = 1.0 if contained, else distance-based decay
-                    best = 0.0
-                    for a0, a1 in doc.time_ranges:
-                        if a0 <= float(t0) <= a1:
-                            best = 1.0
-                            break
-                        # Decay by distance (in years)
-                        dist = min(abs(float(t0) - a0), abs(float(t0) - a1))
-                        best = max(best, 1.0 / (1.0 + dist / (365 * 24 * 3600)))
-                    phi[i] = best
-                else:
-                    phi[i] = max(
-                        _jaccard_interval(a0, a1, float(t0), float(t1))
-                        for a0, a1 in doc.time_ranges
-                    )
-            return phi
-
-        # ── NUMERIC: proximity over doc.numeric_vals ────────────────────
-        if isinstance(sg, NumericSubGoal):
-            goal_val = float(sg.value)
-            phi = np.zeros(N, dtype=np.float32)
-            for i, doc in enumerate(docs):
-                if doc.numeric_vals:
-                    phi[i] = max(
-                        1.0 / (1.0 + abs(goal_val - v))
-                        for v in doc.numeric_vals
-                    )
-            return phi
-
-        # ── GEO: max cosine over doc.geo_embs, fallback to text emb ────
-        if isinstance(sg, GeoSubGoal):
-            if sg_emb is None:
-                return None
-            sg_n = np.asarray(sg_emb, dtype=np.float32)
-            sg_n = sg_n / (np.linalg.norm(sg_n) + 1e-9)
-            phi = np.zeros(N, dtype=np.float32)
-            for i, doc in enumerate(docs):
-                if doc.geo_embs:
-                    M = np.stack(doc.geo_embs).astype(np.float32)
-                    Mn = M / (np.linalg.norm(M, axis=1, keepdims=True) + 1e-9)
-                    phi[i] = (float(np.max(Mn @ sg_n)) + 1.0) / 2.0
-                elif doc_embs.shape[1] == sg_emb.shape[0]:
-                    phi[i] = (float(doc_embs[i] @ sg_n) + 1.0) / 2.0
-            return phi
-
-        # ── SEMANTIC: full doc embedding cosine (= omega for this sub-goal) ──
-        if isinstance(sg, SemanticSubGoal):
-            if sg_emb is None:
-                return None
-            sg_arr = np.asarray(sg_emb, dtype=np.float32)
-            if sg_arr.shape[0] < _TEXT_DIM_MIN or doc_embs.ndim != 2 or doc_embs.shape[1] != sg_arr.shape[0]:
-                return None
-            sg_n = sg_arr / (np.linalg.norm(sg_arr) + 1e-9)
-            return (doc_embs @ sg_n + 1.0) / 2.0
-
-        # ── ENTITY: max cosine over doc.entity_embs ────────────────────
-        if isinstance(sg, EntitySubGoal):
-            if sg_emb is None:
-                return None
-            sg_arr = np.asarray(sg_emb, dtype=np.float32)
-            if sg_arr.shape[0] < _TEXT_DIM_MIN:
-                return None
-            sg_n = sg_arr / (np.linalg.norm(sg_arr) + 1e-9)
-            phi = np.zeros(N, dtype=np.float32)
-            for i, doc in enumerate(docs):
-                if doc.entity_embs:
-                    M = np.stack(doc.entity_embs).astype(np.float32)
-                    Mn = M / (np.linalg.norm(M, axis=1, keepdims=True) + 1e-9)
-                    phi[i] = (float(np.max(Mn @ sg_n)) + 1.0) / 2.0
-                elif doc_embs.ndim == 2 and doc_embs.shape[1] == sg_arr.shape[0]:
-                    phi[i] = (float(doc_embs[i] @ sg_n) + 1.0) / 2.0
-            return phi
-
-        # ── RAW / unknown: text cosine (original behaviour) ─────────────
-        if sg_emb is not None:
-            sg_arr = np.asarray(sg_emb, dtype=np.float32)
-            if sg_arr.shape[0] >= _TEXT_DIM_MIN and doc_embs.shape[1] == sg_arr.shape[0]:
-                sg_n = sg_arr / (np.linalg.norm(sg_arr) + 1e-9)
-                return (doc_embs @ sg_n + 1.0) / 2.0
-        return None
 
     def _dense_fill(
         self,
