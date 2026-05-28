@@ -321,3 +321,65 @@ class SkylineRetriever:
             CandidateItem(source="doc", doc_ids=[doc.doc_id], _doc=doc)
             for doc, _score in hits
         ]
+
+
+# ------------------------------------------------------------------
+# Simplified scalar phi helpers (Presence + Attributes + Semantics)
+# ------------------------------------------------------------------
+
+def _key_terms(sub_goals: list) -> list[str]:
+    """Extract lowercase key terms from sub-goals for string matching."""
+    from ..decompose.schema import EntitySubGoal, TimeSubGoal, NumericSubGoal, GeoSubGoal
+    terms: list[str] = []
+    for g in sub_goals:
+        if isinstance(g, EntitySubGoal) and g.value:
+            terms.append(str(g.value).lower())
+        elif isinstance(g, TimeSubGoal) and g.start:
+            year = str(g.start)[:4]
+            if year.isdigit():
+                terms.append(year)
+        elif isinstance(g, NumericSubGoal) and g.value is not None:
+            v = g.value
+            terms.append(str(int(v)) if v == int(v) else str(v))
+        elif isinstance(g, GeoSubGoal) and g.name:
+            terms.append(g.name.lower())
+    return terms
+
+
+def _phi_attr_vector(docs: list, sub_goals: list) -> "np.ndarray":
+    """(N,) array: fraction of sub-goal types that each doc has attribute annotations for."""
+    import numpy as np
+    from ..decompose.schema import EntitySubGoal, TimeSubGoal, NumericSubGoal, GeoSubGoal
+    N = len(docs)
+    if not sub_goals:
+        return np.ones(N, dtype=np.float32)
+    K = len(sub_goals)
+    out = np.zeros(N, dtype=np.float32)
+    for i, doc in enumerate(docs):
+        covered = 0
+        for g in sub_goals:
+            if isinstance(g, EntitySubGoal):
+                covered += 1 if doc.entity_embs else 0
+            elif isinstance(g, TimeSubGoal):
+                covered += 1 if doc.time_ranges else 0
+            elif isinstance(g, NumericSubGoal):
+                covered += 1 if doc.numeric_vals else 0
+            elif isinstance(g, GeoSubGoal):
+                covered += 1 if doc.geo_embs else 0
+            else:
+                covered += 1  # SemanticSubGoal / unknown: always "covered"
+        out[i] = covered / K
+    return out
+
+
+def _phi_pres_vector(docs: list, terms: list[str]) -> "np.ndarray":
+    """(N,) array: fraction of key terms that appear in each doc's text."""
+    import numpy as np
+    N = len(docs)
+    if not terms:
+        return np.ones(N, dtype=np.float32)
+    out = np.zeros(N, dtype=np.float32)
+    for i, doc in enumerate(docs):
+        text_lower = doc.text.lower()
+        out[i] = sum(1 for t in terms if t in text_lower) / len(terms)
+    return out
