@@ -160,7 +160,9 @@ class AttrHCPipeline:
         no_partial: bool = False,
         cache_mode: CacheMode = CacheMode.ENABLED,
         use_skyline_retrieval: bool = True,
-        hit_threshold: float = 0.85,
+        hit_threshold: float = 0.87,
+        use_two_tier_lookup: bool = False,
+        omega_threshold: float = 0.70,
     ) -> None:
         self.decomposer = decomposer
         self.cache = cache
@@ -177,6 +179,8 @@ class AttrHCPipeline:
         self.cache_mode = CacheMode(cache_mode)
         self.use_skyline_retrieval = use_skyline_retrieval
         self.hit_threshold = hit_threshold
+        self.use_two_tier_lookup = use_two_tier_lookup
+        self.omega_threshold = omega_threshold
         # Ablation flags
         self.semantic_only = semantic_only  # collapse all sub-goals to SemanticSubGoal
         self.no_partial = no_partial        # downgrade PARTIAL cache hits to NONE
@@ -278,14 +282,19 @@ class AttrHCPipeline:
         query_emb = self.text_enc.encode([query])[0].astype("float32")
         sg_emb = self._encode_sub_goals(decomp.sub_goals)
 
-        # ── 2. Three-signal cache lookup ───────────────────────────────────────
+        # ── 2. Cache lookup ────────────────────────────────────────────────────
         t_lookup = time.time()
         if self.cache_mode == CacheMode.ENABLED:
-            lookup = self.cache.lookup_three_signal(
-                list(decomp.sub_goals), query_emb,
-                hit_threshold=self.hit_threshold,
-                alpha=self.retriever.alpha,
-            )
+            if self.use_two_tier_lookup:
+                lookup = self.cache.lookup_two_tier(
+                    list(decomp.sub_goals), query_emb,
+                    omega_threshold=self.omega_threshold,
+                )
+            else:
+                lookup = self.cache.lookup_three_signal(
+                    list(decomp.sub_goals), query_emb,
+                    hit_threshold=self.hit_threshold,
+                )
             lookup_time_ms = (time.time() - t_lookup) * 1000.0
             if lookup.state == LookupState.ALL:
                 return PipelineResult(

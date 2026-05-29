@@ -201,10 +201,12 @@ class DocEnricher:
             e_start = entity_offsets[i]
             e_end = entity_offsets[i + 1] if i + 1 < len(entity_offsets) else len(all_entity_texts)
             doc.entity_embs = entity_embs_flat[e_start:e_end]
+            doc.entity_names = all_entity_texts[e_start:e_end]
 
             g_start = geo_offsets[i]
             g_end = geo_offsets[i + 1] if i + 1 < len(geo_offsets) else len(all_geo_texts)
             doc.geo_embs = geo_embs_flat[g_start:g_end]
+            doc.geo_names = all_geo_texts[g_start:g_end]
 
         return docs
 
@@ -230,7 +232,9 @@ class DocEnricher:
         doc.time_ranges = ann.time_ranges
         doc.numeric_vals = ann.numeric_vals
         doc.entity_embs = self._encode_texts(entity_texts)
+        doc.entity_names = entity_texts
         if self.geo_encoder is not None and self._geo_lookup is not None:
             doc.geo_embs = self._geo_lookup.encode_batch(geo_texts, self.geo_encoder)
         else:
             doc.geo_embs = self._encode_texts(geo_texts)
+        doc.geo_names = geo_texts

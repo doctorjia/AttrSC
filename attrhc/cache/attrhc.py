@@ -45,6 +45,12 @@ from .eviction import evict_to_capacity
 log = logging.getLogger(__name__)
 
 
+def _normalize_entity(value: str) -> str:
+    """Canonical form for exact entity matching: lowercase, strip punctuation."""
+    import re
+    return re.sub(r"[^\w\s]", "", value.lower()).strip()
+
+
 class LookupState(str, Enum):
     ALL = "all"
     PARTIAL = "partial"
@@ -545,15 +551,21 @@ class AttrHC:
         sub_goals: list,
         query_emb: np.ndarray,
         *,
-        hit_threshold: float = 0.85,
-        alpha: float = 0.15,
+        hit_threshold: float = 0.87,
+        w_omega: float = 0.70,
+        w_attr: float = 0.15,
+        w_pres: float = 0.15,
     ) -> "LookupResult":
-        """Three-signal cache lookup: ω + α(φ_attr + φ_pres).
+        """Three-signal cache lookup: weighted average of ω, φ_attr, φ_pres.
 
-        Scores every cache entry against the current query's sub-goals:
-          ω       — cosine(entry.query_embedding, query_emb), plateau-binned
+        score = w_omega×ω + w_attr×φ_attr + w_pres×φ_pres  ∈ [0, 1]
+
+          ω       — cosine(entry.query_embedding, query_emb), plateau-binned to [0,1]
           φ_attr  — fraction of sub-goal types that the entry has attribute buckets for
           φ_pres  — fraction of key terms from sub-goals that appear in entry.query text
+
+        The weights sum to 1.0 and w_omega < hit_threshold by design, so semantic
+        similarity alone (ω) cannot trigger a cache hit regardless of its value.
 
         Returns LookupState.ALL (with cached answer) if the top-scoring entry meets
         hit_threshold; otherwise LookupState.NONE.
@@ -605,13 +617,113 @@ class AttrHC:
             else:
                 phi_pres = 1.0
 
-            total = omega + alpha * (phi_attr + phi_pres)
+            total = w_omega * omega + w_attr * phi_attr + w_pres * phi_pres
             scored.append((entry, total))
 
         scored.sort(key=lambda x: -x[1])
         best_entry, best_score = scored[0]
 
         if best_score >= hit_threshold:
+            best_entry.touch()
+            return LookupResult(
+                state=LookupState.ALL,
+                chosen_entries=[best_entry],
+                covered_goal_idx=set(range(len(sub_goals))),
+                residual_goals=[],
+                evidence_ids=list(best_entry.evidence_ids),
+                answer=best_entry.answer,
+            )
+        return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
+
+    def _passes_hard_gate(
+        self,
+        entry: CacheEntry,
+        sub_goals: list[SubGoal],
+    ) -> bool:
+        """Return True iff entry passes the attribute hard gate for all typed sub-goals.
+
+        SemanticSubGoal: always passes (no hard constraint).
+        EntitySubGoal: normalized exact match against AttrPayload.raw_text.
+        GeoSubGoal: normalized exact match against AttrPayload.raw_text.
+        TimeSubGoal / NumericSubGoal: delegate to existing _covers_subgoal logic.
+        Legacy entries with no raw_text: skip the exact-match gate (pass-through).
+        """
+        for g in sub_goals:
+            if isinstance(g, SemanticSubGoal):
+                continue
+            if isinstance(g, EntitySubGoal):
+                bucket = entry.buckets.get(AttrType.ENTITY)
+                if not bucket or not bucket.payloads:
+                    return False
+                texts = [p.raw_text for p in bucket.payloads if p.raw_text]
+                if not texts:  # legacy entry: skip exact match
+                    continue
+                q_norm = _normalize_entity(g.value)
+                if not any(_normalize_entity(t) == q_norm for t in texts):
+                    return False
+            elif isinstance(g, GeoSubGoal) and g.name:
+                bucket = entry.buckets.get(AttrType.GEO)
+                if not bucket or not bucket.payloads:
+                    return False
+                texts = [p.raw_text for p in bucket.payloads if p.raw_text]
+                if not texts:
+                    continue
+                q_norm = _normalize_entity(g.name)
+                if not any(_normalize_entity(t) == q_norm for t in texts):
+                    return False
+            else:
+                # TimeSubGoal / NumericSubGoal
+                if not self._covers_subgoal(entry, g, goal_emb=None):
+                    return False
+        return True
+
+    def lookup_two_tier(
+        self,
+        sub_goals: list[SubGoal],
+        query_emb: np.ndarray,
+        *,
+        omega_threshold: float = 0.70,
+    ) -> "LookupResult":
+        """Two-tier cache lookup: attribute hard gate then cosine soft match.
+
+        Tier 1 (hard gate): filter entries that attribute-match every typed
+            sub-goal. EntitySubGoal uses exact normalized string match on
+            AttrPayload.raw_text; Time/Numeric reuse existing interval/proximity
+            logic; SemanticSubGoal always passes.
+        Tier 2 (soft match): within passing candidates, select best by
+            plateau-binned cosine. Return LookupState.ALL if cosine ≥
+            omega_threshold, else NONE.
+
+        Decouples the accuracy-efficiency tradeoff: accuracy is owned
+        entirely by Tier 1 (threshold-independent), efficiency by Tier 2
+        (omega_threshold, tunable without affecting FP rate).
+        """
+        if not self.entries:
+            return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
+
+        # Tier 1: attribute hard gate
+        candidates = [
+            e for e in self.entries.values()
+            if self._passes_hard_gate(e, sub_goals)
+        ]
+        if not candidates:
+            return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
+
+        # Tier 2: cosine soft match within candidates
+        q_n = np.asarray(query_emb, dtype=np.float32)
+        q_n = q_n / (np.linalg.norm(q_n) + 1e-9)
+        B = self._score_plateau_bins
+
+        best_entry: CacheEntry | None = None
+        best_omega = -1.0
+        for entry in candidates:
+            e_n = entry.query_embedding / (np.linalg.norm(entry.query_embedding) + 1e-9)
+            raw_cos = float(np.dot(e_n, q_n))
+            omega = round(((raw_cos + 1.0) / 2.0) * B) / B
+            if omega > best_omega:
+                best_omega, best_entry = omega, entry
+
+        if best_omega >= omega_threshold and best_entry is not None:
             best_entry.touch()
             return LookupResult(
                 state=LookupState.ALL,

@@ -30,6 +30,9 @@ class Document:
     time_ranges: list[tuple[float, float]] = field(default_factory=list)
     numeric_vals: list[float] = field(default_factory=list)
     geo_embs: list[np.ndarray] = field(default_factory=list)
+    # Raw name strings for AttributeIndex exact matching (populated by DocEnricher)
+    entity_names: list[str] = field(default_factory=list)
+    geo_names: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.embedding = np.asarray(self.embedding, dtype=np.float32)
@@ -96,6 +99,32 @@ class ContentDB:
             except Exception:
                 self._faiss_index = None
         self._dirty = False
+
+    # ------------------------------------------------------------------
+    # Persistence
+    # ------------------------------------------------------------------
+
+    def save(self, path) -> None:
+        """Persist the ContentDB (docs + typed attributes) to disk via pickle."""
+        import pickle
+        from pathlib import Path as _Path
+        p = _Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "wb") as f:
+            pickle.dump({"dim": self.dim, "docs": self._docs}, f, protocol=4)
+
+    @classmethod
+    def load(cls, path) -> "ContentDB":
+        """Restore a ContentDB from a file written by save()."""
+        import pickle
+        from pathlib import Path as _Path
+        with open(_Path(path), "rb") as f:
+            data = pickle.load(f)
+        db = cls(dim=data["dim"])
+        db._docs = data["docs"]
+        db._ids = list(data["docs"].keys())
+        db._dirty = True
+        return db
 
     def search(self, q_emb: np.ndarray, top_k: int = 10) -> list[tuple[Document, float]]:
         if self._dirty:

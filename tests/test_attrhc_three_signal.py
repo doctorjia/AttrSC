@@ -25,8 +25,8 @@ def test_lookup_three_signal_hit_on_matching_entity():
 
     sg = EntitySubGoal(type=AttrType.ENTITY, value="Apple Inc")
     # omega=1.0, phi_attr=1.0 (ENTITY bucket present), phi_pres=1.0 ("apple inc" in query)
-    # score = 1.0 + 0.15*(1.0+1.0) = 1.30 >= 1.20 → HIT
-    result = cache.lookup_three_signal([sg], emb, hit_threshold=1.20, alpha=0.15)
+    # score = 0.70*1.0 + 0.15*1.0 + 0.15*1.0 = 1.00 >= 0.87 → HIT
+    result = cache.lookup_three_signal([sg], emb)
     assert result.state == LookupState.ALL
     assert result.answer == "100B"
 
@@ -41,8 +41,8 @@ def test_lookup_three_signal_miss_on_wrong_entity():
 
     sg = EntitySubGoal(type=AttrType.ENTITY, value="Apple Inc")
     # omega=1.0, phi_attr=1.0 (ENTITY bucket present), phi_pres=0.0 ("apple inc" not in query)
-    # score = 1.0 + 0.15*(1.0+0.0) = 1.15 < 1.20 → MISS
-    result = cache.lookup_three_signal([sg], emb, hit_threshold=1.20, alpha=0.15)
+    # score = 0.70*1.0 + 0.15*1.0 + 0.15*0.0 = 0.85 < 0.87 → MISS
+    result = cache.lookup_three_signal([sg], emb)
     assert result.state == LookupState.NONE
     assert sg in result.residual_goals
 
@@ -56,9 +56,9 @@ def test_lookup_three_signal_miss_below_threshold():
     cache.insert(entry)
 
     sg = EntitySubGoal(type=AttrType.ENTITY, value="Apple Inc")
-    # omega=plateau(cos=0)=0.5, phi_attr=1.0, phi_pres=1.0
-    # score = 0.5 + 0.15*(1.0+1.0) = 0.8 < 0.85 → MISS
-    result = cache.lookup_three_signal([sg], emb_b, hit_threshold=0.85, alpha=0.15)
+    # omega=plateau(cos=0.0)=0.5, phi_attr=1.0, phi_pres=1.0
+    # score = 0.70*0.5 + 0.15*1.0 + 0.15*1.0 = 0.35+0.15+0.15 = 0.65 < 0.87 → MISS
+    result = cache.lookup_three_signal([sg], emb_b)
     assert result.state == LookupState.NONE
 
 
@@ -72,12 +72,12 @@ def test_lookup_three_signal_empty_cache():
 
 
 def test_lookup_three_signal_no_subgoals():
-    """No sub-goals → phi_attr=1.0, phi_pres=1.0 (defaults) → score driven by omega only."""
+    """No sub-goals → phi_attr=1.0, phi_pres=1.0 (defaults) → score=1.0 → HIT."""
     cache = AttrHC()
     emb = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
     entry = _make_entry("some query", "some answer", emb)
     cache.insert(entry)
 
-    result = cache.lookup_three_signal([], emb, hit_threshold=1.0, alpha=0.15)
-    # omega=1.0, phi_attr=1.0, phi_pres=1.0 → 1.0+0.15*2=1.3 >= 1.0 → HIT
+    # omega=1.0, phi_attr=1.0, phi_pres=1.0 → 0.70+0.15+0.15=1.0 >= 0.87 → HIT
+    result = cache.lookup_three_signal([], emb)
     assert result.state == LookupState.ALL

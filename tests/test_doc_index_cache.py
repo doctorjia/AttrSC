@@ -146,6 +146,7 @@ def test_disabled_never_calls_cache_lookup():
     )
     result = pipeline.run("test query")
     pipeline.cache.lookup.assert_not_called()
+    pipeline.cache.lookup_three_signal.assert_not_called()
     assert result.state == "cache_none"
 
 

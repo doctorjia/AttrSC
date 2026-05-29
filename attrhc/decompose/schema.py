@@ -38,6 +38,8 @@ class Op(str, Enum):
 class EntitySubGoal(BaseModel):
     type: Literal[AttrType.ENTITY, AttrType.CATEGORY]
     value: str
+    relation: str | None = None  # predicate verb lemma (from dep parse)
+    tail: str | None = None      # question focus word (what/when/where/...)
     op: Op = Op.LOOKUP
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
 
