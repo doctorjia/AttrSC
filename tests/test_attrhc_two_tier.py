@@ -206,3 +206,218 @@ def test_semantic_only_empty_cache():
     sub_goals = [SemanticSubGoal(description="anything")]
     result = cache.lookup_two_tier(sub_goals, _vec(1.0))
     assert result.state == LookupState.NONE
+
+
+# ── Realistic document-derived time scenarios ─────────────────────────────────
+#
+# Each group below corresponds to a plausible document in the knowledge base:
+#   Scenario A  — 2020 US election news
+#   Scenario B  — COVID-19 2021 statistics report
+#   Scenario C  — World War II historical overview (pre-Unix-epoch dates)
+#   Scenario D  — Compound entity + time gate (two company earnings entries)
+#   Scenario E  — Two-entry cache; Tier 1 selects by year match
+#
+# All time ranges are stored as Unix float tuples in the cache entry (the
+# normal format produced by DocEnricher). Queries use ISO year / YYYY-MM
+# strings as produced by RuleBasedDecomposer.
+# ─────────────────────────────────────────────────────────────────────────────
+
+from datetime import datetime, timezone as _tz
+
+
+def _ts(year: int, month: int = 1, day: int = 1) -> float:
+    return datetime(year, month, day, tzinfo=_tz.utc).timestamp()
+
+
+# ── Scenario A: 2020 US election ──────────────────────────────────────────────
+# Document: "The 2020 US presidential election was held on November 3, 2020.
+#            Joe Biden defeated Donald Trump."
+# Cached Q: "Who won the 2020 presidential election?"
+# Cached time range: full-year 2020
+
+def test_time_election_2020_same_year_hits():
+    """'2020 election results' query hits a cached 2020-election entry."""
+    cache = _make_cache()
+    q_emb = _vec(1.0)
+    entry = _make_entry(
+        "Who won the 2020 presidential election?", q_emb,
+        time_range=(_ts(2020), _ts(2021)),
+        answer="Joe Biden won the 2020 presidential election.",
+    )
+    cache.insert(entry)
+
+    sub_goals = [TimeSubGoal(start="2020", end="2020")]
+    result = cache.lookup_two_tier(sub_goals, _vec(0.9), omega_threshold=0.0)
+    assert result.state == LookupState.ALL
+    assert "Biden" in result.answer
+
+
+def test_time_election_2016_misses_2020_entry():
+    """'2016 election' should not hit a 2020-election entry."""
+    cache = _make_cache()
+    entry = _make_entry(
+        "Who won the 2020 presidential election?", _vec(1.0),
+        time_range=(_ts(2020), _ts(2021)),
+    )
+    cache.insert(entry)
+
+    sub_goals = [TimeSubGoal(start="2016", end="2016")]
+    result = cache.lookup_two_tier(sub_goals, _vec(1.0), omega_threshold=0.0)
+    assert result.state == LookupState.NONE
+
+
+# ── Scenario B: COVID-19 2021 statistics ──────────────────────────────────────
+# Document: "COVID-19 deaths in 2021 totalled approximately 3.5 million
+#            worldwide."
+# Cached Q: "How many people died from COVID in 2021?"
+# Cached time range: full-year 2021
+
+def test_time_covid_midyear_2021_hits():
+    """A mid-2021 (YYYY-MM) query is contained in the cached 2021 range."""
+    cache = _make_cache()
+    q_emb = _vec(1.0)
+    entry = _make_entry(
+        "How many people died from COVID in 2021?", q_emb,
+        time_range=(_ts(2021), _ts(2022)),
+        answer="Approximately 3.5 million COVID deaths in 2021.",
+    )
+    cache.insert(entry)
+
+    # "COVID update June 2021" — decomposer emits YYYY-MM
+    sub_goals = [TimeSubGoal(start="2021-06", end="2021-06")]
+    result = cache.lookup_two_tier(sub_goals, _vec(0.9), omega_threshold=0.0)
+    assert result.state == LookupState.ALL
+
+
+def test_time_covid_2022_misses_2021_entry():
+    """A mid-2022 COVID query must not hit a 2021-only entry.
+
+    Note: querying the bare year "2022" hits the boundary point (2022-01-01 is
+    the inclusive upper bound of the stored range), so we use "2022-06" to
+    ensure the point is clearly outside.
+    """
+    cache = _make_cache()
+    entry = _make_entry(
+        "How many people died from COVID in 2021?", _vec(1.0),
+        time_range=(_ts(2021), _ts(2022)),
+    )
+    cache.insert(entry)
+
+    sub_goals = [TimeSubGoal(start="2022-06", end="2022-06")]
+    result = cache.lookup_two_tier(sub_goals, _vec(1.0), omega_threshold=0.0)
+    assert result.state == LookupState.NONE
+
+
+# ── Scenario C: World War II (pre-epoch dates) ────────────────────────────────
+# Document: "World War II lasted from September 1, 1939 to September 2, 1945."
+# Cached Q: "When did World War II take place?"
+# Cached time range: 1939-01-01 to 1946-01-01
+
+def test_time_wwii_1944_contained_hits():
+    """'What happened in 1944?' is a point inside the WWII 1939–1945 range."""
+    cache = _make_cache()
+    q_emb = _vec(1.0)
+    entry = _make_entry(
+        "When did World War II take place?", q_emb,
+        time_range=(_ts(1939), _ts(1946)),
+        answer="World War II lasted from 1939 to 1945.",
+    )
+    cache.insert(entry)
+
+    sub_goals = [TimeSubGoal(start="1944", end="1944")]
+    result = cache.lookup_two_tier(sub_goals, _vec(0.9), omega_threshold=0.0)
+    assert result.state == LookupState.ALL
+
+
+def test_time_wwii_1950_postwar_misses():
+    """1950 is after the WWII range; the point is not contained → NONE."""
+    cache = _make_cache()
+    entry = _make_entry(
+        "When did World War II take place?", _vec(1.0),
+        time_range=(_ts(1939), _ts(1946)),
+    )
+    cache.insert(entry)
+
+    sub_goals = [TimeSubGoal(start="1950", end="1950")]
+    result = cache.lookup_two_tier(sub_goals, _vec(1.0), omega_threshold=0.0)
+    assert result.state == LookupState.NONE
+
+
+def test_time_wwii_range_query_overlaps():
+    """A '1940–1945' range query has sufficient Jaccard overlap with the WWII entry.
+
+    Entry range: [1939, 1946] = 7 years.
+    Query range: [1940, 1945] = 5 years.
+    Intersection = 5 years; union = 7 years → Jaccard = 5/7 ≈ 0.71 ≥ 0.5.
+
+    A narrower query like [1940, 1943] (3 years) would give Jaccard ≈ 0.43 < 0.5
+    and correctly miss — this test uses a wide-enough range to verify HIT.
+    """
+    cache = _make_cache()
+    q_emb = _vec(1.0)
+    entry = _make_entry(
+        "When did World War II take place?", q_emb,
+        time_range=(_ts(1939), _ts(1946)),
+        answer="World War II lasted from 1939 to 1945.",
+    )
+    cache.insert(entry)
+
+    sub_goals = [TimeSubGoal(start="1940", end="1945")]
+    result = cache.lookup_two_tier(sub_goals, _vec(0.9), omega_threshold=0.0)
+    assert result.state == LookupState.ALL
+
+
+# ── Scenario D: Compound entity + time gate ───────────────────────────────────
+# Two documents: Apple Q4-2023 earnings and Google Q4-2023 earnings.
+# A query mentioning "Apple" + "2023" must select Apple, not Google.
+
+def test_entity_time_compound_gate_selects_matching_entity():
+    """Apple+2023 sub-goals pass for Apple entry, blocked for Google entry."""
+    cache = _make_cache()
+    t2023 = (_ts(2023), _ts(2024))
+    apple_entry = _make_entry(
+        "What was Apple's revenue in 2023?", _vec(1.0),
+        entity_name="Apple", time_range=t2023,
+        answer="Apple revenue 2023: $394B",
+    )
+    google_entry = _make_entry(
+        "What was Google's revenue in 2023?", _vec(1.0),
+        entity_name="Google", time_range=t2023,
+        answer="Google revenue 2023: $307B",
+    )
+    cache.insert(apple_entry)
+    cache.insert(google_entry)
+
+    sub_goals = [
+        EntitySubGoal(type=AttrType.ENTITY, value="Apple"),
+        TimeSubGoal(start="2023", end="2023"),
+    ]
+    result = cache.lookup_two_tier(sub_goals, _vec(1.0), omega_threshold=0.0)
+    assert result.state == LookupState.ALL
+    assert "Apple" in result.answer
+
+
+# ── Scenario E: Two-entry cache, correct year selected ───────────────────────
+# Two cached questions: one about 2019, another about 2023.
+# A query for 2023 must only surface the 2023 entry via Tier 1.
+
+def test_time_multi_entry_only_matching_year_survives():
+    """With a 2019-entry and a 2023-entry, a '2023' query hits only 2023."""
+    cache = _make_cache()
+    entry_2019 = _make_entry(
+        "Major events of 2019", _vec(1.0),
+        time_range=(_ts(2019), _ts(2020)),
+        answer="2019 highlights",
+    )
+    entry_2023 = _make_entry(
+        "Major events of 2023", _vec(1.0),
+        time_range=(_ts(2023), _ts(2024)),
+        answer="2023 highlights",
+    )
+    cache.insert(entry_2019)
+    cache.insert(entry_2023)
+
+    sub_goals = [TimeSubGoal(start="2023", end="2023")]
+    result = cache.lookup_two_tier(sub_goals, _vec(1.0), omega_threshold=0.0)
+    assert result.state == LookupState.ALL
+    assert result.answer == "2023 highlights"
