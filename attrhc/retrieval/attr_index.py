@@ -12,6 +12,7 @@ Sources indexed:
 from __future__ import annotations
 
 import re
+import threading
 from typing import TYPE_CHECKING
 
 from ..decompose.schema import AttrType, EntitySubGoal, GeoSubGoal, SubGoal
@@ -20,17 +21,20 @@ if TYPE_CHECKING:
     from .content_db import ContentDB
 
 _NLP_INDEX = None
+_NLP_INDEX_LOCK = threading.Lock()
 
 
 def _get_nlp_for_index():
     global _NLP_INDEX
     if _NLP_INDEX is None:
-        try:
-            import spacy
-            # Parser for noun chunks only; NER already done during enrichment
-            _NLP_INDEX = spacy.load("en_core_web_sm", disable=["ner"])
-        except Exception:
-            _NLP_INDEX = False
+        with _NLP_INDEX_LOCK:
+            if _NLP_INDEX is None:
+                try:
+                    import spacy
+                    # Parser for noun chunks only; NER already done during enrichment
+                    _NLP_INDEX = spacy.load("en_core_web_sm", disable=["ner"])
+                except Exception:
+                    _NLP_INDEX = False
     return _NLP_INDEX if _NLP_INDEX is not False else None
 
 
@@ -73,7 +77,7 @@ class AttributeIndex:
                 self._add_geo(name, doc_id)
             if nlp is not None:
                 try:
-                    sdoc = nlp(doc.text[:2000])
+                    sdoc = nlp(doc.text[:10000])
                     for chunk in sdoc.noun_chunks:
                         txt = chunk.text.strip()
                         if 3 <= len(txt) <= 60:
@@ -118,19 +122,26 @@ class AttributeIndex:
         for key, (canonical, _) in sorted(
             self._entity_map.items(), key=lambda x: -len(x[0])
         ):
-            if key in q_lower and key not in seen:
+            if (
+                key in q_lower
+                and key not in seen
+                and not any(w in seen for w in key.split())
+            ):
                 matched.append(
                     EntitySubGoal(type=AttrType.ENTITY, value=canonical, confidence=0.8)
                 )
                 seen.add(key)
-                # Mark individual words so shorter keys that are sub-words don't match
                 for word in key.split():
                     seen.add(word)
 
         for key, (canonical, _) in sorted(
             self._geo_map.items(), key=lambda x: -len(x[0])
         ):
-            if key in q_lower and key not in seen:
+            if (
+                key in q_lower
+                and key not in seen
+                and not any(w in seen for w in key.split())
+            ):
                 matched.append(GeoSubGoal(name=canonical, confidence=0.8))
                 seen.add(key)
                 for word in key.split():

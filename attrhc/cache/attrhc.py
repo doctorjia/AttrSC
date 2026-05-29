@@ -18,6 +18,7 @@ The pipeline:
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from dataclasses import dataclass, field
 from enum import Enum
@@ -47,7 +48,6 @@ log = logging.getLogger(__name__)
 
 def _normalize_entity(value: str) -> str:
     """Canonical form for exact entity matching: lowercase, strip punctuation."""
-    import re
     return re.sub(r"[^\w\s]", "", value.lower()).strip()
 
 
@@ -569,6 +569,11 @@ class AttrHC:
 
         Returns LookupState.ALL (with cached answer) if the top-scoring entry meets
         hit_threshold; otherwise LookupState.NONE.
+
+        API note (v2): signature changed from (hit_threshold, alpha) to
+        (hit_threshold, w_omega, w_attr, w_pres) to make each weight explicit.
+        The scoring formula changed from ω + α(φ_attr + φ_pres) (range 0–1.3) to
+        a proper weighted sum (range 0–1.0); callers must re-tune thresholds.
         """
         from ..retrieval.skyline_retriever import _key_terms
 
@@ -643,25 +648,31 @@ class AttrHC:
         """Return True iff entry passes the attribute hard gate for all typed sub-goals.
 
         SemanticSubGoal: always passes (no hard constraint).
-        EntitySubGoal: normalized exact match against AttrPayload.raw_text.
-        GeoSubGoal: normalized exact match against AttrPayload.raw_text.
+        EntitySubGoal: exact normalized match against AttrPayload.raw_text using the
+            correct bucket (ENTITY or CATEGORY per g.type).
+        GeoSubGoal with name: exact normalized match against AttrPayload.raw_text.
+        GeoSubGoal without name (lat/lon only): no name constraint, treated as semantic
+            (passes gate; Tier 2 cosine decides).
         TimeSubGoal / NumericSubGoal: delegate to existing _covers_subgoal logic.
-        Legacy entries with no raw_text: skip the exact-match gate (pass-through).
+        Legacy entries with empty raw_text: skip the exact-match gate (pass-through).
         """
         for g in sub_goals:
             if isinstance(g, SemanticSubGoal):
                 continue
             if isinstance(g, EntitySubGoal):
-                bucket = entry.buckets.get(AttrType.ENTITY)
+                # Use the correct bucket (ENTITY or CATEGORY) based on sub-goal type
+                bucket = entry.buckets.get(g.type) or entry.buckets.get(AttrType.ENTITY)
                 if not bucket or not bucket.payloads:
                     return False
                 texts = [p.raw_text for p in bucket.payloads if p.raw_text]
-                if not texts:  # legacy entry: skip exact match
+                if not texts:  # legacy entry without raw_text: skip exact match
                     continue
                 q_norm = _normalize_entity(g.value)
                 if not any(_normalize_entity(t) == q_norm for t in texts):
                     return False
-            elif isinstance(g, GeoSubGoal) and g.name:
+            elif isinstance(g, GeoSubGoal):
+                if not g.name:
+                    continue  # coordinate-only geo: no name constraint, pass to Tier 2
                 bucket = entry.buckets.get(AttrType.GEO)
                 if not bucket or not bucket.payloads:
                     return False
@@ -691,12 +702,17 @@ class AttrHC:
             AttrPayload.raw_text; Time/Numeric reuse existing interval/proximity
             logic; SemanticSubGoal always passes.
         Tier 2 (soft match): within passing candidates, select best by
-            plateau-binned cosine. Return LookupState.ALL if cosine ≥
+            plateau-binned cosine. Return LookupState.ALL if binned ω ≥
             omega_threshold, else NONE.
 
         Decouples the accuracy-efficiency tradeoff: accuracy is owned
         entirely by Tier 1 (threshold-independent), efficiency by Tier 2
         (omega_threshold, tunable without affecting FP rate).
+
+        Note on omega_threshold: the comparison is against the plateau-binned
+        ω = round(((cos+1)/2) * B) / B  (B = score_plateau_bins, default 10).
+        A threshold of 0.70 fires when raw cosine ≥ ~0.35 (binned to 0.7).
+        For stricter semantic matching use 0.80 (raw cosine ≥ ~0.55).
         """
         if not self.entries:
             return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
@@ -843,14 +859,19 @@ class AttrHC:
         for p in bucket.payloads:
             if not isinstance(p.value, (tuple, list)) or len(p.value) < 2:
                 continue
-            ps = _parse_iso_to_ts(str(p.value[0]))
-            pe = _parse_iso_to_ts(str(p.value[1]))
-            if ps is None:
-                ps = pe
-            if pe is None:
-                pe = ps
-            if ps is None:
-                continue
+            # p.value stores Unix timestamps as floats (via add_attribute);
+            # fall back to ISO parsing only when direct float conversion fails.
+            try:
+                ps, pe = float(p.value[0]), float(p.value[1])
+            except (TypeError, ValueError):
+                ps = _parse_iso_to_ts(str(p.value[0]))
+                pe = _parse_iso_to_ts(str(p.value[1]))
+                if ps is None:
+                    ps = pe
+                if pe is None:
+                    pe = ps
+                if ps is None:
+                    continue
             if point_goal:
                 # Point goal: check if the cached interval contains the target timestamp
                 if float(ps) <= float(t0) <= float(pe):

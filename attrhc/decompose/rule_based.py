@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 from .schema import (
@@ -51,17 +53,20 @@ _TIME_LABELS = {"DATE", "TIME"}
 _NUM_LABELS = {"MONEY", "QUANTITY", "PERCENT", "CARDINAL", "ORDINAL"}
 
 _NLP = None
+_NLP_LOCK = threading.Lock()
 
 
 def _get_nlp():
     global _NLP
     if _NLP is None:
-        try:
-            import spacy
-            _NLP = spacy.load("en_core_web_sm")
-        except Exception as exc:
-            log.warning("spaCy en_core_web_sm unavailable (%s); NER disabled", exc)
-            _NLP = False
+        with _NLP_LOCK:
+            if _NLP is None:
+                try:
+                    import spacy
+                    _NLP = spacy.load("en_core_web_sm")
+                except Exception as exc:
+                    log.warning("spaCy en_core_web_sm unavailable (%s); NER disabled", exc)
+                    _NLP = False
     return _NLP if _NLP is not False else None
 
 
@@ -93,6 +98,8 @@ class RuleBasedDecomposer:
         queries about "photosynthesis" or "mortgage rate" can be routed
         to the correct cached entry even when spaCy NER misses them.
     """
+
+    _last_usage: dict = {}  # no-op attribute; matches Decomposer API expected by Pipeline
 
     def __init__(self, attr_index: "AttributeIndex | None" = None) -> None:
         self.attr_index = attr_index
@@ -152,7 +159,9 @@ class RuleBasedDecomposer:
                         if ts is not None:
                             sub_goals.append(
                                 TimeSubGoal(
-                                    start=str(ts[0]), end=str(ts[1]), confidence=0.8
+                                    start=datetime.fromtimestamp(ts[0], tz=timezone.utc).isoformat(),
+                                    end=datetime.fromtimestamp(ts[1], tz=timezone.utc).isoformat(),
+                                    confidence=0.8,
                                 )
                             )
                             time_found = True

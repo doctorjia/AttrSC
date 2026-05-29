@@ -152,7 +152,23 @@ def test_tier2_omega_threshold_miss():
     assert result.state == LookupState.NONE
 
 
-# ── Tier 1: time interval non-overlap ────────────────────────────────────────
+# ── Tier 1: time interval ────────────────────────────────────────────────────
+
+def test_time_overlap_hard_hit():
+    """Entry covers 2020; query asks within same range → Tier 1 passes → ALL."""
+    cache = _make_cache()
+    from datetime import datetime, timezone
+    t2020_s = datetime(2020, 1, 1, tzinfo=timezone.utc).timestamp()
+    t2020_e = datetime(2021, 1, 1, tzinfo=timezone.utc).timestamp()
+
+    q_emb = _vec(1.0)
+    entry = _make_entry("2020 event", q_emb, time_range=(t2020_s, t2020_e))
+    cache.insert(entry)
+
+    sub_goals = [TimeSubGoal(start="2020", end="2020")]
+    result = cache.lookup_two_tier(sub_goals, q_emb, omega_threshold=0.0)
+    assert result.state == LookupState.ALL
+
 
 def test_time_nonoverlap_hard_miss():
     """Entry covers 2010; query asks about 2020 — no overlap → NONE."""
@@ -160,14 +176,12 @@ def test_time_nonoverlap_hard_miss():
     from datetime import datetime, timezone
     t2010_s = datetime(2010, 1, 1, tzinfo=timezone.utc).timestamp()
     t2010_e = datetime(2011, 1, 1, tzinfo=timezone.utc).timestamp()
-    t2020_s = datetime(2020, 1, 1, tzinfo=timezone.utc).timestamp()
-    t2020_e = datetime(2021, 1, 1, tzinfo=timezone.utc).timestamp()
 
     q_emb = _vec(1.0)
     entry = _make_entry("2010 event", q_emb, time_range=(t2010_s, t2010_e))
     cache.insert(entry)
 
-    sub_goals = [TimeSubGoal(start=str(t2020_s), end=str(t2020_e))]
+    sub_goals = [TimeSubGoal(start="2020", end="2020")]
     result = cache.lookup_two_tier(sub_goals, q_emb, omega_threshold=0.0)
     assert result.state == LookupState.NONE
 
