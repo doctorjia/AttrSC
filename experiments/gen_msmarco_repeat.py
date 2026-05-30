@@ -30,6 +30,20 @@ _PARA_SYSTEM = (
     "Output ONLY the paraphrased questions, one per line, with no numbering, bullets, or extra text."
 )
 
+_PARA_SYSTEM_NUMERIC = (
+    "You are a question paraphrasing assistant. "
+    "Rewrite the given question in different words while preserving its exact meaning. "
+    "IMPORTANT: All numbers and numeric values must be preserved in a form that unambiguously "
+    "refers to the same quantity. You may spell numbers out in words "
+    "(e.g. '2015' → 'two thousand and fifteen', '3' → 'three', '0.01%' → 'zero point zero one percent') "
+    "but NEVER replace a specific number with a vague expression "
+    "(e.g. do NOT replace '2015' with 'that year' or 'recently', "
+    "do NOT replace '3' with 'some' or 'a few'). "
+    "Approximate quantities like 'several' for '5' are acceptable only when the quantity "
+    "is inherently approximate in meaning. "
+    "Output ONLY the paraphrased questions, one per line, with no numbering, bullets, or extra text."
+)
+
 _PARA_TMPL = """\
 Original question: {question}
 
@@ -37,10 +51,11 @@ Write {n} different paraphrases of this question. Each paraphrase must ask for t
 Output exactly {n} lines, one paraphrase per line, no numbering or bullets."""
 
 
-def _generate_batch(llm: OpenAICompat, question: str, n: int) -> list[str]:
+def _generate_batch(llm: OpenAICompat, question: str, n: int, preserve_numbers: bool = False) -> list[str]:
     """Generate n paraphrases in one LLM call. Returns list of stripped non-empty strings."""
+    system = _PARA_SYSTEM_NUMERIC if preserve_numbers else _PARA_SYSTEM
     prompt = _PARA_TMPL.format(question=question, n=n)
-    resp = llm.generate(prompt, system=_PARA_SYSTEM, temperature=0.9, max_new_tokens=n * 30)
+    resp = llm.generate(prompt, system=system, temperature=0.9, max_new_tokens=n * 30)
     lines = [ln.strip() for ln in resp.text.strip().splitlines() if ln.strip()]
     return lines[:n]  # cap at n in case model outputs more
 
@@ -69,6 +84,12 @@ def parse_args() -> argparse.Namespace:
                    help="Paraphrases per LLM call (default 20)")
     p.add_argument("--split",         default="validation")
     p.add_argument("--out",           default="cache/msmarco_repeat_100x400.jsonl")
+    p.add_argument("--qids-file",     default=None,
+                   help="Path to file with one qid per line; only generate paraphrases "
+                        "for these questions (overrides --n-questions)")
+    p.add_argument("--preserve-numbers", action="store_true", default=False,
+                   help="Use numeric-preserving prompt: numbers must remain identifiable "
+                        "(may be spelled out but not replaced with vague expressions)")
 
     p.add_argument("--backend",     default="openai_compat")
     p.add_argument("--model",       default="gpt-4.1-mini")
@@ -95,7 +116,14 @@ def main() -> None:
     )
 
     loader = build_loader("msmarco")
-    questions = take(loader(split=args.split), args.n_questions)
+    if args.qids_file:
+        target_qids = set(Path(args.qids_file).read_text().split())
+        all_qs = take(loader(split=args.split), 10000)
+        questions = [ex for ex in all_qs if ex.qid in target_qids]
+        log.info("Loaded %d questions matching %d qids from %s",
+                 len(questions), len(target_qids), args.qids_file)
+    else:
+        questions = take(loader(split=args.split), args.n_questions)
     log.info("Loaded %d MS MARCO questions", len(questions))
 
     # Load already-generated paraphrases (for resumption)
@@ -133,7 +161,8 @@ def main() -> None:
                 paraphrases = []
                 for attempt in range(3):
                     try:
-                        paraphrases = _generate_batch(llm, ex.question, n_this_batch)
+                        paraphrases = _generate_batch(llm, ex.question, n_this_batch,
+                                                       preserve_numbers=args.preserve_numbers)
                         break
                     except Exception as exc:
                         log.warning("Attempt %d failed: %s", attempt + 1, exc)

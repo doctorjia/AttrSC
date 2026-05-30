@@ -271,7 +271,9 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--model",       default="gpt-4.1-mini")
     p.add_argument("--base-url",    default="https://api.openai.com/v1")
     p.add_argument("--api-key-env", default="OPENAI_API_KEY")
-    p.add_argument("--encoder-type", default="local", choices=["local", "openai"])
+    p.add_argument("--encoder-type", default="local", choices=["local", "openai"],
+                   help="Embedding encoder type. Default 'local' (BAAI/bge-base-en-v1.5, 768d) "
+                        "matches GPTCache ONNX dimension for fair comparison.")
     p.add_argument("--text-model",   default="BAAI/bge-base-en-v1.5")
     p.add_argument("--embedding-model",       default="text-embedding-3-small")
     p.add_argument("--embedding-api-key-env", default="OPENAI_API_KEY")

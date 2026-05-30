@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 import numpy as np
+from rapidfuzz import fuzz as _rfuzz
 
 from ..decompose.schema import (
     AttrType,
@@ -46,9 +47,22 @@ from .eviction import evict_to_capacity
 log = logging.getLogger(__name__)
 
 
+_FUZZY_ENTITY_THRESHOLD = 90  # rapidfuzz WRatio threshold for entity string matching
+
+
 def _normalize_entity(value: str) -> str:
-    """Canonical form for exact entity matching: lowercase, strip punctuation."""
+    """Canonical form for entity matching: lowercase, strip punctuation."""
     return re.sub(r"[^\w\s]", "", value.lower()).strip()
+
+
+def _entity_fuzzy_match(query_text: str, cache_texts: list[str]) -> bool:
+    """Return True if query_text fuzzy-matches any of cache_texts (WRatio >= threshold).
+
+    Handles case differences ("William Bradford" vs "william bradford"),
+    article variants ("A corporation" vs "corporation"), and minor typos.
+    """
+    q = query_text.lower()
+    return any(_rfuzz.WRatio(q, t.lower()) >= _FUZZY_ENTITY_THRESHOLD for t in cache_texts)
 
 
 class LookupState(str, Enum):
@@ -648,42 +662,40 @@ class AttrHC:
         """Return True iff entry passes the attribute hard gate for all typed sub-goals.
 
         SemanticSubGoal: always passes (no hard constraint).
-        EntitySubGoal: exact normalized match against AttrPayload.raw_text using the
-            correct bucket (ENTITY or CATEGORY per g.type).
-        GeoSubGoal with name: exact normalized match against AttrPayload.raw_text.
-        GeoSubGoal without name (lat/lon only): no name constraint, treated as semantic
-            (passes gate; Tier 2 cosine decides).
-        TimeSubGoal / NumericSubGoal: delegate to existing _covers_subgoal logic.
-        Legacy entries with empty raw_text: skip the exact-match gate (pass-through).
+        EntitySubGoal / GeoSubGoal: fuzzy string match (rapidfuzz WRatio >= 90) against
+            AttrPayload.raw_text, case-insensitive.  Handles article variants ("A
+            corporation" vs "corporation") and capitalisation differences ("william
+            bradford" vs "William Bradford").
+        Empty bucket (no entity constraint captured in entry): skip this sub-goal's gate
+            and let Tier 2 cosine decide — "no constraint" ≠ "wrong entity".
+        Legacy entries with empty raw_text: skip the gate (pass-through).
+        TimeSubGoal / NumericSubGoal: delegate to _covers_subgoal (numeric comparison).
         """
         for g in sub_goals:
             if isinstance(g, SemanticSubGoal):
                 continue
             if isinstance(g, EntitySubGoal):
-                # Use the correct bucket (ENTITY or CATEGORY) based on sub-goal type
                 bucket = entry.buckets.get(g.type) or entry.buckets.get(AttrType.ENTITY)
                 if not bucket or not bucket.payloads:
-                    return False
+                    continue  # no entity constraint in entry → skip, defer to Tier 2
                 texts = [p.raw_text for p in bucket.payloads if p.raw_text]
-                if not texts:  # legacy entry without raw_text: skip exact match
+                if not texts:  # legacy entry without raw_text: skip gate
                     continue
-                q_norm = _normalize_entity(g.value)
-                if not any(_normalize_entity(t) == q_norm for t in texts):
+                if not _entity_fuzzy_match(g.value or "", texts):
                     return False
             elif isinstance(g, GeoSubGoal):
                 if not g.name:
-                    continue  # coordinate-only geo: no name constraint, pass to Tier 2
+                    continue  # coordinate-only geo: pass to Tier 2
                 bucket = entry.buckets.get(AttrType.GEO)
                 if not bucket or not bucket.payloads:
-                    return False
+                    continue  # no geo constraint in entry → skip, defer to Tier 2
                 texts = [p.raw_text for p in bucket.payloads if p.raw_text]
                 if not texts:
                     continue
-                q_norm = _normalize_entity(g.name)
-                if not any(_normalize_entity(t) == q_norm for t in texts):
+                if not _entity_fuzzy_match(g.name, texts):
                     return False
             else:
-                # TimeSubGoal / NumericSubGoal
+                # TimeSubGoal / NumericSubGoal: numerical comparison
                 if not self._covers_subgoal(entry, g, goal_emb=None):
                     return False
         return True
