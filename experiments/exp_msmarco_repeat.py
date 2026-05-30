@@ -280,6 +280,11 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out",      default="results/exp_msmarco_repeat")
     p.add_argument("--configs", nargs="*", default=None,
                    help="Subset of configs to run (default: all 6)")
+    p.add_argument("--use-attr-index", action="store_true", default=False,
+                   help="Build AttributeIndex from ContentDB and use for decomposition. "
+                        "Disabled by default: MS MARCO questions have no proper named entities, "
+                        "so attr_index noun-chunk matching produces spurious entity hard-gate "
+                        "constraints that block semantically equivalent paraphrases.")
     return p.parse_args()
 
 
@@ -330,9 +335,13 @@ def main() -> None:
     from attrhc.retrieval.attr_index import AttributeIndex
     from attrhc.decompose.rule_based import RuleBasedDecomposer
 
-    attr_index = AttributeIndex()
-    attr_index.build_from_db(bundle.db)
-    log.info("AttributeIndex: %d keywords", len(attr_index))
+    if args.use_attr_index:
+        attr_index = AttributeIndex()
+        attr_index.build_from_db(bundle.db)
+        log.info("AttributeIndex: %d keywords", len(attr_index))
+    else:
+        attr_index = None
+        log.info("AttributeIndex: disabled (use --use-attr-index to enable)")
 
     bundle.pipeline.decomposer = RuleBasedDecomposer(attr_index=attr_index)
     bundle.pipeline.use_two_tier_lookup = True

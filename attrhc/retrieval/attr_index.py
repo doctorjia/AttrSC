@@ -71,9 +71,9 @@ class AttributeIndex:
             doc = db.get(doc_id)
             if doc is None:
                 continue
-            for name in doc.entity_names:
+            for name in getattr(doc, "entity_names", []):
                 self._add_entity(name, doc_id)
-            for name in doc.geo_names:
+            for name in getattr(doc, "geo_names", []):
                 self._add_geo(name, doc_id)
             if nlp is not None:
                 try:
@@ -123,7 +123,7 @@ class AttributeIndex:
             self._entity_map.items(), key=lambda x: -len(x[0])
         ):
             if (
-                key in q_lower
+                re.search(r"\b" + re.escape(key) + r"\b", q_lower) is not None
                 and key not in seen
                 and not any(w in seen for w in key.split())
             ):
@@ -138,7 +138,7 @@ class AttributeIndex:
             self._geo_map.items(), key=lambda x: -len(x[0])
         ):
             if (
-                key in q_lower
+                re.search(r"\b" + re.escape(key) + r"\b", q_lower) is not None
                 and key not in seen
                 and not any(w in seen for w in key.split())
             ):
