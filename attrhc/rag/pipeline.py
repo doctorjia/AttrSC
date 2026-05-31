@@ -293,7 +293,7 @@ class AttrHCPipeline:
             else:
                 lookup = self.cache.lookup_three_signal(
                     list(decomp.sub_goals), query_emb,
-                    hit_threshold=self.hit_threshold,
+                    omega_threshold=getattr(self, "omega_threshold", self.hit_threshold),
                 )
             lookup_time_ms = (time.time() - t_lookup) * 1000.0
             if lookup.state == LookupState.ALL:

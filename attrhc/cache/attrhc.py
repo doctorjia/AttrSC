@@ -559,84 +559,42 @@ class AttrHC:
         sub_goals: list,
         query_emb: np.ndarray,
         *,
-        hit_threshold: float = 0.87,
-        w_omega: float = 0.70,
-        w_attr: float = 0.15,
-        w_pres: float = 0.15,
+        omega_threshold: float = 0.70,
     ) -> "LookupResult":
-        """Three-signal cache lookup: weighted average of ω, φ_attr, φ_pres.
+        """Three-signal Pareto cache lookup.
 
-        score = w_omega×ω + w_attr×φ_attr + w_pres×φ_pres  ∈ [0, 1]
+        Computes (ω, φ_attr, φ_pres) for every entry, builds the 3D Pareto
+        non-dominated set, then returns the Pareto entry with highest ω as the
+        cache hit if ω ≥ omega_threshold.
 
-          ω       — cosine(entry.query_embedding, query_emb), plateau-binned to [0,1]
-          φ_attr  — fraction of sub-goal types that the entry has attribute buckets for
-          φ_pres  — fraction of key terms from sub-goals that appear in entry.query text
-
-        The weights sum to 1.0 and w_omega < hit_threshold by design, so semantic
-        similarity alone (ω) cannot trigger a cache hit regardless of its value.
-
-        Returns LookupState.ALL (with cached answer) if the top-scoring entry meets
-        hit_threshold; otherwise LookupState.NONE.
-
-        API note (v2): signature changed from (hit_threshold, alpha) to
-        (hit_threshold, w_omega, w_attr, w_pres) to make each weight explicit.
-        The scoring formula changed from ω + α(φ_attr + φ_pres) (range 0–1.3) to
-        a proper weighted sum (range 0–1.0); callers must re-tune thresholds.
+        Replaces the legacy weighted-sum formula (0.70·ω + 0.15·φ_attr + 0.15·φ_pres)
+        with proper Pareto dominance — no weights to tune, consistent with how
+        SkylineRetriever selects documents.
         """
-        from ..retrieval.skyline_retriever import _key_terms
+        from .three_signal import pareto_filter_3d
 
         if not self.entries:
             return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
 
+        entries = list(self.entries.values())
+        pareto_entries = pareto_filter_3d(entries, sub_goals, query_emb, B=self._score_plateau_bins)
+
+        if not pareto_entries:
+            return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
+
+        # Among Pareto-optimal entries, pick the one with highest ω
         q_n = np.asarray(query_emb, dtype=np.float32)
         q_n = q_n / (np.linalg.norm(q_n) + 1e-9)
-        terms = _key_terms(sub_goals)
         B = self._score_plateau_bins
+        best_entry, best_omega = None, -1.0
+        for entry in pareto_entries:
+            e_n = entry.query_embedding / (np.linalg.norm(entry.query_embedding) + 1e-9)
+            raw_cos = float(np.dot(e_n, q_n))
+            w = round(((raw_cos + 1.0) / 2.0) * B) / B
+            if w > best_omega:
+                best_omega, best_entry = w, entry
 
-        scored: list[tuple[CacheEntry, float]] = []
-        for entry in self.entries.values():
-            # ω: semantic relevance (plateau-binned cosine)
-            eq = entry.query_embedding
-            eq_n = eq / (np.linalg.norm(eq) + 1e-9)
-            raw_cos = float(np.dot(eq_n, q_n))
-            omega = round(((raw_cos + 1.0) / 2.0) * B) / B
-
-            # φ_attr: fraction of sub-goal types that entry has attribute buckets for
-            if sub_goals:
-                covered = 0
-                for g in sub_goals:
-                    if isinstance(g, EntitySubGoal):
-                        bk = entry.buckets.get(AttrType.ENTITY)
-                        covered += 1 if (bk and bk.payloads) else 0
-                    elif isinstance(g, TimeSubGoal):
-                        bk = entry.buckets.get(AttrType.TIME)
-                        covered += 1 if (bk and bk.payloads) else 0
-                    elif isinstance(g, NumericSubGoal):
-                        bk = entry.buckets.get(AttrType.NUMERIC)
-                        covered += 1 if (bk and bk.payloads) else 0
-                    elif isinstance(g, GeoSubGoal):
-                        bk = entry.buckets.get(AttrType.GEO)
-                        covered += 1 if (bk and bk.payloads) else 0
-                    else:
-                        covered += 1  # SemanticSubGoal: always covered
-                phi_attr = covered / len(sub_goals)
-            else:
-                phi_attr = 1.0
-
-            # φ_pres: fraction of key terms that appear in the stored query text
-            if terms:
-                entry_q_lower = entry.query.lower()
-                phi_pres = sum(1 for t in terms if t in entry_q_lower) / len(terms)
-            else:
-                phi_pres = 1.0
-
-            total = w_omega * omega + w_attr * phi_attr + w_pres * phi_pres
-            scored.append((entry, total))
-
-        scored.sort(key=lambda x: -x[1])
-        best_entry, best_score = scored[0]
-
-        if best_score >= hit_threshold:
+        if best_omega >= omega_threshold and best_entry is not None:
             best_entry.touch()
             return LookupResult(
                 state=LookupState.ALL,
