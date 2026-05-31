@@ -142,3 +142,17 @@ def test_raw_query_preserved():
     query = "When was Microsoft founded?"
     result = d(query)
     assert result.raw_query == query
+
+
+# ── Graceful degradation without spaCy ───────────────────────────────────────
+
+def test_no_spacy_graceful(monkeypatch):
+    """When _NLP is patched to False (spaCy unavailable), result still has SemanticSubGoal."""
+    import attrhc.decompose.rule_based as rb
+    monkeypatch.setattr(rb, "_NLP", False)
+
+    d = _decomposer()
+    result = d("What is the capital of France?")
+    assert any(isinstance(g, SemanticSubGoal) for g in result.sub_goals), (
+        "SemanticSubGoal must always be present even without spaCy"
+    )
