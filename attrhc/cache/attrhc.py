@@ -666,9 +666,11 @@ class AttrHC:
             AttrPayload.raw_text, case-insensitive.  Handles article variants ("A
             corporation" vs "corporation") and capitalisation differences ("william
             bradford" vs "William Bradford").
-        Empty bucket (no entity constraint captured in entry): skip this sub-goal's gate
-            and let Tier 2 cosine decide — "no constraint" ≠ "wrong entity".
-        Legacy entries with empty raw_text: skip the gate (pass-through).
+        Empty bucket (entry has no entity/geo constraint): FAIL — a query that requires
+            an entity match cannot be satisfied by an entry with no entity information.
+            Generic entries (questions without named entities) must not absorb
+            entity-specific queries.
+        Legacy entries with bucket but empty raw_text: skip the gate (pass-through).
         TimeSubGoal / NumericSubGoal: delegate to _covers_subgoal (numeric comparison).
         """
         for g in sub_goals:
@@ -677,7 +679,7 @@ class AttrHC:
             if isinstance(g, EntitySubGoal):
                 bucket = entry.buckets.get(g.type) or entry.buckets.get(AttrType.ENTITY)
                 if not bucket or not bucket.payloads:
-                    continue  # no entity constraint in entry → skip, defer to Tier 2
+                    return False  # query requires entity match; entry has none → fail
                 texts = [p.raw_text for p in bucket.payloads if p.raw_text]
                 if not texts:  # legacy entry without raw_text: skip gate
                     continue
@@ -688,7 +690,7 @@ class AttrHC:
                     continue  # coordinate-only geo: pass to Tier 2
                 bucket = entry.buckets.get(AttrType.GEO)
                 if not bucket or not bucket.payloads:
-                    continue  # no geo constraint in entry → skip, defer to Tier 2
+                    return False  # query requires geo match; entry has none → fail
                 texts = [p.raw_text for p in bucket.payloads if p.raw_text]
                 if not texts:
                     continue

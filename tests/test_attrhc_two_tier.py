@@ -186,6 +186,66 @@ def test_time_nonoverlap_hard_miss():
     assert result.state == LookupState.NONE
 
 
+# ── Hard gate: empty entity bucket (FP regression) ────────────────────────────
+
+def test_hard_gate_entity_query_vs_no_entity_entry():
+    """Query has EntitySubGoal but entry has no entity bucket → Tier 1 FAIL.
+
+    Regression test for the 'empty entity bucket' false-positive bug:
+    generic entries (e.g. 'what is a corporation?', where spaCy detects no
+    named entities) had no ENTITY bucket.  With the old `continue` logic they
+    passed the hard gate for ANY entity-carrying query, producing FP hits via
+    Tier 2 cosine at omega=0.70 (cosine ≥ 0.31).
+    """
+    cache = _make_cache()
+    q_emb = _vec(1.0)
+    # Entry for a generic question — no entity bucket
+    generic_entry = _make_entry("what is a corporation", q_emb)
+    cache.insert(generic_entry)
+
+    # Query about a specific person — must NOT match the generic entry
+    sub_goals = [
+        EntitySubGoal(type=AttrType.ENTITY, value="Rachel Carson"),
+        SemanticSubGoal(description="what did Rachel Carson write"),
+    ]
+    result = cache.lookup_two_tier(sub_goals, q_emb, omega_threshold=0.0)
+    assert result.state == LookupState.NONE
+
+
+def test_hard_gate_geo_query_vs_no_geo_entry():
+    """Query has GeoSubGoal but entry has no geo bucket → Tier 1 FAIL."""
+    cache = _make_cache()
+    q_emb = _vec(1.0)
+    generic_entry = _make_entry("general question", q_emb)  # no geo bucket
+    cache.insert(generic_entry)
+
+    sub_goals = [
+        GeoSubGoal(name="Paris"),
+        SemanticSubGoal(description="weather in Paris"),
+    ]
+    result = cache.lookup_two_tier(sub_goals, q_emb, omega_threshold=0.0)
+    assert result.state == LookupState.NONE
+
+
+def test_hard_gate_entity_query_still_hits_correct_entry():
+    """Entity query correctly hits an entry that DOES have the matching entity."""
+    cache = _make_cache()
+    q_emb = _vec(1.0)
+    # Two entries: one with entity, one generic
+    entity_entry = _make_entry("Rachel Carson query", q_emb, entity_name="Rachel Carson")
+    generic_entry = _make_entry("what is a corporation", _vec(0.5))
+    cache.insert(entity_entry)
+    cache.insert(generic_entry)
+
+    sub_goals = [
+        EntitySubGoal(type=AttrType.ENTITY, value="Rachel Carson"),
+        SemanticSubGoal(description="what did Rachel Carson write"),
+    ]
+    result = cache.lookup_two_tier(sub_goals, q_emb, omega_threshold=0.0)
+    assert result.state == LookupState.ALL
+    assert result.answer == "cached answer"
+
+
 # ── SemanticSubGoal pass-through ──────────────────────────────────────────────
 
 def test_semantic_subgoal_passthrough():
