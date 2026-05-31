@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 from attrhc.cache.entry import CacheEntry, AttrPayload
 from attrhc.cache.three_signal import (
+    omega,
     omega_static,
     phi_attr_static,
     phi_pres_static,
@@ -47,6 +48,13 @@ def test_omega_static_orthogonal():
     e = _entry("q", np.array([1.0, 0.0], dtype=np.float32))
     centroid = np.array([0.0, 1.0], dtype=np.float32)
     assert omega_static(e, centroid=centroid, B=10) == 0.5
+
+
+def test_omega_live_query_perfect_alignment():
+    emb = np.array([1.0, 0.0], dtype=np.float32)
+    e = _entry("q", emb)
+    # cos(emb, emb)=1.0 → plateau-binned to 1.0
+    assert omega(e, emb, B=10) == 1.0
 
 
 # ── phi_attr_static ────────────────────────────────────────────────────────────
