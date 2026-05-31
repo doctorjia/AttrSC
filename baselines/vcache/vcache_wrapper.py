@@ -40,8 +40,6 @@ from __future__ import annotations
 
 import logging
 
-import numpy as np
-
 log = logging.getLogger(__name__)
 
 _SENTINEL_MISS = "__VCACHE_MISS__"
@@ -51,7 +49,9 @@ class VCacheWrapper:
     """Semantic cache backed by vCache with a local sentence-transformers encoder.
 
     Args:
-        capacity:   Maximum number of entries (NoEvictionPolicy used when 0).
+        capacity:   Maximum number of entries.  0 = unlimited (NoEvictionPolicy).
+                    Positive value uses FIFOEvictionPolicy(max_size=capacity) to
+                    match GPTCacheWrapper's capacity semantics.
         policy:     'verified' for VerifiedDecisionPolicy (default),
                     'static' for BenchmarkStaticDecisionPolicy.
         delta:      Error-rate bound for 'verified' policy (default 0.02 → ≤2% FP).
@@ -119,6 +119,9 @@ class VCacheWrapper:
         from vcache.vcache_core.cache.eviction_policy.strategies.no_eviction import (
             NoEvictionPolicy,
         )
+        from vcache.vcache_core.cache.eviction_policy.strategies.fifo import (
+            FIFOEvictionPolicy,
+        )
         from vcache.vcache_core.similarity_evaluator.strategies.string_comparison import (
             StringComparisonSimilarityEvaluator,
         )
@@ -128,12 +131,22 @@ class VCacheWrapper:
         inf_engine = BenchmarkInferenceEngine()
         inf_engine.next_response = None
 
+        if self.capacity > 0:
+            # Ensure at least 1 item is evicted per cycle regardless of capacity size.
+            # Default eviction_percentage=0.1 gives int(capacity*0.1)=0 for capacity<10.
+            eviction_pct = max(0.1, 1.0 / self.capacity)
+            eviction = FIFOEvictionPolicy(
+                max_size=self.capacity, eviction_percentage=eviction_pct
+            )
+        else:
+            eviction = NoEvictionPolicy()
+
         cfg = VCacheConfig(
             inference_engine=inf_engine,
             embedding_engine=emb_engine,
             vector_db=HNSWLibVectorDB(),
             embedding_metadata_storage=InMemoryEmbeddingMetadataStorage(),
-            eviction_policy=NoEvictionPolicy(),
+            eviction_policy=eviction,
             similarity_evaluator=StringComparisonSimilarityEvaluator(),
         )
 
@@ -153,7 +166,11 @@ class VCacheWrapper:
     # ── public interface ──────────────────────────────────────────────────────
 
     def insert(self, query: str, answer: str) -> None:
-        """Insert a query→answer pair.  Always a cache miss (new entry stored)."""
+        """Insert a query→answer pair.  Acts as a cache miss for new queries.
+
+        For near-duplicate queries vCache may exploit the existing entry rather
+        than inserting a new one, so size may not grow on every insert call.
+        """
         emb = self._encode(query)
         self._emb_engine.set_next_embedding(emb)
         self._inf_engine.set_next_response(answer)
@@ -189,7 +206,7 @@ class VCacheWrapper:
 
         if is_hit:
             self.hits += 1
-            return response, 1.0
+            return response, 1.0  # vCache does not expose match score; sentinel used
         else:
             self.misses += 1
             return None
@@ -203,6 +220,18 @@ class VCacheWrapper:
         self._emb_engine = None
         self._inf_engine = None
         self._build_vcache()
+
+    def best_match(self, query: str) -> tuple[str, float] | None:
+        """Return best matching entry regardless of policy threshold.
+
+        Not supported: vCache does not expose raw similarity scores or a
+        below-threshold nearest-neighbour lookup.  Raises NotImplementedError.
+        Use lookup() for threshold-gated retrieval.
+        """
+        raise NotImplementedError(
+            "VCacheWrapper does not support best_match(); vCache provides no "
+            "raw similarity query.  Use lookup() for hit/miss measurement."
+        )
 
     # ── statistics ────────────────────────────────────────────────────────────
 
