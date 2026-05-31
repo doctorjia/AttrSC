@@ -93,7 +93,7 @@ def test_retrieve_for_subgoals_presence_boosts_rank():
 
     enc = MagicMock()
     enc.encode = MagicMock(return_value=[emb])
-    retr = SkylineRetriever(db=db, encoder=enc, theta_omega=0.0, alpha=0.15)
+    retr = SkylineRetriever(db=db, encoder=enc, theta_omega=0.0)
 
     sg = EntitySubGoal(value="Apple Inc", type=AttrType.ENTITY)
     q_emb = emb.copy()

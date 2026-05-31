@@ -13,7 +13,7 @@ For each query with sub-goals, assigns each document three scalar signals:
 
 Retrieval selects the Pareto non-dominated set (docs where no other doc weakly
 dominates them in all three dims with at least one strict inequality), then ranks
-within the skyline by combined score = ω + α × (φ_attr + φ_pres).
+within the skyline by ω alone as the tiebreaker.
 
 DocumentSkylineCache building uses φ_attr (type richness 0–4) for FPS seeding.
 """
@@ -41,14 +41,12 @@ class SkylineRetriever:
         B: int = 10,
         theta_tau: float = 0.5,    # kept for API compat; no longer used in scoring
         theta_omega: float = 0.7,
-        alpha: float = 0.15,
     ) -> None:
         self.db = db
         self.encoder = encoder
         self.B = B
         self.theta_tau = theta_tau
         self.theta_omega = theta_omega
-        self.alpha = alpha
 
     # ------------------------------------------------------------------
     # Primary interface
@@ -64,7 +62,7 @@ class SkylineRetriever:
         """Pareto skyline retrieval via three scalar signals: Semantics + Attributes + Presence.
 
         Computes ω, φ_attr, φ_pres for all N docs. Returns top-k from the Pareto
-        non-dominated set. Combined score ω + α(φ_attr + φ_pres) ranks within the skyline.
+        non-dominated set, ranked by ω (highest first) as the tiebreaker.
         """
         if self.db._dirty:
             self.db._rebuild()
@@ -92,18 +90,15 @@ class SkylineRetriever:
         terms = _key_terms(sub_goals)
         pres = _phi_pres_vector(docs, terms)       # (N,)
 
-        score = omega + self.alpha * (attr + pres)   # secondary ranking score
-
         # ── Pareto skyline ─────────────────────────────────────────────────
         skyline = _pareto_skyline(omega, attr, pres)  # (N,) bool
         if not skyline.any():
             return self._dense_fill(query_emb, top_k, exclude=set())
 
-        # top-k from skyline by combined score
+        # top-k from skyline ranked by ω (tiebreaker)
         sky_indices = np.where(skyline)[0]
-        sky_scores  = score[sky_indices]
-        order = sky_indices[np.argsort(-sky_scores)]
-        result = [(docs[int(i)], float(score[int(i)])) for i in order[:top_k]]
+        order = sky_indices[np.argsort(-omega[sky_indices])]
+        result = [(docs[int(i)], float(omega[int(i)])) for i in order[:top_k]]
         return result if result else self._dense_fill(query_emb, top_k, exclude=set())
 
     # ------------------------------------------------------------------

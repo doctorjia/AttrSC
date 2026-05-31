@@ -43,7 +43,6 @@ def _make_pipeline(cache_mode: CacheMode, *, use_skyline_retrieval: bool = True)
     retriever = MagicMock()
     retriever.retrieve_for_subgoals.return_value = []
     retriever.get_doc_candidates.return_value = []
-    retriever.alpha = 0.15
     retriever.db = MagicMock()
     retriever.db.get.return_value = None
 

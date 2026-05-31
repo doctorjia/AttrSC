@@ -195,3 +195,35 @@ def test_set_cover_picks_minimum_docs():
 
     # doc0 (doc_both) should be the first pick (covers 2 sub-goals in one doc)
     assert hits[0][0].doc_id == "doc0"
+
+
+def test_retrieve_ranks_by_omega_within_skyline():
+    """Within Pareto skyline, results are ordered by ω (highest first)."""
+    import numpy as np
+    from attrhc.retrieval.content_db import ContentDB
+    from attrhc.retrieval.skyline_retriever import SkylineRetriever
+    from attrhc.decompose.schema import AttrType, EntitySubGoal
+
+    dim = 4
+    db = ContentDB(dim=dim)
+    # doc_a: perfect semantic match with query
+    emb_a = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+    # doc_b: lower semantic match (cosine ≈ 0.707)
+    emb_b = np.array([0.707, 0.707, 0.0, 0.0], dtype=np.float32)
+    emb_b = emb_b / np.linalg.norm(emb_b)
+    db.add("doc_a", "text about revenue", emb_a)
+    db.add("doc_b", "Apple Inc revenue text", emb_b)
+
+    class _Enc:
+        def encode(self, texts):
+            return [emb_a] * len(texts)
+
+    retr = SkylineRetriever(db=db, encoder=_Enc())
+    sg = EntitySubGoal(type=AttrType.ENTITY, value="Apple")
+    results = retr.retrieve_for_subgoals([sg], {0: emb_a}, emb_a, top_k=2)
+
+    assert len(results) >= 1
+    # doc_a has cosine 1.0 with query emb_a — must rank first
+    assert results[0][0].doc_id == "doc_a"
+    # returned score is ω (not a combined score)
+    assert results[0][1] <= 1.0
