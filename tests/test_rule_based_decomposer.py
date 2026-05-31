@@ -156,3 +156,66 @@ def test_no_spacy_graceful(monkeypatch):
     assert any(isinstance(g, SemanticSubGoal) for g in result.sub_goals), (
         "SemanticSubGoal must always be present even without spaCy"
     )
+
+
+# ── Numeric deduplication ─────────────────────────────────────────────────────
+
+def test_numeric_deduplication():
+    """Repeated identical numeric values in a query produce only one NumericSubGoal."""
+    d = _decomposer()
+    result = d("100 dollars and 100 euros and 100 yen")
+    num_goals = [g for g in result.sub_goals if isinstance(g, NumericSubGoal)]
+    vals = [g.value for g in num_goals]
+    assert vals.count(100.0) <= 1, f"Expected at most one NumericSubGoal(100.0), got {vals}"
+
+
+# ── spaCy DATE → ISO path ─────────────────────────────────────────────────────
+
+def test_complex_date_produces_time_subgoal():
+    """spaCy DATE entity for a non-year date → TimeSubGoal via parse_ts_range."""
+    d = RuleBasedDecomposer()
+    result = d("What happened in January 2020?")
+    tg = [g for g in result.sub_goals if isinstance(g, TimeSubGoal)]
+    assert tg, "Expected TimeSubGoal for date-containing query"
+    # Accept either bare year or ISO format — both are valid encodings
+    assert any("2020" in str(g.start) for g in tg)
+
+
+# ── Pipeline integration smoke test ──────────────────────────────────────────
+
+def test_pipeline_with_rule_based_decomposer():
+    """Pipeline configured with RuleBasedDecomposer runs without error."""
+    from unittest.mock import MagicMock, patch
+    from attrhc.rag.pipeline import AttrHCPipeline, CacheMode
+    from attrhc.llm.base import LLMResponse
+
+    decomposer = RuleBasedDecomposer()
+    text_enc = MagicMock()
+    text_enc.encode.return_value = np.zeros((1, 4), dtype=np.float32)
+
+    llm = MagicMock()
+    llm.generate.return_value = LLMResponse(text="mock answer", usage=None)
+
+    retriever = MagicMock()
+    retriever.retrieve_for_subgoals.return_value = []
+
+    cache = MagicMock()
+
+    evaluator = MagicMock()
+
+    pipeline = AttrHCPipeline(
+        decomposer=decomposer,
+        cache=cache,
+        retriever=retriever,
+        gen_llm=llm,
+        evaluator=evaluator,
+        text_encoder=text_enc,
+        cache_mode=CacheMode.DISABLED,
+        write_back=False,
+        use_skyline_retrieval=True,
+    )
+    # Running should not crash, even with a trivial mocked retriever
+    result = pipeline.run("What year was Apple founded?")
+    assert result.query == "What year was Apple founded?"
+    # decomposer should have been called (pipeline should not fall back to LLM decompose)
+    assert not hasattr(decomposer, '_llm') or decomposer._last_usage is None

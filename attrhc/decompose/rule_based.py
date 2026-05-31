@@ -32,7 +32,7 @@ from .schema import (
     SubGoal,
     TimeSubGoal,
 )
-from ..retrieval.doc_enricher import parse_ts_range  # reuse existing time parser
+from ..retrieval import parse_ts_range  # reuse existing time parser
 
 if TYPE_CHECKING:
     from ..retrieval.attr_index import AttributeIndex
@@ -111,6 +111,7 @@ class RuleBasedDecomposer:
 
         # ── 1. spaCy NER ──────────────────────────────────────────────────
         time_found = False
+        seen_nums: set[float] = set()  # deduplicate numeric sub-goals
         if nlp is not None:
             sdoc = nlp(query)
             relation, tail = _relation_tail(sdoc)
@@ -175,9 +176,12 @@ class RuleBasedDecomposer:
                 elif lbl in _NUM_LABELS:
                     m = re.search(r"-?\d+(?:\.\d+)?", txt)
                     if m:
-                        sub_goals.append(
-                            NumericSubGoal(value=float(m.group()), confidence=0.7)
-                        )
+                        float_val = float(m.group())
+                        if float_val not in seen_nums:
+                            seen_nums.add(float_val)
+                            sub_goals.append(
+                                NumericSubGoal(value=float_val, confidence=0.7)
+                            )
 
         # ── 2. Regex time fallback (year / year-range) if NER found none ──
         if not time_found:
