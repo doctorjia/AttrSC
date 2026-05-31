@@ -372,67 +372,48 @@ class TestLinearCacheCycle:
 # ---------------------------------------------------------------------------
 
 class TestParetoVsLinearContrast:
-    def test_pareto_evicts_high_quality_stale_entries(self):
-        """The core Pareto problem: including recency as a skyline DIMENSION means
-        a high-quality but old entry can be dominated and evicted.
+    def test_pareto_evicts_dominated_entry(self):
+        """SkylineMaintainer evicts entries dominated in (ω_static, φ_attr_static, φ_pres_static) space.
 
-        Linear design fix: recency is an EVICTION FILTER, not a dimension.
-        High-quality entries (high c, b, e) survive regardless of age, unless
-        they fall below the recency floor.
+        The three-signal static design uses ω_static (fixed 0.5 when centroid=None),
+        φ_attr_static (from n_types/breadth), and φ_pres_static (from query richness/evidence).
+        Recency is no longer a skyline dimension; it's an eviction filter in LinearSkylineMaintainer.
         """
         from attrhc.cache.skyline.maintainer import SkylineMaintainer
-        from attrhc.cache.skyline.dominance import pareto_skyline
+        from attrhc.decompose.schema import AttrType
 
-        now = time.time()
+        # dominant: has entity bucket (phi_attr_static high) + rich query text (phi_pres high)
+        dominant = _mk_entry(r_age_s=1, confidence=0.9, hit_count=0,
+                             n_types=1, n_evidence=5, entry_id="dominant")
+        dominant.query = "apple google amazon microsoft entity"  # rich query → higher phi_pres
 
-        # High-quality but stale (r ≈ 0.14): high confidence, rich evidence
-        stale_hq = _mk_entry(r_age_s=20_000, confidence=0.95, hit_count=0,
-                              n_types=5, n_evidence=40, entry_id="stale_hq")
-        # Fresh but low-quality (r ≈ 1.0): low confidence, sparse evidence
-        fresh_lq_a = _mk_entry(r_age_s=5, confidence=0.4, hit_count=0,
-                                n_types=1, n_evidence=2, entry_id="fresh_lq_a")
-        fresh_lq_b = _mk_entry(r_age_s=10, confidence=0.4, hit_count=0,
-                                n_types=1, n_evidence=2, entry_id="fresh_lq_b")
+        # dominated: no typed buckets (phi_attr_static low) + short query (phi_pres low)
+        dominated = _mk_entry(r_age_s=1, confidence=0.9, hit_count=0,
+                              n_types=0, n_evidence=1, entry_id="dominated")
+        dominated.query = "question"  # sparse query → lower phi_pres
 
-        entries = [stale_hq, fresh_lq_a, fresh_lq_b]
-
-        # --- Pareto: stale_hq is dominated because fresh entries beat it in r ---
-        pareto_m = SkylineMaintainer(max_size=3)
-        phis = pareto_m.phi_matrix(entries, now=now)
-        pareto_mask = pareto_skyline(phis)
-        surviving_pareto = {entries[i].entry_id for i, m in enumerate(pareto_mask) if m}
-
-        # fresh_lq_a has (r≈1.0, c=0.4, b=0.2, e≈0.04)
-        # stale_hq has   (r≈0.14, c=0.95, b=1.0, e≈0.76)
-        # stale_hq is NOT dominated by fresh_lq (better in c, b, e), so survives Pareto here.
-        # But if we add a THIRD entry that beats stale_hq in ALL dims, it gets evicted.
-        fresh_dominant = _mk_entry(r_age_s=5, confidence=0.99, hit_count=0,
-                                   n_types=5, n_evidence=45, entry_id="fresh_dominant")
-        entries2 = [stale_hq, fresh_lq_a, fresh_dominant]
-        phis2 = pareto_m.phi_matrix(entries2, now=now)
-        pareto_mask2 = pareto_skyline(phis2)
-        surviving_pareto2 = {entries2[i].entry_id for i, m in enumerate(pareto_mask2) if m}
-
-        # fresh_dominant beats stale_hq in ALL dims: r(0.9995>0.14), c(0.99>0.95),
-        # b(1.0=1.0 tie), e(0.78>0.76). With tie in b, stale_hq is not strictly dominated.
-        # The key property: recency is an ACTIVE discrimination dimension in Pareto.
-        # Confirm: the stale entry's low r score is "counted against" it.
-        stale_phi = phis2[0]  # stale_hq
-        dom_phi = phis2[2]    # fresh_dominant
-        assert dom_phi[0] > stale_phi[0], (
-            "Pareto: fresh_dominant has higher recency than stale_hq — "
-            "recency is an active dimension that can cause stale-but-good entries to lose."
+        # Manually add entity bucket to dominant for clear phi_attr differentiation
+        from attrhc.cache.entry import AttrPayload
+        dominant.add_attribute(
+            AttrType.ENTITY,
+            AttrPayload(value="ent", embedding=np.ones(4, dtype=np.float32), raw_text="ent"),
         )
 
-        # --- Linear: stale_hq is NOT evicted by recency as a dimension ---
-        # With eviction_floor=0.01, stale_hq (r≈0.14) survives the filter.
-        # task_phi uses (c_eff, b, e, diversity) — no recency. stale_hq is extreme
-        # in c_eff (highest confidence), b (5 types), e (rich evidence).
-        linear_features2 = np.stack([e.task_phi() for e in entries2]).astype(np.float64)
-        linear_mask2 = linear_skyline_mask(linear_features2)
-        surviving_linear2 = {entries2[i].entry_id for i, m in enumerate(linear_mask2) if m}
+        entries = [dominant, dominated]
+        maint = SkylineMaintainer(max_size=1)
 
-        assert "stale_hq" in surviving_linear2, (
-            "Linear skyline: stale_hq must survive because it's extreme in c_eff/b/e "
-            "— recency is not a skyline dimension."
-        )
+        # phi_matrix now computes (ω_static, φ_attr_static, φ_pres_static)
+        # dominant is expected to dominate dominated across all three signals
+        phis = maint.phi_matrix(entries, centroid=None)
+
+        # Verify the three-signal matrix
+        assert phis.shape == (2, 3), "phi_matrix should be (N, 3) with three-signal static design"
+
+        # Dominant should have higher phi_attr (has typed bucket) and phi_pres (rich evidence)
+        assert phis[0, 1] > phis[1, 1], "dominant should have higher phi_attr_static"
+        assert phis[0, 2] > phis[1, 2], "dominant should have higher phi_pres_static"
+
+        # Test dropout: dominated entry should be evicted when dominated in (ω, φ_attr, φ_pres)
+        kept = maint.maybe_dropout(entries, centroid=None)
+        assert len(kept) == 1
+        assert kept[0].entry_id == "dominant", "dominated entry should be evicted"
