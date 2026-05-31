@@ -51,7 +51,8 @@ def phi_attr(entry: "CacheEntry", sub_goals: list["SubGoal"]) -> float:
     covered = 0
     for g in sub_goals:
         if isinstance(g, EntitySubGoal):
-            bk = entry.buckets.get(AttrType.ENTITY)
+            key = g.type  # either AttrType.ENTITY or AttrType.CATEGORY
+            bk = entry.buckets.get(key)
             covered += 1 if (bk and bk.payloads) else 0
         elif isinstance(g, TimeSubGoal):
             bk = entry.buckets.get(AttrType.TIME)

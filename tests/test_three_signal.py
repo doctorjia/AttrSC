@@ -50,6 +50,14 @@ def test_omega_static_orthogonal():
     assert omega_static(e, centroid=centroid, B=10) == 0.5
 
 
+def test_omega_static_anti_parallel():
+    emb = np.array([1.0, 0.0], dtype=np.float32)
+    centroid = np.array([-1.0, 0.0], dtype=np.float32)
+    e = _entry("q", emb)
+    # cos=-1.0 → (1-1)/2=0.0 → binned to 0.0
+    assert omega_static(e, centroid=centroid, B=10) == 0.0
+
+
 def test_omega_live_query_perfect_alignment():
     emb = np.array([1.0, 0.0], dtype=np.float32)
     e = _entry("q", emb)
@@ -106,6 +114,21 @@ def test_phi_attr_dynamic_entity_missing():
     assert phi_attr(e, [sg]) == 0.0
 
 
+def test_phi_attr_dynamic_empty_subgoals():
+    e = _entry("q", np.ones(4, dtype=np.float32))
+    assert phi_attr(e, []) == 1.0
+
+
+def test_phi_attr_dynamic_category_subgoal():
+    e = _entry("q", np.ones(4, dtype=np.float32))
+    e.add_attribute(
+        AttrType.CATEGORY,
+        AttrPayload(value="sports", embedding=np.ones(4, dtype=np.float32), raw_text="sports"),
+    )
+    sg = EntitySubGoal(type=AttrType.CATEGORY, value="sports")
+    assert phi_attr(e, [sg]) == 1.0
+
+
 # ── phi_pres (dynamic, with key terms) ────────────────────────────────────────
 
 def test_phi_pres_dynamic_term_present():
@@ -116,6 +139,11 @@ def test_phi_pres_dynamic_term_present():
 def test_phi_pres_dynamic_term_missing():
     e = _entry("What year was Google founded?", np.ones(4, dtype=np.float32))
     assert phi_pres(e, ["apple"]) == 0.0
+
+
+def test_phi_pres_dynamic_empty_terms():
+    e = _entry("q", np.ones(4, dtype=np.float32))
+    assert phi_pres(e, []) == 1.0
 
 
 # ── three_signal_matrix_static ────────────────────────────────────────────────
@@ -131,6 +159,15 @@ def test_three_signal_matrix_shape():
 def test_three_signal_matrix_empty():
     mat = three_signal_matrix_static([], centroid=None)
     assert mat.shape == (0, 3)
+
+
+def test_three_signal_matrix_with_centroid():
+    emb = np.array([1.0, 0.0], dtype=np.float32)
+    entries = [_entry("q1 apple entity", emb, entity="Apple")]
+    mat = three_signal_matrix_static(entries, centroid=emb)
+    assert mat.shape == (1, 3)
+    # omega_static with centroid=emb should be 1.0 (perfect alignment)
+    assert mat[0, 0] == 1.0
 
 
 # ── pareto_filter_3d ──────────────────────────────────────────────────────────
@@ -174,7 +211,5 @@ def test_skyline_maintainer_returns_all_when_under_limit():
     maint = SkylineMaintainer(max_size=100)
     emb = np.array([1.0, 0.0], dtype=np.float32)
     entries = [_entry(f"q{i}", emb) for i in range(5)]
-    # After Task 2, maybe_dropout will accept centroid kwarg
-    # For now just verify it works without centroid
     kept = maint.maybe_dropout(entries)
     assert len(kept) == 5
