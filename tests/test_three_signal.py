@@ -213,3 +213,18 @@ def test_skyline_maintainer_returns_all_when_under_limit():
     entries = [_entry(f"q{i}", emb) for i in range(5)]
     kept = maint.maybe_dropout(entries)
     assert len(kept) == 5
+
+
+def test_attrhc_dropout_pareto_mode():
+    """AttrHC in pareto mode prunes to max_capacity via three-signal Pareto dropout."""
+    from attrhc.cache.attrhc import AttrHC
+    cache = AttrHC(max_capacity=3)
+    emb = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+    for i in range(10):
+        e = CacheEntry(
+            query=f"q{i} entity word{i}",
+            answer=f"a{i}",
+            query_embedding=emb,
+        )
+        cache.insert(e)
+    assert len(cache.entries) <= 3

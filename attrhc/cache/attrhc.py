@@ -42,7 +42,6 @@ from .skyline.maintainer import SkylineMaintainer
 from .skyline.linear import BoundaryTracker, LinearSkylineMaintainer
 from .skyline.typed_skyline import compute_phi, compute_omega, _jaccard_interval, _parse_iso_to_ts
 from .batch_merge import greedy_batch_merge, compute_covers
-from .eviction import evict_to_capacity
 
 log = logging.getLogger(__name__)
 
@@ -99,7 +98,7 @@ class AttrHC:
         decay_lambda: float = 1e-4,
         ewma_beta: float = 0.3,
         evidence_norm: float = 50.0,
-        ref: tuple[float, ...] = (0.0, 0.0, 0.0, 0.0),
+        ref: tuple[float, ...] = (0.0, 0.0, 0.0),
         # Linear skyline parameters (used when skyline_mode="linear")
         skyline_mode: str = "pareto",
         eviction_min_recency: float = 0.05,
@@ -241,14 +240,6 @@ class AttrHC:
         e.touch()
 
     def _dropout(self) -> None:
-        if self.skyline_mode == "v2":
-            to_remove = evict_to_capacity(
-                self.entries, self.max_capacity, alpha=self._eviction_alpha
-            )
-            for eid in to_remove:
-                self.index.remove(self.entries[eid])
-                del self.entries[eid]
-            return
         if self.skyline_mode == "linear":
             kept = self.maintainer.maybe_dropout(
                 list(self.entries.values()),
@@ -258,7 +249,10 @@ class AttrHC:
                 global_attr_dist=self._global_attr_dist(),
             )
         else:
-            kept = self.maintainer.maybe_dropout(list(self.entries.values()))
+            kept = self.maintainer.maybe_dropout(
+                list(self.entries.values()),
+                centroid=self._query_centroid(),
+            )
         kept_ids = {e.entry_id for e in kept}
         for eid in list(self.entries.keys()):
             if eid not in kept_ids:
