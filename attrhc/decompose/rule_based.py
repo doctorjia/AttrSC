@@ -110,23 +110,8 @@ class RuleBasedDecomposer:
 
         nlp = _get_nlp()
 
-        # ── 1. Regex time extraction (runs before NER to normalize year patterns)
+        # ── 1. spaCy NER ──────────────────────────────────────────────────
         time_found = False
-        m = _YEAR_RANGE_RE.search(query)
-        if m:
-            sub_goals.append(
-                TimeSubGoal(start=m.group(1), end=m.group(2), confidence=0.75)
-            )
-            time_found = True
-        else:
-            m = _YEAR_RE.search(query)
-            if m:
-                sub_goals.append(
-                    TimeSubGoal(start=m.group(1), end=m.group(1), confidence=0.70)
-                )
-                time_found = True
-
-        # ── 2. spaCy NER ──────────────────────────────────────────────────
         if nlp is not None:
             sdoc = nlp(query)
             relation, tail = _relation_tail(sdoc)
@@ -155,16 +140,38 @@ class RuleBasedDecomposer:
                         seen.add(norm)
                 elif lbl in _TIME_LABELS:
                     if not time_found:
-                        ts = _parse_ts_range(txt)
-                        if ts is not None:
+                        yr_range_m = _YEAR_RANGE_RE.search(txt)
+                        if yr_range_m:
+                            # e.g. spaCy gives "between 2015 and 2020" — keep raw years
                             sub_goals.append(
                                 TimeSubGoal(
-                                    start=datetime.fromtimestamp(ts[0], tz=timezone.utc).isoformat(),
-                                    end=datetime.fromtimestamp(ts[1], tz=timezone.utc).isoformat(),
+                                    start=yr_range_m.group(1),
+                                    end=yr_range_m.group(2),
                                     confidence=0.8,
                                 )
                             )
                             time_found = True
+                        elif re.fullmatch(r"\d{4}", txt.strip()):
+                            # pure 4-digit year — keep raw string
+                            sub_goals.append(
+                                TimeSubGoal(
+                                    start=txt.strip(),
+                                    end=txt.strip(),
+                                    confidence=0.8,
+                                )
+                            )
+                            time_found = True
+                        else:
+                            ts = _parse_ts_range(txt)
+                            if ts is not None:
+                                sub_goals.append(
+                                    TimeSubGoal(
+                                        start=datetime.fromtimestamp(ts[0], tz=timezone.utc).isoformat(),
+                                        end=datetime.fromtimestamp(ts[1], tz=timezone.utc).isoformat(),
+                                        confidence=0.8,
+                                    )
+                                )
+                                time_found = True
                 elif lbl in _NUM_LABELS:
                     m = re.search(r"-?\d+(?:\.\d+)?", txt)
                     if m:
@@ -172,7 +179,23 @@ class RuleBasedDecomposer:
                             NumericSubGoal(value=float(m.group()), confidence=0.7)
                         )
 
-        # ── 3. AttributeIndex keyword lookup ──────────────────────────────
+        # ── 2. Regex time fallback (year / year-range) if NER found none ──
+        if not time_found:
+            m = _YEAR_RANGE_RE.search(query)
+            if m:
+                sub_goals.append(
+                    TimeSubGoal(start=m.group(1), end=m.group(2), confidence=0.75)
+                )
+                time_found = True
+            else:
+                m = _YEAR_RE.search(query)
+                if m:
+                    sub_goals.append(
+                        TimeSubGoal(start=m.group(1), end=m.group(1), confidence=0.70)
+                    )
+                    time_found = True
+
+        # ── 3. AttributeIndex keyword lookup ─────────────────────────────
         if self.attr_index is not None:
             for sg in self.attr_index.match_query(query):
                 if isinstance(sg, EntitySubGoal):
