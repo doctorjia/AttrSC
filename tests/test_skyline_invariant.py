@@ -1,10 +1,11 @@
 """Verify: every entry that survives in the AttrHC cache should be on the
-Pareto frontier of phi(C) = (recency, confidence, breadth, evidence).
+Pareto frontier of the three-signal static proxies
+  (ω_static, φ_attr_static, φ_pres_static).
 
 Design intent (user spec):
   "For each query in cache, it should be pareto frontier in at least one
   sub-goals."  Interpreted as: each surviving CacheEntry is Pareto
-  non-dominated given the phi vectors of all other survivors.
+  non-dominated given the three-signal vectors of all other survivors.
 
 This file has four sections:
   1. Unit tests for pareto_skyline / maybe_dropout primitives.
@@ -71,6 +72,36 @@ def _phi_entry(r: float, c: float, b: float, e: float) -> CacheEntry:
     return entry
 
 
+def _ts_entry(
+    n_typed_buckets: int = 0,
+    query: str = "q",
+    query_embedding: np.ndarray | None = None,
+) -> CacheEntry:
+    """Build a CacheEntry with known three-signal static values.
+
+    Controls:
+      phi_attr_static  — n_typed_buckets / 4  (ENTITY/TIME/GEO/NUMERIC filled)
+      phi_pres_static  — derived from query vocabulary richness
+      omega_static     — via query_embedding cosine to centroid (0.5 if centroid=None)
+
+    n_typed_buckets: 0..4, populates that many of ENTITY/TIME/GEO/NUMERIC.
+    query: controls phi_pres_static (unique content tokens / 8).
+    """
+    if query_embedding is None:
+        query_embedding = np.zeros(4, dtype=np.float32)
+    entry = CacheEntry(
+        query=query,
+        answer="a",
+        query_embedding=query_embedding,
+        evidence_ids=[],
+        confidence=0.5,
+    )
+    typed = [AttrType.ENTITY, AttrType.TIME, AttrType.GEO, AttrType.NUMERIC]
+    for t in typed[:n_typed_buckets]:
+        entry.add_attribute(t, AttrPayload(value="x", embedding=np.ones(4, dtype=np.float32)))
+    return entry
+
+
 # ---------------------------------------------------------------------------
 # Section 1: primitive correctness
 # ---------------------------------------------------------------------------
@@ -111,13 +142,13 @@ class TestInvariantHoldsSkylinesOnly:
         """When skyline size >= max_size, dropout picks from skyline only."""
         maintainer = SkylineMaintainer(max_size=2)
 
-        # Four corner points; all are skyline (incomparable in 4D)
-        # max_size=2, so we expect 2 skyline points to be kept
+        # Four entries that are Pareto non-dominated in the three-signal static space
+        # (omega_static=0.5 for all since centroid=None; corners in phi_attr x phi_pres)
         entries = [
-            _phi_entry(r=0.9, c=0.1, b=0.0, e=0.0),  # best in r
-            _phi_entry(r=0.1, c=0.9, b=0.0, e=0.0),  # best in c
-            _phi_entry(r=0.1, c=0.1, b=0.8, e=0.0),  # best in b
-            _phi_entry(r=0.1, c=0.1, b=0.0, e=0.8),  # best in e
+            _ts_entry(n_typed_buckets=4, query="q"),                                    # best phi_attr
+            _ts_entry(n_typed_buckets=3, query="alpha beta"),                            # high phi_attr, low phi_pres
+            _ts_entry(n_typed_buckets=1, query="alpha beta gamma delta epsilon"),        # low phi_attr, mid phi_pres
+            _ts_entry(n_typed_buckets=0, query="alpha beta gamma delta epsilon zeta eta"),  # best phi_pres
         ]
         kept = maintainer.maybe_dropout(entries)
         assert len(kept) == 2
@@ -281,12 +312,13 @@ class TestFullCacheCycle:
         cap = 3
         cache = AttrHC(max_capacity=cap, sim_threshold=0.9)
 
-        # Insert 4 corner-point entries (all on the Pareto frontier) + 1 dominated
+        # Insert 4 corner-point entries that are all non-dominated in the three-signal
+        # static space (omega=0.5 for all since no centroid; corners in phi_attr x phi_pres)
         corners = [
-            _phi_entry(r=0.9, c=0.1, b=0.1, e=0.1),
-            _phi_entry(r=0.1, c=0.9, b=0.1, e=0.1),
-            _phi_entry(r=0.1, c=0.1, b=0.9, e=0.1),
-            _phi_entry(r=0.1, c=0.1, b=0.1, e=0.9),
+            _ts_entry(n_typed_buckets=4, query="q"),                                    # (0.5, 1.00, 0.00)
+            _ts_entry(n_typed_buckets=3, query="alpha beta"),                            # (0.5, 0.75, 0.25)
+            _ts_entry(n_typed_buckets=1, query="alpha beta gamma delta epsilon"),        # (0.5, 0.25, 0.625)
+            _ts_entry(n_typed_buckets=0, query="alpha beta gamma delta epsilon zeta eta"),  # (0.5, 0.00, 0.875)
         ]
         for i, c in enumerate(corners):
             c.entry_id = f"corner{i}"
