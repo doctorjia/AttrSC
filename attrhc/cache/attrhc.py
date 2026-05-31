@@ -140,8 +140,6 @@ class AttrHC:
             self.maintainer = SkylineMaintainer(
                 max_size=max_capacity,
                 ref=ref,
-                decay_lambda=decay_lambda,
-                evidence_norm=evidence_norm,
             )
 
         # Running mean of query embeddings — used by task_phi for semantic centrality.

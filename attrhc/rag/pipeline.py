@@ -160,7 +160,7 @@ class AttrHCPipeline:
         no_partial: bool = False,
         cache_mode: CacheMode = CacheMode.ENABLED,
         use_skyline_retrieval: bool = True,
-        hit_threshold: float = 0.87,
+        hit_threshold: float | None = None,  # deprecated, use omega_threshold
         use_two_tier_lookup: bool = False,
         omega_threshold: float = 0.70,
     ) -> None:
@@ -178,7 +178,11 @@ class AttrHCPipeline:
         self.write_back_threshold = write_back_threshold
         self.cache_mode = CacheMode(cache_mode)
         self.use_skyline_retrieval = use_skyline_retrieval
-        self.hit_threshold = hit_threshold
+        if hit_threshold is not None:
+            log.warning("hit_threshold parameter is deprecated and ignored; use omega_threshold instead")
+            self.hit_threshold = hit_threshold
+        else:
+            self.hit_threshold = omega_threshold  # for backward compat with scripts that set pipeline.hit_threshold
         self.use_two_tier_lookup = use_two_tier_lookup
         self.omega_threshold = omega_threshold
         # Ablation flags

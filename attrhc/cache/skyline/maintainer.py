@@ -18,13 +18,9 @@ class SkylineMaintainer:
         self,
         max_size: int = 1000,
         ref: tuple[float, ...] = (0.0, 0.0, 0.0),
-        decay_lambda: float = 1e-4,
-        evidence_norm: float = 50.0,
     ) -> None:
         self.max_size = max_size
         self.ref = np.asarray(ref, dtype=np.float64)
-        self.decay_lambda = decay_lambda
-        self.evidence_norm = evidence_norm
 
     def phi_matrix(
         self,
