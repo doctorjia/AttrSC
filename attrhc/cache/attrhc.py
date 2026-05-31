@@ -41,6 +41,7 @@ from .plan_index import PlanIndex
 from .skyline.maintainer import SkylineMaintainer
 from .skyline.linear import BoundaryTracker, LinearSkylineMaintainer
 from .skyline.typed_skyline import compute_phi, compute_omega, _jaccard_interval, _parse_iso_to_ts
+from .three_signal import pareto_filter_3d
 from .batch_merge import greedy_batch_merge, compute_covers
 
 log = logging.getLogger(__name__)
@@ -571,8 +572,6 @@ class AttrHC:
         with proper Pareto dominance — no weights to tune, consistent with how
         SkylineRetriever selects documents.
         """
-        from .three_signal import pareto_filter_3d
-
         if not self.entries:
             return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
 
@@ -583,14 +582,10 @@ class AttrHC:
             return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
 
         # Among Pareto-optimal entries, pick the one with highest ω
-        q_n = np.asarray(query_emb, dtype=np.float32)
-        q_n = q_n / (np.linalg.norm(q_n) + 1e-9)
         B = self._score_plateau_bins
         best_entry, best_omega = None, -1.0
         for entry in pareto_entries:
-            e_n = entry.query_embedding / (np.linalg.norm(entry.query_embedding) + 1e-9)
-            raw_cos = float(np.dot(e_n, q_n))
-            w = round(((raw_cos + 1.0) / 2.0) * B) / B
+            w = compute_omega(entry, query_emb, B=B)
             if w > best_omega:
                 best_omega, best_entry = w, entry
 
