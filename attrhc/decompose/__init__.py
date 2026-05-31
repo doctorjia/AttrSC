@@ -11,6 +11,7 @@ from .schema import (
     Decomposition,
 )
 from .decomposer import Decomposer
+from .rule_based import RuleBasedDecomposer
 
 __all__ = [
     "AttrType",
@@ -24,4 +25,5 @@ __all__ = [
     "SemanticSubGoal",
     "Decomposition",
     "Decomposer",
+    "RuleBasedDecomposer",
 ]
