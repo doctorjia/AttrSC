@@ -36,7 +36,7 @@ _TIME_LABELS = {"DATE", "TIME"}
 _NUM_LABELS = {"MONEY", "QUANTITY", "PERCENT", "CARDINAL", "ORDINAL"}
 
 
-def _parse_ts_range(text: str) -> tuple[float, float] | None:
+def parse_ts_range(text: str) -> tuple[float, float] | None:
     """Parse a spaCy date/time string to a (start_ts, end_ts) Unix range.
 
     Pure 4-digit year "2020" → [jan1_2020, jan1_2021) to avoid degenerate
@@ -103,7 +103,7 @@ def _annotate(text: str, nlp) -> _DocAnnotation:
             if t:
                 ann.geo_texts.append(t)
         elif label in _TIME_LABELS:
-            rng = _parse_ts_range(ent.text)
+            rng = parse_ts_range(ent.text)
             if rng is not None:
                 ann.time_ranges.append(rng)
         elif label in _NUM_LABELS:

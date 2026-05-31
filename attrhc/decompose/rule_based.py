@@ -32,7 +32,7 @@ from .schema import (
     SubGoal,
     TimeSubGoal,
 )
-from ..retrieval.doc_enricher import _parse_ts_range  # reuse existing time parser
+from ..retrieval.doc_enricher import parse_ts_range  # reuse existing time parser
 
 if TYPE_CHECKING:
     from ..retrieval.attr_index import AttributeIndex
@@ -99,10 +99,9 @@ class RuleBasedDecomposer:
         to the correct cached entry even when spaCy NER misses them.
     """
 
-    _last_usage: dict = {}  # no-op attribute; matches Decomposer API expected by Pipeline
-
     def __init__(self, attr_index: "AttributeIndex | None" = None) -> None:
         self.attr_index = attr_index
+        self._last_usage: dict | None = None
 
     def __call__(self, query: str) -> Decomposition:
         sub_goals: list[SubGoal] = []
@@ -143,10 +142,11 @@ class RuleBasedDecomposer:
                         yr_range_m = _YEAR_RANGE_RE.search(txt)
                         if yr_range_m:
                             # e.g. spaCy gives "between 2015 and 2020" — keep raw years
+                            y1, y2 = yr_range_m.group(1), yr_range_m.group(2)
                             sub_goals.append(
                                 TimeSubGoal(
-                                    start=yr_range_m.group(1),
-                                    end=yr_range_m.group(2),
+                                    start=min(y1, y2),
+                                    end=max(y1, y2),
                                     confidence=0.8,
                                 )
                             )
@@ -162,7 +162,7 @@ class RuleBasedDecomposer:
                             )
                             time_found = True
                         else:
-                            ts = _parse_ts_range(txt)
+                            ts = parse_ts_range(txt)
                             if ts is not None:
                                 sub_goals.append(
                                     TimeSubGoal(
@@ -183,8 +183,9 @@ class RuleBasedDecomposer:
         if not time_found:
             m = _YEAR_RANGE_RE.search(query)
             if m:
+                y1, y2 = m.group(1), m.group(2)
                 sub_goals.append(
-                    TimeSubGoal(start=m.group(1), end=m.group(2), confidence=0.75)
+                    TimeSubGoal(start=min(y1, y2), end=max(y1, y2), confidence=0.75)
                 )
                 time_found = True
             else:
