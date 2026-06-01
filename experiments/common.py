@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Iterable
 
 from attrhc.cache import AttrHC, AttrPayload, CacheEntry
+from attrhc.cache.skyline.typed_skyline import _parse_iso_to_ts
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose import Decomposer
 from attrhc.decompose.schema import AttrType, EntitySubGoal, GeoSubGoal, NumericSubGoal, TimeSubGoal
@@ -202,10 +203,19 @@ def direct_inject_warmup(
                     if txt:
                         entry.add_attribute(g.type, AttrPayload(value=g.value, embedding=emb, raw_text=txt))
                 elif isinstance(g, TimeSubGoal):
-                    entry.add_attribute(
-                        AttrType.TIME,
-                        AttrPayload(value=(g.start, g.end), embedding=emb, raw_text=f"{g.start}..{g.end}"),
-                    )
+                    ts0 = _parse_iso_to_ts(g.start)
+                    ts1 = _parse_iso_to_ts(g.end)
+                    if ts0 is None:
+                        ts0 = ts1
+                    if ts0 is not None:
+                        entry.add_attribute(
+                            AttrType.TIME,
+                            AttrPayload(
+                                value=(ts0, ts1 if ts1 is not None else ts0),
+                                embedding=emb,
+                                raw_text=f"{g.start}..{g.end}",
+                            ),
+                        )
                 elif isinstance(g, NumericSubGoal):
                     entry.add_attribute(
                         AttrType.NUMERIC,
@@ -222,6 +232,124 @@ def direct_inject_warmup(
             log.warning("direct_inject failed for %s: %s", ex.qid, exc)
 
     log.info("Direct injection done: %d/%d entries inserted", injected, len(examples))
+    return injected
+
+
+def generate_warmup_answers(
+    retriever,
+    gen_llm,
+    examples: list["QAExample"],
+    top_k: int = 8,
+    cache_path: "Path | None" = None,
+) -> dict[str, str]:
+    """Generate LLM answers for warmup examples using a neutral retriever.
+
+    Generates once and saves to cache_path (JSON). On subsequent calls with
+    the same cache_path, loads from disk instead of calling the LLM again.
+
+    Returns {qid: answer}.
+    """
+    import json
+    from pathlib import Path
+    from attrhc.rag.prompts import GEN_SYSTEM, GEN_USER_TMPL
+
+    if cache_path is not None:
+        cache_path = Path(cache_path)
+        if cache_path.exists():
+            with open(cache_path) as f:
+                answers = json.load(f)
+            log.info("Loaded %d warmup answers from %s", len(answers), cache_path)
+            return answers
+
+    log.info("Generating warmup answers for %d examples via LLM...", len(examples))
+    answers: dict[str, str] = {}
+    for i, ex in enumerate(examples):
+        try:
+            docs = retriever.retrieve(ex.question, top_k=top_k)
+            evidence = "\n".join(f"[{j}] {d.text}" for j, (d, _) in enumerate(docs))
+            resp = gen_llm.generate(
+                GEN_USER_TMPL.format(query=ex.question, evidence=evidence or "(none)"),
+                system=GEN_SYSTEM,
+            )
+            answers[ex.qid] = resp.text.strip()
+        except Exception as exc:
+            log.warning("warmup generate failed for %s: %s", ex.qid, exc)
+            answers[ex.qid] = ""
+        if (i + 1) % 10 == 0:
+            log.info("  warmup generation: %d/%d done", i + 1, len(examples))
+
+    if cache_path is not None:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(cache_path, "w") as f:
+            json.dump(answers, f, ensure_ascii=False, indent=2)
+        log.info("Saved %d warmup answers to %s", len(answers), cache_path)
+
+    return answers
+
+
+def inject_llm_warmup(
+    pipeline: "AttrHCPipeline",
+    examples: list["QAExample"],
+    llm_answers: dict[str, str],
+    confidence: float = 0.85,
+) -> int:
+    """Inject pre-computed LLM answers into AttrHC cache.
+
+    Like direct_inject_warmup() but uses llm_answers[ex.qid] instead of gold.
+    Skips examples with no answer. Returns number of successfully injected entries.
+    """
+    injected = 0
+    for ex in examples:
+        answer = llm_answers.get(ex.qid, "")
+        if not answer:
+            continue
+        try:
+            decomp = pipeline.decomposer(ex.question)
+            sg_emb = pipeline._encode_sub_goals(decomp.sub_goals)
+            q_emb = pipeline.text_enc.encode([ex.question])[0]
+            entry = CacheEntry(
+                query=ex.question,
+                answer=answer,
+                query_embedding=q_emb,
+                confidence=confidence,
+            )
+            for i, g in enumerate(decomp.sub_goals):
+                emb = sg_emb.get(i)
+                if emb is None:
+                    continue
+                if isinstance(g, EntitySubGoal):
+                    txt = str(g.value or "")
+                    if txt:
+                        entry.add_attribute(g.type, AttrPayload(value=g.value, embedding=emb, raw_text=txt))
+                elif isinstance(g, TimeSubGoal):
+                    ts0 = _parse_iso_to_ts(g.start)
+                    ts1 = _parse_iso_to_ts(g.end)
+                    if ts0 is None:
+                        ts0 = ts1
+                    if ts0 is not None:
+                        entry.add_attribute(
+                            AttrType.TIME,
+                            AttrPayload(
+                                value=(ts0, ts1 if ts1 is not None else ts0),
+                                embedding=emb,
+                                raw_text=f"{g.start}..{g.end}",
+                            ),
+                        )
+                elif isinstance(g, NumericSubGoal):
+                    entry.add_attribute(
+                        AttrType.NUMERIC,
+                        AttrPayload(value=g.value, embedding=emb, raw_text=f"{g.value} {g.unit or ''}".strip()),
+                    )
+                elif isinstance(g, GeoSubGoal):
+                    entry.add_attribute(
+                        AttrType.GEO,
+                        AttrPayload(value=g.name, embedding=emb, raw_text=g.name or ""),
+                    )
+            pipeline.cache.insert(entry)
+            injected += 1
+        except Exception as exc:
+            log.warning("inject_llm_warmup failed for %s: %s", ex.qid, exc)
+    log.info("LLM warmup injection done: %d/%d entries inserted", injected, len(examples))
     return injected
 
 
@@ -272,10 +400,19 @@ def direct_inject_warmup_with_retrieval(
                             g.type, AttrPayload(value=g.value, embedding=emb, raw_text=txt)
                         )
                 elif isinstance(g, TimeSubGoal):
-                    entry.add_attribute(
-                        AttrType.TIME,
-                        AttrPayload(value=(g.start, g.end), embedding=np.zeros(1, dtype=np.float32), raw_text=f"{g.start}..{g.end}"),
-                    )
+                    ts0 = _parse_iso_to_ts(g.start)
+                    ts1 = _parse_iso_to_ts(g.end)
+                    if ts0 is None:
+                        ts0 = ts1
+                    if ts0 is not None:
+                        entry.add_attribute(
+                            AttrType.TIME,
+                            AttrPayload(
+                                value=(ts0, ts1 if ts1 is not None else ts0),
+                                embedding=np.zeros(1, dtype=np.float32),
+                                raw_text=f"{g.start}..{g.end}",
+                            ),
+                        )
                 elif isinstance(g, NumericSubGoal):
                     entry.add_attribute(
                         AttrType.NUMERIC,
@@ -301,13 +438,27 @@ def seed_db_from_examples(
     text_enc: TextEncoder,
     examples: Iterable[QAExample],
     enricher: DocEnricher | None = None,
+    db_cache_path: str | None = None,
 ) -> None:
     """Insert each context passage of each example as a doc with a stable id.
 
     If enricher is provided, each batch of documents is enriched with typed
     attribute fields (entity_embs, time_ranges, numeric_vals, geo_embs) before
     insertion so SkylineRetriever can use typed phi scores.
+
+    If db_cache_path is given:
+    - On startup: any docs already saved there are loaded into db, skipping
+      re-enrichment for previously processed docs.
+    - On finish: the updated db is written back so new docs accumulate
+      incrementally across runs.
     """
+    from pathlib import Path
+
+    if db_cache_path and Path(db_cache_path).exists():
+        cached = ContentDB.load(db_cache_path)
+        db.add_many(cached._docs.values())
+        log.info("Loaded %d docs from cache %s", len(cached), db_cache_path)
+
     pending_texts: list[str] = []
     pending_ids: list[str] = []
     for ex in examples:
@@ -323,6 +474,10 @@ def seed_db_from_examples(
                 pending_texts.clear()
     if pending_texts:
         _flush(db, text_enc, pending_ids, pending_texts, enricher)
+
+    if db_cache_path:
+        db.save(db_cache_path)
+        log.info("Saved ContentDB (%d docs) to %s", len(db), db_cache_path)
 
 
 def _flush(

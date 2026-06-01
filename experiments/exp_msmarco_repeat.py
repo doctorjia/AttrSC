@@ -38,19 +38,81 @@ from attrhc.metrics import exact_match, f1_score
 from attrhc.rag.pipeline import CacheMode
 from attrhc.rag.prompts import GEN_SYSTEM, GEN_USER_TMPL
 from attrhc.retrieval import DenseRetriever
-from attrhc.utils import ensure_dir, set_seed, write_jsonl
+from attrhc.utils import ensure_dir, set_seed
 
 from data_pipeline.common import QAExample
 from experiments.common import (
     build_pipeline,
     direct_inject_warmup,
+    generate_warmup_answers,
+    inject_llm_warmup,
     seed_db_from_examples,
 )
 from experiments.gptcache_wrapper import GPTCacheWrapper
 from baselines.cachecraft.chunk_cache import ChunkCache
 from baselines.cachecraft.pipeline import CacheCraftRAGPipeline
+from baselines.vcache import VCacheWrapper
 
 log = logging.getLogger("exp_msmarco_repeat")
+
+
+# ── Checkpoint helpers ────────────────────────────────────────────────────────
+
+def _load_checkpoint(out_file: "Path") -> list[dict]:
+    """Load existing per-query rows from a checkpoint JSONL file."""
+    import json
+    from pathlib import Path
+    out_file = Path(out_file)
+    if not out_file.exists():
+        return []
+    rows = []
+    with open(out_file) as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                try:
+                    rows.append(json.loads(line))
+                except Exception:
+                    pass
+    return rows
+
+
+def _append_checkpoint(out_file: "Path", rows: list[dict]) -> None:
+    """Append new rows to a checkpoint JSONL file (creates if missing)."""
+    import json
+    from pathlib import Path
+    out_file = Path(out_file)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_file, "a") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def _run_with_checkpoint(evaluate_fn, runner_or_pipeline, examples, config_name, out_dir, *extra_args):
+    """Run evaluate_fn with checkpoint support.
+
+    If out_dir/{config_name}_per_query.jsonl already has N rows, skip the
+    first N examples and append only the remaining results.
+    Always returns (all_rows, aggregate) over the full example set.
+    """
+    out_file = out_dir / f"{config_name}_per_query.jsonl"
+    existing = _load_checkpoint(out_file)
+    n_done = len(existing)
+
+    if n_done >= len(examples):
+        log.info("[%s] Already complete (%d/%d). Loading from checkpoint.",
+                 config_name, n_done, len(examples))
+        return existing, _aggregate(existing)
+
+    if n_done > 0:
+        log.info("[%s] Resuming from row %d / %d.", config_name, n_done, len(examples))
+
+    remaining = examples[n_done:]
+    new_rows, _ = evaluate_fn(runner_or_pipeline, remaining, config_name, *extra_args)
+    _append_checkpoint(out_file, new_rows)
+
+    all_rows = existing + new_rows
+    return all_rows, _aggregate(all_rows)
 
 
 # ── Data loading ──────────────────────────────────────────────────────────────
@@ -139,6 +201,8 @@ def _aggregate(rows: list[dict]) -> dict:
         "decomp_ms_mean":   round(sum(r.get("decomp_ms",   0) for r in valid) / max(nv, 1), 1),
         "retrieve_ms_mean": round(sum(r.get("retrieve_ms", 0) for r in valid) / max(nv, 1), 1),
         "generate_ms_mean": round(sum(r.get("generate_ms", 0) for r in valid) / max(nv, 1), 1),
+        "prefix_hit_rate_mean": round(
+            sum(r.get("prefix_hit_rate", 0) for r in valid) / max(nv, 1), 4),
     }
 
 
@@ -178,6 +242,58 @@ def evaluate_gptcache(runner: GPTCacheRunner, examples: list[QAExample], config_
         gold = ex.answers[0] if ex.answers else ""
         try:
             res = runner.run(ex.question)
+            rows.append({"qid": ex.qid, "original_qid": ex.meta.get("original_qid", ex.qid),
+                         "query": ex.question, "gold": gold, "answer": res["answer"],
+                         "state": res["state"], "hit": res["hit"],
+                         "hit_score": res["hit_score"],
+                         "em": exact_match(res["answer"], [gold]),
+                         "f1": f1_score(res["answer"], [gold]),
+                         "latency_ms": round(res["latency_ms"], 1),
+                         "llm_called": res["llm_called"],
+                         "retrieve_ms": res["retrieve_ms"], "generate_ms": res["generate_ms"]})
+        except Exception as exc:
+            log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
+            rows.append({"qid": ex.qid, "error": str(exc)})
+    return rows, _aggregate(rows)
+
+
+class VCacheRunner:
+    """Like GPTCacheRunner but passes gold_answer to lookup() for vCache online learning."""
+
+    def __init__(self, retriever, llm, cache: VCacheWrapper, top_k: int = 8) -> None:
+        self.retriever = retriever
+        self.llm = llm
+        self.cache = cache
+        self.top_k = top_k
+
+    def run(self, query: str, gold_answer: str = "") -> dict:
+        t0 = time.time()
+        cached = self.cache.lookup(query, gold_answer=gold_answer)
+        if cached is not None:
+            answer, score = cached
+            return {"answer": answer, "state": "cache_hit", "hit": True,
+                    "hit_score": round(score, 4), "latency_ms": (time.time() - t0) * 1000.0,
+                    "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0}
+        t_ret = time.time()
+        docs = self.retriever.retrieve(query, top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"), system=GEN_SYSTEM)
+        generate_ms = (time.time() - t_gen) * 1000.0
+        return {"answer": resp.text.strip(), "state": "cache_miss", "hit": False,
+                "hit_score": 0.0, "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": True, "retrieve_ms": round(retrieve_ms, 1),
+                "generate_ms": round(generate_ms, 1)}
+
+
+def evaluate_vcache(runner: VCacheRunner, examples: list[QAExample], config_name: str):
+    rows = []
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        try:
+            res = runner.run(ex.question, gold_answer=gold)
             rows.append({"qid": ex.qid, "original_qid": ex.meta.get("original_qid", ex.qid),
                          "query": ex.question, "gold": gold, "answer": res["answer"],
                          "state": res["state"], "hit": res["hit"],
@@ -280,8 +396,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--embedding-base-url",    default="https://api.openai.com/v1")
     p.add_argument("--db-cache", default=None)
     p.add_argument("--out",      default="results/exp_msmarco_repeat")
+    p.add_argument("--vcache-delta", type=float, default=0.02,
+                   help="Error-rate bound for vCache verified policy (default 0.02 → FP ≤ 2%%)")
     p.add_argument("--configs", nargs="*", default=None,
-                   help="Subset of configs to run (default: all 6)")
+                   help="Subset of configs to run (default: all 8)")
     p.add_argument("--use-attr-index", action="store_true", default=False,
                    help="Build AttributeIndex from ContentDB and use for decomposition. "
                         "Disabled by default: MS MARCO questions have no proper named entities, "
@@ -350,19 +468,30 @@ def main() -> None:
     bundle.pipeline.omega_threshold = args.omega_threshold
     log.info("AttrHC: RuleBasedDecomposer + two-tier lookup (omega=%.2f)", args.omega_threshold)
 
-    # ── Warmup AttrHC: inject original 100 questions ─────────────────────────
-    log.info("Warming AttrHC cache with %d original questions...", len(original_examples))
-    n_injected = direct_inject_warmup(bundle.pipeline, original_examples,
-                                       inject_count=len(original_examples), confidence=0.85)
+    # ── Generate warmup answers via LLM (once, shared across all caches) ────────
+    warmup_cache_file = out_dir / "warmup_answers.json"
+    dense_retriever_for_warmup = DenseRetriever(db=bundle.db, encoder=bundle.text_enc)
+    gen_llm = bundle.pipeline.gen_llm
+    warmup_answers = generate_warmup_answers(
+        retriever=dense_retriever_for_warmup,
+        gen_llm=gen_llm,
+        examples=original_examples,
+        top_k=args.top_k,
+        cache_path=warmup_cache_file,
+    )
+
+    # ── Warmup AttrHC ─────────────────────────────────────────────────────────────
+    log.info("Warming AttrHC cache with %d original questions (LLM answers)...", len(original_examples))
+    n_injected = inject_llm_warmup(bundle.pipeline, original_examples, warmup_answers, confidence=0.85)
     log.info("AttrHC cache: %d entries", n_injected)
 
-    # ── Warmup GPTCache ───────────────────────────────────────────────────────
+    # ── Warmup GPTCache ───────────────────────────────────────────────────────────
     log.info("Warming GPTCache with %d original questions...", len(original_examples))
     gptcache = GPTCacheWrapper(capacity=args.capacity, threshold=args.gptcache_threshold)
     for ex in original_examples:
-        gold = ex.answers[0] if ex.answers else ""
-        if gold:
-            gptcache.insert(ex.question, gold)
+        ans = warmup_answers.get(ex.qid, "")
+        if ans:
+            gptcache.insert(ex.question, ans)
     log.info("GPTCache: %d entries (threshold=%.2f)", gptcache.size, args.gptcache_threshold)
 
     # ── Build shared retriever and LLM ───────────────────────────────────────
@@ -382,23 +511,45 @@ def main() -> None:
 
     # ── Select active configs ─────────────────────────────────────────────────
     all_configs = ["gptcache_off", "gptcache_on", "cachecraft_off", "cachecraft_on",
-                   "attrhc_off", "attrhc_on"]
+                   "attrhc_off", "attrhc_on",
+                   "vcache_verified_on", "vcache_static_on"]
     active = set(args.configs) if args.configs else set(all_configs)
+
+    # ── Warmup vCache (only if needed) ────────────────────────────────────────
+    vcache_verified: VCacheWrapper | None = None
+    vcache_static:   VCacheWrapper | None = None
+    if "vcache_verified_on" in active or "vcache_static_on" in active:
+        log.info("Warming vCache with %d original questions...", len(original_examples))
+        vcache_verified = VCacheWrapper(
+            capacity=args.capacity, policy="verified", delta=args.vcache_delta,
+            model_name=args.text_model,
+        )
+        vcache_static = VCacheWrapper(
+            capacity=args.capacity, policy="static", threshold=args.gptcache_threshold,
+            model_name=args.text_model,
+        )
+        for ex in original_examples:
+            ans = warmup_answers.get(ex.qid, "")
+            if ans:
+                vcache_verified.insert(ex.question, ans)
+                vcache_static.insert(ex.question, ans)
+        log.info("vCache verified: %d entries (delta=%.3f)",
+                 vcache_verified.size, args.vcache_delta)
+        log.info("vCache static:   %d entries (threshold=%.2f)",
+                 vcache_static.size, args.gptcache_threshold)
     summary: dict[str, dict] = {}
 
     # ── Run experiments ───────────────────────────────────────────────────────
     if "gptcache_off" in active:
         log.info("=== Running: gptcache_off ===")
-        rows, agg = evaluate_gptcache(runner_off, test_examples, "gptcache_off")
-        write_jsonl(out_dir / "gptcache_off_per_query.jsonl", rows)
+        rows, agg = _run_with_checkpoint(evaluate_gptcache, runner_off, test_examples, "gptcache_off", out_dir)
         summary["gptcache_off"] = agg
         log.info("gptcache_off  → EM=%.3f F1=%.3f lat_p50=%.0fms",
                  agg["em"], agg["f1"], agg["latency_p50_ms"])
 
     if "gptcache_on" in active:
         log.info("=== Running: gptcache_on ===")
-        rows, agg = evaluate_gptcache(runner_on, test_examples, "gptcache_on")
-        write_jsonl(out_dir / "gptcache_on_per_query.jsonl", rows)
+        rows, agg = _run_with_checkpoint(evaluate_gptcache, runner_on, test_examples, "gptcache_on", out_dir)
         summary["gptcache_on"] = agg
         log.info("gptcache_on   → EM=%.3f F1=%.3f hit=%.3f FP=%.3f lat_p50=%.0fms",
                  agg["em"], agg["f1"], agg["cache_hit_rate"], agg["false_positive_rate"],
@@ -406,16 +557,14 @@ def main() -> None:
 
     if "cachecraft_off" in active:
         log.info("=== Running: cachecraft_off ===")
-        rows, agg = evaluate_cachecraft(cc_off, test_examples, "cachecraft_off")
-        write_jsonl(out_dir / "cachecraft_off_per_query.jsonl", rows)
+        rows, agg = _run_with_checkpoint(evaluate_cachecraft, cc_off, test_examples, "cachecraft_off", out_dir)
         summary["cachecraft_off"] = agg
         log.info("cachecraft_off → EM=%.3f F1=%.3f lat_p50=%.0fms",
                  agg["em"], agg["f1"], agg["latency_p50_ms"])
 
     if "cachecraft_on" in active:
         log.info("=== Running: cachecraft_on ===")
-        rows, agg = evaluate_cachecraft(cc_on, test_examples, "cachecraft_on")
-        write_jsonl(out_dir / "cachecraft_on_per_query.jsonl", rows)
+        rows, agg = _run_with_checkpoint(evaluate_cachecraft, cc_on, test_examples, "cachecraft_on", out_dir)
         summary["cachecraft_on"] = agg
         log.info("cachecraft_on  → EM=%.3f F1=%.3f lat_p50=%.0fms",
                  agg["em"], agg["f1"], agg["latency_p50_ms"])
@@ -424,8 +573,7 @@ def main() -> None:
         log.info("=== Running: attrhc_off ===")
         bundle.pipeline.cache_mode = CacheMode.DISABLED
         bundle.pipeline.use_skyline_retrieval = True
-        rows, agg = evaluate_attrhc(bundle.pipeline, test_examples, "attrhc_off")
-        write_jsonl(out_dir / "attrhc_off_per_query.jsonl", rows)
+        rows, agg = _run_with_checkpoint(evaluate_attrhc, bundle.pipeline, test_examples, "attrhc_off", out_dir)
         summary["attrhc_off"] = agg
         log.info("attrhc_off    → EM=%.3f F1=%.3f lat_p50=%.0fms "
                  "(decomp=%.0f retrieve=%.0f gen=%.0f)",
@@ -436,12 +584,29 @@ def main() -> None:
         log.info("=== Running: attrhc_on ===")
         bundle.pipeline.cache_mode = CacheMode.ENABLED
         bundle.pipeline.use_skyline_retrieval = True
-        rows, agg = evaluate_attrhc(bundle.pipeline, test_examples, "attrhc_on")
-        write_jsonl(out_dir / "attrhc_on_per_query.jsonl", rows)
+        rows, agg = _run_with_checkpoint(evaluate_attrhc, bundle.pipeline, test_examples, "attrhc_on", out_dir)
         summary["attrhc_on"] = agg
         log.info("attrhc_on     → EM=%.3f F1=%.3f hit=%.3f FP=%.3f lat_p50=%.0fms pq_hit=%.3f",
                  agg["em"], agg["f1"], agg["cache_hit_rate"], agg["false_positive_rate"],
                  agg["latency_p50_ms"], agg["per_question_hit_rate"])
+
+    if "vcache_verified_on" in active and vcache_verified is not None:
+        log.info("=== Running: vcache_verified_on ===")
+        runner = VCacheRunner(dense_retriever, gen_llm, cache=vcache_verified, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_vcache, runner, test_examples, "vcache_verified_on", out_dir)
+        summary["vcache_verified_on"] = agg
+        log.info("vcache_verified → EM=%.3f F1=%.3f hit=%.3f FP=%.3f lat_p50=%.0fms",
+                 agg["em"], agg["f1"], agg["cache_hit_rate"], agg["false_positive_rate"],
+                 agg["latency_p50_ms"])
+
+    if "vcache_static_on" in active and vcache_static is not None:
+        log.info("=== Running: vcache_static_on ===")
+        runner = VCacheRunner(dense_retriever, gen_llm, cache=vcache_static, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_vcache, runner, test_examples, "vcache_static_on", out_dir)
+        summary["vcache_static_on"] = agg
+        log.info("vcache_static   → EM=%.3f F1=%.3f hit=%.3f FP=%.3f lat_p50=%.0fms",
+                 agg["em"], agg["f1"], agg["cache_hit_rate"], agg["false_positive_rate"],
+                 agg["latency_p50_ms"])
 
     # ── Write + print summary ─────────────────────────────────────────────────
     summary_path = out_dir / "summary.json"
@@ -452,7 +617,8 @@ def main() -> None:
 
 def _print_table(summary: dict[str, dict]) -> None:
     order = ["gptcache_off", "gptcache_on", "cachecraft_off", "cachecraft_on",
-             "attrhc_off", "attrhc_on"]
+             "attrhc_off", "attrhc_on",
+             "vcache_verified_on", "vcache_static_on"]
     W = 108
     print("\n" + "=" * W)
     print(f"{'Config':<18} {'EM':>6} {'F1':>6} {'HitRate':>8} {'FP-rate':>8} "
