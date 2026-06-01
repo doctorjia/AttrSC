@@ -32,8 +32,6 @@ from .schema import (
     SubGoal,
     TimeSubGoal,
 )
-from ..retrieval import parse_ts_range  # reuse existing time parser
-
 if TYPE_CHECKING:
     from ..retrieval.attr_index import AttributeIndex
 
@@ -104,6 +102,9 @@ class RuleBasedDecomposer:
         self._last_usage: dict | None = None
 
     def __call__(self, query: str) -> Decomposition:
+        # Lazy import avoids circular: decompose.__init__ → rule_based → retrieval.__init__ → cache
+        from ..retrieval.doc_enricher import parse_ts_range
+
         sub_goals: list[SubGoal] = []
         seen: set[str] = set()  # normalized entity strings already added
 
