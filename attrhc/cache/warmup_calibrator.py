@@ -91,12 +91,20 @@ class WarmupCalibrator:
         self.decomposer = decomposer
         self.embedder = embedder
         self.retriever = retriever
+        self._calibrated = False
 
     def run(self, calibration_queries: list[CalibrationQuery]) -> list[CalibrationRecord]:
         """Execute offline calibration and fit learner thresholds.
 
         Returns a list of CalibrationRecord for diagnostics / serialisation.
         """
+        if self._calibrated:
+            log.warning(
+                "WarmupCalibrator.run() called a second time — skipping. "
+                "Create a new instance to re-calibrate."
+            )
+            return []
+
         records: list[CalibrationRecord] = []
 
         for cq in calibration_queries:
@@ -143,6 +151,7 @@ class WarmupCalibrator:
 
         # Fit per-entry thresholds + population prior
         self.learner.fit_all_after_warmup()
+        self._calibrated = True
         self._log_summary(records)
         return records
 

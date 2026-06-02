@@ -27,6 +27,9 @@ from typing import Any
 import numpy as np
 
 from ..cache import AttrHC, AttrPayload, CacheEntry, LookupResult, LookupState
+from ..cache.aej import AttributeEnhancedJudge
+from ..cache.online_learner import PerEntryOnlineLearner
+from ..cache.tier2_lookup import Tier2Result, lookup_tier2_adaptive, tier2_to_lookup_result
 from ..decompose import Decomposer, Decomposition
 from ..decompose.schema import (
     AttrType,
@@ -161,8 +164,12 @@ class AttrHCPipeline:
         cache_mode: CacheMode = CacheMode.ENABLED,
         use_skyline_retrieval: bool = True,
         hit_threshold: float | None = None,  # deprecated, use omega_threshold
-        use_two_tier_lookup: bool = False,
+        use_two_tier_lookup: bool = False,   # deprecated, use lookup_mode="two_tier"
+        lookup_mode: str = "three_signal",   # "three_signal" | "two_tier" | "adaptive"
         omega_threshold: float = 0.70,
+        # Tier-2 adaptive mode (lookup_mode="adaptive")
+        learner: PerEntryOnlineLearner | None = None,
+        aej: AttributeEnhancedJudge | None = None,
     ) -> None:
         self.decomposer = decomposer
         self.cache = cache
@@ -183,8 +190,16 @@ class AttrHCPipeline:
             self.hit_threshold = hit_threshold
         else:
             self.hit_threshold = omega_threshold  # for backward compat with scripts that set pipeline.hit_threshold
-        self.use_two_tier_lookup = use_two_tier_lookup
+        # lookup_mode resolves deprecated use_two_tier_lookup flag
+        if use_two_tier_lookup and lookup_mode == "three_signal":
+            lookup_mode = "two_tier"
+        self.lookup_mode = lookup_mode
+        self.use_two_tier_lookup = (lookup_mode == "two_tier")  # keep in sync
         self.omega_threshold = omega_threshold
+        self.learner = learner
+        self.aej = aej
+        if learner is not None:
+            cache.register_learner(learner)
         # Ablation flags
         self.semantic_only = semantic_only  # collapse all sub-goals to SemanticSubGoal
         self.no_partial = no_partial        # downgrade PARTIAL cache hits to NONE
@@ -288,13 +303,19 @@ class AttrHCPipeline:
 
         # ── 2. Cache lookup ────────────────────────────────────────────────────
         t_lookup = time.time()
+        _tier2_result: Tier2Result | None = None
         if self.cache_mode == CacheMode.ENABLED:
-            if self.use_two_tier_lookup:
+            if self.lookup_mode == "adaptive" and self.learner is not None:
+                _tier2_result = lookup_tier2_adaptive(
+                    self.cache, list(decomp.sub_goals), query_emb, self.learner
+                )
+                lookup = tier2_to_lookup_result(_tier2_result, len(decomp.sub_goals))
+            elif self.lookup_mode == "two_tier":
                 lookup = self.cache.lookup_two_tier(
                     list(decomp.sub_goals), query_emb,
-                    omega_threshold=self.omega_threshold,
+                    cosine_threshold=self.omega_threshold,
                 )
-            else:
+            else:  # "three_signal" (default) or "adaptive" without learner
                 lookup = self.cache.lookup_three_signal(
                     list(decomp.sub_goals), query_emb,
                     omega_threshold=self.omega_threshold,
@@ -333,6 +354,20 @@ class AttrHCPipeline:
         generate_time_ms = (time.time() - t_gen) * 1000.0
         self._add_usage("gen", resp.usage)
         answer = resp.text.strip()
+
+        # ── 4b. Online learning feedback (adaptive mode only) ─────────────────
+        # Judge the CACHED answer against the just-retrieved docs to produce a
+        # correctness signal for the per-entry threshold learner.
+        if (self.learner is not None
+                and self.aej is not None
+                and _tier2_result is not None
+                and _tier2_result.entry is not None):
+            correct, _ = self.aej.judge(
+                _tier2_result.entry.answer,
+                evidence_snips,
+                list(decomp.sub_goals),
+            )
+            self.learner.update(_tier2_result.entry.entry_id, _tier2_result.cos, correct)
 
         # ── 5. Write-back ──────────────────────────────────────────────────────
         if self.write_back and not self._is_non_answer(answer):

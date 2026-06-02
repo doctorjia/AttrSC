@@ -165,6 +165,8 @@ class AttributeEnhancedJudge:
                 name = getattr(g, "value", None) or getattr(g, "name", None)
                 if name:
                     checks += 1
-                    if fuzz.partial_ratio(name.lower(), answer.lower()) >= 80:
+                    name_lower = name.lower()
+                    if (fuzz.partial_ratio(name_lower, answer.lower()) >= 80
+                            and fuzz.partial_ratio(name_lower, doc_text.lower()) >= 80):
                         passed += 1
         return (passed / checks) if checks > 0 else 0.5

@@ -22,6 +22,10 @@ import re
 import threading
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .online_learner import PerEntryOnlineLearner
 
 import numpy as np
 from rapidfuzz import fuzz as _rfuzz
@@ -156,6 +160,12 @@ class AttrHC:
         self._attr_dist_count: int = 0
         # Thread lock for concurrent write-back.
         self._lock = threading.Lock()
+        # Optional PerEntryOnlineLearner — notified on eviction.
+        self._learner = None
+
+    def register_learner(self, learner: "PerEntryOnlineLearner") -> None:
+        """Attach a PerEntryOnlineLearner so evicted entries are cleaned up."""
+        self._learner = learner
 
     # --------------- mutators -----------------------------------------------
 
@@ -257,6 +267,8 @@ class AttrHC:
             if eid not in kept_ids:
                 self.index.remove(self.entries[eid])
                 del self.entries[eid]
+                if self._learner is not None:
+                    self._learner.evict(eid)
         # Rebuild tracker after dropout — evicted entries may have been boundary extremes.
         if self.skyline_mode == "linear" and isinstance(self.maintainer, LinearSkylineMaintainer):
             surviving = list(self.entries.values())
@@ -599,52 +611,188 @@ class AttrHC:
             )
         return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
 
+    def _compute_phi_attr_score(
+        self,
+        entry: CacheEntry,
+        sub_goals: list[SubGoal],
+    ) -> float:
+        """Continuous phi_attr score ∈ [0,1] for a Tier-1-passing entry.
+
+        Aggregation is per-type with OR semantics within entity/geo groups,
+        and AND semantics across types (min over type-level scores):
+
+          Entity goals : max fuzzy WRatio across all entity goals & payloads
+          Geo goals    : max fuzzy WRatio across all geo goals & payloads
+          Time goals   : max overlap; point-time uses containment (not Jaccard)
+          Numeric goals: max proximity 1/(1+|Δ|/scale)
+
+        Semantic sub-goals are skipped (no structural constraint).
+        Returns min over per-type scores; 0.5 when no typed constraints.
+
+        The OR-within-type semantics mirrors _passes_hard_gate: if the query
+        mentions multiple entities and the entry matches ONE of them, the entity
+        type contributes its best score rather than penalising unmatched extras.
+        """
+        # ── Entity goals: per-type max (OR semantics) ────────────────────────
+        entity_goals = [g for g in sub_goals if isinstance(g, EntitySubGoal)]
+        geo_goals    = [g for g in sub_goals if isinstance(g, GeoSubGoal) and g.name]
+        type_scores: list[float] = []
+
+        if entity_goals:
+            entity_max = 0.0
+            has_entity_bucket = False
+            for g in entity_goals:
+                bucket = entry.buckets.get(g.type) or entry.buckets.get(AttrType.ENTITY)
+                if not bucket or not bucket.payloads:
+                    continue
+                texts = [p.raw_text for p in bucket.payloads if p.raw_text]
+                if not texts:
+                    continue
+                has_entity_bucket = True
+                q = (g.value or "").lower()
+                score = max(_rfuzz.WRatio(q, t.lower()) for t in texts) / 100.0
+                entity_max = max(entity_max, score)
+            if has_entity_bucket:
+                type_scores.append(entity_max)
+            else:
+                type_scores.append(0.0)
+
+        if geo_goals:
+            geo_max = 0.0
+            has_geo_bucket = False
+            for g in geo_goals:
+                bucket = entry.buckets.get(AttrType.GEO)
+                if not bucket or not bucket.payloads:
+                    continue
+                texts = [p.raw_text for p in bucket.payloads if p.raw_text]
+                if not texts:
+                    continue
+                has_geo_bucket = True
+                score = max(_rfuzz.WRatio(g.name.lower(), t.lower()) for t in texts) / 100.0
+                geo_max = max(geo_max, score)
+            if has_geo_bucket:
+                type_scores.append(geo_max)
+            else:
+                type_scores.append(0.0)
+
+        # ── Time goals: point-time containment + Jaccard ─────────────────────
+        for g in sub_goals:
+            if not isinstance(g, TimeSubGoal):
+                continue
+            t0 = _parse_iso_to_ts(g.start)
+            t1 = _parse_iso_to_ts(g.end)
+            if t0 is None and t1 is None:
+                continue
+            if t0 is None:
+                t0 = t1
+            if t1 is None:
+                t1 = t0
+            bucket = entry.buckets.get(AttrType.TIME)
+            if not bucket or not bucket.payloads:
+                type_scores.append(0.0)
+                continue
+            point_goal = (t0 == t1)
+            best = 0.0
+            for p in bucket.payloads:
+                try:
+                    ps, pe = float(p.value[0]), float(p.value[1])
+                    if point_goal:
+                        # point-in-time: containment → score 1.0 if contained, else 0
+                        best = max(best, 1.0 if ps <= t0 <= pe else 0.0)
+                    else:
+                        best = max(best, _jaccard_interval(ps, pe, float(t0), float(t1)))
+                except Exception:
+                    pass
+            type_scores.append(best)
+
+        # ── Numeric goals ─────────────────────────────────────────────────────
+        for g in sub_goals:
+            if not isinstance(g, NumericSubGoal):
+                continue
+            bucket = entry.buckets.get(AttrType.NUMERIC)
+            if not bucket or not bucket.payloads:
+                type_scores.append(0.0)
+                continue
+            try:
+                goal_val = float(g.value)
+            except (TypeError, ValueError):
+                continue
+            best = 0.0
+            for p in bucket.payloads:
+                try:
+                    ev = float(p.value)
+                    prox = 1.0 / (1.0 + abs(goal_val - ev) / max(self._numeric_scale, 1e-9))
+                    best = max(best, prox)
+                except (TypeError, ValueError):
+                    pass
+            type_scores.append(best)
+
+        if not type_scores:
+            return 0.5  # no typed constraints: neutral
+        return min(type_scores)
+
     def _passes_hard_gate(
         self,
         entry: CacheEntry,
         sub_goals: list[SubGoal],
     ) -> bool:
-        """Return True iff entry passes the attribute hard gate for all typed sub-goals.
+        """Return True iff entry passes the attribute hard gate.
 
-        SemanticSubGoal: always passes (no hard constraint).
-        EntitySubGoal / GeoSubGoal: fuzzy string match (rapidfuzz WRatio >= 90) against
-            AttrPayload.raw_text, case-insensitive.  Handles article variants ("A
-            corporation" vs "corporation") and capitalisation differences ("william
-            bradford" vs "William Bradford").
-        Empty bucket (entry has no entity/geo constraint): FAIL — a query that requires
-            an entity match cannot be satisfied by an entry with no entity information.
-            Generic entries (questions without named entities) must not absorb
-            entity-specific queries.
-        Legacy entries with bucket but empty raw_text: skip the gate (pass-through).
-        TimeSubGoal / NumericSubGoal: delegate to _covers_subgoal (numeric comparison).
+        Entity / Geo — OR semantics:
+            If the entry has a typed bucket (entity/geo), at least ONE of the
+            test query's entity (or geo) sub-goals must fuzzy-match the bucket.
+            This tolerates test queries that extract more entities than the
+            warmup entry (e.g. warmup=informal keyword, test=formal English
+            with extra WORK_OF_ART / GPE entities).
+            Empty bucket: SKIP — entry was built from an untyped warmup query;
+            Tier 2 cosine decides.
+
+        SemanticSubGoal: always passes.
+
+        Time / Numeric — individual AND semantics (each constraint must hold).
         """
+        # Collect entity and geo goals once
+        entity_goals = [g for g in sub_goals if isinstance(g, EntitySubGoal)]
+        geo_goals    = [g for g in sub_goals
+                        if isinstance(g, GeoSubGoal) and g.name]
+
+        # ── Entity OR-check ──────────────────────────────────────────────────
+        if entity_goals:
+            # Gather all raw_text strings from entity/category buckets
+            entry_entity_texts: list[str] = []
+            for btype in (AttrType.ENTITY, AttrType.CATEGORY):
+                b = entry.buckets.get(btype)
+                if b and b.payloads:
+                    entry_entity_texts.extend(
+                        p.raw_text for p in b.payloads if p.raw_text
+                    )
+            if entry_entity_texts:  # entry has entity bucket → require at least one match
+                if not any(
+                    _entity_fuzzy_match(g.value or "", entry_entity_texts)
+                    for g in entity_goals
+                ):
+                    return False
+            # No entity bucket → skip (Tier 2 cosine decides)
+
+        # ── Geo OR-check ─────────────────────────────────────────────────────
+        if geo_goals:
+            b = entry.buckets.get(AttrType.GEO)
+            if b and b.payloads:
+                entry_geo_texts = [p.raw_text for p in b.payloads if p.raw_text]
+                if entry_geo_texts:
+                    if not any(
+                        _entity_fuzzy_match(g.name, entry_geo_texts)
+                        for g in geo_goals
+                    ):
+                        return False
+            # No geo bucket → skip
+
+        # ── Time / Numeric: individual AND checks ────────────────────────────
         for g in sub_goals:
-            if isinstance(g, SemanticSubGoal):
-                continue
-            if isinstance(g, EntitySubGoal):
-                bucket = entry.buckets.get(g.type) or entry.buckets.get(AttrType.ENTITY)
-                if not bucket or not bucket.payloads:
-                    return False  # query requires entity match; entry has none → fail
-                texts = [p.raw_text for p in bucket.payloads if p.raw_text]
-                if not texts:  # legacy entry without raw_text: skip gate
-                    continue
-                if not _entity_fuzzy_match(g.value or "", texts):
-                    return False
-            elif isinstance(g, GeoSubGoal):
-                if not g.name:
-                    continue  # coordinate-only geo: pass to Tier 2
-                bucket = entry.buckets.get(AttrType.GEO)
-                if not bucket or not bucket.payloads:
-                    return False  # query requires geo match; entry has none → fail
-                texts = [p.raw_text for p in bucket.payloads if p.raw_text]
-                if not texts:
-                    continue
-                if not _entity_fuzzy_match(g.name, texts):
-                    return False
-            else:
-                # TimeSubGoal / NumericSubGoal: numerical comparison
+            if not isinstance(g, (EntitySubGoal, GeoSubGoal, SemanticSubGoal)):
                 if not self._covers_subgoal(entry, g, goal_emb=None):
                     return False
+
         return True
 
     def lookup_two_tier(
@@ -652,26 +800,21 @@ class AttrHC:
         sub_goals: list[SubGoal],
         query_emb: np.ndarray,
         *,
-        omega_threshold: float = 0.70,
+        cosine_threshold: float = 0.85,
     ) -> "LookupResult":
         """Two-tier cache lookup: attribute hard gate then cosine soft match.
 
-        Tier 1 (hard gate): filter entries that attribute-match every typed
-            sub-goal. EntitySubGoal uses exact normalized string match on
-            AttrPayload.raw_text; Time/Numeric reuse existing interval/proximity
-            logic; SemanticSubGoal always passes.
-        Tier 2 (soft match): within passing candidates, select best by
-            plateau-binned cosine. Return LookupState.ALL if binned ω ≥
-            omega_threshold, else NONE.
+        Tier 1 (hard gate): filter entries that attribute-match typed sub-goals
+            using OR semantics — at least one entity/geo sub-goal must match
+            the entry's bucket (if the bucket exists).  SemanticSubGoal always
+            passes; Time/Numeric use individual interval/proximity checks.
+        Tier 2 (soft match): within passing candidates, pick the entry with the
+            highest raw cosine similarity.  Return LookupState.ALL if best
+            cosine ≥ cosine_threshold, else NONE.
 
-        Decouples the accuracy-efficiency tradeoff: accuracy is owned
-        entirely by Tier 1 (threshold-independent), efficiency by Tier 2
-        (omega_threshold, tunable without affecting FP rate).
-
-        Note on omega_threshold: the comparison is against the plateau-binned
-        ω = round(((cos+1)/2) * B) / B  (B = score_plateau_bins, default 10).
-        A threshold of 0.70 fires when raw cosine ≥ ~0.35 (binned to 0.7).
-        For stricter semantic matching use 0.80 (raw cosine ≥ ~0.55).
+        cosine_threshold: raw cosine threshold in [-1, 1] (default 0.85).
+            This is compared directly against the dot product of unit-normalised
+            query and entry embeddings — no binning or offset transformation.
         """
         if not self.entries:
             return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
@@ -684,21 +827,19 @@ class AttrHC:
         if not candidates:
             return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
 
-        # Tier 2: cosine soft match within candidates
+        # Tier 2: raw cosine soft match within candidates
         q_n = np.asarray(query_emb, dtype=np.float32)
         q_n = q_n / (np.linalg.norm(q_n) + 1e-9)
-        B = self._score_plateau_bins
 
         best_entry: CacheEntry | None = None
-        best_omega = -1.0
+        best_cos = -2.0
         for entry in candidates:
             e_n = entry.query_embedding / (np.linalg.norm(entry.query_embedding) + 1e-9)
-            raw_cos = float(np.dot(e_n, q_n))
-            omega = round(((raw_cos + 1.0) / 2.0) * B) / B
-            if omega > best_omega:
-                best_omega, best_entry = omega, entry
+            cos = float(np.dot(e_n, q_n))
+            if cos > best_cos:
+                best_cos, best_entry = cos, entry
 
-        if best_omega >= omega_threshold and best_entry is not None:
+        if best_cos >= cosine_threshold and best_entry is not None:
             best_entry.touch()
             return LookupResult(
                 state=LookupState.ALL,
@@ -707,6 +848,7 @@ class AttrHC:
                 residual_goals=[],
                 evidence_ids=list(best_entry.evidence_ids),
                 answer=best_entry.answer,
+                debug={"score": best_cos},
             )
         return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
 
