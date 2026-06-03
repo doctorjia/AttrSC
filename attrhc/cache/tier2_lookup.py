@@ -1,10 +1,11 @@
 """Tier 2 adaptive lookup — wraps AttrHC._passes_hard_gate with per-entry
-online-learned cosine threshold from PerEntryOnlineLearner.
+online-learned threshold from PerEntryOnlineLearner (3-signal version).
 
 This module is a thin coordination layer:
   - Tier 1 hard gate lives in AttrHC._passes_hard_gate (entity/geo/time/numeric)
-  - Tier 2 threshold comes from PerEntryOnlineLearner.threshold(entry_id)
-  - Tier2Result carries (entry, cos, phi, threshold) for the AEJ + learner to use
+  - Tier 2 threshold comes from PerEntryOnlineLearner.threshold(entry_id, phi_attr, phi_pres)
+    conditioned on the three signals (ω, φ_attr, φ_pres) for the current query
+  - Tier2Result carries (entry, omega, phi_attr, phi_pres, threshold) for AEJ + learner
 """
 from __future__ import annotations
 
@@ -27,11 +28,17 @@ class Tier2Result:
     """Result from lookup_tier2_adaptive, used by AEJ and OnlineLearner."""
     state: LookupState
     entry: "CacheEntry | None"     # best matched entry (even on MISS)
-    cos: float                     # raw cosine similarity to best entry
-    phi: float                     # phi_attr score (attribute match quality)
-    threshold: float               # τ_i used for this decision
+    cos: float                     # raw cosine similarity (= ω before plateau binning)
+    phi: float                     # φ_attr score (attribute match quality)
+    phi_pres: float                # φ_pres score (key-term presence in entry query)
+    threshold: float               # τ used for this decision
     evidence_ids: list[str] = field(default_factory=list)
     answer: str = ""
+
+    @property
+    def features(self) -> tuple[float, float, float]:
+        """Three-signal feature tuple (ω, φ_attr, φ_pres) for learner.update()."""
+        return (self.cos, self.phi, self.phi_pres)
 
 
 def _cosine(a: np.ndarray, b: np.ndarray) -> float:
@@ -46,14 +53,19 @@ def lookup_tier2_adaptive(
     query_emb: np.ndarray,
     learner: "PerEntryOnlineLearner",
 ) -> Tier2Result:
-    """Two-tier lookup with per-entry adaptive threshold.
+    """Two-tier lookup with per-entry adaptive threshold (3-signal version).
 
     Tier 1: cache._passes_hard_gate filters candidates (entity/geo/time/numeric).
-    Tier 2: best candidate by cosine is accepted iff cos >= learner.threshold(entry_id).
+    Tier 2: best candidate by cosine is accepted iff
+              cos >= learner.threshold(entry_id, phi_attr, phi_pres)
+            where the threshold is conditioned on the 3-signal feature vector.
 
     Always returns the best entry even on MISS so that the caller can submit
-    an AEJ observation for that entry (online learning on misses too).
+    a (features, correct) observation for online learning.
     """
+    from .three_signal import phi_attr as compute_phi_attr, phi_pres as compute_phi_pres
+    from ..retrieval.skyline_retriever import _key_terms
+
     q_emb = np.asarray(query_emb, dtype=np.float32)
 
     candidates = [
@@ -63,7 +75,7 @@ def lookup_tier2_adaptive(
     if not candidates:
         return Tier2Result(
             state=LookupState.NONE,
-            entry=None, cos=0.0, phi=0.0, threshold=1.0,
+            entry=None, cos=0.0, phi=0.0, phi_pres=0.0, threshold=1.0,
         )
 
     best_entry: "CacheEntry | None" = None
@@ -74,8 +86,13 @@ def lookup_tier2_adaptive(
             best_cos, best_entry = cos, entry
 
     assert best_entry is not None
-    phi = cache._compute_phi_attr_score(best_entry, sub_goals)
-    threshold = learner.threshold(best_entry.entry_id)
+
+    # Compute all three signals for the best entry
+    phi_a = cache._compute_phi_attr_score(best_entry, sub_goals)
+    terms = _key_terms(sub_goals)
+    phi_p = compute_phi_pres(best_entry, terms)
+
+    threshold = learner.threshold(best_entry.entry_id, phi_attr=phi_a, phi_pres=phi_p)
 
     if best_cos >= threshold:
         best_entry.touch()
@@ -83,7 +100,8 @@ def lookup_tier2_adaptive(
             state=LookupState.ALL,
             entry=best_entry,
             cos=best_cos,
-            phi=phi,
+            phi=phi_a,
+            phi_pres=phi_p,
             threshold=threshold,
             evidence_ids=list(best_entry.evidence_ids),
             answer=best_entry.answer,
@@ -92,7 +110,8 @@ def lookup_tier2_adaptive(
         state=LookupState.NONE,
         entry=best_entry,
         cos=best_cos,
-        phi=phi,
+        phi=phi_a,
+        phi_pres=phi_p,
         threshold=threshold,
     )
 
@@ -108,11 +127,11 @@ def tier2_to_lookup_result(result: Tier2Result, n_sub_goals: int) -> LookupResul
             evidence_ids=result.evidence_ids,
             answer=result.answer,
             debug={"cos": result.cos, "phi": result.phi,
-                   "threshold": result.threshold},
+                   "phi_pres": result.phi_pres, "threshold": result.threshold},
         )
     return LookupResult(
         state=LookupState.NONE,
         residual_goals=[],
         debug={"cos": result.cos, "phi": result.phi,
-               "threshold": result.threshold},
+               "phi_pres": result.phi_pres, "threshold": result.threshold},
     )

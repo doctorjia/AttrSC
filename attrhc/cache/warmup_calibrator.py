@@ -53,6 +53,8 @@ class CalibrationRecord:
     qid: str
     query_type: str
     cos: float
+    phi_attr: float
+    phi_pres: float
     correct: bool
     aej_score: float
 
@@ -127,6 +129,13 @@ class WarmupCalibrator:
             )
             cos = _cosine(q_emb, best_entry.query_embedding)
 
+            # Compute three-signal features for this (query, entry) pair
+            from .three_signal import phi_attr as compute_phi_attr
+            from .three_signal import phi_pres as compute_phi_pres
+            from ..retrieval.skyline_retriever import _key_terms
+            phi_a = compute_phi_attr(best_entry, sub_goals)
+            phi_p = compute_phi_pres(best_entry, _key_terms(sub_goals))
+
             # Retrieve docs (pass empty list if no retriever)
             retrieved_docs: list[str] = []
             if self.retriever is not None:
@@ -136,15 +145,19 @@ class WarmupCalibrator:
                     log.warning("[calibrate] retrieval error for %s: %s", cq.qid, exc)
 
             correct, score = self.aej.judge(
-                best_entry.answer, retrieved_docs, sub_goals
+                str(best_entry.answer) if not isinstance(best_entry.answer, str)
+                else best_entry.answer,
+                retrieved_docs, sub_goals
             )
 
-            self.learner.warmup_update(best_entry.entry_id, cos, correct)
+            self.learner.warmup_update(best_entry.entry_id, (cos, phi_a, phi_p), correct)
             records.append(CalibrationRecord(
                 entry_id=best_entry.entry_id,
                 qid=cq.qid,
                 query_type=cq.type,
                 cos=cos,
+                phi_attr=phi_a,
+                phi_pres=phi_p,
                 correct=correct,
                 aej_score=score,
             ))
@@ -189,6 +202,8 @@ class WarmupCalibrator:
                     "qid": r.qid,
                     "type": r.query_type,
                     "cos": r.cos,
+                    "phi_attr": r.phi_attr,
+                    "phi_pres": r.phi_pres,
                     "correct": r.correct,
                     "aej_score": r.aej_score,
                 }, ensure_ascii=False) + "\n")

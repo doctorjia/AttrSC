@@ -687,9 +687,11 @@ class AttrHCAdaptiveRunner:
             try:
                 doc_texts = [d.text for d, _ in docs]
                 correct, _ = self.aej.judge(
-                    t2.entry.answer, doc_texts, list(decomp.sub_goals)
+                    str(t2.entry.answer) if not isinstance(t2.entry.answer, str)
+                    else t2.entry.answer,
+                    doc_texts, list(decomp.sub_goals),
                 )
-                self.learner.update(t2.entry.entry_id, t2.cos, correct)
+                self.learner.update(t2.entry.entry_id, t2.features, correct)
             except Exception as exc:
                 log.warning("AEJ feedback error: %s", exc)
 

@@ -121,9 +121,9 @@ class AttrHCAdaptiveOracleRunner:
 
     Feedback protocol:
       HIT  → f1(cached_answer, gold_answer) ≥ 0.5 = correct
-             learner.update(entry_id, cos, correct)
+             learner.update(entry_id, (omega, phi_attr, phi_pres), correct)
       MISS → AEJ judges entry.answer vs retrieved docs (zero-oracle fallback)
-             learner.update(entry_id, cos, aej_correct)
+             learner.update(entry_id, (omega, phi_attr, phi_pres), aej_correct)
 
     This gives both positive (high-cos HIT paraphrases) and negative
     (moderate-cos HIT hn queries) observations, enabling logistic refit.
@@ -153,7 +153,7 @@ class AttrHCAdaptiveOracleRunner:
             # Oracle feedback: is cached answer correct for this query?
             if gold_answer and t2.entry is not None:
                 correct = f1_score(cached_answer, [gold_answer]) >= 0.5
-                self.learner.update(t2.entry.entry_id, t2.cos, correct)
+                self.learner.update(t2.entry.entry_id, t2.features, correct)
             return {
                 "answer": cached_answer,
                 "hit": True, "hit_score": round(t2.cos, 4),
@@ -188,7 +188,7 @@ class AttrHCAdaptiveOracleRunner:
                     correct, _ = aej.judge(
                         str(t2.entry.answer), doc_texts, list(decomp.sub_goals)
                     )
-                self.learner.update(t2.entry.entry_id, t2.cos, correct)
+                self.learner.update(t2.entry.entry_id, t2.features, correct)
             except Exception as exc:
                 log.debug("feedback error: %s", exc)
 
@@ -211,27 +211,39 @@ def _calibrate_adaptive(
     text_enc,
     decomposer,
 ) -> None:
-    """Pre-populate learner observations using cross-entry warmup pairs.
+    """Pre-populate learner with 3-signal (ω, φ_attr, φ_pres) observations.
 
-    For each entry e_i in cache, compute cosine similarity against every
-    warmup query q_j (j ≠ i).  Label:
+    For each entry e_i in cache, compute cosine similarity and attribute/term
+    signals against every warmup query q_j.  Label:
       correct=True  if F1(e_i.answer, q_j.answers[0]) >= 0.5
       correct=False otherwise
 
-    Also marks self-match as (1.0, True).
+    Also marks self-match as (1.0, φ_attr_self, φ_pres_self, True).
 
     This gives each entry a balanced mix of positive (high-cos, same-answer)
-    and negative (varying-cos, different-answer) observations so that logistic
-    regression can fit per-entry thresholds after calibration.
+    and negative (varying-cos, different-answer) observations so that 3D
+    logistic regression can fit per-entry conditioned thresholds.
     """
+    from attrhc.cache.three_signal import phi_attr as compute_phi_attr, phi_pres as compute_phi_pres
+    from attrhc.retrieval.skyline_retriever import _key_terms
+
     entries = list(cache.entries.values())
 
-    log.info("Calibrating %d entries × %d warmup queries ...", len(entries), len(warmup_examples))
+    log.info("Calibrating %d entries × %d warmup queries (3-signal) ...", len(entries), len(warmup_examples))
 
-    # Encode all warmup queries
+    # Encode all warmup queries and decompose for phi signals
     warmup_texts = [ex.question for ex in warmup_examples]
     warmup_embs = text_enc.encode(warmup_texts)  # (N, dim)
     warmup_answers = [ex.answers[0] if ex.answers else "" for ex in warmup_examples]
+
+    # Pre-decompose all warmup queries to get sub_goals (for phi signals)
+    warmup_sub_goals = []
+    for ex in warmup_examples:
+        try:
+            decomp = decomposer(ex.question)
+            warmup_sub_goals.append(list(decomp.sub_goals))
+        except Exception:
+            warmup_sub_goals.append([])
 
     n_obs = 0
     for entry in entries:
@@ -240,17 +252,27 @@ def _calibrate_adaptive(
             continue
         e_ans = str(entry.answer) if entry.answer is not None else ""
 
-        # Self-match: (1.0, True)
-        learner.warmup_update(entry.entry_id, 1.0, True)
+        # Self-match: decompose entry's own question to get self phi signals
+        try:
+            self_decomp = decomposer(entry.question)
+            self_sub_goals = list(self_decomp.sub_goals)
+        except Exception:
+            self_sub_goals = []
+        phi_a_self = compute_phi_attr(entry, self_sub_goals) if self_sub_goals else 1.0
+        phi_p_self = compute_phi_pres(entry, _key_terms(self_sub_goals)) if self_sub_goals else 1.0
+        learner.warmup_update(entry.entry_id, (1.0, phi_a_self, phi_p_self), True)
         n_obs += 1
 
         # Cross-entry observations
-        for j, (w_emb, w_ans) in enumerate(zip(warmup_embs, warmup_answers)):
+        for j, (w_emb, w_ans, sub_goals) in enumerate(zip(warmup_embs, warmup_answers, warmup_sub_goals)):
             cos = float(np.dot(e_emb, np.asarray(w_emb, dtype="float32")))
             if cos < 0.50:
                 continue  # too dissimilar — not informative
             correct = f1_score(e_ans, [w_ans]) >= 0.5
-            learner.warmup_update(entry.entry_id, cos, correct)
+            # Compute phi signals for this (entry, warmup_query) pair
+            phi_a = compute_phi_attr(entry, sub_goals) if sub_goals else 0.0
+            phi_p = compute_phi_pres(entry, _key_terms(sub_goals)) if sub_goals else 0.0
+            learner.warmup_update(entry.entry_id, (cos, phi_a, phi_p), correct)
             n_obs += 1
 
     learner.fit_all_after_warmup()
