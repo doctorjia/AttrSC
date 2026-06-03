@@ -13,7 +13,10 @@ def ensure_dir(path: str | os.PathLike) -> Path:
 
 
 def read_jsonl(path: str | os.PathLike) -> Iterator[dict[str, Any]]:
-    with open(path, "r", encoding="utf-8") as f:
+    import bz2 as _bz2
+    p = Path(path)
+    opener = _bz2.open if p.suffix == ".bz2" else open
+    with opener(p, "rt", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line:

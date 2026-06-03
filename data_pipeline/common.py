@@ -20,6 +20,8 @@ def build_loader(name: str):
     name = name.lower()
     if name == "msmarco":
         from .load_msmarco import load_msmarco as f
+    elif name == "crag":
+        from .load_crag import load_crag as f
     else:
         raise ValueError(f"unknown dataset: {name}")
     return f
