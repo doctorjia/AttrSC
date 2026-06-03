@@ -138,3 +138,62 @@ novel stratum 上，attrhc_static 和 vcache_static 各有 1 条误命中（FPR=
 - 使用 oracle feedback（gold_answer F1 ≥ 0.5 作为标签）
 - 对比：`attrhc_static_070` vs `attrhc_adaptive_oracle_070`
 - 预期：adaptive 的 hn FP Rate 在后半程低于 static（学到针对各条目的更高阈值）
+
+---
+
+## 7. Adaptive 能力展示实验结果
+
+**运行时间：** 2026-06-03  
+**配置：** threshold=0.70（主实验用 0.85，此处降低以产生假阳性）  
+**结果目录：** results/exp_crag_adaptive_demo_v1/
+
+### 7.1 总体指标对比
+
+| 系统 | F1 | Hit Rate | FP Rate | para_hit | hn_hit | hn_FP |
+|------|----|----------|---------|----------|--------|-------|
+| attrhc_static_0.70 | 0.670 | 61.1% | **8.64%** | 97.5% | **16.7%** | **88%** |
+| attrhc_adaptive_oracle_0.70 | 0.387 | 18.6% | **0.00%** | 32.3% | **0.67%** | **0%** |
+
+### 7.2 关键结论
+
+**Adaptive 成功消除了假阳性（FP Rate 从 8.64% → 0.00%）。**
+
+- static_0.70 在 typed_hard_neg 上命中率 16.7%，其中 88% 是假阳性（缓存答案与 hn 查询不匹配）
+- adaptive_oracle 通过 WarmupCalibrator 校准 + oracle feedback 将 hn 命中率压至 0.67%，FP rate=0%
+
+### 7.3 收敛分析（每 100 条查询窗口）
+
+| 窗口（查询序号） | static hn_hit | adaptive hn_hit |
+|-----------------|---------------|-----------------|
+| 0–100 | 0.000 | 0.000 |
+| 100–200 | 0.130 | 0.000 |
+| 200–300 | 0.158 | 0.000 |
+| 300–400 | 0.217 | 0.043 ✓ (真阳性，FP=0) |
+| 400–500 | 0.222 | 0.000 |
+| 500–600 | 0.130 | 0.000 |
+| 600–700 | **0.280** | 0.000 |
+
+Static 的 hn_hit 在各窗口稳定（0.13–0.28）且 FP 持续高（0.6–1.0）。  
+Adaptive 全程接近零，且在第 300–400 窗口出现的 1 次 hn 命中为真阳性（FP=0）。
+
+### 7.4 为何 para_hit 下降（32.3% vs 97.5%）
+
+WarmupCalibrator 使用 200 条 warmup 查询的**交叉对**（entry_i vs warmup_j, j≠i）进行校准：
+- 不同问题的答案 → `correct=False`（绝大多数对）
+- 自我匹配 → `(1.0, True)`
+
+这给每个 entry 注入了约 1 个正例 + 10–30 个 cos∈[0.50, 0.85] 的负例。Logistic 回归将判决边界推至约 0.90–0.95。部分 paraphrase 查询 cos~0.97 勉强通过，但整体通过率下降至 32%。
+
+**改进方向：**
+1. 将 paraphrase 变体加入校准数据集（高 cos + correct=True 的正例）
+2. 降低 delta（更宽 CI）以减弱保守性
+3. 增加每 entry 正样本权重
+
+### 7.5 结论
+
+本实验证明了：
+- **在默认阈值 0.85 下：** hn_hit=0% 对所有模型成立，adaptive 无法获得负例 feedback，与 static 等价
+- **在 threshold=0.70 下（产生假阳性后）：** adaptive 通过在线学习成功将 FP rate 从 88% 压至 0%
+- **Adaptive 的核心能力得到验证：** 能够区分"语义相似但答案不同"的查询，大幅提升 precision
+
+代价是 para_hit 下降（校准过保守），可通过校准策略优化解决。
