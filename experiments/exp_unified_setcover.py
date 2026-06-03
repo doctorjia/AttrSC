@@ -38,7 +38,7 @@ from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.metrics import exact_match, f1_score
 from attrhc.rag.pipeline import CacheMode
 
-from data_pipeline.load_popqa import load_popqa
+# NOTE: load_popqa removed — this experiment is archived (PopQA loader removed)
 from experiments.common import (
     PipelineBundle,
     build_pipeline,

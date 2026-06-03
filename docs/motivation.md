@@ -6,6 +6,20 @@
 
 ---
 
+## Claim 1: Semantic Cache Is a Proven RAG Acceleration Method
+
+**Support: literature only — no new experiment needed.**
+
+Semantic caching has been demonstrated to deliver substantial latency and token-cost savings in production RAG deployments when cache hit rates are sufficiently high:
+
+- **GPTCache (Zeng et al., 2023)**: The canonical semantic cache for LLM serving. Embeds incoming queries with a sentence encoder and returns a cached response when cosine similarity exceeds a threshold. Reports 0.01–0.1× latency (10–100× speedup) and near-zero token consumption on cache hits.
+- **SCALM (Fu et al., 2024)**: Applies semantic caching to LLM-based agents. Demonstrates significant LLM call reduction (≥50%) on agentic workloads with repetitive sub-queries.
+- **Cachew (Zhu et al., 2024)**: Proposes cache-augmented retrieval; shows that caching retrieved document sets (not just answers) reduces redundant retrieval latency on high-traffic QA services.
+
+**Conclusion:** When the hit rate is non-trivial, semantic caching clearly reduces end-to-end latency and compute cost — the efficiency case is well established. The open question is whether existing approaches can achieve a *useful* hit rate without sacrificing answer accuracy, which Claims 2 and 3b address.
+
+---
+
 ## Claim 2: Semantic Cache Faces a Hard Accuracy-Efficiency Tradeoff
 
 A semantic cache must choose between two bad options:

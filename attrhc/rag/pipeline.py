@@ -29,6 +29,7 @@ import numpy as np
 from ..cache import AttrHC, AttrPayload, CacheEntry, LookupResult, LookupState
 from ..cache.aej import AttributeEnhancedJudge
 from ..cache.online_learner import PerEntryOnlineLearner
+from ..cache.skyline.typed_skyline import _parse_iso_to_ts
 from ..cache.tier2_lookup import Tier2Result, lookup_tier2_adaptive, tier2_to_lookup_result
 from ..decompose import Decomposer, Decomposition
 from ..decompose.schema import (
@@ -225,6 +226,40 @@ class AttrHCPipeline:
         if self._executor is not None:
             self._executor.shutdown(wait=wait)
             self._executor = None
+
+    def build_warmup_calibrator(
+        self,
+        learner: PerEntryOnlineLearner,
+        aej: AttributeEnhancedJudge | None = None,
+    ) -> "WarmupCalibrator":
+        """Build a WarmupCalibrator wired to this pipeline's components.
+
+        Adapts TextEncoder and SkylineRetriever to the single-string callable
+        interface expected by WarmupCalibrator.
+        """
+        from ..cache.warmup_calibrator import WarmupCalibrator
+
+        def _embedder(query: str) -> np.ndarray:
+            return self.text_enc.encode([query])[0].astype("float32")
+
+        def _retriever(query: str) -> list[str]:
+            q_emb = _embedder(query)
+            hits = self.retriever.retrieve_for_subgoals(
+                [SemanticSubGoal(description=query)],
+                {0: q_emb},
+                q_emb,
+                top_k=self.top_k,
+            )
+            return [doc.text for doc, _ in hits]
+
+        return WarmupCalibrator(
+            cache=self.cache,
+            learner=learner,
+            aej=aej if aej is not None else AttributeEnhancedJudge(),
+            decomposer=self.decomposer,
+            embedder=_embedder,
+            retriever=_retriever,
+        )
 
     def _decomp_cache_key(self, query: str, decomp: Decomposition) -> str:
         """Create a cache key from query and decomposition for deduplication."""
@@ -730,9 +765,21 @@ class AttrHCPipeline:
                     g.type, AttrPayload(value=g.value, embedding=emb, raw_text=txt)
                 )
             elif isinstance(g, TimeSubGoal):
+                ts_start = _parse_iso_to_ts(g.start)
+                ts_end = _parse_iso_to_ts(g.end)
+                if ts_start is None:
+                    ts_start = ts_end
+                if ts_end is None:
+                    ts_end = ts_start
+                if ts_start is None:
+                    continue
                 entry.add_attribute(
                     AttrType.TIME,
-                    AttrPayload(value=(g.start, g.end), embedding=np.zeros(1, dtype=np.float32), raw_text=f"{g.start}..{g.end}"),
+                    AttrPayload(
+                        value=(ts_start, ts_end),
+                        embedding=np.zeros(1, dtype=np.float32),
+                        raw_text=f"{g.start}..{g.end}",
+                    ),
                 )
             elif isinstance(g, NumericSubGoal):
                 entry.add_attribute(

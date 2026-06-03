@@ -187,6 +187,10 @@ class VCacheWrapper:
         Returns (cached_answer, 1.0) on cache hit (vCache chose to exploit).
         Returns None on miss or exploration (vCache called LLM).
 
+        NOTE: This method calls infer_with_cache_info which stores the test
+        query in the HNSW vector DB on miss (exploration). Use lookup_clean()
+        for evaluation where the cache must not be mutated by test queries.
+
         Args:
             query:       The query to look up.
             gold_answer: The correct answer for this query.  Provided to the
@@ -210,6 +214,35 @@ class VCacheWrapper:
         else:
             self.misses += 1
             return None
+
+    def lookup_clean(self, query: str) -> tuple[str, float] | None:
+        """Read-only lookup — does NOT mutate the cache (no test-query storage).
+
+        Uses the policy's internal get_knn() + get_metadata() directly, bypassing
+        the inference engine and cache.add() path that lookup() triggers on miss.
+        Returns (cached_answer, real_cosine_score) on hit, None on miss.
+
+        Use this for static-policy evaluation to prevent test queries from
+        contaminating the HNSW index during benchmarking.
+        """
+        emb = self._encode(query)
+        self._emb_engine.set_next_embedding(emb)
+
+        policy = self._vcache.vcache_policy
+        knn = policy.cache.get_knn(prompt=query, k=1)
+
+        if not knn:
+            self.misses += 1
+            return None
+
+        similarity, embedding_id = knn[0]
+        if similarity >= self.threshold:
+            metadata = policy.cache.get_metadata(embedding_id=embedding_id)
+            self.hits += 1
+            return metadata.response, float(similarity)
+
+        self.misses += 1
+        return None
 
     def reset(self) -> None:
         """Clear all entries and reset statistics."""

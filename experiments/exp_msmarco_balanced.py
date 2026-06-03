@@ -1,0 +1,1037 @@
+"""Cache comparison on MS MARCO Balanced dataset.
+
+Three-stratum test set:
+  paraphrase (200)    — should hit, correct answer expected
+  hard_negative (150) — same template as warmup, different entity; should miss
+  novel (150)         — unrelated question; should miss
+
+Warmup protocol: **gold injection** for all systems (no LLM generation).
+  cache.insert(question, ex.answers[0])
+  This decouples matching precision from LLM answer quality:
+  valid hits return the exact gold string (F1 ≈ 1.0); FP = wrong entity (F1 ≈ 0).
+
+Configs supported:
+  gptcache_off   — dense RAG, no cache (baseline)
+  gptcache_on    — GPTCache threshold cache + RAG on miss
+  vcache_static  — vCache HNSW + static threshold + RAG on miss; no online learning
+  attrhc_on      — AttrHC two-tier lookup + skyline RAG on miss (add later)
+
+Usage:
+    python -m experiments.exp_msmarco_balanced \\
+        --balanced-dir cache/msmarco_balanced \\
+        --db-cache cache/msmarco_enriched_local.pkl \\
+        --encoder-type local --text-model BAAI/bge-base-en-v1.5 \\
+        --backend openai_compat --model gpt-4.1-mini \\
+        --base-url https://api.openai.com/v1 --api-key-env OPENAI_API_KEY \\
+        --configs gptcache_on vcache_static \\
+        --out results/exp_msmarco_balanced_v1
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import time
+from pathlib import Path
+
+import numpy as np
+
+from attrhc.cache import AttrHC, AttrPayload, CacheEntry, LookupState
+from attrhc.cache.aej import AttributeEnhancedJudge
+from attrhc.cache.online_learner import PerEntryOnlineLearner
+from attrhc.cache.skyline.typed_skyline import _parse_iso_to_ts
+from attrhc.cache.tier2_lookup import Tier2Result, lookup_tier2_adaptive
+from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
+from attrhc.decompose.rule_based import RuleBasedDecomposer
+from attrhc.decompose.schema import AttrType, EntitySubGoal, GeoSubGoal, NumericSubGoal, TimeSubGoal
+from attrhc.metrics import exact_match, f1_score
+from attrhc.rag.pipeline import CacheMode
+from attrhc.rag.prompts import GEN_SYSTEM, GEN_USER_TMPL
+from attrhc.retrieval import DenseRetriever
+from attrhc.utils import ensure_dir, set_seed
+
+from data_pipeline.common import QAExample
+from experiments.common import build_pipeline, seed_db_from_examples
+from experiments.gptcache_wrapper import GPTCacheWrapper
+from baselines.vcache import VCacheWrapper
+
+log = logging.getLogger("exp_msmarco_balanced")
+
+
+# ── Data loading ──────────────────────────────────────────────────────────────
+
+def load_balanced_dataset(
+    balanced_dir: str,
+) -> tuple[list[QAExample], list[QAExample]]:
+    """Return (warmup_examples, test_examples).
+
+    test_examples carry meta["type"] ∈ {"paraphrase", "hard_negative", "novel"}
+    and meta["original_qid"].
+    """
+    d = Path(balanced_dir)
+
+    warmup: list[QAExample] = []
+    with (d / "warmup.jsonl").open() as f:
+        for line in f:
+            r = json.loads(line)
+            warmup.append(QAExample(
+                qid=r["qid"],
+                question=r["question"],
+                answers=r["answers"],
+                meta={},
+            ))
+
+    test: list[QAExample] = []
+    with (d / "test.jsonl").open() as f:
+        for line in f:
+            r = json.loads(line)
+            test.append(QAExample(
+                qid=r["qid"],
+                question=r["question"],
+                answers=r["answers"],
+                meta={
+                    "type": r.get("type", "unknown"),
+                    "original_qid": r.get("original_qid", ""),
+                    "template": r.get("template", ""),
+                },
+            ))
+
+    log.info(
+        "Balanced dataset: %d warmup, %d test (%s)",
+        len(warmup), len(test),
+        ", ".join(
+            f"{t}={sum(1 for e in test if e.meta['type'] == t)}"
+            for t in ["paraphrase", "hard_negative", "novel"]
+        ),
+    )
+    return warmup, test
+
+
+# ── Checkpoint helpers (copied from exp_msmarco_repeat) ───────────────────────
+
+def _load_checkpoint(out_file: Path) -> list[dict]:
+    if not out_file.exists():
+        return []
+    rows: list[dict] = []
+    with open(out_file) as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                try:
+                    rows.append(json.loads(line))
+                except Exception:
+                    pass
+    return rows
+
+
+def _append_checkpoint(out_file: Path, rows: list[dict]) -> None:
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_file, "a") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def _run_with_checkpoint(evaluate_fn, runner, examples, config_name, out_dir):
+    out_file = out_dir / f"{config_name}_per_query.jsonl"
+    existing = _load_checkpoint(out_file)
+    n_done = len(existing)
+    if n_done > 0:
+        log.info("[%s] Resuming from checkpoint: %d/%d done", config_name, n_done, len(examples))
+    remaining = examples[n_done:]
+    if remaining:
+        new_rows, _ = evaluate_fn(runner, remaining, config_name)
+        _append_checkpoint(out_file, new_rows)
+    all_rows = existing + _load_checkpoint(out_file)[n_done:]
+    return all_rows, _aggregate(all_rows)
+
+
+# ── Metrics ───────────────────────────────────────────────────────────────────
+
+def _percentile(vals: list[float], p: int) -> float:
+    if not vals:
+        return 0.0
+    s = sorted(vals)
+    idx = max(0, int(len(s) * p / 100) - 1)
+    return round(s[idx], 1)
+
+
+def _aggregate_stratum(rows: list[dict]) -> dict:
+    valid = [r for r in rows if "error" not in r]
+    nv = max(len(valid), 1)
+    hits = [r for r in valid if r.get("hit", False)]
+    fps = [r for r in hits if r.get("f1", 0.0) < 0.5]
+    lats = [r["latency_ms"] for r in valid if "latency_ms" in r]
+    return {
+        "n": len(valid),
+        "hit_rate": round(len(hits) / nv, 4),
+        "fp_rate": round(len(fps) / max(len(hits), 1), 4) if hits else 0.0,
+        "f1": round(sum(r.get("f1", 0) for r in valid) / nv, 4),
+        "em": round(sum(r.get("em", 0) for r in valid) / nv, 4),
+        "latency_p50_ms": _percentile(lats, 50),
+    }
+
+
+def _aggregate(rows: list[dict]) -> dict:
+    valid = [r for r in rows if "error" not in r]
+    nv = max(len(valid), 1)
+    hits = [r for r in valid if r.get("hit", False)]
+    fps = [r for r in hits if r.get("f1", 0.0) < 0.5]
+    lats = [r["latency_ms"] for r in valid if "latency_ms" in r]
+
+    # Per-stratum breakdown
+    strata = ["paraphrase", "hard_negative", "novel"]
+    by_type: dict[str, dict] = {}
+    for t in strata:
+        subset = [r for r in valid if r.get("type") == t]
+        by_type[t] = _aggregate_stratum(subset)
+
+    return {
+        "n": len(rows),
+        "n_valid": len(valid),
+        "em": round(sum(r.get("em", 0) for r in valid) / nv, 4),
+        "f1": round(sum(r.get("f1", 0) for r in valid) / nv, 4),
+        "cache_hit_rate": round(len(hits) / nv, 4),
+        "false_positive_rate": round(len(fps) / max(len(hits), 1), 4) if hits else 0.0,
+        "latency_p50_ms": _percentile(lats, 50),
+        "latency_p95_ms": _percentile(lats, 95),
+        "llm_calls": sum(1 for r in valid if r.get("llm_called", True)),
+        "by_type": by_type,
+    }
+
+
+# ── GPTCache runner ───────────────────────────────────────────────────────────
+
+class GPTCacheRunner:
+    def __init__(self, retriever, llm, cache: GPTCacheWrapper | None, top_k: int = 8):
+        self.retriever = retriever
+        self.llm = llm
+        self.cache = cache
+        self.top_k = top_k
+
+    def run(self, query: str) -> dict:
+        t0 = time.time()
+        if self.cache is not None:
+            cached = self.cache.lookup(query)
+            if cached is not None:
+                answer, score = cached
+                return {"answer": answer, "hit": True, "hit_score": round(score, 4),
+                        "latency_ms": (time.time() - t0) * 1000.0,
+                        "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0}
+
+        t_ret = time.time()
+        docs = self.retriever.retrieve(query, top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        generate_ms = (time.time() - t_gen) * 1000.0
+        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": True,
+                "retrieve_ms": round(retrieve_ms, 1),
+                "generate_ms": round(generate_ms, 1)}
+
+
+def evaluate_gptcache(
+    runner: GPTCacheRunner,
+    examples: list[QAExample],
+    config_name: str,
+) -> tuple[list[dict], dict]:
+    rows: list[dict] = []
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        try:
+            res = runner.run(ex.question)
+            rows.append({
+                "qid": ex.qid,
+                "original_qid": ex.meta.get("original_qid", ex.qid),
+                "type": ex.meta.get("type", "unknown"),
+                "query": ex.question,
+                "gold": gold,
+                "answer": res["answer"],
+                "hit": res["hit"],
+                "hit_score": res["hit_score"],
+                "em": exact_match(res["answer"], [gold]),
+                "f1": f1_score(res["answer"], [gold]),
+                "latency_ms": round(res["latency_ms"], 1),
+                "llm_called": res["llm_called"],
+                "retrieve_ms": res["retrieve_ms"],
+                "generate_ms": res["generate_ms"],
+            })
+        except Exception as exc:
+            log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
+            rows.append({"qid": ex.qid, "error": str(exc)})
+    return rows, _aggregate(rows)
+
+
+# ── vCache runner ─────────────────────────────────────────────────────────────
+
+class VCacheStaticRunner:
+    """vCache static-threshold runner — static policy, no online learning.
+
+    Cache lookup happens first. On hit: return cached gold answer (fast path).
+    On miss: call RAG+LLM, pass LLM answer to vCache's inference engine so
+    vCache caches real output rather than gold labels.
+
+    Passes gold_answer="" on first lookup so vCache's internal inference
+    engine is pre-loaded with an empty string. The static policy never
+    exploits entries created from test queries (it only exploits warmup
+    entries), so the stored empty string never affects accuracy.
+    """
+
+    def __init__(self, retriever, llm, cache: VCacheWrapper, top_k: int = 8):
+        self.retriever = retriever
+        self.llm = llm
+        self.cache = cache
+        self.top_k = top_k
+
+    def run(self, query: str) -> dict:
+        t0 = time.time()
+
+        # lookup_clean(): read-only HNSW query — does NOT store the test query
+        # in the vector DB on miss (prevents test-time cache contamination).
+        # Also returns the real cosine score instead of the sentinel 1.0.
+        cached = self.cache.lookup_clean(query)
+        if cached is not None:
+            answer, score = cached
+            return {"answer": answer, "hit": True, "hit_score": round(score, 4),
+                    "latency_ms": (time.time() - t0) * 1000.0,
+                    "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0}
+
+        # Miss: run RAG + LLM
+        t_ret = time.time()
+        docs = self.retriever.retrieve(query, top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        generate_ms = (time.time() - t_gen) * 1000.0
+        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": True,
+                "retrieve_ms": round(retrieve_ms, 1),
+                "generate_ms": round(generate_ms, 1)}
+
+
+class VCacheVerifiedRunner:
+    """vCache verified runner — VerifiedDecisionPolicy with online sigmoid learning.
+
+    Passes gold_answer to lookup() so the verified policy updates its per-entry
+    sigmoid model on exploration. On exploitation returns the cached answer.
+    On miss: runs RAG+LLM for the actual answer.
+    """
+
+    def __init__(self, retriever, llm, cache: VCacheWrapper, top_k: int = 8):
+        self.retriever = retriever
+        self.llm = llm
+        self.cache = cache
+        self.top_k = top_k
+
+    def run(self, query: str, gold_answer: str = "") -> dict:
+        t0 = time.time()
+
+        cached = self.cache.lookup(query, gold_answer=gold_answer)
+        if cached is not None:
+            answer, score = cached
+            return {"answer": answer, "hit": True, "hit_score": round(score, 4),
+                    "latency_ms": (time.time() - t0) * 1000.0,
+                    "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0}
+
+        # Miss: run RAG + LLM
+        t_ret = time.time()
+        docs = self.retriever.retrieve(query, top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        generate_ms = (time.time() - t_gen) * 1000.0
+        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": True,
+                "retrieve_ms": round(retrieve_ms, 1),
+                "generate_ms": round(generate_ms, 1)}
+
+
+def evaluate_vcache(
+    runner: VCacheStaticRunner,
+    examples: list[QAExample],
+    config_name: str,
+) -> tuple[list[dict], dict]:
+    rows: list[dict] = []
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        try:
+            res = runner.run(ex.question)
+            rows.append({
+                "qid": ex.qid,
+                "original_qid": ex.meta.get("original_qid", ex.qid),
+                "type": ex.meta.get("type", "unknown"),
+                "query": ex.question,
+                "gold": gold,
+                "answer": res["answer"],
+                "hit": res["hit"],
+                "hit_score": res["hit_score"],
+                "em": exact_match(res["answer"], [gold]),
+                "f1": f1_score(res["answer"], [gold]),
+                "latency_ms": round(res["latency_ms"], 1),
+                "llm_called": res["llm_called"],
+                "retrieve_ms": res["retrieve_ms"],
+                "generate_ms": res["generate_ms"],
+            })
+        except Exception as exc:
+            log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
+            rows.append({"qid": ex.qid, "error": str(exc)})
+    return rows, _aggregate(rows)
+
+
+def evaluate_vcache_verified(
+    runner: VCacheVerifiedRunner,
+    examples: list[QAExample],
+    config_name: str,
+) -> tuple[list[dict], dict]:
+    rows: list[dict] = []
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        try:
+            res = runner.run(ex.question, gold_answer=gold)
+            rows.append({
+                "qid": ex.qid,
+                "original_qid": ex.meta.get("original_qid", ex.qid),
+                "type": ex.meta.get("type", "unknown"),
+                "query": ex.question,
+                "gold": gold,
+                "answer": res["answer"],
+                "hit": res["hit"],
+                "hit_score": res["hit_score"],
+                "em": exact_match(res["answer"], [gold]),
+                "f1": f1_score(res["answer"], [gold]),
+                "latency_ms": round(res["latency_ms"], 1),
+                "llm_called": res["llm_called"],
+                "retrieve_ms": res["retrieve_ms"],
+                "generate_ms": res["generate_ms"],
+            })
+        except Exception as exc:
+            log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
+            rows.append({"qid": ex.qid, "error": str(exc)})
+    return rows, _aggregate(rows)
+
+
+# ── AttrHC cache entry builder + warmup injection ────────────────────────────
+
+def _build_attrhc_entry(
+    query: str,
+    answer: str,
+    q_emb: "np.ndarray",
+    decomp,
+    text_enc,
+    confidence: float = 0.9,
+) -> CacheEntry:
+    """Build a CacheEntry with typed attribute buckets from a decomposition."""
+    entry = CacheEntry(
+        query=query,
+        answer=answer,
+        query_embedding=q_emb,
+        confidence=confidence,
+    )
+    for g in decomp.sub_goals:
+        if isinstance(g, EntitySubGoal):
+            txt = str(g.value or "")
+            if txt:
+                emb = text_enc.encode([txt])[0].astype("float32")
+                entry.add_attribute(
+                    g.type,
+                    AttrPayload(value=g.value, embedding=emb, raw_text=txt),
+                )
+        elif isinstance(g, TimeSubGoal):
+            ts0 = _parse_iso_to_ts(g.start)
+            ts1 = _parse_iso_to_ts(g.end)
+            if ts0 is None:
+                ts0 = ts1
+            if ts0 is not None:
+                entry.add_attribute(
+                    AttrType.TIME,
+                    AttrPayload(
+                        value=(ts0, ts1 if ts1 is not None else ts0),
+                        embedding=np.zeros(1, dtype=np.float32),
+                        raw_text=f"{g.start}..{g.end}",
+                    ),
+                )
+        elif isinstance(g, NumericSubGoal):
+            entry.add_attribute(
+                AttrType.NUMERIC,
+                AttrPayload(
+                    value=g.value,
+                    embedding=np.zeros(1, dtype=np.float32),
+                    raw_text=str(g.value),
+                ),
+            )
+        elif isinstance(g, GeoSubGoal):
+            name = g.name or ""
+            if name:
+                emb = text_enc.encode([name])[0].astype("float32")
+                entry.add_attribute(
+                    AttrType.GEO,
+                    AttrPayload(value=name, embedding=emb, raw_text=name),
+                )
+    return entry
+
+
+def _inject_warmup_attrhc(
+    cache: AttrHC,
+    decomposer: RuleBasedDecomposer,
+    text_enc,
+    examples: list[QAExample],
+) -> int:
+    """Inject gold answers into AttrHC via rule-based decomposition (no LLM)."""
+    injected = 0
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        if not gold:
+            continue
+        try:
+            decomp = decomposer(ex.question)
+            q_emb = text_enc.encode([ex.question])[0].astype("float32")
+            entry = _build_attrhc_entry(ex.question, gold, q_emb, decomp, text_enc)
+            cache.insert(entry)
+            injected += 1
+        except Exception as exc:
+            log.warning("attrhc warmup inject failed for %s: %s", ex.qid, exc)
+    return injected
+
+
+# ── AttrHC runners ────────────────────────────────────────────────────────────
+
+class AttrHCOffRunner:
+    """AttrHC-off: RuleBasedDecomposer + Pareto skyline retrieval, no cache.
+
+    Uses the same SkylineRetriever and encoder pipeline as AttrHC-static/adaptive,
+    so retrieval quality is identical; only the cache lookup is absent.
+    """
+
+    def __init__(self, pipeline, decomposer: RuleBasedDecomposer, top_k: int = 8) -> None:
+        self.pipeline = pipeline   # AttrHCPipeline (for retriever + encoders + gen_llm)
+        self.decomposer = decomposer
+        self.top_k = top_k
+
+    def run(self, query: str) -> dict:
+        t0 = time.time()
+        decomp = self.decomposer(query)
+        query_emb = self.pipeline.text_enc.encode([query])[0].astype("float32")
+        sg_emb = self.pipeline._encode_sub_goals(decomp.sub_goals)
+
+        t_ret = time.time()
+        doc_hits = self.pipeline.retriever.retrieve_for_subgoals(
+            list(decomp.sub_goals), sg_emb, query_emb, top_k=self.top_k,
+        )
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence_snips = [doc.text for doc, _ in doc_hits]
+
+        prompt = GEN_USER_TMPL.format(
+            query=query,
+            evidence="\n".join(f"[{i}] {s}" for i, s in enumerate(evidence_snips)) or "(none)",
+        )
+        t_gen = time.time()
+        resp = self.pipeline.gen_llm.generate(prompt, system=GEN_SYSTEM)
+        generate_ms = (time.time() - t_gen) * 1000.0
+
+        return {
+            "answer": resp.text.strip(),
+            "hit": False,
+            "hit_score": 0.0,
+            "latency_ms": (time.time() - t0) * 1000.0,
+            "llm_called": True,
+            "retrieve_ms": round(retrieve_ms, 1),
+            "generate_ms": round(generate_ms, 1),
+        }
+
+
+class AttrHCStaticRunner:
+    """AttrHC-static: RuleBasedDecomposer + two-tier (hard gate + static cosine threshold)."""
+
+    def __init__(
+        self,
+        retriever: DenseRetriever,
+        llm,
+        cache: AttrHC,
+        decomposer: RuleBasedDecomposer,
+        text_enc,
+        cosine_threshold: float = 0.85,
+        top_k: int = 8,
+    ) -> None:
+        self.retriever = retriever
+        self.llm = llm
+        self.cache = cache
+        self.decomposer = decomposer
+        self.text_enc = text_enc
+        self.cosine_threshold = cosine_threshold
+        self.top_k = top_k
+
+    def run(self, query: str) -> dict:
+        t0 = time.time()
+        decomp = self.decomposer(query)
+        query_emb = self.text_enc.encode([query])[0].astype("float32")
+
+        lookup = self.cache.lookup_two_tier(
+            list(decomp.sub_goals), query_emb,
+            cosine_threshold=self.cosine_threshold,
+        )
+
+        if lookup.state == LookupState.ALL:
+            return {
+                "answer": lookup.answer or "",
+                "hit": True,
+                "hit_score": lookup.debug.get("score", 0.0),
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": False,
+                "retrieve_ms": 0.0,
+                "generate_ms": 0.0,
+            }
+
+        t_ret = time.time()
+        docs = self.retriever.retrieve(query, top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        return {
+            "answer": resp.text.strip(),
+            "hit": False,
+            "hit_score": 0.0,
+            "latency_ms": (time.time() - t0) * 1000.0,
+            "llm_called": True,
+            "retrieve_ms": round(retrieve_ms, 1),
+            "generate_ms": round((time.time() - t_gen) * 1000.0, 1),
+        }
+
+
+class AttrHCAdaptiveRunner:
+    """AttrHC-adaptive: hard gate + PerEntryOnlineLearner per-entry threshold + AEJ feedback.
+
+    Online learning loop:
+      HIT  → return cached answer (no feedback — threshold already fired)
+      MISS → RAG + LLM, then AEJ judges cached_entry vs retrieved_docs
+             → learner.update(entry_id, cos, correct) to refine per-entry τ_i
+
+    write_back=True: on MISS, insert LLM answer into cache (cold-start variant).
+    """
+
+    def __init__(
+        self,
+        retriever: DenseRetriever,
+        llm,
+        cache: AttrHC,
+        decomposer: RuleBasedDecomposer,
+        text_enc,
+        fallback_threshold: float = 0.85,
+        top_k: int = 8,
+        write_back: bool = False,
+    ) -> None:
+        self.retriever = retriever
+        self.llm = llm
+        self.cache = cache
+        self.decomposer = decomposer
+        self.text_enc = text_enc
+        self.fallback_threshold = fallback_threshold
+        self.top_k = top_k
+        self.write_back = write_back
+        self.learner = PerEntryOnlineLearner(fallback_threshold=fallback_threshold)
+        self.aej = AttributeEnhancedJudge()
+        cache.register_learner(self.learner)
+
+    def run(self, query: str) -> dict:
+        t0 = time.time()
+        decomp = self.decomposer(query)
+        query_emb = self.text_enc.encode([query])[0].astype("float32")
+
+        t2 = lookup_tier2_adaptive(
+            self.cache, list(decomp.sub_goals), query_emb, self.learner,
+        )
+
+        if t2.state == LookupState.ALL:
+            return {
+                "answer": t2.answer or "",
+                "hit": True,
+                "hit_score": round(t2.cos, 4),
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": False,
+                "retrieve_ms": 0.0,
+                "generate_ms": 0.0,
+            }
+
+        t_ret = time.time()
+        docs = self.retriever.retrieve(query, top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        answer = resp.text.strip()
+        generate_ms = (time.time() - t_gen) * 1000.0
+
+        # AEJ online learning feedback: judge cached answer vs retrieved docs
+        if t2.entry is not None:
+            try:
+                doc_texts = [d.text for d, _ in docs]
+                correct, _ = self.aej.judge(
+                    t2.entry.answer, doc_texts, list(decomp.sub_goals)
+                )
+                self.learner.update(t2.entry.entry_id, t2.cos, correct)
+            except Exception as exc:
+                log.warning("AEJ feedback error: %s", exc)
+
+        if self.write_back and answer:
+            try:
+                entry = _build_attrhc_entry(
+                    query, answer, query_emb, decomp, self.text_enc, confidence=0.7,
+                )
+                self.cache.insert(entry)
+            except Exception as exc:
+                log.warning("write_back insert failed: %s", exc)
+
+        return {
+            "answer": answer,
+            "hit": False,
+            "hit_score": 0.0,
+            "latency_ms": (time.time() - t0) * 1000.0,
+            "llm_called": True,
+            "retrieve_ms": round(retrieve_ms, 1),
+            "generate_ms": round(generate_ms, 1),
+        }
+
+
+def evaluate_attrhc(
+    runner,
+    examples: list[QAExample],
+    config_name: str,
+    *,
+    use_feedback: bool = False,
+) -> tuple[list[dict], dict]:
+    """Evaluate an AttrHC runner (static or adaptive) on a list of examples."""
+    rows: list[dict] = []
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        try:
+            res = runner.run(ex.question)
+            em = exact_match(res["answer"], [gold])
+            f1 = f1_score(res["answer"], [gold])
+            rows.append({
+                "qid": ex.qid,
+                "original_qid": ex.meta.get("original_qid", ex.qid),
+                "type": ex.meta.get("type", "unknown"),
+                "query": ex.question,
+                "gold": gold,
+                "answer": res["answer"],
+                "hit": res["hit"],
+                "hit_score": res["hit_score"],
+                "em": em,
+                "f1": f1,
+                "latency_ms": round(res["latency_ms"], 1),
+                "llm_called": res["llm_called"],
+                "retrieve_ms": res["retrieve_ms"],
+                "generate_ms": res["generate_ms"],
+            })
+            # Record feedback for adaptive runner
+            if use_feedback and res.get("hit") and res.get("entry_id"):
+                runner.feedback(res["entry_id"], res.get("omega", 0.0), f1)
+        except Exception as exc:
+            log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
+            rows.append({"qid": ex.qid, "error": str(exc)})
+    return rows, _aggregate(rows)
+
+
+# ── Summary printing ──────────────────────────────────────────────────────────
+
+def _print_summary(name: str, agg: dict) -> None:
+    bt = agg.get("by_type", {})
+    para = bt.get("paraphrase", {})
+    hn = bt.get("hard_negative", {})
+    nov = bt.get("novel", {})
+
+    log.info(
+        "%s → F1=%.3f  hit=%.3f  FP=%.3f  p50=%.0fms  llm=%d",
+        name, agg["f1"], agg["cache_hit_rate"], agg["false_positive_rate"],
+        agg["latency_p50_ms"], agg["llm_calls"],
+    )
+    log.info(
+        "  paraphrase: hit=%.3f FP=%.3f | hard_neg: hit=%.3f FP=%.3f | novel: hit=%.3f FP=%.3f",
+        para.get("hit_rate", 0), para.get("fp_rate", 0),
+        hn.get("hit_rate", 0), hn.get("fp_rate", 0),
+        nov.get("hit_rate", 0), nov.get("fp_rate", 0),
+    )
+
+
+# ── CLI ───────────────────────────────────────────────────────────────────────
+
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(description="Cache comparison on MS MARCO Balanced")
+    p.add_argument("--balanced-dir", default="cache/msmarco_balanced")
+    p.add_argument("--capacity", type=int, default=200)
+    p.add_argument("--top-k", type=int, default=8)
+    p.add_argument("--gptcache-threshold", type=float, default=0.85)
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--backend", default="openai_compat")
+    p.add_argument("--model", default="gpt-4.1-mini")
+    p.add_argument("--base-url", default="https://api.openai.com/v1")
+    p.add_argument("--api-key-env", default="OPENAI_API_KEY")
+    p.add_argument("--encoder-type", default="local", choices=["local", "openai"])
+    p.add_argument("--text-model", default="BAAI/bge-base-en-v1.5")
+    p.add_argument("--embedding-model", default="text-embedding-3-small")
+    p.add_argument("--embedding-api-key-env", default="OPENAI_API_KEY")
+    p.add_argument("--embedding-base-url", default="https://api.openai.com/v1")
+    p.add_argument("--db-cache", default=None)
+    p.add_argument("--out", default="results/exp_msmarco_balanced_v1")
+    p.add_argument("--configs", nargs="*", default=None,
+                   help="Configs to run: gptcache_off gptcache_on vcache_static vcache_verified attrhc_static attrhc_adaptive attrhc_adaptive_nowarmup")
+    p.add_argument("--phi-easy", type=float, default=0.85,
+                   help="(deprecated, ignored) was phi_attr threshold for old adaptive mode")
+    p.add_argument("--t-low", type=float, default=0.60,
+                   help="(deprecated, ignored) was lower threshold for old adaptive mode")
+    return p.parse_args()
+
+
+# ── Main ──────────────────────────────────────────────────────────────────────
+
+def main() -> None:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(name)s %(levelname)s %(message)s",
+    )
+    args = parse_args()
+    set_seed(args.seed)
+    out_dir = Path(args.out)
+    ensure_dir(out_dir)
+
+    warmup_examples, test_examples = load_balanced_dataset(args.balanced_dir)
+
+    all_configs = ["gptcache_off", "gptcache_on", "vcache_static", "vcache_verified",
+                   "attrhc_off", "attrhc_static", "attrhc_adaptive", "attrhc_adaptive_nowarmup"]
+    active = set(args.configs) if args.configs else set(all_configs)
+    log.info("Active configs: %s", sorted(active))
+
+    # Build encoder + DB bundle
+    encoder_cfg = EncoderConfig(
+        encoder_type=args.encoder_type,
+        text_model=args.text_model,
+        embedding_model=args.embedding_model,
+        embedding_api_key_env=args.embedding_api_key_env,
+        embedding_base_url=args.embedding_base_url,
+    )
+    llm_cfg = LLMConfig(
+        backend=args.backend,
+        model_id=args.model,
+        base_url=args.base_url,
+        api_key_env=args.api_key_env,
+    )
+    cache_cfg = CacheConfig(max_capacity=args.capacity)
+
+    bundle = build_pipeline(
+        encoder_cfg=encoder_cfg,
+        llm_cfg=llm_cfg,
+        cache_cfg=cache_cfg,
+        decomp_llm_cfg=llm_cfg,
+        enrich_docs=True,
+    )
+    bundle.pipeline.write_back = False
+
+    seed_db_from_examples(
+        bundle.db, bundle.text_enc, warmup_examples,
+        enricher=bundle.enricher,
+        db_cache_path=args.db_cache,
+    )
+    log.info("ContentDB: %d docs", len(bundle.db))
+
+    dense_retriever = DenseRetriever(db=bundle.db, encoder=bundle.text_enc)
+    gen_llm = bundle.pipeline.gen_llm
+
+    # ── Warmup: gold injection (no LLM) ──────────────────────────────────────
+    log.info("Warming up with gold injection for %d questions ...", len(warmup_examples))
+
+    gptcache: GPTCacheWrapper | None = None
+    if "gptcache_on" in active or "gptcache_off" in active:
+        gptcache = GPTCacheWrapper(
+            capacity=args.capacity, threshold=args.gptcache_threshold,
+        )
+        if "gptcache_on" in active:
+            for ex in warmup_examples:
+                gold = ex.answers[0] if ex.answers else ""
+                if gold:
+                    gptcache.insert(ex.question, gold)
+            log.info("GPTCache: %d warmup entries (threshold=%.2f)",
+                     gptcache.size, args.gptcache_threshold)
+
+    vcache_static: VCacheWrapper | None = None
+    if "vcache_static" in active:
+        vcache_static = VCacheWrapper(
+            capacity=args.capacity,
+            policy="static",
+            threshold=args.gptcache_threshold,
+            model_name=args.text_model,
+        )
+        for ex in warmup_examples:
+            gold = ex.answers[0] if ex.answers else ""
+            if gold:
+                vcache_static.insert(ex.question, gold)
+        log.info("vCache static: %d warmup entries (threshold=%.2f)",
+                 vcache_static.size, args.gptcache_threshold)
+
+    vcache_verified: VCacheWrapper | None = None
+    if "vcache_verified" in active:
+        vcache_verified = VCacheWrapper(
+            capacity=args.capacity,
+            policy="verified",
+            delta=0.02,
+            model_name=args.text_model,
+        )
+        for ex in warmup_examples:
+            gold = ex.answers[0] if ex.answers else ""
+            if gold:
+                vcache_verified.insert(ex.question, gold)
+        log.info("vCache verified: %d warmup entries (delta=0.02)",
+                 vcache_verified.size)
+
+    # AttrHC (static and adaptive share the same cache + decomposer)
+    attrhc_cache: AttrHC | None = None
+    attrhc_decomposer: RuleBasedDecomposer | None = None
+    if "attrhc_static" in active or "attrhc_adaptive" in active:
+        attrhc_cache = AttrHC(max_capacity=args.capacity)
+        attrhc_decomposer = RuleBasedDecomposer()
+        n_injected = _inject_warmup_attrhc(
+            attrhc_cache, attrhc_decomposer, bundle.text_enc, warmup_examples,
+        )
+        log.info("AttrHC: %d warmup entries injected", n_injected)
+
+    # ── Run experiments ───────────────────────────────────────────────────────
+    summary: dict[str, dict] = {}
+
+    if "gptcache_off" in active:
+        log.info("=== gptcache_off ===")
+        runner = GPTCacheRunner(dense_retriever, gen_llm, cache=None, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_gptcache, runner, test_examples,
+                                          "gptcache_off", out_dir)
+        summary["gptcache_off"] = agg
+        _print_summary("gptcache_off", agg)
+
+    if "gptcache_on" in active:
+        log.info("=== gptcache_on ===")
+        runner = GPTCacheRunner(dense_retriever, gen_llm, cache=gptcache, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_gptcache, runner, test_examples,
+                                          "gptcache_on", out_dir)
+        summary["gptcache_on"] = agg
+        _print_summary("gptcache_on", agg)
+
+    if "vcache_static" in active:
+        log.info("=== vcache_static ===")
+        runner = VCacheStaticRunner(dense_retriever, gen_llm,
+                                    cache=vcache_static, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_vcache, runner, test_examples,
+                                          "vcache_static", out_dir)
+        summary["vcache_static"] = agg
+        _print_summary("vcache_static", agg)
+
+    if "vcache_verified" in active:
+        log.info("=== vcache_verified ===")
+        runner = VCacheVerifiedRunner(dense_retriever, gen_llm,
+                                      cache=vcache_verified, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_vcache_verified, runner, test_examples,
+                                          "vcache_verified", out_dir)
+        summary["vcache_verified"] = agg
+        _print_summary("vcache_verified", agg)
+
+    if "attrhc_off" in active:
+        log.info("=== attrhc_off ===")
+        if attrhc_decomposer is None:
+            attrhc_decomposer = RuleBasedDecomposer()
+        runner = AttrHCOffRunner(
+            pipeline=bundle.pipeline,
+            decomposer=attrhc_decomposer,
+            top_k=args.top_k,
+        )
+        rows, agg = _run_with_checkpoint(
+            evaluate_attrhc, runner, test_examples, "attrhc_off", out_dir,
+        )
+        summary["attrhc_off"] = agg
+        _print_summary("attrhc_off", agg)
+
+    if "attrhc_static" in active:
+        log.info("=== attrhc_static ===")
+        runner = AttrHCStaticRunner(
+            dense_retriever, gen_llm,
+            cache=attrhc_cache,
+            decomposer=attrhc_decomposer,
+            text_enc=bundle.text_enc,
+            cosine_threshold=args.gptcache_threshold,
+            top_k=args.top_k,
+        )
+        rows, agg = _run_with_checkpoint(
+            lambda r, exs, cfg: evaluate_attrhc(r, exs, cfg),
+            runner, test_examples, "attrhc_static", out_dir,
+        )
+        summary["attrhc_static"] = agg
+        _print_summary("attrhc_static", agg)
+
+    if "attrhc_adaptive" in active:
+        log.info("=== attrhc_adaptive ===")
+        if attrhc_decomposer is None:
+            attrhc_decomposer = RuleBasedDecomposer()
+        adaptive_cache = AttrHC(max_capacity=args.capacity)
+        n_inj = _inject_warmup_attrhc(
+            adaptive_cache, attrhc_decomposer, bundle.text_enc, warmup_examples,
+        )
+        log.info("AttrHC-adaptive: %d warmup entries injected", n_inj)
+        runner = AttrHCAdaptiveRunner(
+            dense_retriever, gen_llm,
+            cache=adaptive_cache,
+            decomposer=attrhc_decomposer,
+            text_enc=bundle.text_enc,
+            fallback_threshold=args.gptcache_threshold,
+            top_k=args.top_k,
+        )
+        rows, agg = _run_with_checkpoint(
+            evaluate_attrhc, runner, test_examples, "attrhc_adaptive", out_dir,
+        )
+        summary["attrhc_adaptive"] = agg
+        _print_summary("attrhc_adaptive", agg)
+
+    if "attrhc_adaptive_nowarmup" in active:
+        log.info("=== attrhc_adaptive_nowarmup ===")
+        if attrhc_decomposer is None:
+            attrhc_decomposer = RuleBasedDecomposer()
+        adaptive_nw_cache = AttrHC(max_capacity=args.capacity)
+        runner = AttrHCAdaptiveRunner(
+            dense_retriever, gen_llm,
+            cache=adaptive_nw_cache,
+            decomposer=attrhc_decomposer,
+            text_enc=bundle.text_enc,
+            fallback_threshold=args.gptcache_threshold,
+            top_k=args.top_k,
+            write_back=True,
+        )
+        rows, agg = _run_with_checkpoint(
+            evaluate_attrhc, runner, test_examples, "attrhc_adaptive_nowarmup", out_dir,
+        )
+        summary["attrhc_adaptive_nowarmup"] = agg
+        _print_summary("attrhc_adaptive_nowarmup", agg)
+
+    # ── Save summary ──────────────────────────────────────────────────────────
+    (out_dir / "summary.json").write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False)
+    )
+    log.info("Summary saved to %s/summary.json", out_dir)
+
+
+if __name__ == "__main__":
+    main()

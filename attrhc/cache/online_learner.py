@@ -74,11 +74,11 @@ class PerEntryOnlineLearner:
         learner.evict(entry_id)
     """
 
-    def __init__(self, delta: float = 0.05) -> None:
+    def __init__(self, delta: float = 0.05, fallback_threshold: float = FALLBACK_THRESHOLD) -> None:
         self.delta = delta
         self._data: dict[str, list[tuple[float, int]]] = {}
         self._thresholds: dict[str, float] = {}
-        self._population_threshold: float = FALLBACK_THRESHOLD
+        self._population_threshold: float = fallback_threshold
         self._pending: dict[str, int] = {}  # new obs since last refit
 
     # ── public API ───────────────────────────────────────────────────────────

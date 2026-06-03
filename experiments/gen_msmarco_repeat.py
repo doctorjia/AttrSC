@@ -27,6 +27,15 @@ log = logging.getLogger("gen_msmarco_repeat")
 _PARA_SYSTEM = (
     "You are a question paraphrasing assistant. "
     "Rewrite the given question in different words while preserving its exact meaning. "
+    "CRITICAL RULES: "
+    "(1) All named entities — person names, organization names, place names, product names, "
+    "and abbreviations — must appear EXACTLY as written in the original question. "
+    "Do NOT expand abbreviations (e.g. keep 'mn' as 'mn', keep 'va' as 'va', keep 'ca' as 'ca'), "
+    "do NOT rephrase proper nouns (e.g. keep 'fannie' as 'fannie', not 'Fannie Mae'), "
+    "do NOT add articles or modifiers to names. "
+    "(2) If the original question contains a typo in a common word (not a name), you may silently fix it; "
+    "but if it is a name or abbreviation, preserve it as-is. "
+    "(3) Only rephrase the question structure and common words. "
     "Output ONLY the paraphrased questions, one per line, with no numbering, bullets, or extra text."
 )
 

@@ -71,7 +71,7 @@ def warmup_cache_from_db(
     )
 
     doc_ids = db.doc_ids()
-    if max_docs:
+    if max_docs is not None:
         doc_ids = doc_ids[:max_docs]
 
     inserted = 0

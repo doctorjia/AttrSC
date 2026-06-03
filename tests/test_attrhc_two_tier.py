@@ -92,7 +92,7 @@ def test_hard_gate_blocks_wrong_entity():
 
     query_emb = _vec(1.0)  # cosine = 1.0 (would be a hit if gate were skipped)
     sub_goals = [EntitySubGoal(type=AttrType.ENTITY, value="Apple")]
-    result = cache.lookup_two_tier(sub_goals, query_emb, omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, query_emb, cosine_threshold=0.0)
     assert result.state == LookupState.NONE
 
 
@@ -104,7 +104,7 @@ def test_hard_gate_passes_same_entity():
     cache.insert(entry)
 
     sub_goals = [EntitySubGoal(type=AttrType.ENTITY, value="Apple")]
-    result = cache.lookup_two_tier(sub_goals, query_emb, omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, query_emb, cosine_threshold=0.0)
     assert result.state == LookupState.ALL
 
 
@@ -116,13 +116,13 @@ def test_hard_gate_case_insensitive():
     cache.insert(entry)
 
     sub_goals = [EntitySubGoal(type=AttrType.ENTITY, value="apple inc")]
-    result = cache.lookup_two_tier(sub_goals, query_emb, omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, query_emb, cosine_threshold=0.0)
     assert result.state == LookupState.ALL
 
 
-# ── Tier 2: omega threshold ───────────────────────────────────────────────────
+# ── Tier 2: cosine threshold ─────────────────────────────────────────────────
 
-def test_tier2_omega_threshold_hit():
+def test_tier2_cosine_threshold_hit():
     """Same entity, cosine = 1.0 ≥ 0.70 → ALL."""
     cache = _make_cache()
     q_emb = _vec(1.0)
@@ -130,12 +130,12 @@ def test_tier2_omega_threshold_hit():
     cache.insert(entry)
 
     sub_goals = [EntitySubGoal(type=AttrType.ENTITY, value="Apple")]
-    result = cache.lookup_two_tier(sub_goals, q_emb, omega_threshold=0.70)
+    result = cache.lookup_two_tier(sub_goals, q_emb, cosine_threshold=0.70)
     assert result.state == LookupState.ALL
     assert result.answer == "cached answer"
 
 
-def test_tier2_omega_threshold_miss():
+def test_tier2_cosine_threshold_miss():
     """Same entity but cosine < threshold → NONE."""
     cache = _make_cache()
     entry_emb = _vec(1.0)
@@ -148,7 +148,7 @@ def test_tier2_omega_threshold_miss():
     query_emb[1] = 1.0  # orthogonal to entry_emb
 
     sub_goals = [EntitySubGoal(type=AttrType.ENTITY, value="Apple")]
-    result = cache.lookup_two_tier(sub_goals, query_emb, omega_threshold=0.70)
+    result = cache.lookup_two_tier(sub_goals, query_emb, cosine_threshold=0.70)
     assert result.state == LookupState.NONE
 
 
@@ -166,7 +166,7 @@ def test_time_overlap_hard_hit():
     cache.insert(entry)
 
     sub_goals = [TimeSubGoal(start="2020", end="2020")]
-    result = cache.lookup_two_tier(sub_goals, q_emb, omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, q_emb, cosine_threshold=0.0)
     assert result.state == LookupState.ALL
 
 
@@ -182,49 +182,73 @@ def test_time_nonoverlap_hard_miss():
     cache.insert(entry)
 
     sub_goals = [TimeSubGoal(start="2020", end="2020")]
-    result = cache.lookup_two_tier(sub_goals, q_emb, omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, q_emb, cosine_threshold=0.0)
     assert result.state == LookupState.NONE
 
 
 # ── Hard gate: empty entity bucket (FP regression) ────────────────────────────
 
-def test_hard_gate_entity_query_vs_no_entity_entry():
-    """Query has EntitySubGoal but entry has no entity bucket → Tier 1 FAIL.
+def test_no_entity_bucket_passes_tier1_hits_at_high_cosine():
+    """Entry with no entity bucket passes Tier 1 (skipped) and hits if Tier 2 cosine is high.
 
-    Regression test for the 'empty entity bucket' false-positive bug:
-    generic entries (e.g. 'what is a corporation?', where spaCy detects no
-    named entities) had no ENTITY bucket.  With the old `continue` logic they
-    passed the hard gate for ANY entity-carrying query, producing FP hits via
-    Tier 2 cosine at omega=0.70 (cosine ≥ 0.31).
+    Scenario: warmup query is informal keyword-style ('albany mn population') and
+    produces no NER entities → no ENTITY/GEO bucket.  A formal paraphrase test query
+    ('What is the population of Albany, MN?') extracts GeoSubGoal.  Old behaviour
+    (return False) caused a false negative.  New behaviour (continue) lets Tier 2
+    decide via cosine: identical embedding → omega=1.0 ≥ threshold → HIT (correct).
     """
     cache = _make_cache()
     q_emb = _vec(1.0)
-    # Entry for a generic question — no entity bucket
-    generic_entry = _make_entry("what is a corporation", q_emb)
+    # Entry built from informal query with no entity/geo bucket
+    generic_entry = _make_entry("albany mn population", q_emb)
     cache.insert(generic_entry)
 
-    # Query about a specific person — must NOT match the generic entry
     sub_goals = [
-        EntitySubGoal(type=AttrType.ENTITY, value="Rachel Carson"),
-        SemanticSubGoal(description="what did Rachel Carson write"),
+        GeoSubGoal(name="Albany"),
+        SemanticSubGoal(description="What is the population of Albany, MN?"),
     ]
-    result = cache.lookup_two_tier(sub_goals, q_emb, omega_threshold=0.0)
+    # Same embedding → cosine=1.0 → omega=1.0 ≥ 0.85 → HIT
+    result = cache.lookup_two_tier(sub_goals, q_emb, cosine_threshold=0.85)
+    assert result.state == LookupState.ALL
+
+
+def test_no_bucket_entry_misses_at_high_threshold_with_different_embedding():
+    """No-bucket entry passes Tier 1 but is rejected by Tier 2 when embeddings differ.
+
+    This verifies that precision is maintained by Tier 2's cosine threshold:
+    a semantically unrelated query cannot hit a no-bucket entry because
+    different-topic embeddings produce low cosine (< 0.85 threshold).
+    """
+    cache = _make_cache()
+    # Entry embedding pointing in direction 0
+    entry_emb = _vec(1.0)
+    generic_entry = _make_entry("albany mn population", entry_emb)
+    cache.insert(generic_entry)
+
+    # Query embedding orthogonal to entry → cosine=0 → omega=0.5 < 0.85 → MISS
+    perp_emb = np.zeros(16, dtype=np.float32)
+    perp_emb[1] = 1.0
+    sub_goals = [
+        GeoSubGoal(name="Boston"),
+        SemanticSubGoal(description="What is the population of Boston?"),
+    ]
+    result = cache.lookup_two_tier(sub_goals, perp_emb, cosine_threshold=0.85)
     assert result.state == LookupState.NONE
 
 
-def test_hard_gate_geo_query_vs_no_geo_entry():
-    """Query has GeoSubGoal but entry has no geo bucket → Tier 1 FAIL."""
+def test_no_geo_bucket_passes_tier1_hits_when_semantically_similar():
+    """Entry with no geo bucket passes Tier 1 and hits at high cosine threshold."""
     cache = _make_cache()
     q_emb = _vec(1.0)
-    generic_entry = _make_entry("general question", q_emb)  # no geo bucket
-    cache.insert(generic_entry)
+    entry = _make_entry("dayton ohio time is what", q_emb)  # no geo bucket
+    cache.insert(entry)
 
     sub_goals = [
-        GeoSubGoal(name="Paris"),
-        SemanticSubGoal(description="weather in Paris"),
+        GeoSubGoal(name="Dayton"),
+        SemanticSubGoal(description="What is the current time in Dayton, Ohio?"),
     ]
-    result = cache.lookup_two_tier(sub_goals, q_emb, omega_threshold=0.0)
-    assert result.state == LookupState.NONE
+    result = cache.lookup_two_tier(sub_goals, q_emb, cosine_threshold=0.85)
+    assert result.state == LookupState.ALL
 
 
 def test_hard_gate_entity_query_still_hits_correct_entry():
@@ -241,7 +265,7 @@ def test_hard_gate_entity_query_still_hits_correct_entry():
         EntitySubGoal(type=AttrType.ENTITY, value="Rachel Carson"),
         SemanticSubGoal(description="what did Rachel Carson write"),
     ]
-    result = cache.lookup_two_tier(sub_goals, q_emb, omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, q_emb, cosine_threshold=0.0)
     assert result.state == LookupState.ALL
     assert result.answer == "cached answer"
 
@@ -256,7 +280,7 @@ def test_semantic_subgoal_passthrough():
     cache.insert(entry)
 
     sub_goals = [SemanticSubGoal(description="explain photosynthesis")]
-    result = cache.lookup_two_tier(sub_goals, q_emb, omega_threshold=0.70)
+    result = cache.lookup_two_tier(sub_goals, q_emb, cosine_threshold=0.70)
     # cosine ≈ 1.0 ≥ 0.70 → should hit
     assert result.state == LookupState.ALL
 
@@ -307,7 +331,7 @@ def test_time_election_2020_same_year_hits():
     cache.insert(entry)
 
     sub_goals = [TimeSubGoal(start="2020", end="2020")]
-    result = cache.lookup_two_tier(sub_goals, _vec(0.9), omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, _vec(0.9), cosine_threshold=0.0)
     assert result.state == LookupState.ALL
     assert "Biden" in result.answer
 
@@ -322,7 +346,7 @@ def test_time_election_2016_misses_2020_entry():
     cache.insert(entry)
 
     sub_goals = [TimeSubGoal(start="2016", end="2016")]
-    result = cache.lookup_two_tier(sub_goals, _vec(1.0), omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, _vec(1.0), cosine_threshold=0.0)
     assert result.state == LookupState.NONE
 
 
@@ -345,7 +369,7 @@ def test_time_covid_midyear_2021_hits():
 
     # "COVID update June 2021" — decomposer emits YYYY-MM
     sub_goals = [TimeSubGoal(start="2021-06", end="2021-06")]
-    result = cache.lookup_two_tier(sub_goals, _vec(0.9), omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, _vec(0.9), cosine_threshold=0.0)
     assert result.state == LookupState.ALL
 
 
@@ -364,7 +388,7 @@ def test_time_covid_2022_misses_2021_entry():
     cache.insert(entry)
 
     sub_goals = [TimeSubGoal(start="2022-06", end="2022-06")]
-    result = cache.lookup_two_tier(sub_goals, _vec(1.0), omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, _vec(1.0), cosine_threshold=0.0)
     assert result.state == LookupState.NONE
 
 
@@ -385,7 +409,7 @@ def test_time_wwii_1944_contained_hits():
     cache.insert(entry)
 
     sub_goals = [TimeSubGoal(start="1944", end="1944")]
-    result = cache.lookup_two_tier(sub_goals, _vec(0.9), omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, _vec(0.9), cosine_threshold=0.0)
     assert result.state == LookupState.ALL
 
 
@@ -399,7 +423,7 @@ def test_time_wwii_1950_postwar_misses():
     cache.insert(entry)
 
     sub_goals = [TimeSubGoal(start="1950", end="1950")]
-    result = cache.lookup_two_tier(sub_goals, _vec(1.0), omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, _vec(1.0), cosine_threshold=0.0)
     assert result.state == LookupState.NONE
 
 
@@ -423,7 +447,7 @@ def test_time_wwii_range_query_overlaps():
     cache.insert(entry)
 
     sub_goals = [TimeSubGoal(start="1940", end="1945")]
-    result = cache.lookup_two_tier(sub_goals, _vec(0.9), omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, _vec(0.9), cosine_threshold=0.0)
     assert result.state == LookupState.ALL
 
 
@@ -452,7 +476,7 @@ def test_entity_time_compound_gate_selects_matching_entity():
         EntitySubGoal(type=AttrType.ENTITY, value="Apple"),
         TimeSubGoal(start="2023", end="2023"),
     ]
-    result = cache.lookup_two_tier(sub_goals, _vec(1.0), omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, _vec(1.0), cosine_threshold=0.0)
     assert result.state == LookupState.ALL
     assert "Apple" in result.answer
 
@@ -478,6 +502,6 @@ def test_time_multi_entry_only_matching_year_survives():
     cache.insert(entry_2023)
 
     sub_goals = [TimeSubGoal(start="2023", end="2023")]
-    result = cache.lookup_two_tier(sub_goals, _vec(1.0), omega_threshold=0.0)
+    result = cache.lookup_two_tier(sub_goals, _vec(1.0), cosine_threshold=0.0)
     assert result.state == LookupState.ALL
     assert result.answer == "2023 highlights"
