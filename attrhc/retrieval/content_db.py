@@ -126,6 +126,25 @@ class ContentDB:
         db._dirty = True
         return db
 
+    def search_basic(self, q_emb: np.ndarray, top_k: int = 10) -> list[tuple[Document, float]]:
+        """Dense search for baselines — returns Documents with typed attribute fields cleared.
+
+        Baselines (GPTCache, vCache, CacheCraft) only use doc.text and doc.embedding.
+        They must call search_basic() instead of search() to keep the attribute layer
+        inaccessible, ensuring clean separation between baseline and AttrHC pipelines.
+        """
+        hits = self.search(q_emb, top_k=top_k)
+        stripped = []
+        for doc, score in hits:
+            bare = Document(
+                doc_id=doc.doc_id,
+                text=doc.text,
+                embedding=doc.embedding,
+                meta=doc.meta,
+            )
+            stripped.append((bare, score))
+        return stripped
+
     def search(self, q_emb: np.ndarray, top_k: int = 10) -> list[tuple[Document, float]]:
         if self._dirty:
             self._rebuild()

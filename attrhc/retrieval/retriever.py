@@ -24,7 +24,7 @@ class DenseRetriever:
 
     def retrieve(self, query: str, top_k: int = 10) -> list[tuple[Document, float]]:
         q = self.encode(query)
-        return self.db.search(q, top_k=top_k)
+        return self.db.search_basic(q, top_k=top_k)
 
     def retrieve_with_seed(
         self, query: str, seed_ids: list[str], top_k: int = 10
@@ -34,7 +34,9 @@ class DenseRetriever:
         for sid in seed_ids:
             doc = self.db.get(sid)
             if doc is not None and sid not in seen:
-                out.append((doc, 1.0))
+                bare = Document(doc_id=doc.doc_id, text=doc.text,
+                                embedding=doc.embedding, meta=doc.meta)
+                out.append((bare, 1.0))
                 seen.add(sid)
             if len(out) >= top_k:
                 return out
