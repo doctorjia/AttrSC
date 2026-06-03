@@ -6,14 +6,18 @@ For each query with sub-goals, assigns each document three scalar signals:
                 Single BLAS call over all N docs. (RAG-Sketch ω)
     φ_attr   — Attributes: fraction of sub-goal types that doc has annotated
                 attribute fields for (entity_embs / time_ranges / numeric_vals /
-                geo_embs). O(N × K_sg) scalar checks.
+                geo_embs). O(N_pre × K_sg) scalar checks.
     φ_pres   — Presence: fraction of sub-goal key terms (entity names, years,
                 numeric values) that appear in doc.text via string matching.
-                O(N × |text| × K_sg). (RAG-Sketch φ, soft version)
+                O(N_pre × |text| × K_sg). (RAG-Sketch φ, soft version)
 
-Retrieval selects the Pareto non-dominated set (docs where no other doc weakly
-dominates them in all three dims with at least one strict inequality), then ranks
-within the skyline by ω alone as the tiebreaker.
+Retrieval pipeline:
+  1. ω BLAS scan over all N docs (fast matrix multiply).
+  2. Semantic pre-filter: keep top N_pre=max(top_k×4, 40) docs by ω.
+     Ensures returned docs are semantically relevant AND reduces Pareto from
+     O(N²) to O(N_pre²) — ~50000× faster on a 10k-doc corpus.
+  3. φ_attr, φ_pres computed on N_pre subset only.
+  4. Pareto skyline within subset; rank by ω as tiebreaker.
 
 DocumentSkylineCache building uses φ_attr (type richness 0–4) for FPS seeding.
 """
@@ -61,8 +65,14 @@ class SkylineRetriever:
     ) -> list[tuple[Document, float]]:
         """Pareto skyline retrieval via three scalar signals: Semantics + Attributes + Presence.
 
-        Computes ω, φ_attr, φ_pres for all N docs. Returns top-k from the Pareto
-        non-dominated set, ranked by ω (highest first) as the tiebreaker.
+        Pipeline:
+          1. ω BLAS scan over all N docs (single matrix multiply).
+          2. Semantic pre-filter: restrict to top N_pre=max(top_k*4, 40) docs by ω.
+             This ensures every returned doc is among the semantically closest AND
+             collapses the O(N²) Pareto computation to O(N_pre²) — ~50000× faster
+             on a 10k-doc corpus.
+          3. Compute φ_attr, φ_pres on the N_pre pre-filtered subset only.
+          4. Pareto skyline within that subset; rank by ω as tiebreaker.
         """
         if self.db._dirty:
             self.db._rebuild()
@@ -73,7 +83,7 @@ class SkylineRetriever:
         N = len(docs)
         doc_embs = self.db._matrix   # (N, dim) row-normalised
 
-        # ── ω: Semantics — single BLAS call ──────────────────────────────
+        # ── ω: Semantics — single BLAS call over all N docs ──────────────
         q_n = np.asarray(query_emb, dtype=np.float32)
         q_n = q_n / (np.linalg.norm(q_n) + 1e-9)
         doc_dim = doc_embs.shape[1] if doc_embs.ndim == 2 and N > 0 else 0
@@ -81,24 +91,28 @@ class SkylineRetriever:
             raw_omega = (doc_embs @ q_n + 1.0) / 2.0   # (N,)
         else:
             raw_omega = np.full(N, 0.5, dtype=np.float32)
-        omega = np.round(raw_omega * self.B) / self.B   # score plateau
+        omega_all = np.round(raw_omega * self.B) / self.B   # score plateau
 
-        # ── φ_attr: Attribute type coverage — O(N × K_sg) scalar ─────────
-        attr = _phi_attr_vector(docs, sub_goals)   # (N,)
+        # ── Semantic pre-filter: top N_pre by ω ──────────────────────────
+        N_pre = min(N, max(top_k * 4, 40))
+        pre_idx = np.argsort(-omega_all)[:N_pre]   # indices into docs[]
 
-        # ── φ_pres: Keyword presence — O(N × |text| × K_sg) string ops ───
+        sub_docs  = [docs[i] for i in pre_idx]
+        sub_omega = omega_all[pre_idx]
+
+        # ── φ_attr, φ_pres on pre-filtered subset only ───────────────────
+        attr = _phi_attr_vector(sub_docs, sub_goals)
         terms = _key_terms(sub_goals)
-        pres = _phi_pres_vector(docs, terms)       # (N,)
+        pres = _phi_pres_vector(sub_docs, terms)
 
-        # ── Pareto skyline ─────────────────────────────────────────────────
-        skyline = _pareto_skyline(omega, attr, pres)  # (N,) bool
+        # ── Pareto skyline within semantic candidates ─────────────────────
+        skyline = _pareto_skyline(sub_omega, attr, pres)   # (N_pre,) bool
         if not skyline.any():
             return self._dense_fill(query_emb, top_k, exclude=set())
 
-        # top-k from skyline ranked by ω (tiebreaker)
-        sky_indices = np.where(skyline)[0]
-        order = sky_indices[np.argsort(-omega[sky_indices])]
-        result = [(docs[int(i)], float(omega[int(i)])) for i in order[:top_k]]
+        sky_local = np.where(skyline)[0]
+        order = sky_local[np.argsort(-sub_omega[sky_local])]
+        result = [(sub_docs[int(i)], float(sub_omega[int(i)])) for i in order[:top_k]]
         return result if result else self._dense_fill(query_emb, top_k, exclude=set())
 
     # ------------------------------------------------------------------
