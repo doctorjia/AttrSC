@@ -103,6 +103,10 @@ class AttributeEnhancedJudge:
         When retrieved_docs is empty (retrieval failed), returns (True, 0.5)
         — neutral, does not penalize the entry.
         """
+        # Defensive: CRAG stores some answers as int/float in JSON
+        cached_answer = str(cached_answer) if not isinstance(cached_answer, str) else cached_answer
+        retrieved_docs = [str(d) if not isinstance(d, str) else d for d in retrieved_docs]
+
         if not retrieved_docs:
             return True, 0.5
 
