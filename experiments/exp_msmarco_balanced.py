@@ -620,12 +620,26 @@ class AttrHCAdaptiveRunner:
     """AttrHC-adaptive: hard gate + PerEntryOnlineLearner per-entry threshold + AEJ feedback.
 
     Online learning loop:
-      HIT  → return cached answer (no feedback — threshold already fired)
-      MISS → RAG + LLM, then AEJ judges cached_entry vs retrieved_docs
-             → learner.update(entry_id, cos, correct) to refine per-entry τ_i
+      HIT  → phi-gated pseudo-positive: if phi_attr >= PHI_POS and phi_pres >= PHI_PRES_POS
+             emit (features, correct=True) immediately, no retrieval needed.
+             Rationale: paraphrase queries that pass cos+phi thresholds are almost certainly
+             correct HITs; this gives the learner the positive labels it needs to fit.
+      MISS → two sub-paths based on phi signals:
+             (a) low-phi (phi_attr < PHI_NEG or phi_pres < PHI_PRES_NEG): strong attribute/term
+                 mismatch → emit (features, correct=False) immediately, skip AEJ.
+             (b) otherwise: retrieve + LLM + AEJ → emit (features, correct) from AEJ.
+
+    This ensures each entry accumulates BOTH positive (HIT) and negative (MISS) observations,
+    enabling logistic refit even at threshold=0.85 where hn_hit≈0%.
 
     write_back=True: on MISS, insert LLM answer into cache (cold-start variant).
     """
+
+    # phi thresholds for pseudo-label generation (no retrieval needed)
+    _PHI_POS      = 0.4   # phi_attr >= this on HIT → emit pseudo-positive
+    _PHI_PRES_POS = 0.3   # phi_pres >= this on HIT → emit pseudo-positive (combined with above)
+    _PHI_NEG      = 0.2   # phi_attr < this on MISS → emit instant negative (skip AEJ)
+    _PHI_PRES_NEG = 0.2   # phi_pres < this on MISS → emit instant negative (skip AEJ)
 
     def __init__(
         self,
@@ -660,6 +674,9 @@ class AttrHCAdaptiveRunner:
         )
 
         if t2.state == LookupState.ALL:
+            # HIT: phi-gated pseudo-positive feedback (no retrieval cost)
+            if t2.entry is not None and t2.phi >= self._PHI_POS and t2.phi_pres >= self._PHI_PRES_POS:
+                self.learner.update(t2.entry.entry_id, t2.features, True)
             return {
                 "answer": t2.answer or "",
                 "hit": True,
@@ -669,6 +686,10 @@ class AttrHCAdaptiveRunner:
                 "retrieve_ms": 0.0,
                 "generate_ms": 0.0,
             }
+
+        # MISS: low-phi → instant negative (skip retrieval + AEJ)
+        if t2.entry is not None and (t2.phi < self._PHI_NEG or t2.phi_pres < self._PHI_PRES_NEG):
+            self.learner.update(t2.entry.entry_id, t2.features, False)
 
         t_ret = time.time()
         docs = self.retriever.retrieve(query, top_k=self.top_k)
@@ -682,8 +703,8 @@ class AttrHCAdaptiveRunner:
         answer = resp.text.strip()
         generate_ms = (time.time() - t_gen) * 1000.0
 
-        # AEJ online learning feedback: judge cached answer vs retrieved docs
-        if t2.entry is not None:
+        # MISS: phi 信号模糊时用 AEJ 确认正负标签
+        if t2.entry is not None and not (t2.phi < self._PHI_NEG or t2.phi_pres < self._PHI_PRES_NEG):
             try:
                 doc_texts = [d.text for d, _ in docs]
                 correct, _ = self.aej.judge(
