@@ -8,7 +8,7 @@ Three-stratum test set (cache/crag_balanced/test.jsonl):
   typed_hard_neg (150)  — different condition/entity/premise; should miss
   novel (150)           — multi-hop/set/post-processing; should miss
 
-Warmup protocol: gold injection for all systems (no LLM generation).
+Warmup protocol: RAG+LLM-generated answers for all systems; costs tracked separately.
 ContentDB: pre-built from CRAG pages (cache/crag_enriched_local.pkl, 9703 docs).
 
 Configs:
@@ -58,9 +58,17 @@ from experiments.exp_msmarco_balanced import (
     AttrHCAdaptiveRunner,
     AttrHCOffRunner,
     AttrHCStaticRunner,
+    CategoryCacheRunner,
+    ContextCacheRunner,
+    CortexRunner,
+    KritesRunner,
     evaluate_attrhc,
+    evaluate_category_cache,
+    evaluate_context_cache,
+    evaluate_cortex,
     evaluate_gencache,
     evaluate_gptcache,
+    evaluate_krites,
     evaluate_vcache,
     evaluate_vcache_verified,
     GenCacheRunner,
@@ -69,6 +77,10 @@ from experiments.exp_msmarco_balanced import (
     VCacheVerifiedRunner,
 )
 from baselines.gencache import GenCacheWrapper
+from baselines.category_cache import CategoryCacheWrapper
+from baselines.context_cache import ContextCacheWrapper
+from baselines.cortex import CortexWrapper
+from baselines.krites import KritesWrapper
 
 log = logging.getLogger("exp_crag_main")
 
@@ -98,6 +110,10 @@ def _aggregate_crag(rows: list[dict]) -> dict:
         "latency_p50_ms": _percentile(lats, 50),
         "latency_p95_ms": _percentile(lats, 95),
         "llm_calls": sum(1 for r in valid if r.get("llm_called", True)),
+        "total_prompt_tokens": sum(r.get("prompt_tokens", 0) for r in valid),
+        "total_completion_tokens": sum(r.get("completion_tokens", 0) for r in valid),
+        "total_pre_gen_prompt_tokens": sum(r.get("pre_gen_prompt_tokens", 0) for r in valid),
+        "total_pre_gen_completion_tokens": sum(r.get("pre_gen_completion_tokens", 0) for r in valid),
         "by_type": by_type,
     }
 
@@ -118,6 +134,62 @@ def _print_summary_crag(name: str, agg: dict) -> None:
         hn.get("hit_rate", 0),   hn.get("fp_rate", 0),
         nov.get("hit_rate", 0),  nov.get("fp_rate", 0),
     )
+
+
+# ── Warmup generation ─────────────────────────────────────────────────────────
+
+def generate_warmup_answers(
+    warmup_examples: list,
+    retriever,
+    gen_llm,
+    top_k: int,
+    cache_path: str | None,
+) -> tuple[list[tuple[str, str]], dict]:
+    """Generate LLM answers for warmup questions, with JSONL disk cache.
+
+    Returns:
+        pairs: list of (question, llm_answer) aligned with warmup_examples
+        stats: {"calls", "prompt_tokens", "completion_tokens"} — empty dict if loaded from disk
+    """
+    from attrhc.rag.prompts import GEN_SYSTEM, GEN_USER_TMPL
+
+    p = Path(cache_path) if cache_path else None
+    if p and p.exists():
+        pairs: list[tuple[str, str]] = []
+        with p.open() as f:
+            for line in f:
+                r = json.loads(line)
+                pairs.append((r["question"], r["generated_answer"]))
+        log.info("Warmup answers loaded from cache: %s (%d entries)", p, len(pairs))
+        return pairs, {}
+
+    pairs = []
+    stats: dict[str, int] = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
+    for ex in warmup_examples:
+        docs = retriever.retrieve(ex.question, top_k=top_k)
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        resp = gen_llm.generate(
+            GEN_USER_TMPL.format(query=ex.question, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        answer = resp.text.strip()
+        usage = resp.usage or {}
+        pairs.append((ex.question, answer))
+        stats["calls"] += 1
+        stats["prompt_tokens"] += usage.get("prompt_tokens", 0)
+        stats["completion_tokens"] += usage.get("completion_tokens", 0)
+
+    if p:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with p.open("w") as f:
+            for ex, (q, a) in zip(warmup_examples, pairs):
+                f.write(json.dumps({"qid": ex.qid, "question": q, "generated_answer": a}) + "\n")
+        log.info(
+            "Warmup answers saved to %s (%d entries, calls=%d, prompt_tok=%d, completion_tok=%d)",
+            p, len(pairs), stats["calls"], stats["prompt_tokens"], stats["completion_tokens"],
+        )
+
+    return pairs, stats
 
 
 # ── Data loading ──────────────────────────────────────────────────────────────
@@ -200,6 +272,15 @@ def parse_args() -> argparse.Namespace:
                    help="GenCache prompt similarity threshold (default 0.8)")
     p.add_argument("--gencache-output-sim", type=float, default=0.75,
                    help="GenCache output similarity threshold (default 0.75)")
+    p.add_argument("--judge-model", default="gpt-4.1-mini",
+                   help="LLM model id for Cortex / Krites judge (default gpt-4.1-mini)")
+    p.add_argument("--cortex-sim", type=float, default=0.9,
+                   help="Cortex Stage-1 cosine threshold (default 0.9)")
+    p.add_argument("--krites-sigma-min", type=float, default=0.0,
+                   help="Krites grey-zone lower bound σ_min (default 0.0)")
+    p.add_argument("--warmup-generated",
+                   default="cache/crag_warmup_generated.jsonl",
+                   help="Generated warmup answers JSONL; auto-generated if absent")
     return p.parse_args()
 
 
@@ -221,7 +302,7 @@ def main() -> None:
         "gptcache_off", "gptcache_on",
         "vcache_static", "vcache_verified",
         "attrhc_off", "attrhc_static", "attrhc_adaptive",
-        "gencache",
+        "gencache", "category_cache", "context_cache", "cortex", "krites",
     ]
     active = set(args.configs) if args.configs else set(all_configs)
     log.info("Active configs: %s", sorted(active))
@@ -255,18 +336,34 @@ def main() -> None:
     dense_retriever = DenseRetriever(db=bundle.db, encoder=bundle.text_enc)
     gen_llm = bundle.pipeline.gen_llm
 
-    # ── Warmup: gold injection (no LLM) ──────────────────────────────────────
-    log.info("Injecting %d gold warmup entries ...", len(warmup_examples))
+    # ── Judge LLM for Cortex + Krites (shared) ───────────────────────────────
+    judge_llm = None
+    if any(c in active for c in ("cortex", "krites")):
+        from attrhc.llm.base import build_llm
+        judge_llm_cfg = LLMConfig(
+            backend=args.backend,
+            model_id=args.judge_model,
+            base_url=args.base_url,
+            api_key_env=args.api_key_env,
+        )
+        judge_llm = build_llm(judge_llm_cfg)
+        log.info("Judge LLM: %s (for Cortex/Krites)", args.judge_model)
+
+    # ── Generate warmup answers (LLM, cached to disk) ─────────────────────────
+    warmup_pairs, warmup_gen_stats = generate_warmup_answers(
+        warmup_examples, dense_retriever, gen_llm, args.top_k, args.warmup_generated,
+    )
+
+    # ── Warmup: inject LLM-generated answers into each cache ─────────────────
     attrhc_decomposer = RuleBasedDecomposer()
 
     gptcache: GPTCacheWrapper | None = None
     if "gptcache_on" in active or "gptcache_off" in active:
         gptcache = GPTCacheWrapper(capacity=args.capacity, threshold=args.threshold)
     if "gptcache_on" in active:
-        for ex in warmup_examples:
-            gold = ex.answers[0] if ex.answers else ""
-            if gold:
-                gptcache.insert(ex.question, gold)
+        for question, gen_ans in warmup_pairs:
+            if gen_ans:
+                gptcache.insert(question, gen_ans)
         log.info("GPTCache: %d warmup entries (threshold=%.2f)", gptcache.size, args.threshold)
 
     vcache_static: VCacheWrapper | None = None
@@ -275,10 +372,9 @@ def main() -> None:
             capacity=args.capacity, policy="static",
             threshold=args.threshold, model_name=args.text_model,
         )
-        for ex in warmup_examples:
-            gold = ex.answers[0] if ex.answers else ""
-            if gold:
-                vcache_static.insert(ex.question, gold)
+        for question, gen_ans in warmup_pairs:
+            if gen_ans:
+                vcache_static.insert(question, gen_ans)
         log.info("vCache static: %d warmup entries", vcache_static.size)
 
     vcache_verified: VCacheWrapper | None = None
@@ -287,10 +383,9 @@ def main() -> None:
             capacity=args.capacity, policy="verified",
             delta=0.02, model_name=args.text_model,
         )
-        for ex in warmup_examples:
-            gold = ex.answers[0] if ex.answers else ""
-            if gold:
-                vcache_verified.insert(ex.question, gold)
+        for question, gen_ans in warmup_pairs:
+            if gen_ans:
+                vcache_verified.insert(question, gen_ans)
         log.info("vCache verified: %d warmup entries", vcache_verified.size)
 
     gencache_inst: GenCacheWrapper | None = None
@@ -302,10 +397,9 @@ def main() -> None:
             prompt_sim=args.gencache_prompt_sim,
             output_sim=args.gencache_output_sim,
         )
-        for ex in warmup_examples:
-            gold = ex.answers[0] if ex.answers else ""
-            if gold:
-                gencache_inst.insert(ex.question, gold)
+        for question, gen_ans in warmup_pairs:
+            if gen_ans:
+                gencache_inst.insert(question, gen_ans)
         log.info(
             "GenCache: %d entries in %d clusters",
             gencache_inst.size, gencache_inst._db.n_clusters,
@@ -314,10 +408,63 @@ def main() -> None:
     attrhc_cache: AttrHC | None = None
     if any(c in active for c in ("attrhc_static", "attrhc_adaptive", "attrhc_off")):
         attrhc_cache = AttrHC(max_capacity=args.capacity)
+        warmup_with_gen = [
+            QAExample(qid=ex.qid, question=q, answers=[a], meta=ex.meta)
+            for (q, a), ex in zip(warmup_pairs, warmup_examples)
+            if a
+        ]
         n_inj = _inject_warmup_attrhc(
-            attrhc_cache, attrhc_decomposer, bundle.text_enc, warmup_examples,
+            attrhc_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
         )
         log.info("AttrHC: %d warmup entries injected", n_inj)
+
+    category_cache_inst: CategoryCacheWrapper | None = None
+    if "category_cache" in active:
+        category_cache_inst = CategoryCacheWrapper(
+            capacity=args.capacity, threshold=args.threshold,
+        )
+        for (question, gen_ans), ex in zip(warmup_pairs, warmup_examples):
+            if gen_ans:
+                domain = ex.meta.get("domain", "default")
+                category_cache_inst.insert(question, gen_ans, category=domain)
+        log.info("CategoryCache: %d warmup entries", category_cache_inst.size)
+
+    context_cache_inst: ContextCacheWrapper | None = None
+    if "context_cache" in active:
+        context_cache_inst = ContextCacheWrapper(
+            capacity=args.capacity, threshold=args.threshold,
+        )
+        for question, gen_ans in warmup_pairs:
+            if gen_ans:
+                context_cache_inst.insert(question, gen_ans)
+        log.info("ContextCache: %d warmup entries (threshold=%.2f)",
+                 context_cache_inst.size, args.threshold)
+
+    cortex_inst: CortexWrapper | None = None
+    if "cortex" in active:
+        cortex_inst = CortexWrapper(
+            capacity=args.capacity,
+            sim_threshold=args.cortex_sim,
+            judge_llm=judge_llm,
+        )
+        for question, gen_ans in warmup_pairs:
+            if gen_ans:
+                cortex_inst.insert(question, gen_ans)
+        log.info("Cortex: %d warmup entries (sim_threshold=%.2f)",
+                 cortex_inst.size, args.cortex_sim)
+
+    krites_inst: KritesWrapper | None = None
+    if "krites" in active:
+        krites_inst = KritesWrapper(
+            capacity=args.capacity,
+            threshold=args.threshold,
+            sigma_min=args.krites_sigma_min,
+        )
+        for question, gen_ans in warmup_pairs:
+            if gen_ans:
+                krites_inst.insert_static(question, gen_ans)
+        log.info("Krites: %d static warmup entries (threshold=%.2f, σ_min=%.2f)",
+                 len(krites_inst._static), args.threshold, args.krites_sigma_min)
 
     # ── Run experiments ───────────────────────────────────────────────────────
     summary: dict[str, dict] = {}
@@ -386,7 +533,7 @@ def main() -> None:
         # Fresh cache + fresh learner (no threshold sharing with attrhc_static)
         adaptive_cache = AttrHC(max_capacity=args.capacity)
         n_inj = _inject_warmup_attrhc(
-            adaptive_cache, attrhc_decomposer, bundle.text_enc, warmup_examples,
+            adaptive_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
         )
         log.info("AttrHC-adaptive: %d warmup entries injected", n_inj)
         runner = AttrHCAdaptiveRunner(
@@ -410,23 +557,82 @@ def main() -> None:
         summary["gencache"] = agg
         _print_summary_crag("gencache", agg)
 
+    if "category_cache" in active:
+        log.info("=== category_cache ===")
+        runner = CategoryCacheRunner(dense_retriever, gen_llm,
+                                     cache=category_cache_inst, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_category_cache, runner, test_examples,
+                                          "category_cache", out_dir)
+        summary["category_cache"] = agg
+        _print_summary_crag("category_cache", agg)
+
+    if "context_cache" in active:
+        log.info("=== context_cache ===")
+        runner = ContextCacheRunner(dense_retriever, gen_llm,
+                                    cache=context_cache_inst, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_context_cache, runner, test_examples,
+                                          "context_cache", out_dir)
+        summary["context_cache"] = agg
+        _print_summary_crag("context_cache", agg)
+
+    if "cortex" in active:
+        log.info("=== cortex ===")
+        runner = CortexRunner(dense_retriever, gen_llm, cache=cortex_inst, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_cortex, runner, test_examples,
+                                          "cortex", out_dir)
+        summary["cortex"] = agg
+        _print_summary_crag("cortex", agg)
+
+    if "krites" in active:
+        log.info("=== krites ===")
+        runner = KritesRunner(dense_retriever, gen_llm, cache=krites_inst,
+                              judge_llm=judge_llm, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_krites, runner, test_examples,
+                                          "krites", out_dir)
+        summary["krites"] = agg
+        _print_summary_crag("krites", agg)
+
     # ── Save summary ──────────────────────────────────────────────────────────
+    loaded_from_cache = not bool(warmup_gen_stats)
+    summary["warmup_generation"] = {
+        "calls": warmup_gen_stats.get("calls", 0),
+        "prompt_tokens": warmup_gen_stats.get("prompt_tokens", 0),
+        "completion_tokens": warmup_gen_stats.get("completion_tokens", 0),
+        "loaded_from_cache": loaded_from_cache,
+    }
     summary_path = out_dir / "summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
     log.info("Summary saved → %s", summary_path)
 
     # Pretty-print table
-    log.info("\n%-28s %6s %6s %6s %8s %8s %8s",
-             "config", "F1", "hit", "FP", "para_hit", "hn_hit", "nov_hit")
-    log.info("-" * 80)
+    log.info("\n%-28s %6s %6s %6s %8s %8s %8s %8s %8s",
+             "config", "F1", "hit", "FP", "para_hit", "hn_hit", "nov_hit",
+             "gen_tok", "pre_tok")
+    log.info("-" * 96)
     for cfg, agg in summary.items():
+        if cfg == "warmup_generation":
+            continue
         bt = agg.get("by_type", {})
-        log.info("%-28s %6.3f %6.3f %6.3f %8.3f %8.3f %8.3f",
+        gen_tok = (agg.get("total_prompt_tokens", 0) +
+                   agg.get("total_completion_tokens", 0)) // 1000
+        pre_tok = (agg.get("total_pre_gen_prompt_tokens", 0) +
+                   agg.get("total_pre_gen_completion_tokens", 0)) // 1000
+        log.info("%-28s %6.3f %6.3f %6.3f %8.3f %8.3f %8.3f %8dk %8dk",
                  cfg,
                  agg["f1"], agg["cache_hit_rate"], agg["false_positive_rate"],
                  bt.get("paraphrase", {}).get("hit_rate", 0),
                  bt.get("typed_hard_neg", {}).get("hit_rate", 0),
-                 bt.get("novel", {}).get("hit_rate", 0))
+                 bt.get("novel", {}).get("hit_rate", 0),
+                 gen_tok, pre_tok)
+
+    wg = summary["warmup_generation"]
+    wg_tok = (wg["prompt_tokens"] + wg["completion_tokens"]) // 1000
+    cache_note = "[loaded from cache]" if wg["loaded_from_cache"] else ""
+    log.info(
+        "warmup_generation: calls=%d  prompt_tok=%dk  completion_tok=%dk  %s",
+        wg["calls"], wg["prompt_tokens"] // 1000, wg["completion_tokens"] // 1000,
+        cache_note,
+    )
 
 
 if __name__ == "__main__":

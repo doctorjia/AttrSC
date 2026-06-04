@@ -55,6 +55,10 @@ from experiments.common import build_pipeline, seed_db_from_examples
 from experiments.gptcache_wrapper import GPTCacheWrapper
 from baselines.vcache import VCacheWrapper
 from baselines.gencache import GenCacheWrapper
+from baselines.category_cache import CategoryCacheWrapper
+from baselines.context_cache import ContextCacheWrapper
+from baselines.cortex import CortexWrapper
+from baselines.krites import KritesWrapper, KritesLookupResult
 
 log = logging.getLogger("exp_msmarco_balanced")
 
@@ -196,6 +200,10 @@ def _aggregate(rows: list[dict]) -> dict:
         "latency_p50_ms": _percentile(lats, 50),
         "latency_p95_ms": _percentile(lats, 95),
         "llm_calls": sum(1 for r in valid if r.get("llm_called", True)),
+        "total_prompt_tokens": sum(r.get("prompt_tokens", 0) for r in valid),
+        "total_completion_tokens": sum(r.get("completion_tokens", 0) for r in valid),
+        "total_pre_gen_prompt_tokens": sum(r.get("pre_gen_prompt_tokens", 0) for r in valid),
+        "total_pre_gen_completion_tokens": sum(r.get("pre_gen_completion_tokens", 0) for r in valid),
         "by_type": by_type,
     }
 
@@ -217,7 +225,9 @@ class GPTCacheRunner:
                 answer, score = cached
                 return {"answer": answer, "hit": True, "hit_score": round(score, 4),
                         "latency_ms": (time.time() - t0) * 1000.0,
-                        "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0}
+                        "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0,
+                        "prompt_tokens": 0, "completion_tokens": 0,
+                        "pre_gen_prompt_tokens": 0, "pre_gen_completion_tokens": 0}
 
         t_ret = time.time()
         docs = self.retriever.retrieve(query, top_k=self.top_k)
@@ -229,11 +239,16 @@ class GPTCacheRunner:
             system=GEN_SYSTEM,
         )
         generate_ms = (time.time() - t_gen) * 1000.0
+        usage = resp.usage or {}
         return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": True,
                 "retrieve_ms": round(retrieve_ms, 1),
-                "generate_ms": round(generate_ms, 1)}
+                "generate_ms": round(generate_ms, 1),
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": 0,
+                "pre_gen_completion_tokens": 0}
 
 
 def evaluate_gptcache(
@@ -261,6 +276,10 @@ def evaluate_gptcache(
                 "llm_called": res["llm_called"],
                 "retrieve_ms": res["retrieve_ms"],
                 "generate_ms": res["generate_ms"],
+                "prompt_tokens": res.get("prompt_tokens", 0),
+                "completion_tokens": res.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": res.get("pre_gen_prompt_tokens", 0),
+                "pre_gen_completion_tokens": res.get("pre_gen_completion_tokens", 0),
             })
         except Exception as exc:
             log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
@@ -293,7 +312,9 @@ class GenCacheRunner:
                 answer, score = cached
                 return {"answer": answer, "hit": True, "hit_score": round(score, 4),
                         "latency_ms": (time.time() - t0) * 1000.0,
-                        "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0}
+                        "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0,
+                        "prompt_tokens": 0, "completion_tokens": 0,
+                        "pre_gen_prompt_tokens": 0, "pre_gen_completion_tokens": 0}
 
         t_ret = time.time()
         docs = self.retriever.retrieve(query, top_k=self.top_k)
@@ -305,11 +326,16 @@ class GenCacheRunner:
             system=GEN_SYSTEM,
         )
         generate_ms = (time.time() - t_gen) * 1000.0
+        usage = resp.usage or {}
         return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": True,
                 "retrieve_ms": round(retrieve_ms, 1),
-                "generate_ms": round(generate_ms, 1)}
+                "generate_ms": round(generate_ms, 1),
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": 0,
+                "pre_gen_completion_tokens": 0}
 
 
 def evaluate_gencache(
@@ -337,6 +363,10 @@ def evaluate_gencache(
                 "llm_called": res["llm_called"],
                 "retrieve_ms": res["retrieve_ms"],
                 "generate_ms": res["generate_ms"],
+                "prompt_tokens": res.get("prompt_tokens", 0),
+                "completion_tokens": res.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": res.get("pre_gen_prompt_tokens", 0),
+                "pre_gen_completion_tokens": res.get("pre_gen_completion_tokens", 0),
             })
         except Exception as exc:
             log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
@@ -376,7 +406,9 @@ class VCacheStaticRunner:
             answer, score = cached
             return {"answer": answer, "hit": True, "hit_score": round(score, 4),
                     "latency_ms": (time.time() - t0) * 1000.0,
-                    "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0}
+                    "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0,
+                    "prompt_tokens": 0, "completion_tokens": 0,
+                    "pre_gen_prompt_tokens": 0, "pre_gen_completion_tokens": 0}
 
         # Miss: run RAG + LLM
         t_ret = time.time()
@@ -389,11 +421,16 @@ class VCacheStaticRunner:
             system=GEN_SYSTEM,
         )
         generate_ms = (time.time() - t_gen) * 1000.0
+        usage = resp.usage or {}
         return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": True,
                 "retrieve_ms": round(retrieve_ms, 1),
-                "generate_ms": round(generate_ms, 1)}
+                "generate_ms": round(generate_ms, 1),
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": 0,
+                "pre_gen_completion_tokens": 0}
 
 
 class VCacheVerifiedRunner:
@@ -418,7 +455,9 @@ class VCacheVerifiedRunner:
             answer, score = cached
             return {"answer": answer, "hit": True, "hit_score": round(score, 4),
                     "latency_ms": (time.time() - t0) * 1000.0,
-                    "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0}
+                    "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0,
+                    "prompt_tokens": 0, "completion_tokens": 0,
+                    "pre_gen_prompt_tokens": 0, "pre_gen_completion_tokens": 0}
 
         # Miss: run RAG + LLM
         t_ret = time.time()
@@ -431,11 +470,16 @@ class VCacheVerifiedRunner:
             system=GEN_SYSTEM,
         )
         generate_ms = (time.time() - t_gen) * 1000.0
+        usage = resp.usage or {}
         return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": True,
                 "retrieve_ms": round(retrieve_ms, 1),
-                "generate_ms": round(generate_ms, 1)}
+                "generate_ms": round(generate_ms, 1),
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": 0,
+                "pre_gen_completion_tokens": 0}
 
 
 def evaluate_vcache(
@@ -463,6 +507,10 @@ def evaluate_vcache(
                 "llm_called": res["llm_called"],
                 "retrieve_ms": res["retrieve_ms"],
                 "generate_ms": res["generate_ms"],
+                "prompt_tokens": res.get("prompt_tokens", 0),
+                "completion_tokens": res.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": res.get("pre_gen_prompt_tokens", 0),
+                "pre_gen_completion_tokens": res.get("pre_gen_completion_tokens", 0),
             })
         except Exception as exc:
             log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
@@ -495,6 +543,10 @@ def evaluate_vcache_verified(
                 "llm_called": res["llm_called"],
                 "retrieve_ms": res["retrieve_ms"],
                 "generate_ms": res["generate_ms"],
+                "prompt_tokens": res.get("prompt_tokens", 0),
+                "completion_tokens": res.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": res.get("pre_gen_prompt_tokens", 0),
+                "pre_gen_completion_tokens": res.get("pre_gen_completion_tokens", 0),
             })
         except Exception as exc:
             log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
@@ -619,6 +671,7 @@ class AttrHCOffRunner:
         t_gen = time.time()
         resp = self.pipeline.gen_llm.generate(prompt, system=GEN_SYSTEM)
         generate_ms = (time.time() - t_gen) * 1000.0
+        usage = resp.usage or {}
 
         return {
             "answer": resp.text.strip(),
@@ -628,6 +681,10 @@ class AttrHCOffRunner:
             "llm_called": True,
             "retrieve_ms": round(retrieve_ms, 1),
             "generate_ms": round(generate_ms, 1),
+            "prompt_tokens": usage.get("prompt_tokens", 0),
+            "completion_tokens": usage.get("completion_tokens", 0),
+            "pre_gen_prompt_tokens": 0,
+            "pre_gen_completion_tokens": 0,
         }
 
 
@@ -671,6 +728,10 @@ class AttrHCStaticRunner:
                 "llm_called": False,
                 "retrieve_ms": 0.0,
                 "generate_ms": 0.0,
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "pre_gen_prompt_tokens": 0,
+                "pre_gen_completion_tokens": 0,
             }
 
         t_ret = time.time()
@@ -682,6 +743,7 @@ class AttrHCStaticRunner:
             GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
             system=GEN_SYSTEM,
         )
+        usage = resp.usage or {}
         return {
             "answer": resp.text.strip(),
             "hit": False,
@@ -690,6 +752,10 @@ class AttrHCStaticRunner:
             "llm_called": True,
             "retrieve_ms": round(retrieve_ms, 1),
             "generate_ms": round((time.time() - t_gen) * 1000.0, 1),
+            "prompt_tokens": usage.get("prompt_tokens", 0),
+            "completion_tokens": usage.get("completion_tokens", 0),
+            "pre_gen_prompt_tokens": 0,
+            "pre_gen_completion_tokens": 0,
         }
 
 
@@ -762,6 +828,10 @@ class AttrHCAdaptiveRunner:
                 "llm_called": False,
                 "retrieve_ms": 0.0,
                 "generate_ms": 0.0,
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "pre_gen_prompt_tokens": 0,
+                "pre_gen_completion_tokens": 0,
             }
 
         # MISS: low-phi → instant negative (skip retrieval + AEJ)
@@ -802,6 +872,7 @@ class AttrHCAdaptiveRunner:
             except Exception as exc:
                 log.warning("write_back insert failed: %s", exc)
 
+        usage = resp.usage or {}
         return {
             "answer": answer,
             "hit": False,
@@ -810,6 +881,10 @@ class AttrHCAdaptiveRunner:
             "llm_called": True,
             "retrieve_ms": round(retrieve_ms, 1),
             "generate_ms": round(generate_ms, 1),
+            "prompt_tokens": usage.get("prompt_tokens", 0),
+            "completion_tokens": usage.get("completion_tokens", 0),
+            "pre_gen_prompt_tokens": 0,
+            "pre_gen_completion_tokens": 0,
         }
 
 
@@ -843,10 +918,388 @@ def evaluate_attrhc(
                 "llm_called": res["llm_called"],
                 "retrieve_ms": res["retrieve_ms"],
                 "generate_ms": res["generate_ms"],
+                "prompt_tokens": res.get("prompt_tokens", 0),
+                "completion_tokens": res.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": res.get("pre_gen_prompt_tokens", 0),
+                "pre_gen_completion_tokens": res.get("pre_gen_completion_tokens", 0),
             })
             # Record feedback for adaptive runner
             if use_feedback and res.get("hit") and res.get("entry_id"):
                 runner.feedback(res["entry_id"], res.get("omega", 0.0), f1)
+        except Exception as exc:
+            log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
+            rows.append({"qid": ex.qid, "error": str(exc)})
+    return rows, _aggregate(rows)
+
+
+# ── CategoryCache runner ──────────────────────────────────────────────────────
+
+class CategoryCacheRunner:
+    """Category-aware semantic cache: per-domain cosine lookup (arXiv:2510.26835).
+
+    Write-back on miss is disabled; cache size is fixed at warmup.
+    """
+
+    def __init__(self, retriever, llm, cache: CategoryCacheWrapper, top_k: int = 8):
+        self.retriever = retriever
+        self.llm = llm
+        self.cache = cache
+        self.top_k = top_k
+
+    def run(self, query: str, domain: str = "default") -> dict:
+        t0 = time.time()
+        cached = self.cache.lookup(query, category=domain)
+        if cached is not None:
+            answer, score = cached
+            return {"answer": answer, "hit": True, "hit_score": round(score, 4),
+                    "latency_ms": (time.time() - t0) * 1000.0,
+                    "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0,
+                    "prompt_tokens": 0, "completion_tokens": 0,
+                    "pre_gen_prompt_tokens": 0, "pre_gen_completion_tokens": 0}
+
+        t_ret = time.time()
+        docs = self.retriever.retrieve(query, top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        generate_ms = (time.time() - t_gen) * 1000.0
+        usage = resp.usage or {}
+        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": True,
+                "retrieve_ms": round(retrieve_ms, 1),
+                "generate_ms": round(generate_ms, 1),
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": 0,
+                "pre_gen_completion_tokens": 0}
+
+
+def evaluate_category_cache(
+    runner: CategoryCacheRunner,
+    examples: list[QAExample],
+    config_name: str,
+) -> tuple[list[dict], dict]:
+    rows: list[dict] = []
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        domain = ex.meta.get("domain", "default")
+        try:
+            res = runner.run(ex.question, domain=domain)
+            rows.append({
+                "qid": ex.qid,
+                "original_qid": ex.meta.get("original_qid", ex.qid),
+                "type": ex.meta.get("type", "unknown"),
+                "query": ex.question,
+                "gold": gold,
+                "answer": res["answer"],
+                "hit": res["hit"],
+                "hit_score": res["hit_score"],
+                "em": exact_match(res["answer"], [gold]),
+                "f1": f1_score(res["answer"], [gold]),
+                "latency_ms": round(res["latency_ms"], 1),
+                "llm_called": res["llm_called"],
+                "retrieve_ms": res["retrieve_ms"],
+                "generate_ms": res["generate_ms"],
+                "prompt_tokens": res.get("prompt_tokens", 0),
+                "completion_tokens": res.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": res.get("pre_gen_prompt_tokens", 0),
+                "pre_gen_completion_tokens": res.get("pre_gen_completion_tokens", 0),
+            })
+        except Exception as exc:
+            log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
+            rows.append({"qid": ex.qid, "error": str(exc)})
+    return rows, _aggregate(rows)
+
+
+# ── ContextCache runner ───────────────────────────────────────────────────────
+
+class ContextCacheRunner:
+    """Single-turn ContextCache runner (degenerate flat cosine, no history).
+
+    Write-back on miss is disabled; cache size is fixed at warmup.
+    """
+
+    def __init__(self, retriever, llm, cache: ContextCacheWrapper, top_k: int = 8):
+        self.retriever = retriever
+        self.llm = llm
+        self.cache = cache
+        self.top_k = top_k
+
+    def run(self, query: str) -> dict:
+        t0 = time.time()
+        cached = self.cache.lookup(query)
+        if cached is not None:
+            answer, score = cached
+            return {"answer": answer, "hit": True, "hit_score": round(score, 4),
+                    "latency_ms": (time.time() - t0) * 1000.0,
+                    "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0,
+                    "prompt_tokens": 0, "completion_tokens": 0,
+                    "pre_gen_prompt_tokens": 0, "pre_gen_completion_tokens": 0}
+
+        t_ret = time.time()
+        docs = self.retriever.retrieve(query, top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        generate_ms = (time.time() - t_gen) * 1000.0
+        usage = resp.usage or {}
+        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": True,
+                "retrieve_ms": round(retrieve_ms, 1),
+                "generate_ms": round(generate_ms, 1),
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": 0,
+                "pre_gen_completion_tokens": 0}
+
+
+def evaluate_context_cache(
+    runner: ContextCacheRunner,
+    examples: list[QAExample],
+    config_name: str,
+) -> tuple[list[dict], dict]:
+    rows: list[dict] = []
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        try:
+            res = runner.run(ex.question)
+            rows.append({
+                "qid": ex.qid,
+                "original_qid": ex.meta.get("original_qid", ex.qid),
+                "type": ex.meta.get("type", "unknown"),
+                "query": ex.question,
+                "gold": gold,
+                "answer": res["answer"],
+                "hit": res["hit"],
+                "hit_score": res["hit_score"],
+                "em": exact_match(res["answer"], [gold]),
+                "f1": f1_score(res["answer"], [gold]),
+                "latency_ms": round(res["latency_ms"], 1),
+                "llm_called": res["llm_called"],
+                "retrieve_ms": res["retrieve_ms"],
+                "generate_ms": res["generate_ms"],
+                "prompt_tokens": res.get("prompt_tokens", 0),
+                "completion_tokens": res.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": res.get("pre_gen_prompt_tokens", 0),
+                "pre_gen_completion_tokens": res.get("pre_gen_completion_tokens", 0),
+            })
+        except Exception as exc:
+            log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
+            rows.append({"qid": ex.qid, "error": str(exc)})
+    return rows, _aggregate(rows)
+
+
+# ── Cortex runner ─────────────────────────────────────────────────────────────
+
+class CortexRunner:
+    """Two-stage Cortex runner: cosine filter + LLM semantic judge (arXiv:2509.17360).
+
+    Judge tokens are reported as pre_gen_* even when the judge rejects (tokens spent).
+    On Stage-1 miss the judge is not called; pre_gen_* = 0.
+    """
+
+    def __init__(self, retriever, llm, cache: CortexWrapper, top_k: int = 8):
+        self.retriever = retriever
+        self.llm = llm
+        self.cache = cache
+        self.top_k = top_k
+
+    def run(self, query: str) -> dict:
+        t0 = time.time()
+        result = self.cache.lookup(query)
+
+        stage1_sim = 0.0  # preserved for judge-reject rows
+        if result is not None:
+            answer, score, judge_usage = result
+            stage1_sim = score
+            pre_pt = judge_usage.get("prompt_tokens", 0)
+            pre_ct = judge_usage.get("completion_tokens", 0)
+            if answer:
+                # Stage-2 judge approved (non-empty sentinel)
+                return {"answer": answer, "hit": True, "hit_score": round(score, 4),
+                        "latency_ms": (time.time() - t0) * 1000.0,
+                        "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0,
+                        "prompt_tokens": 0, "completion_tokens": 0,
+                        "pre_gen_prompt_tokens": pre_pt,
+                        "pre_gen_completion_tokens": pre_ct}
+            # Stage-2 judge rejected (empty-string sentinel) — tokens spent, must generate
+            judge_usage_captured = {"pre_gen_prompt_tokens": pre_pt,
+                                    "pre_gen_completion_tokens": pre_ct}
+        else:
+            # Stage-1 miss — no judge called
+            judge_usage_captured = {"pre_gen_prompt_tokens": 0,
+                                    "pre_gen_completion_tokens": 0}
+
+        t_ret = time.time()
+        docs = self.retriever.retrieve(query, top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        generate_ms = (time.time() - t_gen) * 1000.0
+        usage = resp.usage or {}
+        return {"answer": resp.text.strip(), "hit": False,
+                "hit_score": round(stage1_sim, 4),  # Stage-1 sim preserved; 0.0 on pure miss
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": True,
+                "retrieve_ms": round(retrieve_ms, 1),
+                "generate_ms": round(generate_ms, 1),
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                **judge_usage_captured}
+
+
+def evaluate_cortex(
+    runner: CortexRunner,
+    examples: list[QAExample],
+    config_name: str,
+) -> tuple[list[dict], dict]:
+    rows: list[dict] = []
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        try:
+            res = runner.run(ex.question)
+            rows.append({
+                "qid": ex.qid,
+                "original_qid": ex.meta.get("original_qid", ex.qid),
+                "type": ex.meta.get("type", "unknown"),
+                "query": ex.question,
+                "gold": gold,
+                "answer": res["answer"],
+                "hit": res["hit"],
+                "hit_score": res["hit_score"],
+                "em": exact_match(res["answer"], [gold]),
+                "f1": f1_score(res["answer"], [gold]),
+                "latency_ms": round(res["latency_ms"], 1),
+                "llm_called": res["llm_called"],
+                "retrieve_ms": res["retrieve_ms"],
+                "generate_ms": res["generate_ms"],
+                "prompt_tokens": res.get("prompt_tokens", 0),
+                "completion_tokens": res.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": res.get("pre_gen_prompt_tokens", 0),
+                "pre_gen_completion_tokens": res.get("pre_gen_completion_tokens", 0),
+            })
+        except Exception as exc:
+            log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
+            rows.append({"qid": ex.qid, "error": str(exc)})
+    return rows, _aggregate(rows)
+
+
+# ── Krites runner ─────────────────────────────────────────────────────────────
+
+class KritesRunner:
+    """Two-tier Krites runner: static (warmup) + dynamic (test-time) tiers
+    with synchronous LLM VerifyAndPromote in the grey zone (arXiv:2602.13165).
+
+    Grey-zone verification runs immediately after generation (synchronous).
+    Judge tokens are reported as pre_gen_* tokens.
+    """
+
+    def __init__(
+        self,
+        retriever,
+        llm,
+        cache: KritesWrapper,
+        judge_llm=None,
+        top_k: int = 8,
+    ):
+        self.retriever = retriever
+        self.llm = llm
+        self.cache = cache
+        self.judge_llm = judge_llm
+        self.top_k = top_k
+
+    def run(self, query: str) -> dict:
+        t0 = time.time()
+        lookup = self.cache.lookup(query)
+
+        if lookup.hit:
+            return {"answer": lookup.answer, "hit": True,
+                    "hit_score": round(lookup.sim, 4),
+                    "latency_ms": (time.time() - t0) * 1000.0,
+                    "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0,
+                    "prompt_tokens": 0, "completion_tokens": 0,
+                    "pre_gen_prompt_tokens": 0, "pre_gen_completion_tokens": 0}
+
+        # MISS: RAG + LLM
+        t_ret = time.time()
+        docs = self.retriever.retrieve(query, top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        answer = resp.text.strip()
+        generate_ms = (time.time() - t_gen) * 1000.0
+        usage = resp.usage or {}
+
+        # Always insert generated answer into dynamic cache
+        self.cache.insert_dynamic(query, answer)
+
+        # Grey zone: verify if static candidate is semantically equivalent
+        pre_pt = pre_ct = 0
+        if lookup.grey_zone and lookup.static_candidate is not None and self.judge_llm is not None:
+            cached_q, cached_a = lookup.static_candidate
+            judge_usage = self.cache.verify_and_promote(query, cached_q, cached_a, self.judge_llm)
+            pre_pt = judge_usage.get("prompt_tokens", 0)
+            pre_ct = judge_usage.get("completion_tokens", 0)
+
+        return {"answer": answer, "hit": False, "hit_score": round(max(0.0, lookup.sim), 4),
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": True,
+                "retrieve_ms": round(retrieve_ms, 1),
+                "generate_ms": round(generate_ms, 1),
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": pre_pt,
+                "pre_gen_completion_tokens": pre_ct}
+
+
+def evaluate_krites(
+    runner: KritesRunner,
+    examples: list[QAExample],
+    config_name: str,
+) -> tuple[list[dict], dict]:
+    rows: list[dict] = []
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        try:
+            res = runner.run(ex.question)
+            rows.append({
+                "qid": ex.qid,
+                "original_qid": ex.meta.get("original_qid", ex.qid),
+                "type": ex.meta.get("type", "unknown"),
+                "query": ex.question,
+                "gold": gold,
+                "answer": res["answer"],
+                "hit": res["hit"],
+                "hit_score": res["hit_score"],
+                "em": exact_match(res["answer"], [gold]),
+                "f1": f1_score(res["answer"], [gold]),
+                "latency_ms": round(res["latency_ms"], 1),
+                "llm_called": res["llm_called"],
+                "retrieve_ms": res["retrieve_ms"],
+                "generate_ms": res["generate_ms"],
+                "prompt_tokens": res.get("prompt_tokens", 0),
+                "completion_tokens": res.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": res.get("pre_gen_prompt_tokens", 0),
+                "pre_gen_completion_tokens": res.get("pre_gen_completion_tokens", 0),
+            })
         except Exception as exc:
             log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
             rows.append({"qid": ex.qid, "error": str(exc)})

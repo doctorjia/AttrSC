@@ -766,13 +766,16 @@ class AttrHC:
                     entry_entity_texts.extend(
                         p.raw_text for p in b.payloads if p.raw_text
                     )
-            if entry_entity_texts:  # entry has entity bucket → require at least one match
-                if not any(
-                    _entity_fuzzy_match(g.value or "", entry_entity_texts)
-                    for g in entity_goals
-                ):
-                    return False
-            # No entity bucket → skip (Tier 2 cosine decides)
+            # Query has entity sub-goals: entry must have at least one entity extracted.
+            # If spaCy NER, regex, and lookup table all failed for this entry,
+            # attribute compatibility cannot be verified → reject, go to retrieval.
+            if not entry_entity_texts:
+                return False
+            if not any(
+                _entity_fuzzy_match(g.value or "", entry_entity_texts)
+                for g in entity_goals
+            ):
+                return False
 
         # ── Geo OR-check ─────────────────────────────────────────────────────
         if geo_goals:
