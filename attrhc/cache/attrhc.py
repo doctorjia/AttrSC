@@ -46,7 +46,6 @@ from .skyline.maintainer import SkylineMaintainer
 from .skyline.linear import BoundaryTracker, LinearSkylineMaintainer
 from .skyline.typed_skyline import compute_phi, compute_omega, _jaccard_interval, _parse_iso_to_ts
 from .three_signal import pareto_filter_3d
-from .batch_merge import greedy_batch_merge, compute_covers
 
 log = logging.getLogger(__name__)
 
@@ -286,79 +285,6 @@ class AttrHC:
 
     # --------------- lookup -------------------------------------------------
 
-    def lookup(
-        self,
-        decomp: Decomposition,
-        sub_goal_embeddings: dict[int, np.ndarray] | None = None,
-    ) -> LookupResult:
-        """Resolve a decomposed query against the cache.
-
-        sub_goal_embeddings maps sub-goal index -> the type-specific embedding
-        vector produced by the appropriate encoder. For pure entity sub-goals
-        we expect text embeddings; for time/numeric/geo we expect their
-        respective vectors.
-        """
-        sub_goals = list(decomp.sub_goals)
-        # Track incoming query attribute distribution for α_attr computation.
-        _TYPE_ORDER = [AttrType.ENTITY, AttrType.TIME, AttrType.NUMERIC, AttrType.GEO, AttrType.CATEGORY]
-        active = decomp.active_types
-        if active:
-            vec = np.array([1.0 if t in active else 0.0 for t in _TYPE_ORDER], dtype=np.float64)
-            n = vec.sum()
-            if n > 0:
-                normalized = vec / n
-                with self._lock:
-                    if self._attr_dist_sum is None:
-                        self._attr_dist_sum = normalized.copy()
-                    else:
-                        self._attr_dist_sum = self._attr_dist_sum + normalized
-                    self._attr_dist_count += 1
-        if not sub_goals:
-            return LookupResult(state=LookupState.NONE)
-
-        active_types = list(decomp.active_types)
-        cand_ids = self.index.candidates_for_types(active_types)
-        if not cand_ids:
-            return LookupResult(state=LookupState.NONE, residual_goals=sub_goals)
-        cands = [self.entries[i] for i in cand_ids if i in self.entries]
-        if self.min_serve_confidence > 0.0:
-            cands = [c for c in cands if c.confidence >= self.min_serve_confidence]
-        if not cands:
-            return LookupResult(state=LookupState.NONE, residual_goals=sub_goals)
-
-        # Rank candidates by their worst-case attribute match (min_phi) so the
-        # best all-round entry is tried first.
-        scored_cands: list[tuple[float, CacheEntry]] = []
-        for c in cands:
-            phis = [
-                compute_phi(sg.type, c, sg, numeric_scale=self._numeric_scale)
-                for sg in sub_goals
-            ]
-            scored_cands.append((min(phis), c))
-        scored_cands.sort(key=lambda x: -x[0])
-        sorted_cands = [c for _, c in scored_cands]
-
-        # Build binary coverage matrix after re-ordering.
-        coverage = self._coverage_matrix(sorted_cands, sub_goals, sub_goal_embeddings or {})
-
-        # Accept only a single entry that covers ALL sub-goals simultaneously.
-        # Allowing multiple entries to cover different sub-goals would fuse answers
-        # from different contexts, reproducing the attribute-mismatch errors that
-        # set-cover-based lookup was meant to prevent.
-        for i, c in enumerate(sorted_cands):
-            if coverage[i].all():
-                c.touch()
-                return LookupResult(
-                    state=LookupState.ALL,
-                    chosen_entries=[c],
-                    covered_goal_idx=set(range(len(sub_goals))),
-                    residual_goals=[],
-                    evidence_ids=list(c.evidence_ids),
-                    answer=self._fuse_answer([c]),
-                )
-
-        return LookupResult(state=LookupState.NONE, residual_goals=sub_goals)
-
     def soft_lookup(
         self,
         decomp: Decomposition,
@@ -472,98 +398,6 @@ class AttrHC:
             )
             for e, _ in scored[:top_k]
         ]
-
-    def lookup_batch(
-        self,
-        decomps,
-        query_embeddings,
-        *,
-        theta_tau=None,
-        theta_omega=None,
-        score_plateau_bins=None,
-    ):
-        """Batch lookup using typed skyline retrieval + greedy set-cover merge."""
-        _theta_tau = theta_tau if theta_tau is not None else self._theta_tau
-        _theta_omega = theta_omega if theta_omega is not None else self._theta_omega
-        _B = score_plateau_bins if score_plateau_bins is not None else self._score_plateau_bins
-
-        all_entries = list(self.entries.values())
-        if not all_entries:
-            return [
-                BatchLookupResult(
-                    query_idx=j,
-                    uncovered_subgoal_idxs=list(range(len(decomps[j].sub_goals))),
-                )
-                for j in range(len(decomps))
-            ]
-
-        # Build all (j, k) pairs
-        all_pairs = set()
-        subgoal_map = {}
-        for j, decomp in enumerate(decomps):
-            for k, sg in enumerate(decomp.sub_goals):
-                all_pairs.add((j, k))
-                subgoal_map[(j, k)] = sg
-
-        # Pre-compute phi and omega scores
-        phi_cache = {}
-        omega_cache = {}
-
-        for e in all_entries:
-            for (j, k), sg in subgoal_map.items():
-                phi_cache[(e.entry_id, j, k)] = compute_phi(
-                    sg.type, e, sg, numeric_scale=self._numeric_scale
-                )
-            for j, q_emb in enumerate(query_embeddings):
-                omega_cache[(e.entry_id, j)] = compute_omega(e, q_emb, B=_B)
-
-        def phi_fn(entry, j, k):
-            return phi_cache.get((entry.entry_id, j, k), 0.0)
-
-        def omega_fn(entry, j):
-            return omega_cache.get((entry.entry_id, j), 0.0)
-
-        # Greedy batch merge
-        chosen = greedy_batch_merge(
-            all_entries,
-            all_pairs,
-            phi_fn=phi_fn,
-            omega_fn=omega_fn,
-            theta_tau=_theta_tau,
-            theta_omega=_theta_omega,
-        )
-
-        # Determine coverage per chosen entry
-        chosen_covers = {}
-        for e in chosen:
-            chosen_covers[e.entry_id] = compute_covers(
-                e, all_pairs, phi_fn, omega_fn,
-                theta_tau=_theta_tau, theta_omega=_theta_omega,
-            )
-
-        # Aggregate per-query results
-        results = []
-        for j, decomp in enumerate(decomps):
-            covered = set()
-            used_entries = []
-            for e in chosen:
-                pair_coverage = {p for p in chosen_covers.get(e.entry_id, set()) if p[0] == j}
-                if pair_coverage:
-                    covered |= pair_coverage
-                    used_entries.append(e)
-                    e.touch()
-
-            covered_k = {k for (jj, k) in covered if jj == j}
-            uncovered_k = [k for k in range(len(decomp.sub_goals)) if k not in covered_k]
-
-            results.append(BatchLookupResult(
-                query_idx=j,
-                chosen_entries=used_entries,
-                covered_pairs=covered,
-                uncovered_subgoal_idxs=uncovered_k,
-            ))
-
-        return results
 
     def lookup_three_signal(
         self,

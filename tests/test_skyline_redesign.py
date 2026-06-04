@@ -303,15 +303,9 @@ class TestAttrHCCentroidTracking:
         centroid = cache._kw_centroid()
         assert centroid is not None
 
-    def test_global_attr_dist_updates_on_lookup(self):
+    def test_global_attr_dist_initially_none(self):
         cache = AttrHC(max_capacity=10, skyline_mode="linear")
         assert cache._global_attr_dist() is None
-
-        decomp = _mk_decomp([AttrType.ENTITY])
-        cache.lookup(decomp)
-        dist = cache._global_attr_dist()
-        assert dist is not None
-        assert dist[0] == pytest.approx(1.0)  # 100% entity, index 0
 
 
 # ---------------------------------------------------------------------------
@@ -319,39 +313,6 @@ class TestAttrHCCentroidTracking:
 # ---------------------------------------------------------------------------
 
 class TestLookupConfidenceFloor:
-    def test_low_confidence_entry_not_served(self):
-        """An entry with confidence below min_serve_confidence is skipped in lookup."""
-        from attrhc.decompose.schema import EntitySubGoal
-
-        cache = AttrHC(
-            max_capacity=10,
-            skyline_mode="linear",
-            min_serve_confidence=0.5,
-        )
-        low_conf = CacheEntry(
-            query="what is X?",
-            answer="X is Y.",
-            query_embedding=np.ones(4, dtype=np.float32),
-            confidence=0.2,  # below floor
-        )
-        low_conf.add_attribute(
-            AttrType.ENTITY,
-            AttrPayload(value="X", embedding=np.ones(4, dtype=np.float32)),
-        )
-        cache.insert(low_conf)
-
-        from attrhc.cache.attrhc import LookupState
-        # Create a decomposition with ENTITY active type
-        from attrhc.decompose.schema import Decomposition, EntitySubGoal
-        decomp = Decomposition(
-            query="what is X?",
-            sub_goals=[EntitySubGoal(type=AttrType.ENTITY, value="X", confidence=0.9)],
-        )
-        result = cache.lookup(decomp)
-        assert result.state == LookupState.NONE, (
-            "Entry below min_serve_confidence must not be served"
-        )
-
     def test_high_confidence_entry_is_served(self):
         """An entry meeting min_serve_confidence can still be a lookup candidate."""
         cache = AttrHC(

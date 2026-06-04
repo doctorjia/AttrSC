@@ -86,13 +86,6 @@ def test_high_cosine_different_year():
     assert score > 0.85
 
 
-def test_exp_motive_capacity_importable():
-    import importlib
-    mod = importlib.import_module("experiments.exp_motive_capacity")
-    assert hasattr(mod, "run_sweep")
-    assert hasattr(mod, "main")
-
-
 def test_exp_motive_fp_importable():
     import importlib
     mod = importlib.import_module("experiments.exp_motive_fp")
