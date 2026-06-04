@@ -54,6 +54,7 @@ from data_pipeline.common import QAExample
 from experiments.common import build_pipeline, seed_db_from_examples
 from experiments.gptcache_wrapper import GPTCacheWrapper
 from baselines.vcache import VCacheWrapper
+from baselines.gencache import GenCacheWrapper
 
 log = logging.getLogger("exp_msmarco_balanced")
 
@@ -237,6 +238,82 @@ class GPTCacheRunner:
 
 def evaluate_gptcache(
     runner: GPTCacheRunner,
+    examples: list[QAExample],
+    config_name: str,
+) -> tuple[list[dict], dict]:
+    rows: list[dict] = []
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        try:
+            res = runner.run(ex.question)
+            rows.append({
+                "qid": ex.qid,
+                "original_qid": ex.meta.get("original_qid", ex.qid),
+                "type": ex.meta.get("type", "unknown"),
+                "query": ex.question,
+                "gold": gold,
+                "answer": res["answer"],
+                "hit": res["hit"],
+                "hit_score": res["hit_score"],
+                "em": exact_match(res["answer"], [gold]),
+                "f1": f1_score(res["answer"], [gold]),
+                "latency_ms": round(res["latency_ms"], 1),
+                "llm_called": res["llm_called"],
+                "retrieve_ms": res["retrieve_ms"],
+                "generate_ms": res["generate_ms"],
+            })
+        except Exception as exc:
+            log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
+            rows.append({"qid": ex.qid, "error": str(exc)})
+    return rows, _aggregate(rows)
+
+
+# ── GenCache runner ───────────────────────────────────────────────────────────
+
+class GenCacheRunner:
+    """GenCache cluster-based semantic cache runner.
+
+    Uses the same insert/lookup interface as GPTCacheRunner.
+    GenCache embeds prompts with all-MiniLM-L6-v2 and groups them into clusters
+    by dual-threshold (prompt_sim ≥ 0.8 AND output_sim ≥ 0.75). On lookup,
+    the closest matching cluster's best answer is returned.
+    """
+
+    def __init__(self, retriever, llm, cache: GenCacheWrapper | None, top_k: int = 8):
+        self.retriever = retriever
+        self.llm = llm
+        self.cache = cache
+        self.top_k = top_k
+
+    def run(self, query: str) -> dict:
+        t0 = time.time()
+        if self.cache is not None:
+            cached = self.cache.lookup(query)
+            if cached is not None:
+                answer, score = cached
+                return {"answer": answer, "hit": True, "hit_score": round(score, 4),
+                        "latency_ms": (time.time() - t0) * 1000.0,
+                        "llm_called": False, "retrieve_ms": 0.0, "generate_ms": 0.0}
+
+        t_ret = time.time()
+        docs = self.retriever.retrieve(query, top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        generate_ms = (time.time() - t_gen) * 1000.0
+        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": True,
+                "retrieve_ms": round(retrieve_ms, 1),
+                "generate_ms": round(generate_ms, 1)}
+
+
+def evaluate_gencache(
+    runner: GenCacheRunner,
     examples: list[QAExample],
     config_name: str,
 ) -> tuple[list[dict], dict]:

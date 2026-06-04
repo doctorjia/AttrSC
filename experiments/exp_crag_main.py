@@ -59,13 +59,16 @@ from experiments.exp_msmarco_balanced import (
     AttrHCOffRunner,
     AttrHCStaticRunner,
     evaluate_attrhc,
+    evaluate_gencache,
     evaluate_gptcache,
     evaluate_vcache,
     evaluate_vcache_verified,
+    GenCacheRunner,
     GPTCacheRunner,
     VCacheStaticRunner,
     VCacheVerifiedRunner,
 )
+from baselines.gencache import GenCacheWrapper
 
 log = logging.getLogger("exp_crag_main")
 
@@ -192,7 +195,11 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--configs",   nargs="*", default=None,
                    help="Subset of configs to run (default: all). Choices: "
                         "gptcache_off gptcache_on vcache_static vcache_verified "
-                        "attrhc_off attrhc_static attrhc_adaptive")
+                        "attrhc_off attrhc_static attrhc_adaptive gencache")
+    p.add_argument("--gencache-prompt-sim", type=float, default=0.8,
+                   help="GenCache prompt similarity threshold (default 0.8)")
+    p.add_argument("--gencache-output-sim", type=float, default=0.75,
+                   help="GenCache output similarity threshold (default 0.75)")
     return p.parse_args()
 
 
@@ -214,6 +221,7 @@ def main() -> None:
         "gptcache_off", "gptcache_on",
         "vcache_static", "vcache_verified",
         "attrhc_off", "attrhc_static", "attrhc_adaptive",
+        "gencache",
     ]
     active = set(args.configs) if args.configs else set(all_configs)
     log.info("Active configs: %s", sorted(active))
@@ -284,6 +292,24 @@ def main() -> None:
             if gold:
                 vcache_verified.insert(ex.question, gold)
         log.info("vCache verified: %d warmup entries", vcache_verified.size)
+
+    gencache_inst: GenCacheWrapper | None = None
+    if "gencache" in active:
+        log.info("Building GenCache (all-MiniLM-L6-v2, prompt_sim=%.2f, output_sim=%.2f) ...",
+                 args.gencache_prompt_sim, args.gencache_output_sim)
+        gencache_inst = GenCacheWrapper(
+            capacity=args.capacity,
+            prompt_sim=args.gencache_prompt_sim,
+            output_sim=args.gencache_output_sim,
+        )
+        for ex in warmup_examples:
+            gold = ex.answers[0] if ex.answers else ""
+            if gold:
+                gencache_inst.insert(ex.question, gold)
+        log.info(
+            "GenCache: %d entries in %d clusters",
+            gencache_inst.size, gencache_inst._db.n_clusters,
+        )
 
     attrhc_cache: AttrHC | None = None
     if any(c in active for c in ("attrhc_static", "attrhc_adaptive", "attrhc_off")):
@@ -375,6 +401,14 @@ def main() -> None:
                                           "attrhc_adaptive", out_dir)
         summary["attrhc_adaptive"] = agg
         _print_summary_crag("attrhc_adaptive", agg)
+
+    if "gencache" in active:
+        log.info("=== gencache ===")
+        runner = GenCacheRunner(dense_retriever, gen_llm, cache=gencache_inst, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_gencache, runner, test_examples,
+                                          "gencache", out_dir)
+        summary["gencache"] = agg
+        _print_summary_crag("gencache", agg)
 
     # ── Save summary ──────────────────────────────────────────────────────────
     summary_path = out_dir / "summary.json"
