@@ -622,11 +622,21 @@ class AttrHC:
                         return False
             # No geo bucket → skip
 
-        # ── Time / Numeric: individual AND checks ────────────────────────────
+        # ── Time / Numeric: individual AND checks (softened) ─────────────────
+        # If the entry has NO bucket for this sub-goal type (i.e. the warmup
+        # query did not contain a time/numeric mention), we cannot verify
+        # compatibility — defer to Tier 2 cosine. This prevents false rejects
+        # on paraphrases that introduce or remove a typed constraint that the
+        # warmup query did not carry.
         for g in sub_goals:
-            if not isinstance(g, (EntitySubGoal, GeoSubGoal, SemanticSubGoal)):
-                if not self._covers_subgoal(entry, g, goal_emb=None):
-                    return False
+            if isinstance(g, (EntitySubGoal, GeoSubGoal, SemanticSubGoal)):
+                continue
+            t = getattr(g, "type", None)
+            bucket = entry.buckets.get(t) if t is not None else None
+            if bucket is None or not bucket.payloads:
+                continue  # entry has no bucket for this type — defer to cosine
+            if not self._covers_subgoal(entry, g, goal_emb=None):
+                return False
 
         return True
 
@@ -782,7 +792,15 @@ class AttrHC:
 
     @staticmethod
     def _match_time(bucket: "AttributeBucket", goal: "TimeSubGoal") -> bool:
-        """Time interval matching: Jaccard ≥ 0.5 for range goals, containment for point goals."""
+        """Time interval matching: Jaccard ≥ 0.5 for range goals, containment for point goals.
+
+        Paraphrase fallback: when the cached payload is a point (year-only,
+        e.g. warmup stored ``"2023"`` as ``[2023-01-01, 2023-01-01]``) and
+        the goal is a wider range covering that point (e.g. test stored
+        ``[2023-01-01, 2024-01-01]``), accept containment in addition to
+        the strict Jaccard ≥ 0.5. This recovers paraphrase matches that
+        differ only in date-string granularity.
+        """
         t0 = _parse_iso_to_ts(goal.start)
         t1 = _parse_iso_to_ts(goal.end)
         if t0 is None and t1 is None:
@@ -815,6 +833,13 @@ class AttrHC:
             else:
                 if _jaccard_interval(float(ps), float(pe), float(t0), float(t1)) >= 0.5:
                     return True
+                # Paraphrase fallback: cached is a year/month point, goal is
+                # a range covering it. Containment check (not Jaccard) avoids
+                # rejecting when the cached representation stored "2023" as
+                # a point while the goal stored it as [2023-01-01, 2024-01-01].
+                if ps == pe and (t1 - t0) > 86400:
+                    if float(t0) <= float(ps) <= float(t1):
+                        return True
         return False
 
     @staticmethod
