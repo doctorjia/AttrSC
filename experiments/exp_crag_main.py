@@ -144,16 +144,48 @@ def generate_warmup_answers(
     gen_llm,
     top_k: int,
     cache_path: str | None,
+    mode: str = "llm",
 ) -> tuple[list[tuple[str, str]], dict]:
-    """Generate LLM answers for warmup questions, with JSONL disk cache.
+    """Generate warmup answers, with JSONL disk cache.
+
+    mode:
+        "llm"  — retrieve + LLM generate for each warmup question (deployment-realistic)
+        "gold" — use ex.answers[0] directly (oracle upper bound, no LLM calls)
 
     Returns:
-        pairs: list of (question, llm_answer) aligned with warmup_examples
-        stats: {"calls", "prompt_tokens", "completion_tokens"} — empty dict if loaded from disk
+        pairs: list of (question, answer) aligned with warmup_examples
+        stats: {"calls", "prompt_tokens", "completion_tokens", "source"}
+               source is "gold" in gold mode, "cache" if loaded from disk, "llm" otherwise
     """
+    p = Path(cache_path) if cache_path else None
+
+    # ── Gold mode: skip retriever and LLM, take ex.answers[0] directly ──────
+    if mode == "gold":
+        pairs = [
+            (ex.question, ex.answers[0] if ex.answers else "")
+            for ex in warmup_examples
+        ]
+        if p:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            with p.open("w") as f:
+                for ex, (q, a) in zip(warmup_examples, pairs):
+                    f.write(json.dumps({
+                        "qid": ex.qid,
+                        "question": q,
+                        "answer": a,
+                        "source": "gold",
+                    }) + "\n")
+        log.info("Gold warmup: %d entries (no LLM calls)", len(pairs))
+        return pairs, {
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "source": "gold",
+        }
+
+    # ── LLM mode: existing logic ─────────────────────────────────────────────
     from attrhc.rag.prompts import GEN_SYSTEM, GEN_USER_TMPL
 
-    p = Path(cache_path) if cache_path else None
     if p and p.exists():
         pairs: list[tuple[str, str]] = []
         with p.open() as f:
@@ -161,7 +193,9 @@ def generate_warmup_answers(
                 r = json.loads(line)
                 pairs.append((r["question"], r["generated_answer"]))
         log.info("Warmup answers loaded from cache: %s (%d entries)", p, len(pairs))
-        return pairs, {}
+        return pairs, {
+            "calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "source": "cache",
+        }
 
     pairs = []
     stats: dict[str, int] = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
@@ -281,6 +315,9 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--warmup-generated",
                    default="cache/crag_warmup_generated.jsonl",
                    help="Generated warmup answers JSONL; auto-generated if absent")
+    p.add_argument("--warmup-mode", choices=["llm", "gold"], default="llm",
+                   help="llm = LLM-generated warmup answers (deployment-realistic); "
+                        "gold = gold answer ex.answers[0] (oracle upper bound)")
     return p.parse_args()
 
 
@@ -349,9 +386,10 @@ def main() -> None:
         judge_llm = build_llm(judge_llm_cfg)
         log.info("Judge LLM: %s (for Cortex/Krites)", args.judge_model)
 
-    # ── Generate warmup answers (LLM, cached to disk) ─────────────────────────
+    # ── Generate warmup answers (LLM or gold, cached to disk) ────────────────
     warmup_pairs, warmup_gen_stats = generate_warmup_answers(
         warmup_examples, dense_retriever, gen_llm, args.top_k, args.warmup_generated,
+        mode=args.warmup_mode,
     )
 
     # ── Warmup: inject LLM-generated answers into each cache ─────────────────
@@ -593,12 +631,14 @@ def main() -> None:
         _print_summary_crag("krites", agg)
 
     # ── Save summary ──────────────────────────────────────────────────────────
-    loaded_from_cache = not bool(warmup_gen_stats)
+    source = warmup_gen_stats.get("source", "cache" if not warmup_gen_stats else "llm")
     summary["warmup_generation"] = {
+        "mode": args.warmup_mode,
+        "source": source,
         "calls": warmup_gen_stats.get("calls", 0),
         "prompt_tokens": warmup_gen_stats.get("prompt_tokens", 0),
         "completion_tokens": warmup_gen_stats.get("completion_tokens", 0),
-        "loaded_from_cache": loaded_from_cache,
+        "loaded_from_cache": (source == "cache"),
     }
     summary_path = out_dir / "summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
@@ -627,9 +667,15 @@ def main() -> None:
 
     wg = summary["warmup_generation"]
     wg_tok = (wg["prompt_tokens"] + wg["completion_tokens"]) // 1000
-    cache_note = "[loaded from cache]" if wg["loaded_from_cache"] else ""
+    if wg.get("source") == "cache":
+        cache_note = "[loaded from cache]"
+    elif wg.get("mode") == "gold":
+        cache_note = f"[mode=gold, no LLM]"
+    else:
+        cache_note = ""
     log.info(
-        "warmup_generation: calls=%d  prompt_tok=%dk  completion_tok=%dk  %s",
+        "warmup_generation: mode=%s  calls=%d  prompt_tok=%dk  completion_tok=%dk  %s",
+        wg.get("mode", "?"),
         wg["calls"], wg["prompt_tokens"] // 1000, wg["completion_tokens"] // 1000,
         cache_note,
     )
