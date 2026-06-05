@@ -571,6 +571,11 @@ def _build_attrhc_entry(
         query_embedding=q_emb,
         confidence=confidence,
     )
+    # Phase 2: compute typed signature of the cached answer. Used at
+    # lookup time to reject lookups where the answer is missing a
+    # typed value the test query asks for.
+    from attrhc.cache.answer_signature import extract_answer_signature
+    entry.answer_signature = extract_answer_signature(answer)
     for g in decomp.sub_goals:
         if isinstance(g, EntitySubGoal):
             txt = str(g.value or "")

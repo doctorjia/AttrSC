@@ -67,6 +67,92 @@ def _entity_fuzzy_match(query_text: str, cache_texts: list[str]) -> bool:
     return any(_rfuzz.WRatio(q, t.lower()) >= _FUZZY_ENTITY_THRESHOLD for t in cache_texts)
 
 
+# ── Phase 2: answer-content coverage helpers ────────────────────────────────
+
+_YEAR_TEXT_RE = re.compile(r"\b(?:1[0-9]{3}|2[0-9]{3})\b")
+
+# Common GPE / NORP abbreviations → canonical expansions. Used by the
+# `_answer_covers_test_subgoals` geo / entity check to recognise
+# abbreviation-style answers ("she is from the US" answering a query
+# asking about "the united states").
+_ABBREVIATION_EXPANSIONS: dict[str, str] = {
+    "us": "united states",
+    "usa": "united states",
+    "u.s.a": "united states",
+    "u.s": "united states",
+    "uk": "united kingdom",
+    "u.k": "united kingdom",
+    "uae": "united arab emirates",
+    "eu": "european union",
+    "nyc": "new york",
+    "la": "los angeles",
+    "sf": "san francisco",
+    "dc": "washington",
+    "ua": "ukraine",
+}
+
+
+def _text_contains_year(text: str) -> bool:
+    """True if text contains a 4-digit year (1000-2999)."""
+    return bool(text and _YEAR_TEXT_RE.search(text))
+
+
+def _numeric_variants(value: float) -> list[str]:
+    """Generate plausible string representations of a numeric goal value.
+
+    Used by `_answer_covers_test_subgoals` to handle different number
+    formats in cached answers (e.g., "5" vs "5.0" vs "5,000,000").
+    """
+    out: list[str] = []
+    try:
+        if value == int(value):
+            iv = int(value)
+            out.append(str(iv))
+            out.append(f"{iv:,}")  # comma-grouped
+        else:
+            out.append(str(value))
+            out.append(f"{value:.2f}")
+            out.append(f"{value:.4f}".rstrip("0").rstrip("."))
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return out
+
+
+def _fuzzy_match(query: str, candidate: str) -> bool:
+    """Loose entity match: rapidfuzz partial_ratio ≥ 80.
+
+    Catches "swift" matching "taylor swift", "uconn" matching "uconn huskies".
+    """
+    return bool(query and candidate) and _rfuzz.partial_ratio(query, candidate) >= 80
+
+
+def _abbreviation_expansion(token: str) -> str | None:
+    """If `token` is a known abbreviation, return its canonical expansion.
+
+    Used by the geo / entity check to expand short forms like "US" →
+    "united states" before doing word-level matching.
+    """
+    return _ABBREVIATION_EXPANSIONS.get(token.lower().rstrip("."))
+
+
+def _word_boundary_match(needle: str, haystack: str) -> bool:
+    """True if `needle` appears in `haystack` surrounded by non-alphanumeric
+    boundaries (or at start/end of haystack).
+
+    Prevents false positives like "0" matching "1980" or "1" matching
+    "1989" — these are substring matches but not "word" matches.
+
+    Case-insensitive (entity matching is case-insensitive throughout the
+    hard gate).
+    """
+    if not needle or not haystack:
+        return False
+    return bool(re.search(
+        r"(?<![A-Za-z0-9])" + re.escape(needle) + r"(?![A-Za-z0-9])",
+        haystack, flags=re.IGNORECASE,
+    ))
+
+
 class LookupState(str, Enum):
     ALL = "all"
     PARTIAL = "partial"
@@ -590,6 +676,192 @@ class AttrHC:
                 continue  # entry has no bucket for this type — defer to cosine
             if not self._covers_subgoal(entry, g, goal_emb=None):
                 return False
+
+        # ── Answer-content coverage (Phase 2) ─────────────────────────────────
+        # The bucket checks above verify that the entry's typed *buckets* are
+        # compatible with the test query's sub-goals. They do NOT verify that
+        # the *cached answer text* contains a typed value the test query is
+        # asking for. Example failure mode (a 25% residual FP class in v2):
+        #   warmup  : "what is taylor swift?"        → cached "taylor swift"
+        #   test    : "which year did taylor swift   release her first album?"
+        #   entity  : taylor (matches entry bucket)  → entity check passes
+        #   time    : test asks for year, but entry has no time bucket
+        #             → softened check skips (existing logic)
+        #   cosine  : 0.87 → HIT
+        #   result  : returns "taylor swift"  → F1=0.33 FP
+        # The answer-coverage check below rejects because the test asks for
+        # a year, but the cached answer "taylor swift" has no year in it.
+        if not self._answer_covers_test_subgoals(entry, sub_goals):
+            return False
+
+        return True
+
+    @staticmethod
+    @staticmethod
+    def _answer_covers_test_subgoals(
+        entry: "CacheEntry",
+        sub_goals: list,
+    ) -> bool:
+        """Phase 2 hard-gate check: does the cached answer content cover
+        each of the test query's typed sub-goals?
+
+        Returns True (pass) when:
+          - the entry has no `answer_signature` (legacy / not yet computed
+            → Phase 3 lazy-compute fires, then re-checked)
+          - the answer has no typed content (e.g. "I don't know") → nothing
+            to check, so the entry is treated as a fallback candidate
+          - all sub-goals are covered (see rules below)
+
+        Returns False (reject) when ANY test sub-goal's expected value-type
+        is absent from the cached answer's typed signature:
+
+          * `TimeSubGoal`     → answer must contain a year (regex / NER
+                                years) OR have year-like text in
+                                `text_lower`
+          * `NumericSubGoal`  → answer must contain a number near the
+                                goal's value (in `numbers` or as a
+                                substring of `text_lower`)
+          * `EntitySubGoal`   → answer's `text_lower` (or `entities`)
+                                must contain the goal's value (loose
+                                substring / fuzzy match)
+          * `GeoSubGoal`       → same as EntitySubGoal
+          * `SemanticSubGoal` → no check (passes)
+        """
+        sig = entry.answer_signature
+        # Phase 3 lazy backfill: if a legacy entry (created before
+        # Phase 2) has no signature, compute it from the cached answer
+        # and memoise on the entry. After this point, `sig` is always
+        # non-None for any entry that has been touched by the lookup
+        # path at least once.
+        if sig is None:
+            from .answer_signature import extract_answer_signature
+            sig = extract_answer_signature(entry.answer)
+            entry.answer_signature = sig
+        if not sig.has_content:
+            # Empty answer (e.g. "I don't know") — nothing to check;
+            # defer to cosine. Graceful-degradation path.
+            return True
+
+        for g in sub_goals:
+            if isinstance(g, (TimeSubGoal,)):
+                # Test asks for a date. The cached answer must contain a
+                # year (signature.years) or year-like text.
+                # Check both `start` and `end` since either may carry the
+                # year info (e.g., TimeSubGoal(start=None, end="2020")).
+                g_start = getattr(g, "start", None)
+                g_end = getattr(g, "end", None)
+                goal_asks_for_year = (
+                    getattr(g, "granularity", None) == "year"
+                    or (g_start and len(str(g_start)) >= 4)
+                    or (g_end and len(str(g_end)) >= 4)
+                )
+                if goal_asks_for_year:
+                    if not sig.years and not _text_contains_year(sig.text_lower):
+                        return False
+
+            elif isinstance(g, (NumericSubGoal,)):
+                # Test asks for a number. The cached answer must contain
+                # that number (or a string form) in its numbers list or
+                # as a substring of text_lower.
+                # IMPORTANT: use word-boundary matching to avoid false
+                # positives like "0" matching "1980", "1990", "2000"
+                # and "1" matching any 4-digit year containing 1.
+                try:
+                    goal_val = float(g.value)
+                except (TypeError, ValueError):
+                    continue  # not a parseable number → can't check
+                if goal_val in sig.numbers:
+                    continue
+                # Try fuzzy forms: integer, comma-grouped, decimal
+                found = False
+                for variant in _numeric_variants(goal_val):
+                    if variant in sig.numbers:
+                        found = True
+                        break
+                    # Word-boundary check in text_lower
+                    if _word_boundary_match(variant, sig.text_lower):
+                        found = True
+                        break
+                if not found:
+                    return False
+
+            elif isinstance(g, (EntitySubGoal, GeoSubGoal)):
+                # Test asks for entity/geo X. The cached answer should
+                # mention X (substring in text_lower, or fuzzy match
+                # against sig.entities or sig.geo_names for GeoSubGoal).
+                target = (getattr(g, "value", None) or getattr(g, "name", None) or "").lower()
+                if not target:
+                    continue
+                if target in sig.text_lower:
+                    continue
+                # Build the candidate list: entity mentions for EntitySubGoal,
+                # entity + geo mentions for GeoSubGoal (geo buckets are
+                # often NER-tagged as GPE/LOC, not ORG/PERSON).
+                candidates = list(sig.entities)
+                if isinstance(g, GeoSubGoal):
+                    candidates.extend(sig.geo_names)
+                # Loose match: target as a substring of any candidate
+                if any(target in c for c in candidates):
+                    continue
+                # Reverse: candidate as a substring of target
+                if any(c in target for c in candidates):
+                    continue
+                # Word-level match. Handles two cases:
+                #   1. "us" (cached) vs "united states" (target) — abbreviation:
+                #      candidate is short, target has the expansion.
+                #      Algorithm: expand "us" → "united" "states", then
+                #      check if those are in the target.
+                #   2. "swift" (target) vs "taylor swift" (cached) — partial:
+                #      target word is a prefix of candidate.
+                target_words = set(target.split())
+                if target_words:
+                    # Build per-candidate "expanded word sets" by looking
+                    # up abbreviations for each candidate word.
+                    word_match = False
+                    for cand in candidates:
+                        cand_words = cand.split()
+                        # Expand abbreviations in candidate
+                        cand_expanded: set[str] = set()
+                        for w in cand_words:
+                            exp = _abbreviation_expansion(w)
+                            if exp:
+                                cand_expanded.update(exp.split())
+                        # Expand abbreviations in target
+                        target_expanded: set[str] = set(target_words)
+                        for w in target_words:
+                            exp = _abbreviation_expansion(w)
+                            if exp:
+                                target_expanded.update(exp.split())
+                        # Check 1: any target word in any candidate word
+                        # (handles "swift" target ↔ "taylor swift" cached)
+                        if any(
+                            tw in cand_words or tw in cand
+                            for tw in target_expanded
+                        ):
+                            word_match = True
+                            break
+                        # Check 2: any candidate word in target words,
+                        # OR any expanded candidate word in target words
+                        # (handles "us" cached ↔ "united states" target)
+                        all_cand_words = set(cand_words) | cand_expanded
+                        if any(
+                            cw in target_expanded
+                            for cw in all_cand_words
+                        ):
+                            word_match = True
+                            break
+                    if word_match:
+                        continue
+                # Fuzzy: rapidfuzz partial_ratio ≥ 80
+                if any(
+                    _fuzzy_match(target, c) for c in candidates
+                ):
+                    continue
+                return False
+
+            elif isinstance(g, SemanticSubGoal):
+                # Semantic-only sub-goals don't constrain answer content
+                continue
 
         return True
 
