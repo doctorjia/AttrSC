@@ -166,8 +166,8 @@ class AttrHCPipeline:
         use_skyline_retrieval: bool = True,
         hit_threshold: float | None = None,  # deprecated, use omega_threshold
         use_two_tier_lookup: bool = False,   # deprecated, use lookup_mode="two_tier"
-        lookup_mode: str = "three_signal",   # "three_signal" | "two_tier" | "adaptive"
-        omega_threshold: float = 0.70,
+        lookup_mode: str = "two_tier",       # "two_tier" | "adaptive" (require learner for adaptive)
+        omega_threshold: float = 0.85,
         # Tier-2 adaptive mode (lookup_mode="adaptive")
         learner: PerEntryOnlineLearner | None = None,
         aej: AttributeEnhancedJudge | None = None,
@@ -192,8 +192,17 @@ class AttrHCPipeline:
         else:
             self.hit_threshold = omega_threshold  # for backward compat with scripts that set pipeline.hit_threshold
         # lookup_mode resolves deprecated use_two_tier_lookup flag
-        if use_two_tier_lookup and lookup_mode == "three_signal":
+        if use_two_tier_lookup and lookup_mode == "two_tier":
             lookup_mode = "two_tier"
+        if lookup_mode == "adaptive" and learner is None:
+            raise ValueError(
+                "lookup_mode='adaptive' requires a PerEntryOnlineLearner. "
+                "Pass learner=... or use lookup_mode='two_tier'."
+            )
+        if lookup_mode not in ("two_tier", "adaptive"):
+            raise ValueError(
+                f"lookup_mode must be 'two_tier' or 'adaptive', got {lookup_mode!r}"
+            )
         self.lookup_mode = lookup_mode
         self.use_two_tier_lookup = (lookup_mode == "two_tier")  # keep in sync
         self.omega_threshold = omega_threshold
@@ -340,20 +349,15 @@ class AttrHCPipeline:
         t_lookup = time.time()
         _tier2_result: Tier2Result | None = None
         if self.cache_mode == CacheMode.ENABLED:
-            if self.lookup_mode == "adaptive" and self.learner is not None:
+            if self.lookup_mode == "adaptive":
                 _tier2_result = lookup_tier2_adaptive(
                     self.cache, list(decomp.sub_goals), query_emb, self.learner
                 )
                 lookup = tier2_to_lookup_result(_tier2_result, len(decomp.sub_goals))
-            elif self.lookup_mode == "two_tier":
+            else:  # "two_tier" — static cosine threshold
                 lookup = self.cache.lookup_two_tier(
                     list(decomp.sub_goals), query_emb,
                     cosine_threshold=self.omega_threshold,
-                )
-            else:  # "three_signal" (default) or "adaptive" without learner
-                lookup = self.cache.lookup_three_signal(
-                    list(decomp.sub_goals), query_emb,
-                    omega_threshold=self.omega_threshold,
                 )
             lookup_time_ms = (time.time() - t_lookup) * 1000.0
             if lookup.state == LookupState.ALL:

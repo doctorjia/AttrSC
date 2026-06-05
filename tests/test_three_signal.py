@@ -1,4 +1,11 @@
-"""Unit tests for attrhc/cache/three_signal.py canonical three-signal helpers."""
+"""Unit tests for attrhc/cache/three_signal.py canonical three-signal helpers.
+
+Note: pareto_filter_3d was removed when lookup_three_signal was deprecated.
+The three-signal helpers below are still used by:
+  - attrhc.cache.tier2_lookup  (φ_attr, φ_pres, omega for adaptive threshold)
+  - attrhc.cache.warmup_calibrator  (population model fit)
+  - attrhc.cache.attrhc._dropout  (static matrix for capacity management)
+"""
 import numpy as np
 import pytest
 from attrhc.cache.entry import CacheEntry, AttrPayload
@@ -10,7 +17,6 @@ from attrhc.cache.three_signal import (
     phi_attr,
     phi_pres,
     three_signal_matrix_static,
-    pareto_filter_3d,
 )
 from attrhc.decompose.schema import AttrType, EntitySubGoal, TimeSubGoal, GeoSubGoal
 
@@ -168,40 +174,6 @@ def test_three_signal_matrix_with_centroid():
     assert mat.shape == (1, 3)
     # omega_static with centroid=emb should be 1.0 (perfect alignment)
     assert mat[0, 0] == 1.0
-
-
-# ── pareto_filter_3d ──────────────────────────────────────────────────────────
-
-def test_pareto_filter_3d_single_entry_always_returned():
-    emb = np.array([1.0, 0.0], dtype=np.float32)
-    e = _entry("q", emb)
-    result = pareto_filter_3d([e], [], emb)
-    assert result == [e]
-
-
-def test_pareto_filter_3d_empty_entries():
-    emb = np.array([1.0, 0.0], dtype=np.float32)
-    result = pareto_filter_3d([], [], emb)
-    assert result == []
-
-
-def test_pareto_filter_3d_dominated_entry_removed():
-    emb_a = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
-    emb_b = np.array([0.5, 0.5, 0.5, 0.5], dtype=np.float32)
-    emb_b = (emb_b / np.linalg.norm(emb_b)).astype(np.float32)
-    # entry_a: perfect semantic match to query, has entity, rich text
-    e_a = _entry("apple entity revenue query profit", emb_a, entity="Apple")
-    # entry_b: lower semantic match, no entity, short text
-    e_b = _entry("q", emb_b)
-    from attrhc.decompose.schema import EntitySubGoal, AttrType
-    sg = EntitySubGoal(type=AttrType.ENTITY, value="apple")
-    result = pareto_filter_3d([e_a, e_b], [sg], emb_a)
-    # e_a dominates e_b (higher on all three signals) → e_b removed
-    assert e_a in result
-    # e_b may or may not be kept, but e_a must be present
-    # at minimum e_a should dominate e_b when e_a has high ω, φ_attr, φ_pres and e_b has low all
-    # (e_b has lower ω since emb_b is not aligned to emb_a, φ_attr=0, φ_pres=0)
-    assert e_b not in result
 
 
 # ── SkylineMaintainer with three-signal (regression tests added ahead of Task 2) ──

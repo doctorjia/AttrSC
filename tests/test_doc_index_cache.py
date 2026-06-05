@@ -110,13 +110,13 @@ def test_legacy_enabled_all_hit_still_calls_llm():
 
 
 def test_skyline_cache_hit_skips_llm():
-    """New path: cache hit from lookup_three_signal returns cached answer, skips LLM."""
+    """New path: cache hit from lookup_two_tier returns cached answer, skips LLM."""
     from attrhc.cache.attrhc import LookupResult, LookupState
 
     pipeline = _make_pipeline(CacheMode.ENABLED, use_skyline_retrieval=True)
 
-    # Simulate lookup_three_signal returning ALL (cache hit)
-    pipeline.cache.lookup_three_signal.return_value = LookupResult(
+    # Simulate lookup_two_tier returning ALL (cache hit)
+    pipeline.cache.lookup_two_tier.return_value = LookupResult(
         state=LookupState.ALL,
         answer="cached answer",
         evidence_ids=["doc1"],
@@ -145,7 +145,7 @@ def test_disabled_never_calls_cache_lookup():
     )
     result = pipeline.run("test query")
     pipeline.cache.lookup.assert_not_called()
-    pipeline.cache.lookup_three_signal.assert_not_called()
+    pipeline.cache.lookup_two_tier.assert_not_called()
     assert result.state == "cache_none"
 
 

@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..decompose.schema import AttrType, EntitySubGoal, TimeSubGoal, NumericSubGoal, GeoSubGoal
-from .skyline.dominance import pareto_skyline
 from .skyline.typed_skyline import compute_omega
 
 if TYPE_CHECKING:
@@ -131,27 +130,3 @@ def three_signal_matrix_static(
         mat[i, 1] = phi_attr_static(e)
         mat[i, 2] = phi_pres_static(e)
     return mat
-
-
-def pareto_filter_3d(
-    entries: list["CacheEntry"],
-    sub_goals: list["SubGoal"],
-    query_emb: np.ndarray,
-    B: int = 10,
-) -> list["CacheEntry"]:
-    """Return Pareto-optimal entries in (ω, φ_attr, φ_pres) space.
-
-    Used in lookup: entries not dominated by any other in the three-signal cube.
-    """
-    if not entries:
-        return []
-    from ..retrieval.skyline_retriever import _key_terms
-    terms = _key_terms(sub_goals)
-    N = len(entries)
-    mat = np.zeros((N, 3), dtype=np.float64)
-    for i, e in enumerate(entries):
-        mat[i, 0] = omega(e, query_emb, B=B)
-        mat[i, 1] = phi_attr(e, sub_goals)
-        mat[i, 2] = phi_pres(e, terms)
-    mask = pareto_skyline(mat)
-    return [entries[i] for i in range(N) if mask[i]]

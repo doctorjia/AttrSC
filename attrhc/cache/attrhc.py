@@ -45,7 +45,6 @@ from .plan_index import PlanIndex
 from .skyline.maintainer import SkylineMaintainer
 from .skyline.linear import BoundaryTracker, LinearSkylineMaintainer
 from .skyline.typed_skyline import compute_phi, compute_omega, _jaccard_interval, _parse_iso_to_ts
-from .three_signal import pareto_filter_3d
 
 log = logging.getLogger(__name__)
 
@@ -398,52 +397,6 @@ class AttrHC:
             )
             for e, _ in scored[:top_k]
         ]
-
-    def lookup_three_signal(
-        self,
-        sub_goals: list,
-        query_emb: np.ndarray,
-        *,
-        omega_threshold: float = 0.70,
-    ) -> "LookupResult":
-        """Three-signal Pareto cache lookup.
-
-        Computes (ω, φ_attr, φ_pres) for every entry, builds the 3D Pareto
-        non-dominated set, then returns the Pareto entry with highest ω as the
-        cache hit if ω ≥ omega_threshold.
-
-        Replaces the legacy weighted-sum formula (0.70·ω + 0.15·φ_attr + 0.15·φ_pres)
-        with proper Pareto dominance — no weights to tune, consistent with how
-        SkylineRetriever selects documents.
-        """
-        if not self.entries:
-            return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
-
-        entries = list(self.entries.values())
-        pareto_entries = pareto_filter_3d(entries, sub_goals, query_emb, B=self._score_plateau_bins)
-
-        if not pareto_entries:
-            return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
-
-        # Among Pareto-optimal entries, pick the one with highest ω
-        B = self._score_plateau_bins
-        best_entry, best_omega = None, -1.0
-        for entry in pareto_entries:
-            w = compute_omega(entry, query_emb, B=B)
-            if w > best_omega:
-                best_omega, best_entry = w, entry
-
-        if best_omega >= omega_threshold and best_entry is not None:
-            best_entry.touch()
-            return LookupResult(
-                state=LookupState.ALL,
-                chosen_entries=[best_entry],
-                covered_goal_idx=set(range(len(sub_goals))),
-                residual_goals=[],
-                evidence_ids=list(best_entry.evidence_ids),
-                answer=best_entry.answer,
-            )
-        return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
 
     def _compute_phi_attr_score(
         self,
