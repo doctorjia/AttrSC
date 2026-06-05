@@ -23,7 +23,6 @@ from typing import Any, Optional
 import numpy as np
 
 from ..decompose.schema import AttrType
-from .answer_signature import AnswerSignature
 
 
 @dataclass
@@ -74,13 +73,6 @@ class CacheEntry:
     numeric_vals: list[float] = field(default_factory=list)  # raw numeric values
     answer_token_len: int = 0  # for Set-Cover cost
     entry_id: str = field(default_factory=lambda: uuid.uuid4().hex[:16])
-    # Phase 2: typed signature of the cached answer. Computed at insert
-    # time; read at lookup time by `_answer_covers_test_subgoals` to reject
-    # lookups where the answer is missing a typed value the test query
-    # asks for (e.g., test asks for year but answer has no year).
-    # Backward-compatible: None for entries created before this field
-    # existed; lookup degrades gracefully (no check).
-    answer_signature: Optional[AnswerSignature] = None
 
     def __post_init__(self) -> None:
         self.query_embedding = np.asarray(self.query_embedding, dtype=np.float32)

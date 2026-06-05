@@ -571,11 +571,6 @@ def _build_attrhc_entry(
         query_embedding=q_emb,
         confidence=confidence,
     )
-    # Phase 2: compute typed signature of the cached answer. Used at
-    # lookup time to reject lookups where the answer is missing a
-    # typed value the test query asks for.
-    from attrhc.cache.answer_signature import extract_answer_signature
-    entry.answer_signature = extract_answer_signature(answer)
     for g in decomp.sub_goals:
         if isinstance(g, EntitySubGoal):
             txt = str(g.value or "")
@@ -694,15 +689,24 @@ class AttrHCOffRunner:
 
 
 class AttrHCStaticRunner:
-    """AttrHC-static: RuleBasedDecomposer + two-tier (hard gate + static cosine threshold)."""
+    """AttrHC-static: RuleBasedDecomposer + two-tier (hard gate + static cosine threshold).
+
+    On cache miss, falls back to **SkylineRetriever.retrieve_for_subgoals** —
+    the 3-D phi (ω, φ_attr, φ_pres) Pareto retrieval specified in v4 design §2.3.
+    This is what differentiates AttrHC from the other baselines (which all use
+    plain dense cosine top-k).
+    """
 
     def __init__(
         self,
-        retriever: DenseRetriever,
+        retriever: "SkylineRetriever",
         llm,
         cache: AttrHC,
         decomposer: RuleBasedDecomposer,
         text_enc,
+        time_enc=None,
+        num_enc=None,
+        geo_enc=None,
         cosine_threshold: float = 0.85,
         top_k: int = 8,
     ) -> None:
@@ -711,8 +715,71 @@ class AttrHCStaticRunner:
         self.cache = cache
         self.decomposer = decomposer
         self.text_enc = text_enc
+        # Optional sub-goal encoders; if provided, sub-goals are encoded
+        # with type-specific encoders and passed to retrieve_for_subgoals
+        # (the same path AttrHCOffRunner uses, with the same 3-D phi
+        # Pareto retrieval). If absent, we fall back to text-only
+        # encoding.
+        from attrhc.encoders import TimeEncoder, NumericEncoder, GeoEncoder
+        self.time_enc = time_enc or TimeEncoder()
+        self.num_enc = num_enc or NumericEncoder()
+        self.geo_enc = geo_enc or GeoEncoder()
         self.cosine_threshold = cosine_threshold
         self.top_k = top_k
+
+    def _encode_sub_goals(self, sub_goals):
+        """Encode sub-goals with type-specific encoders for Skyline retrieval.
+
+        Mirrors `AttrHCPipeline._encode_sub_goals` so the cache-miss
+        retrieval uses the same 3-D phi (ω, φ_attr, φ_pres) Pareto
+        scoring as the cache-side phi computation.
+        """
+        out: dict[int, np.ndarray] = {}
+        entity_texts: list[tuple[int, str]] = []
+        time_goals: list[tuple[int, "TimeSubGoal"]] = []
+        numeric_goals: list[tuple[int, "NumericSubGoal"]] = []
+        geo_goals: list[tuple[int, "GeoSubGoal"]] = []
+        raw_texts: list[tuple[int, str]] = []
+        for i, g in enumerate(sub_goals):
+            if isinstance(g, EntitySubGoal):
+                txt = str(g.value or "")
+                if txt:
+                    entity_texts.append((i, txt))
+            elif isinstance(g, TimeSubGoal):
+                time_goals.append((i, g))
+            elif isinstance(g, NumericSubGoal):
+                numeric_goals.append((i, g))
+            elif isinstance(g, GeoSubGoal):
+                geo_goals.append((i, g))
+            elif isinstance(g, SemanticSubGoal):
+                txt = g.description or ""
+                if txt:
+                    raw_texts.append((i, txt))
+        if entity_texts:
+            embs = self.text_enc.encode([t for _, t in entity_texts])
+            for (i, _), e in zip(entity_texts, embs):
+                out[i] = e.astype(np.float32)
+        if geo_goals:
+            names = [g.name for _, g in geo_goals if g.name]
+            embs = self.text_enc.encode(names) if names else []
+            j = 0
+            for i, g in geo_goals:
+                if g.name:
+                    out[i] = embs[j].astype(np.float32)
+                    j += 1
+        if time_goals:
+            embs = np.stack([self.time_enc.encode(g.start, g.end) for _, g in time_goals])
+            for (i, _), e in zip(time_goals, embs):
+                out[i] = e.astype(np.float32)
+        if numeric_goals:
+            embs = np.stack([self.num_enc.encode(g.value) for _, g in numeric_goals])
+            for (i, _), e in zip(numeric_goals, embs):
+                out[i] = e.astype(np.float32)
+        if raw_texts:
+            embs = self.text_enc.encode([t for _, t in raw_texts])
+            for (i, _), e in zip(raw_texts, embs):
+                out[i] = e.astype(np.float32)
+        return out
 
     def run(self, query: str) -> dict:
         t0 = time.time()
@@ -739,10 +806,22 @@ class AttrHCStaticRunner:
                 "pre_gen_completion_tokens": 0,
             }
 
+        # MISS → SkylineRetriever with 3-D phi (ω, φ_attr, φ_pres)
+        # Pareto retrieval (v4 design §2.3). This is the same retrieval
+        # path as AttrHCOffRunner — the difference is that AttrHCStatic
+        # first runs the cache hard gate, so on HIT we skip retrieval
+        # entirely (the cache value of AttrHC). On MISS we fall back to
+        # the proper Skyline RAG instead of plain dense cosine top-k
+        # (which is what every other baseline uses).
         t_ret = time.time()
-        docs = self.retriever.retrieve(query, top_k=self.top_k)
+        decomp_for_retrieval = self.decomposer(query)
+        sg_emb = self._encode_sub_goals(decomp_for_retrieval.sub_goals)
+        doc_hits = self.retriever.retrieve_for_subgoals(
+            list(decomp_for_retrieval.sub_goals), sg_emb, query_emb,
+            top_k=self.top_k,
+        )
         retrieve_ms = (time.time() - t_ret) * 1000.0
-        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(doc_hits))
         t_gen = time.time()
         resp = self.llm.generate(
             GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
@@ -791,11 +870,14 @@ class AttrHCAdaptiveRunner:
 
     def __init__(
         self,
-        retriever: DenseRetriever,
+        retriever: "SkylineRetriever",
         llm,
         cache: AttrHC,
         decomposer: RuleBasedDecomposer,
         text_enc,
+        time_enc=None,
+        num_enc=None,
+        geo_enc=None,
         fallback_threshold: float = 0.85,
         top_k: int = 8,
         write_back: bool = False,
@@ -805,12 +887,70 @@ class AttrHCAdaptiveRunner:
         self.cache = cache
         self.decomposer = decomposer
         self.text_enc = text_enc
+        from attrhc.encoders import TimeEncoder, NumericEncoder, GeoEncoder
+        self.time_enc = time_enc or TimeEncoder()
+        self.num_enc = num_enc or NumericEncoder()
+        self.geo_enc = geo_enc or GeoEncoder()
         self.fallback_threshold = fallback_threshold
         self.top_k = top_k
         self.write_back = write_back
         self.learner = PerEntryOnlineLearner(fallback_threshold=fallback_threshold)
         self.aej = AttributeEnhancedJudge()
         cache.register_learner(self.learner)
+
+    def _encode_sub_goals(self, sub_goals):
+        """Encode sub-goals with type-specific encoders for Skyline retrieval.
+
+        Mirrors `AttrHCPipeline._encode_sub_goals` so the cache-miss
+        retrieval uses the same 3-D phi (ω, φ_attr, φ_pres) Pareto
+        scoring as the cache-side phi computation.
+        """
+        out: dict[int, np.ndarray] = {}
+        entity_texts: list[tuple[int, str]] = []
+        time_goals: list[tuple[int, "TimeSubGoal"]] = []
+        numeric_goals: list[tuple[int, "NumericSubGoal"]] = []
+        geo_goals: list[tuple[int, "GeoSubGoal"]] = []
+        raw_texts: list[tuple[int, str]] = []
+        for i, g in enumerate(sub_goals):
+            if isinstance(g, EntitySubGoal):
+                txt = str(g.value or "")
+                if txt:
+                    entity_texts.append((i, txt))
+            elif isinstance(g, TimeSubGoal):
+                time_goals.append((i, g))
+            elif isinstance(g, NumericSubGoal):
+                numeric_goals.append((i, g))
+            elif isinstance(g, GeoSubGoal):
+                geo_goals.append((i, g))
+            elif isinstance(g, SemanticSubGoal):
+                txt = g.description or ""
+                if txt:
+                    raw_texts.append((i, txt))
+        if entity_texts:
+            embs = self.text_enc.encode([t for _, t in entity_texts])
+            for (i, _), e in zip(entity_texts, embs):
+                out[i] = e.astype(np.float32)
+        if geo_goals:
+            names = [g.name for _, g in geo_goals if g.name]
+            embs = self.text_enc.encode(names) if names else []
+            j = 0
+            for i, g in geo_goals:
+                if g.name:
+                    out[i] = embs[j].astype(np.float32)
+                    j += 1
+        if time_goals:
+            embs = np.stack([self.time_enc.encode(g.start, g.end) for _, g in time_goals])
+            for (i, _), e in zip(time_goals, embs):
+                out[i] = e.astype(np.float32)
+        if numeric_goals:
+            embs = np.stack([self.num_enc.encode(g.value) for _, g in numeric_goals])
+            for (i, _), e in zip(numeric_goals, embs):
+                out[i] = e.astype(np.float32)
+        if raw_texts:
+            embs = self.text_enc.encode([t for _, t in raw_texts])
+            for (i, _), e in zip(raw_texts, embs):
+                out[i] = e.astype(np.float32)
+        return out
 
     def run(self, query: str) -> dict:
         t0 = time.time()
@@ -844,9 +984,16 @@ class AttrHCAdaptiveRunner:
             self.learner.update(t2.entry.entry_id, t2.features, False)
 
         t_ret = time.time()
-        docs = self.retriever.retrieve(query, top_k=self.top_k)
+        # Cache miss → SkylineRetriever with 3-D phi (ω, φ_attr, φ_pres)
+        # Pareto retrieval (v4 design §2.3). Same path as AttrHCOffRunner.
+        decomp_for_retrieval = self.decomposer(query)
+        sg_emb = self._encode_sub_goals(decomp_for_retrieval.sub_goals)
+        doc_hits = self.retriever.retrieve_for_subgoals(
+            list(decomp_for_retrieval.sub_goals), sg_emb, query_emb,
+            top_k=self.top_k,
+        )
         retrieve_ms = (time.time() - t_ret) * 1000.0
-        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(docs))
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(doc_hits))
         t_gen = time.time()
         resp = self.llm.generate(
             GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),

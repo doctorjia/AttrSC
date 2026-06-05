@@ -554,7 +554,7 @@ def main() -> None:
     if "attrhc_static" in active:
         log.info("=== attrhc_static ===")
         runner = AttrHCStaticRunner(
-            dense_retriever, gen_llm,
+            bundle.retriever, gen_llm,  # SkylineRetriever (3-D phi)
             cache=attrhc_cache,
             decomposer=attrhc_decomposer,
             text_enc=bundle.text_enc,
@@ -575,7 +575,7 @@ def main() -> None:
         )
         log.info("AttrHC-adaptive: %d warmup entries injected", n_inj)
         runner = AttrHCAdaptiveRunner(
-            dense_retriever, gen_llm,
+            bundle.retriever, gen_llm,  # SkylineRetriever (3-D phi)
             cache=adaptive_cache,
             decomposer=attrhc_decomposer,
             text_enc=bundle.text_enc,
