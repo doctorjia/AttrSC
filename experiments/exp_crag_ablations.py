@@ -1,11 +1,16 @@
 """CRAG ablation study entry point.
 
-Ablation studies A2/A3/A4/P1/A8 from `docs/experiments/experiment-plan-crag.md`.
+Ablation studies A1/A2/A3/A4/P1/A8 from `docs/experiments/experiment-plan-crag.md`.
 Each invocation runs ONE variant of ONE ablation; use a shell loop or
 `nohup` batch to run all variants of an ablation.
 
 Examples
 --------
+  # A1: 3 variants of ω signal control
+  python -m experiments.exp_crag_ablations --ablation A1 --variant full         --out results/ablation_A1_full
+  python -m experiments.exp_crag_ablations --ablation A1 --variant no-omega     --out results/ablation_A1_no_omega
+  python -m experiments.exp_crag_ablations --ablation A1 --variant no-plateau   --out results/ablation_A1_no_plateau
+
   # A2: 3 variants of φ_attr mode
   python -m experiments.exp_crag_ablations --ablation A2 --variant full      --out results/ablation_A2_full
   python -m experiments.exp_crag_ablations --ablation A2 --variant no-attr   --out results/ablation_A2_no_attr
@@ -68,7 +73,7 @@ log = logging.getLogger("exp_crag_ablations")
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="CRAG ablation runner (A2/A3/A4/P1/A8)")
-    p.add_argument("--ablation", required=True, choices=["A2", "A3", "A4", "P1", "A8"],
+    p.add_argument("--ablation", required=True, choices=["A1", "A2", "A3", "A4", "P1", "A8"],
                    help="Which ablation to run")
     p.add_argument("--variant", required=True,
                    help="Variant name (see module docstring for accepted values)")
@@ -100,6 +105,13 @@ def _resolve_p1_threshold(variant: str) -> float:
     if not 0.0 <= t <= 1.0:
         raise SystemExit(f"P1 threshold out of [0,1]: {t}")
     return t
+
+
+def _resolve_omega_mode(variant: str) -> str:
+    allowed = {"full", "no-omega", "no-plateau"}
+    if variant not in allowed:
+        raise SystemExit(f"A1 variant must be one of {allowed}, got {variant!r}")
+    return variant
 
 
 def _resolve_phi_attr_mode(variant: str) -> str:
@@ -234,11 +246,16 @@ def main() -> None:
     sky_attr_mode = "full"
     sky_pres_mode = "full"
     sky_score_mode = "three-signal"
+    sky_omega_mode = "full"
     threshold = args.threshold
     use_adaptive = False
     learner_mode = "adaptive"
 
-    if args.ablation == "A2":
+    if args.ablation == "A1":
+        sky_omega_mode = _resolve_omega_mode(args.variant)
+        config_to_run = "attrhc_off"
+        log.info("A1 variant=%s → omega_mode=%s", args.variant, sky_omega_mode)
+    elif args.ablation == "A2":
         sky_attr_mode = _resolve_phi_attr_mode(args.variant)
         config_to_run = "attrhc_off"
         log.info("A2 variant=%s → phi_attr_mode=%s", args.variant, sky_attr_mode)
@@ -304,6 +321,7 @@ def main() -> None:
             phi_attr_mode=sky_attr_mode,
             phi_pres_mode=sky_pres_mode,
             score_mode=sky_score_mode,
+            omega_mode=sky_omega_mode,
         )
         # Replace the bundle's retriever with our ablation-tuned one
         bundle.pipeline.retriever = skyline
@@ -371,6 +389,7 @@ def main() -> None:
         "phi_attr_mode": sky_attr_mode,
         "phi_pres_mode": sky_pres_mode,
         "score_mode": sky_score_mode,
+        "omega_mode": sky_omega_mode,
         "threshold": threshold,
         "learner_mode": learner_mode,
         "config": config_to_run,

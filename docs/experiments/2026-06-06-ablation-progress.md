@@ -35,6 +35,48 @@
 
 ## Ablation 设计
 
+### A1 — ω 语义信号 ablation
+**验证目标：** 语义相关性信号 ω 对检索质量的贡献，以及 score plateau 离散化是不是 3-D Pareto 设计的核心机制。
+
+| 变体 | ω 计算 | Pareto 输入 | 预期 |
+|------|--------|------------|------|
+| `full`（基线） | `raw_omega = (cos(q,doc)+1)/2`，`omega = round(raw*B)/B`，B=10 | (omega_plateau, φ_attr, φ_pres) | 参照系 |
+| `no-omega` | `omega = 0.5`（常数）| (0.5, φ_attr, φ_pres) — 2-D Pareto | 强依赖 ω，F1 应跌 ≥5pp |
+| `no-plateau` | B=1，无离散化 | (raw_omega, φ_attr, φ_pres) | 等价 A4 omega-only；plateau 关键性验证 |
+
+**比较对象：** `attrhc_off` 的 3 个变体
+
+#### Plateau 机制详解
+
+**Plateau = 把连续 ω 离散化到 B 档**（B=10 → 0.0/0.1/.../1.0 共 11 档），让"差不多"的 doc 在 ω 维度上并列，从而让 φ_attr / φ_pres 维度有机会"出头"决定 Pareto 边界。
+
+代码位置 [attrhc/retrieval/skyline_retriever.py:120](attrhc/retrieval/skyline_retriever.py#L120)：
+```python
+omega_all = np.round(raw_omega * self.B) / self.B    # for Pareto (allow ties)
+```
+
+**为什么需要这个机制**：Pareto 支配要求"所有维度 ≥ + 至少一个严格 >"。如果 ω 太精细（每个 doc 独立值），3-D Pareto 退化为 1-D 排序，typed-attr 信号白做。
+
+**直观示例**：
+```
+Without plateau (B=∞):
+  doc A: omega=0.91, phi_attr=0.0, phi_pres=1.0
+  doc B: omega=0.89, phi_attr=1.0, phi_pres=0.0
+  → A 在 omega 严格 > B → A 支配 B → B 被淘汰
+  → 但 B 才是真正"typed-attribute 命中"的文档！
+
+With plateau (B=10):
+  doc A 和 B 都 round 到 0.9 → omega 维度并列
+  → A 在 pres 上 > B，B 在 phi_attr 上 > A
+  → 互不支配，两个都进 Pareto 边界 ✓
+```
+
+**A1-no-plateau 在测什么**：B=1 = 不离散化，每个 doc 唯一 ω → 3-D Pareto 退化为 1-D 排序（基本等价 omega-only）。如果 A1-no-plateau F1 ≈ A4-omega-only → plateau 是 3-D 设计能不能 work 的关键开关；如果 ≈ A1-full → plateau 没用。
+
+**已知限制**：
+- A1-no-omega 下 semantic pre-filter 失效（所有 doc ω 一样），N_pre=40 是稳定排序前 40，**结果不稳健**
+- skyline size 期望：A1-full 4-8 / A1-no-plateau 10-20（边界爆炸）/ A1-no-omega 8-15
+
 ### A2 — φ_attr ablation
 **验证目标：** typed attribute 字段是否提升检索多样性与 F1。
 

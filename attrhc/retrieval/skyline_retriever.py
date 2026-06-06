@@ -50,6 +50,11 @@ class SkylineRetriever:
     SCORE_OMEGA_ONLY   = "omega-only"    # pure cosine top-k (no Pareto)
     SCORE_LINEAR       = "linear"        # 0.6ω + 0.3φ_attr + 0.1φ_pres (linear comb.)
 
+    # A1 ablation: ω signal control
+    OMEGA_FULL        = "full"        # plateau-cosine (B=10, production)
+    OMEGA_NO_OMEGA    = "no-omega"    # ω = 0.5 constant (Pareto degenerates to 2-D)
+    OMEGA_NO_PLATEAU  = "no-plateau"  # raw cosine, B=1 (no discretization)
+
     def __init__(
         self,
         db: ContentDB,
@@ -60,6 +65,7 @@ class SkylineRetriever:
         phi_attr_mode: str = "full",
         phi_pres_mode: str = "full",
         score_mode: str = "three-signal",
+        omega_mode: str = "full",   # A1 ablation
         # linear-mode weights
         linear_w_omega: float = 0.6,
         linear_w_attr:  float = 0.3,
@@ -73,6 +79,7 @@ class SkylineRetriever:
         self.phi_attr_mode = phi_attr_mode
         self.phi_pres_mode = phi_pres_mode
         self.score_mode = score_mode
+        self.omega_mode = omega_mode
         self.linear_w_omega = linear_w_omega
         self.linear_w_attr = linear_w_attr
         self.linear_w_pres = linear_w_pres
@@ -112,12 +119,21 @@ class SkylineRetriever:
         q_n = np.asarray(query_emb, dtype=np.float32)
         q_n = q_n / (np.linalg.norm(q_n) + 1e-9)
         doc_dim = doc_embs.shape[1] if doc_embs.ndim == 2 and N > 0 else 0
-        if q_n.shape[0] == doc_dim:
-            raw_omega = (doc_embs @ q_n + 1.0) / 2.0   # (N,)
+        if self.omega_mode == self.OMEGA_NO_OMEGA:
+            # A1-no-omega: ω is constant 0.5, Pareto degenerates to 2-D (φ_attr, φ_pres).
+            # Note: pre-filter below becomes arbitrary (all ω equal) — result is
+            # not strictly reproducible across doc orderings.
+            omega_all     = np.full(N, 0.5, dtype=np.float32)
+            omega_all_raw = omega_all.copy()
         else:
-            raw_omega = np.full(N, 0.5, dtype=np.float32)
-        omega_all_raw = raw_omega                                # for ranking
-        omega_all     = np.round(raw_omega * self.B) / self.B    # for Pareto (allow ties)
+            if q_n.shape[0] == doc_dim:
+                raw_omega = (doc_embs @ q_n + 1.0) / 2.0   # (N,)
+            else:
+                raw_omega = np.full(N, 0.5, dtype=np.float32)
+            omega_all_raw = raw_omega
+            # A1-no-plateau: B=1 means no discretization (Pareto degenerates to 1-D ω sort)
+            B = 1 if self.omega_mode == self.OMEGA_NO_PLATEAU else self.B
+            omega_all = np.round(raw_omega * B) / B        # for Pareto (allow ties)
 
         # ── Semantic pre-filter: top N_pre by raw ω (preserves true cosine order) ──
         N_pre = min(N, max(top_k * 4, 40))
