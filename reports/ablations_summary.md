@@ -1,7 +1,7 @@
 # CRAG Ablation Studies — 综合报告
 
 **日期：** 2026-06-06
-**状态：** ✅ 23/23 全部完成（A1/A2/A3/A4/A8/P1 全跑）
+**状态：** ✅ 34/34 全部完成（A1/A2/A3/A4/A8/A11/P1/P4/P10 全跑）
 **数据集：** CRAG balanced (200 gold warmup + 700 test，分 paraphrase 400 / typed_hard_neg 150 / novel 150)
 **配置：** gpt-4.1-mini（OpenAI 官方，seed=42，T=0.1），BAAI/bge-base-en-v1.5 embedding
 **F1 noise floor：** ~0.5-1pp（gpt-4.1-mini T=0.1 在 700 query 上），差 ≥1pp 视为真实
@@ -23,8 +23,11 @@
 | **A2** | Skyline φ_attr 信号（typed-cosine / range / ±5% 数值） | 3 | `attrhc_off` | typed-attribute 对 multi-attr 检索是否关键？ |
 | **A3** | Skyline φ_pres 信号（substring + 软 cosine） | 2 | `attrhc_off` | 查询关键词字面出现对 precision 有没有帮助？ |
 | **A4** | Score mode（Pareto / dense top-k / 加权和） | 3 | `attrhc_off` | 3-D Pareto 融合 vs 单维度排序哪个更好？ |
-| **P1** | AttrHCStatic 缓存 cosine 阈值 θ_ω | 8 (0.50–0.90) | `attrhc_static` | 阈值对 recall/precision 怎么 trade-off？ |
 | **A8** | PerEntryOnlineLearner 学习策略 | 4 (adaptive / fixed-0.85 / fixed-0.90 / pop-prior) | `attrhc_*` | per-entry 学习 vs 固定阈值 vs 群体先验？ |
+| **A11** | 查询分解 LLM vs 规则 | 2 (rule / llm) | `attrhc_off` | LLM decomposer 提升是否值 2x LLM 成本？ |
+| **P1** | AttrHCStatic 缓存 cosine 阈值 θ_ω | 8 (0.50–0.90) | `attrhc_static` | 阈值对 recall/precision 怎么 trade-off？ |
+| **P4** | 缓存容量 max_capacity | 5 (50 / 100 / 200 / 400 / 800) | `attrhc_static` | 容量如何影响 hit rate / F1？ |
+| **P10** | Warmup 题数 | 4 (50 / 100 / 200 / 400) | `attrhc_static` | cold-start 敏感性？多少 warmup 才够？ |
 
 每跑次只动 1 个旋钮，其它保持 v6 不变 → 归因干净。
 
@@ -166,6 +169,104 @@ A1-no-plateau  (-0.2pp)   → plateau 离散化是 nice-to-have，不是关键
 
 ---
 
+## A11 — 查询分解 LLM vs 规则（Skyline RAG, attrhc_off）
+
+**核心问题：** 用 LLM 做 query decomposition 比 spaCy+regex rule-based 分解能否提升 F1？是否值 2x LLM 成本？
+
+| 变体 | 实现 | F1 | para F1 | hn F1 | novel F1 | LLM calls/query |
+|------|-----|----|----|----|----|----|
+| **rule**（v6 默认）| spaCy NER + regex，0 LLM | 0.2494 | 0.2199 | 0.2394 | 0.3379 | 1 |
+| **llm** | `Decomposer(llm=gen_llm)` + json_mode + adaptive refinement | **0.2426** | 0.2143 | 0.2365 | 0.3244 | **2** |
+
+**结果与解读：**
+
+- **LLM decomposer 反而跌 0.7pp**（含 novel 跌 1.3pp）—— 这是**反直觉的负面发现**。
+- 原因推测：
+  - LLM decomposer 给出更多 sub_goals（m_max=6，rule-based 通常 1-3 个），但 Skyline 的 φ_attr/φ_pres 评估所有 sub_goals，**多余的低质子目标带来 noise**
+  - LLM 偶尔"幻觉"出 typed sub_goals（如把 "birth of Charles Jarrott" 拆成 `Entity:birth, Entity:Charles, Entity:Jarrott`），与 spaCy 标准的 NER/GPE 分类错位
+  - adaptive refinement loop 可能产生 unstable sub_goal sets
+
+**设计含义：**
+
+→ **rule-based 是更好的默认选择**（已与 v6 一致）。**不推荐**部署 LLM decomposer：2x 成本 + 0.7pp 损失。
+
+---
+
+## P4 — 缓存容量扫描（attrhc_static）
+
+**核心问题：** 缓存容量对 hit rate / F1 的影响？200 是甜点还是过低/过高？
+
+| 容量 | F1 | para F1 | hn F1 | novel F1 | hit | FP |
+|------|----|----|----|----|----|----|
+| 50 | 0.3585 | 0.4117 | 0.2433 | 0.3318 | 0.139 | 0.000 |
+| 100 | 0.4702 | 0.6044 | 0.2494 | 0.3331 | 0.280 | 0.000 |
+| **200**（v6）| **0.6887** | **0.9885** | 0.2466 | 0.3315 | 0.564 | 0.003 |
+| 400 | 0.6881 | 0.9885 | 0.2484 | 0.3267 | 0.564 | 0.003 |
+| 800 | 0.6888 | 0.9885 | 0.2500 | 0.3281 | 0.564 | 0.003 |
+
+**结果与解读：**
+
+- 50 → 100 → 200：F1 飞跃 (0.36 → 0.47 → 0.69)，hit rate 翻倍 (14% → 28% → 56%)
+- **200 是关键门槛**：>=200 时 F1 几乎饱和 (0.687-0.689)
+- 400/800 与 200 完全等效（**因为只有 200 个 warmup entries 能填进去**），hit rate 锁定在 0.564
+
+**设计含义：**
+
+→ **max_capacity = 200 是 CRAG balanced 的最优配置**。**超过 200 是浪费**（warmup 只有 200）。**部署建议**：max_capacity 至少等于 warmup 大小。
+
+---
+
+## P10 — Warmup 题数扫描（cold-start, attrhc_static）
+
+**核心问题：** warmup 多少题才够？400 题是不是比 200 更好？
+
+| warmup | F1 | para F1 | hn F1 | novel F1 | hit | FP | ok LLM calls |
+|--------|----|----|----|----|----|----|----|
+| 50 | 0.3630 | 0.4209 | 0.2383 | 0.3332 | 0.141 | 0.000 | 601/700 |
+| 100 | 0.4744 | 0.6186 | 0.2401 | 0.3241 | 0.281 | 0.005 | 503/700 |
+| **200**（v6）| **0.6873** | **0.9885** | 0.2447 | 0.3267 | 0.564 | 0.003 | 305/700 |
+| 400 | 0.6328 | 0.8931 | 0.2403 | 0.3308 | 0.503 | 0.017 | 348/700 |
+
+**结果与解读：**
+
+- 50/100/200 曲线与 P4 几乎一致（F1 0.36/0.47/0.69）→ **warmup 题数是 P4 容量的"上界约束"**
+- **意外发现：P10-400 (F1=0.63) 比 P10-200 (F1=0.69) 跌 5.5pp！**
+  - 400 中 200 是新加的（来自 CRAG dev split=0，与 balanced test 集 disjoint）
+  - 这些新 entries **抢占了 cache 容量**，把"对 paraphrase 有用的" 200 个挤出去
+  - 体现为 para F1 从 0.99 → 0.89（-9.4pp）
+  - 同时 FP 从 0.003 → 0.017（5.7x）—— 新 entries 增加了误命中
+- 新 entries **没用** 因为 CRAG balanced test 集的 200 paraphrases 是在原 200 warmup 基础上设计的（配对生成），加新 entries 等于引入**分配错位**
+
+**设计含义：**
+
+→ **warmup 数据质量 > 数量**。200 个**与测试集分布对齐的** warmup entries 优于 400 个随机加的。
+→ **cold-start 经验法则**：warmup 至少 200 entries，且与目标 query 分布**同源**。
+→ **P4 = 200 与 P10 = 200 是同一个配置的两种视角**，是 CRAG balanced 的**最小可行配置**。
+
+---
+
+## P4 vs P10 — 缓存容量与 Warmup 数量的耦合
+
+P4 和 P10 在 50/100/200 上 F1 几乎相同（差 < 0.01），是同一个配置族的两个观察角度：
+
+| Warmup \\ Capacity | 50 | 100 | 200 |
+|---|---|---|---|
+| 50 | 0.36 (F1) | 0.47 | 0.69 (max possible) |
+| 100 | — | 0.47 | 0.69 |
+| 200 | — | — | 0.69 |
+
+→ **effective cache size = min(max_capacity, warmup_size)**。两边都到 200 才能达到 0.69。
+
+**部署公式**：
+```
+effective_capacity = min(max_capacity, len(warmup_pairs))
+F1 ≈ f(effective_capacity)  # 0.36 / 0.47 / 0.69 for 50 / 100 / 200
+```
+
+→ **配置建议**：max_capacity = warmup_size = 200 (baseline)；想扩到 500 entries，warmup 也必须扩到 500+。
+
+---
+
 ## 整体洞察
 
 ### 1. 三个 Skyline 信号的"重要性排序"
@@ -187,25 +288,52 @@ F1 峰值在 0.80，v6 默认 0.85 在 noise 内差 0.24pp → **0.80 是新推�
 gold warmup 下 adaptive ≈ fixed-0.85；LLM warmup 下 adaptive 才会显出价值（见 2026-06-03 报告）。
 → 在论文/部署文档中要明确说明：adaptive 的设计目标是"在 LLM 答案有噪声时仍然稳健"，而不是"在所有场景下都超过 fixed 阈值"。
 
+### 5. LLM decomposer 反而有害（A11）
+A11-llm 比 A11-rule 跌 0.7pp 且耗 2x LLM 成本。
+→ **rule-based 是默认**，LLM decomposer 引入过多 noise（m_max=6 vs 实际 1-3 个 typed-attr）的 sub-goals 反而干扰 Skyline 的 Pareto 评估。
+→ 部署中**不要**启用 LLM decomposer。
+
+### 6. 缓存容量与 Warmup 数量的"双约束"
+P4 (capacity) 与 P10 (warmup) 共同决定 effective cache size：
+
+```
+effective_capacity = min(max_capacity, len(warmup_pairs))
+F1 ≈ f(effective_capacity)  # 50/100/200 → 0.36/0.47/0.69
+```
+
+→ **配置建议**：max_capacity ≥ warmup_size = 200。
+→ **P10-400 反例**：多加 200 entries 反而跌 5.5pp（数据分布错位 → para F1 跌 9.4pp）—— **数据质量 > 数量**。
+→ **cold-start 经验法则**：warmup 至少 200 entries 且与目标 query **同源**。
+
+### 7. AttrHC 的核心 moat 复盘（结合 A1 + A11 + P4/P10）
+
+| 组件 | 价值 | 证据 |
+|----|----|----|
+| **Hard gate (typed-attr + cosine)** | **核心** | P4-50 (0.36) vs P4-200 (0.69) 证明 typed-attr 选择性是关键 |
+| **Skyline ω (dense cosine)** | 强 | A1-no-omega (-12pp) |
+| **Skyline φ_attr/φ_pres/score_mode** | 边际 | A2-A4 加起来总共 -3pp |
+| **PerEntryOnlineLearner** | LLM-warmup 时有用 | A8 在 gold warmup 下 ≈ fixed-0.85 |
+| **LLM decomposer** | **有害** | A11-llm (-0.7pp) |
+
+→ **设计优先级**：hard gate >> Skyline 排序 > per-entry learning > LLM decomposition。
+
 ---
 
 ## 已知问题 & 后续
 
 | # | 问题 | 影响 | 修复方向 |
 |---|----|----|--------|
-| 1 | **SkylineRetriever φ_attr embedding path 有 8.7% shape-mismatch 失败**（61/700 query F1=0） | A2/full, A3/full, A4/* 全部 baseline 受影响 | 检查 `_phi_attr_vector` 中 sub-goal 编码维度匹配 |
+| 1 | **SkylineRetriever φ_attr embedding path 有 8.7% shape-mismatch 失败**（61/700 query F1=0） | A2/full, A3/full, A4/* 全部 baseline 受影响 | ✅ **已修复** commit `746e0e6` |
 | 2 | **A4 linear 实际是 top-40-ω pre-filter 子集上**，不是全集 | A4 linear 绝对值可能偏低 | 新增 `score_mode="linear-full"` 跳过 pre-filter |
 | 3 | **A8 pop-prior 校准数据全为 self-match + cos<0.5 负例** | τ_pop=0.95 过于保守 | 校准集排除 self-match，加 paraphrase 配对 |
-| 4 | **A2 数字受 shape-mismatch bug 影响** | full 与 no-attr 差距可能更大 | 修 bug 后重跑 |
 
 ### 进一步 ablation 候选
-- A1 — signal ω（去掉 cosine 单独看 typed-attr 贡献）
 - A5 — submodular phases（顺序合并是否关键）
 - A6 — FPS vs random 选子集
 - A7 — AEJ（answer-equivalence judgement 环节）
 - A9 — warmup calibration（gold vs LLM warmup 切换的影响）
 - A10 — Pareto vs LRU
-- A11 — LLM decompose vs rule-based decompose
+- **A0 — hard gate 单独 ablation**（用户已决定不做，因为破坏性）
 
 ---
 

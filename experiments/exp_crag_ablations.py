@@ -72,14 +72,18 @@ log = logging.getLogger("exp_crag_ablations")
 # ── CLI ──────────────────────────────────────────────────────────────────────
 
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="CRAG ablation runner (A2/A3/A4/P1/A8)")
-    p.add_argument("--ablation", required=True, choices=["A1", "A2", "A3", "A4", "P1", "A8"],
+    p = argparse.ArgumentParser(description="CRAG ablation runner (A1/A2/A3/A4/A11/P1/P4/P8/P10)")
+    p.add_argument("--ablation", required=True,
+                   choices=["A1", "A2", "A3", "A4", "A8", "A11", "P1", "P4", "P10"],
                    help="Which ablation to run")
     p.add_argument("--variant", required=True,
                    help="Variant name (see module docstring for accepted values)")
     p.add_argument("--out", required=True,
                    help="Output directory (e.g. results/ablation_A2_no_attr)")
     p.add_argument("--crag-dir",  default="cache/crag_balanced")
+    p.add_argument("--warmup-file", default=None,
+                   help="Override warmup file (used by P10 to load warmup_50/100/200/400.jsonl). "
+                        "Defaults to <crag-dir>/warmup.jsonl")
     p.add_argument("--db-cache",  default="cache/crag_enriched_local.pkl")
     p.add_argument("--capacity",  type=int,   default=200)
     p.add_argument("--top-k",     type=int,   default=8)
@@ -150,6 +154,38 @@ def _resolve_learner_mode(variant: str):
             raise SystemExit(f"A8 fixed variant: {variant!r}")
         return False, None, t
     raise SystemExit(f"A8 variant must be adaptive/fixed-X/pop-prior, got {variant!r}")
+
+
+def _resolve_a11_decomposer(variant: str) -> str:
+    """A11: LLM vs rule-based decomposer at test time."""
+    allowed = {"rule", "llm"}
+    if variant not in allowed:
+        raise SystemExit(f"A11 variant must be one of {allowed}, got {variant!r}")
+    return variant
+
+
+def _resolve_p4_capacity(variant: str) -> int:
+    """P4: cache max_capacity (50 / 100 / 200 / 400 / 800)."""
+    allowed = {50, 100, 200, 400, 800}
+    try:
+        c = int(variant)
+    except ValueError:
+        raise SystemExit(f"P4 variant must be int, got {variant!r}")
+    if c not in allowed:
+        raise SystemExit(f"P4 capacity must be one of {sorted(allowed)}, got {c}")
+    return c
+
+
+def _resolve_p10_warmup_size(variant: str) -> int:
+    """P10: warmup file size (50 / 100 / 200 / 400)."""
+    allowed = {50, 100, 200, 400}
+    try:
+        n = int(variant)
+    except ValueError:
+        raise SystemExit(f"P10 variant must be int, got {variant!r}")
+    if n not in allowed:
+        raise SystemExit(f"P10 warmup size must be one of {sorted(allowed)}, got {n}")
+    return n
 
 
 # ── Warmup calibration for A8 pop-prior (C1 fix) ────────────────────────────
@@ -280,9 +316,36 @@ def main() -> None:
             config_to_run = "attrhc_adaptive"
         log.info("A8 variant=%s → config=%s learner_mode=%s threshold=%.2f",
                  args.variant, config_to_run, learner_mode, threshold)
+    elif args.ablation == "A11":
+        a11_decomp = _resolve_a11_decomposer(args.variant)
+        config_to_run = "attrhc_off"
+        log.info("A11 variant=%s → decomposer=%s", args.variant, a11_decomp)
+    elif args.ablation == "P4":
+        cap = _resolve_p4_capacity(args.variant)
+        args.capacity = cap
+        config_to_run = "attrhc_static"
+        log.info("P4 variant=%s → cache_capacity=%d", args.variant, cap)
+    elif args.ablation == "P10":
+        warmup_n = _resolve_p10_warmup_size(args.variant)
+        # Override warmup file path
+        if args.warmup_file is None:
+            args.warmup_file = f"{args.crag_dir}/warmup_{warmup_n}.jsonl"
+        config_to_run = "attrhc_static"
+        log.info("P10 variant=%s → warmup_file=%s", args.variant, args.warmup_file)
 
     # ── Load dataset + ContentDB + LLM (re-use exp_crag_main setup) ─────
     warmup_examples, test_examples = load_crag_dataset(args.crag_dir)
+    # P10: replace warmup with size-specific file
+    if args.ablation == "P10" and args.warmup_file is not None:
+        with open(args.warmup_file) as f:
+            warmup_examples = [QAExample(
+                qid=json.loads(l)["qid"],
+                question=json.loads(l)["question"],
+                answers=json.loads(l)["answers"],
+                meta=json.loads(l).get("meta", {}),
+            ) for l in f]
+        log.info("P10: reloaded %d warmup entries from %s",
+                 len(warmup_examples), args.warmup_file)
 
     encoder_cfg = EncoderConfig(text_model=args.text_model)
     llm_cfg = LLMConfig(
@@ -304,7 +367,15 @@ def main() -> None:
 
     dense_retriever = DenseRetriever(db=bundle.db, encoder=bundle.text_enc)
     gen_llm = bundle.pipeline.gen_llm
-    attrhc_decomposer = RuleBasedDecomposer()
+
+    # A11: swap test-time decomposer. A11-rule keeps RuleBasedDecomposer
+    # (default); A11-llm uses the LLM Decomposer (costs 1 extra LLM call/query).
+    if args.ablation == "A11" and a11_decomp == "llm":
+        from attrhc.decompose import Decomposer
+        attrhc_decomposer = Decomposer(llm=gen_llm)
+        log.info("A11-llm: test-time decomposer = LLM (1 extra LLM call/query)")
+    else:
+        attrhc_decomposer = RuleBasedDecomposer()
 
     # ── Build gold warmup pairs (no LLM) ────────────────────────────────
     warmup_pairs = [
@@ -393,6 +464,9 @@ def main() -> None:
         "threshold": threshold,
         "learner_mode": learner_mode,
         "config": config_to_run,
+        "decomposer": a11_decomp if args.ablation == "A11" else "rule",
+        "cache_capacity": args.capacity,
+        "warmup_size": len(warmup_examples),
     }
     summary["warmup_generation"] = {
         "mode": "gold",

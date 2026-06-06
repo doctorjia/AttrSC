@@ -22,7 +22,7 @@ RES = ROOT / "results"
 # v6 gold warmup baseline (for delta computation)
 V6 = json.loads((ROOT / "results/exp_crag_goldwarmup_v6/summary.json").read_text())
 
-# All 23 ablation jobs
+# All 34 ablation jobs
 RUNS = [
     ("A1", "full"),
     ("A1", "no-omega"),
@@ -35,6 +35,12 @@ RUNS = [
     ("A4", "three-signal"),
     ("A4", "omega-only"),
     ("A4", "linear"),
+    ("A8", "adaptive"),
+    ("A8", "fixed-0.85"),
+    ("A8", "fixed-0.90"),
+    ("A8", "pop-prior"),
+    ("A11", "rule"),
+    ("A11", "llm"),
     ("P1", "0.50"),
     ("P1", "0.60"),
     ("P1", "0.65"),
@@ -43,20 +49,28 @@ RUNS = [
     ("P1", "0.80"),
     ("P1", "0.85"),
     ("P1", "0.90"),
-    ("A8", "adaptive"),
-    ("A8", "fixed-0.85"),
-    ("A8", "fixed-0.90"),
-    ("A8", "pop-prior"),
+    ("P4", "50"),
+    ("P4", "100"),
+    ("P4", "200"),
+    ("P4", "400"),
+    ("P4", "800"),
+    ("P10", "50"),
+    ("P10", "100"),
+    ("P10", "200"),
+    ("P10", "400"),
 ]
 
 # Configs to compare against in v6
 V6_CONFIG = {
-    "A1": "attrhc_off",          # all 3 A1 variants run attrhc_off
-    "A2": "attrhc_off",          # all 3 A2 variants run attrhc_off
-    "A3": "attrhc_off",          # all 2 A3 variants run attrhc_off
-    "A4": "attrhc_off",          # all 3 A4 variants run attrhc_off
-    "P1": "attrhc_static",       # all 8 P1 variants run attrhc_static
-    "A8": "attrhc_static",       # A8-fixed-X runs attrhc_static
+    "A1":  "attrhc_off",          # all 3 A1 variants run attrhc_off
+    "A2":  "attrhc_off",          # all 3 A2 variants run attrhc_off
+    "A3":  "attrhc_off",          # all 2 A3 variants run attrhc_off
+    "A4":  "attrhc_off",          # all 3 A4 variants run attrhc_off
+    "A11": "attrhc_off",          # all 2 A11 variants run attrhc_off
+    "P1":  "attrhc_static",       # all 8 P1 variants run attrhc_static
+    "P4":  "attrhc_static",       # all 5 P4 variants run attrhc_static
+    "P10": "attrhc_static",       # all 4 P10 variants run attrhc_static
+    "A8":  "attrhc_static",       # A8-fixed-X runs attrhc_static
     # A8-adaptive and A8-pop-prior use attrhc_adaptive runner
 }
 A8_ADAPTIVE = {"adaptive", "pop-prior"}
@@ -74,9 +88,9 @@ def _cfg(s: dict | None, ab: str, var: str) -> str:
     """Which config key to look at in summary.json."""
     if not s:
         return "attrhc_off"  # placeholder
-    if ab in ("A1", "A2", "A3", "A4"):
+    if ab in ("A1", "A2", "A3", "A4", "A11"):
         return "attrhc_off"
-    if ab == "P1":
+    if ab in ("P1", "P4", "P10"):
         return "attrhc_static"
     if ab == "A8":
         return "attrhc_adaptive" if var in A8_ADAPTIVE else "attrhc_static"
@@ -139,12 +153,15 @@ readme_rows = [
     ("  A2 — φ_attr (Skyline RAG)",   "Ablate typed-attribute coverage signal: full / no-attr / text-only (run on attrhc_off)"),
     ("  A3 — φ_pres (Skyline RAG)",   "Ablate term-presence signal: full / no-pres (run on attrhc_off)"),
     ("  A4 — score mode (Skyline RAG)", "3-signal Pareto vs dense omega-only vs 0.6/0.3/0.1 linear (run on attrhc_off)"),
-    ("  P1 — θ_ω threshold (cache)",   "8 cosine thresholds for attrhc_static lookup (0.50, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90)"),
     ("  A8 — PerEntryOnlineLearner (cache)", "adaptive vs fixed-0.85 vs fixed-0.90 vs pop-prior"),
+    ("  A11 — query decomposer (rule vs LLM)", "2 variants: rule-based (no LLM) vs LLM-based (1 extra LLM call/query)"),
+    ("  P1 — θ_ω threshold (cache)",   "8 cosine thresholds for attrhc_static lookup (0.50, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90)"),
+    ("  P4 — cache capacity (max_capacity)", "5 sizes: 50, 100, 200, 400, 800"),
+    ("  P10 — warmup size (cold-start)", "4 sizes: 50, 100, 200, 400 (cold-start sensitivity)"),
     ("", ""),
     ("Sheet guide", ""),
-    ("  All runs",  "23 rows × F1, hit, FP, latency, with delta vs v6 baseline"),
-    ("  A1 / A2 / A3 / A4 / P1 / A8", "Per-ablation variant comparison"),
+    ("  All runs",  "34 rows × F1, hit, FP, latency, with delta vs v6 baseline"),
+    ("  A1 / A2 / A3 / A4 / A8 / A11 / P1 / P4 / P10", "Per-ablation variant comparison"),
     ("", ""),
     ("Pre-existing bug", "SkylineRetriever's typed-attr embedding path has 8.7% shape-mismatch failures (61/700 queries F1=0). Affects A2/full, A3/full, A4/three-signal, A4/omega-only, A4/linear (all use embeddings). text-only/no-attr/no-pres avoid it. A2 has 700/700 ok_calls in no-attr/text-only vs 639/700 in full."),
     ("", ""),
@@ -291,6 +308,18 @@ make_ablation_sheet(
 make_ablation_sheet(
     "A8", "PerEntryOnlineLearner variants",
     "adaptive (per-entry logistic + CI) / fixed-0.85 (no learning) / fixed-0.90 (no learning, conservative) / pop-prior (use population-level threshold, no per-entry update). adaptive and pop-prior use attrhc_adaptive runner; fixed-X use attrhc_static."
+)
+make_ablation_sheet(
+    "A11", "Query decomposition: rule vs LLM",
+    "Test-time decomposer: rule (spaCy NER + regex, no LLM) vs llm (Decomposer(llm=gen_llm), 1 extra LLM call/query). All run on attrhc_off. Tests whether LLM-decomposed sub-goals are worth the 2x LLM cost."
+)
+make_ablation_sheet(
+    "P4", "Cache capacity (max_capacity) scan",
+    "attrhc_static cache size. Variants: 50 / 100 / 200 (=baseline warmup) / 400 / 800. Tests scaling: does bigger cache help recall? Note: warmup has only 200 entries, so 400/800 fill only 200."
+)
+make_ablation_sheet(
+    "P10", "Warmup size scan (cold-start)",
+    "Number of warmup pairs injected into cache. Variants: 50 / 100 / 200 / 400. Tests cold-start sensitivity. For 50/100/200 uses subset of existing warmup; for 400 uses 200 existing + 200 fresh from CRAG dev (split=0, disjoint from existing)."
 )
 
 # Save
