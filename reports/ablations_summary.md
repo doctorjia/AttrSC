@@ -1,7 +1,7 @@
 # CRAG Ablation Studies — 综合报告
 
 **日期：** 2026-06-06
-**状态：** ✅ 20/20 全部完成
+**状态：** ✅ 23/23 全部完成（A1/A2/A3/A4/A8/P1 全跑）
 **数据集：** CRAG balanced (200 gold warmup + 700 test，分 paraphrase 400 / typed_hard_neg 150 / novel 150)
 **配置：** gpt-4.1-mini（OpenAI 官方，seed=42，T=0.1），BAAI/bge-base-en-v1.5 embedding
 **F1 noise floor：** ~0.5-1pp（gpt-4.1-mini T=0.1 在 700 query 上），差 ≥1pp 视为真实
@@ -19,6 +19,7 @@
 
 | Ablation | 跑的是什么 | 变体数 | 跑在哪个 config | 主要回答的问题 |
 |----------|----------|------|----------------|---------------|
+| **A1** | Skyline ω 语义信号（plateau-cosine / 常数 / 无 plateau）| 3 | `attrhc_off` | ω 是不是主导信号？plateau 离散化是 3-D Pareto 的关键吗？ |
 | **A2** | Skyline φ_attr 信号（typed-cosine / range / ±5% 数值） | 3 | `attrhc_off` | typed-attribute 对 multi-attr 检索是否关键？ |
 | **A3** | Skyline φ_pres 信号（substring + 软 cosine） | 2 | `attrhc_off` | 查询关键词字面出现对 precision 有没有帮助？ |
 | **A4** | Score mode（Pareto / dense top-k / 加权和） | 3 | `attrhc_off` | 3-D Pareto 融合 vs 单维度排序哪个更好？ |
@@ -26,6 +27,35 @@
 | **A8** | PerEntryOnlineLearner 学习策略 | 4 (adaptive / fixed-0.85 / fixed-0.90 / pop-prior) | `attrhc_*` | per-entry 学习 vs 固定阈值 vs 群体先验？ |
 
 每跑次只动 1 个旋钮，其它保持 v6 不变 → 归因干净。
+
+---
+
+## A1 — ω 语义信号 ablation（Skyline RAG, attrhc_off）
+
+**核心问题：** 语义信号 ω 在 3-D Pareto 里是不是关键？score plateau 离散化（B=10）是不是 3-D 设计能不能 work 的开关？
+
+| 变体 | 实现 | F1 | para F1 | hn F1 | novel F1 | ok_calls |
+|------|-----|----|----|----|----|----|
+| **full**（v6） | plateau-cosine, B=10 | 0.2485 | 0.2197 | 0.2417 | 0.3321 | 700/700 ✅ |
+| **no-omega** | `ω = 0.5`（常数）| **0.1292** ↓ | 0.1530 | **0.0776** | **0.1174** | 700/700 |
+| no-plateau | raw cosine, B=1 | 0.2462 | 0.2150 | 0.2455 | 0.3300 | 700/700 |
+
+**结果与解读：**
+
+- **no-omega 跌 12.0pp**（含 novel 跌 21.5pp）—— **ω 是绝对主导信号**。删 ω 等于把 Skyline 退化成纯 typed-attr 匹配，根本无法从 9703 docs 里找对 1 个。
+- **no-plateau 仅跌 0.2pp** —— **plateau 不是 3-D Pareto 的关键开关**！在 BAAI/bge + 9703 docs 这个 setting 下，doc 间 cosine 本身有足够自然间隔，typed-attr 信号即使不靠 plateau 离散化也能进 Pareto 边界。
+- **这推翻了 A1 设计时的"强假设"**：原以为 no-plateau ≈ A4-omega-only（F1 ~0.25），结果它跟 full 几乎一样 → **3-D Pareto 在 raw cosine 下仍然 work**，typed-attr 信号的进入 Pareto 不依赖 ω 离散化。
+
+**关键设计含义：**
+
+```
+A1-no-omega    (-12.0pp)  → ω 主导 Skyline 排序
+A2/no-attr     (-0.8pp)   → typed-attr 在 Skyline 端 marginal
+A1-no-plateau  (-0.2pp)   → plateau 离散化是 nice-to-have，不是关键
+                             → 3-D Pareto 设计本身有效，不依赖 plateau 强行制造并列
+```
+
+→ **真正决定 Skyline 行为的是 ω 的存在，不是 ω 的离散化**。**Hard gate 的价值反而更大了**：删了 hard gate，所有 paraphrase 都会落到这个 ω 主导的 Skyline 上，缓存就白做了。详细分析见进度文档 `docs/experiments/2026-06-06-ablation-progress.md`。
 
 ---
 

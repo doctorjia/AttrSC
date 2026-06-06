@@ -22,8 +22,11 @@ RES = ROOT / "results"
 # v6 gold warmup baseline (for delta computation)
 V6 = json.loads((ROOT / "results/exp_crag_goldwarmup_v6/summary.json").read_text())
 
-# All 20 ablation jobs
+# All 23 ablation jobs
 RUNS = [
+    ("A1", "full"),
+    ("A1", "no-omega"),
+    ("A1", "no-plateau"),
     ("A2", "full"),
     ("A2", "no-attr"),
     ("A2", "text-only"),
@@ -48,6 +51,7 @@ RUNS = [
 
 # Configs to compare against in v6
 V6_CONFIG = {
+    "A1": "attrhc_off",          # all 3 A1 variants run attrhc_off
     "A2": "attrhc_off",          # all 3 A2 variants run attrhc_off
     "A3": "attrhc_off",          # all 2 A3 variants run attrhc_off
     "A4": "attrhc_off",          # all 3 A4 variants run attrhc_off
@@ -70,7 +74,7 @@ def _cfg(s: dict | None, ab: str, var: str) -> str:
     """Which config key to look at in summary.json."""
     if not s:
         return "attrhc_off"  # placeholder
-    if ab in ("A2", "A3", "A4"):
+    if ab in ("A1", "A2", "A3", "A4"):
         return "attrhc_off"
     if ab == "P1":
         return "attrhc_static"
@@ -131,6 +135,7 @@ readme_rows = [
     ("Note on T=0.1 noise", "F1 noise floor across runs is ~0.5-1pp with gpt-4.1-mini T=0.1 on 700 queries"),
     ("", ""),
     ("Ablation overview", ""),
+    ("  A1 — ω semantic signal (Skyline RAG)", "Ablate ω signal: full (B=10) / no-omega (constant) / no-plateau (B=1). Run on attrhc_off."),
     ("  A2 — φ_attr (Skyline RAG)",   "Ablate typed-attribute coverage signal: full / no-attr / text-only (run on attrhc_off)"),
     ("  A3 — φ_pres (Skyline RAG)",   "Ablate term-presence signal: full / no-pres (run on attrhc_off)"),
     ("  A4 — score mode (Skyline RAG)", "3-signal Pareto vs dense omega-only vs 0.6/0.3/0.1 linear (run on attrhc_off)"),
@@ -138,12 +143,13 @@ readme_rows = [
     ("  A8 — PerEntryOnlineLearner (cache)", "adaptive vs fixed-0.85 vs fixed-0.90 vs pop-prior"),
     ("", ""),
     ("Sheet guide", ""),
-    ("  All runs",  "20 rows × F1, hit, FP, latency, with delta vs v6 baseline"),
-    ("  A2 / A3 / A4 / P1 / A8", "Per-ablation variant comparison"),
+    ("  All runs",  "23 rows × F1, hit, FP, latency, with delta vs v6 baseline"),
+    ("  A1 / A2 / A3 / A4 / P1 / A8", "Per-ablation variant comparison"),
     ("", ""),
     ("Pre-existing bug", "SkylineRetriever's typed-attr embedding path has 8.7% shape-mismatch failures (61/700 queries F1=0). Affects A2/full, A3/full, A4/three-signal, A4/omega-only, A4/linear (all use embeddings). text-only/no-attr/no-pres avoid it. A2 has 700/700 ok_calls in no-attr/text-only vs 639/700 in full."),
     ("", ""),
     ("Key takeaways", ""),
+    ("  A1", "no-omega drops F1 by 12pp (ω dominant); no-plateau drops only 0.2pp (plateau is NOT the key to 3-D Pareto design)"),
     ("  A2", "φ_attr full > no-attr by +0.8pp; no-attr drops novel stratum -3.3pp → typed-attr matters for multi-attribute retrieval"),
     ("  A3", "φ_pres full > no-pres by only +0.2pp → φ_pres is a minor signal in this dataset"),
     ("  A4", "three-signal ≈ omega-only (0.2523 vs 0.2527, within noise); linear loses 1.2pp → 3-D Pareto > linear weighting"),
@@ -262,6 +268,10 @@ def make_ablation_sheet(ab_id: str, ablation_name: str, description: str):
     auto_width(ws, min_w=8, max_w=22)
 
 
+make_ablation_sheet(
+    "A1", "ω semantic signal ablation",
+    "SkylineRetriever ω signal: full (plateau-cosine B=10) / no-omega (constant 0.5, Pareto degenerates to 2-D) / no-plateau (raw cosine, B=1). All run on attrhc_off. Key finding: no-omega drops F1 by 12pp (ω dominant); no-plateau drops only 0.2pp (plateau is NOT the key to 3-D Pareto design)."
+)
 make_ablation_sheet(
     "A2", "φ_attr ablation",
     "SkylineRetriever typed-attribute coverage signal: full (typed-cosine + range/±5%) / no-attr (zeros) / text-only (substring). All run on attrhc_off (no cache) → all 700 LLM calls per variant."
