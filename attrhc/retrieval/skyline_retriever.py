@@ -91,28 +91,35 @@ class SkylineRetriever:
             raw_omega = (doc_embs @ q_n + 1.0) / 2.0   # (N,)
         else:
             raw_omega = np.full(N, 0.5, dtype=np.float32)
-        omega_all = np.round(raw_omega * self.B) / self.B   # score plateau
+        omega_all_raw = raw_omega                                # for ranking
+        omega_all     = np.round(raw_omega * self.B) / self.B    # for Pareto (allow ties)
 
-        # ── Semantic pre-filter: top N_pre by ω ──────────────────────────
+        # ── Semantic pre-filter: top N_pre by raw ω (preserves true cosine order) ──
         N_pre = min(N, max(top_k * 4, 40))
-        pre_idx = np.argsort(-omega_all)[:N_pre]   # indices into docs[]
+        pre_idx = np.argsort(-omega_all_raw)[:N_pre]   # indices into docs[]
 
-        sub_docs  = [docs[i] for i in pre_idx]
-        sub_omega = omega_all[pre_idx]
+        sub_docs      = [docs[i] for i in pre_idx]
+        sub_omega     = omega_all[pre_idx]              # plateau'd, for Pareto
+        sub_omega_raw = omega_all_raw[pre_idx]          # raw, for tie-breaking
 
         # ── φ_attr, φ_pres on pre-filtered subset only ───────────────────
-        attr = _phi_attr_vector(sub_docs, sub_goals)
-        terms = _key_terms(sub_goals)
-        pres = _phi_pres_vector(sub_docs, terms)
+        attr = _phi_attr_vector(sub_docs, sub_goals, sg_embeddings)
+        pres = _phi_pres_vector(sub_docs, sub_goals, sg_embeddings, q_n)
 
         # ── Pareto skyline within semantic candidates ─────────────────────
         skyline = _pareto_skyline(sub_omega, attr, pres)   # (N_pre,) bool
         if not skyline.any():
             return self._dense_fill(query_emb, top_k, exclude=set())
 
-        sky_local = np.where(skyline)[0]
-        order = sky_local[np.argsort(-sub_omega[sky_local])]
-        result = [(sub_docs[int(i)], float(sub_omega[int(i)])) for i in order[:top_k]]
+        # Skyline first (priority), then backfill from non-skyline by raw ω so
+        # the LLM gets a full top_k context. Within each group, use raw ω as
+        # tie-breaker (plateau collapses many ties otherwise).
+        sky_local    = np.where(skyline)[0]
+        nonsky_local = np.where(~skyline)[0]
+        sky_order    = sky_local[np.argsort(-sub_omega_raw[sky_local])]
+        nonsky_order = nonsky_local[np.argsort(-sub_omega_raw[nonsky_local])]
+        merged       = np.concatenate([sky_order, nonsky_order])[:top_k]
+        result = [(sub_docs[int(i)], float(sub_omega_raw[int(i)])) for i in merged]
         return result if result else self._dense_fill(query_emb, top_k, exclude=set())
 
     # ------------------------------------------------------------------
@@ -197,42 +204,178 @@ def _key_terms(sub_goals: list) -> list[str]:
     return terms
 
 
-def _phi_attr_vector(docs: list, sub_goals: list) -> "np.ndarray":
-    """(N,) array: fraction of sub-goal types that each doc has attribute annotations for."""
+def _phi_attr_vector(
+    docs: list,
+    sub_goals: list,
+    sg_embeddings: "dict[int, np.ndarray] | None" = None,
+) -> "np.ndarray":
+    """(N,) array: mean similarity of each doc's typed attrs to query sub-goals.
+
+    For each typed sub-goal (Entity/Time/Numeric/Geo) we compute a [0,1] match
+    score against the corresponding doc field, then average. SemanticSubGoals
+    are skipped (their signal is ω). If a query has only Semantic sub-goals,
+    every doc gets 1.0 (neutral — don't penalize, let ω rank).
+    """
     import numpy as np
-    from ..decompose.schema import EntitySubGoal, TimeSubGoal, NumericSubGoal, GeoSubGoal
+    from ..decompose.schema import (
+        EntitySubGoal, TimeSubGoal, NumericSubGoal, GeoSubGoal, SemanticSubGoal,
+    )
+
     N = len(docs)
-    if not sub_goals:
+    typed_goals = [(k, g) for k, g in enumerate(sub_goals)
+                   if not isinstance(g, SemanticSubGoal)]
+    if not typed_goals:
         return np.ones(N, dtype=np.float32)
-    K = len(sub_goals)
+
+    sg_embeddings = sg_embeddings or {}
     out = np.zeros(N, dtype=np.float32)
     for i, doc in enumerate(docs):
-        covered = 0
-        for g in sub_goals:
+        scores = []
+        for k, g in typed_goals:
             if isinstance(g, EntitySubGoal):
-                covered += 1 if doc.entity_embs else 0
+                scores.append(_entity_match(g, doc, sg_embeddings.get(k)))
             elif isinstance(g, TimeSubGoal):
-                covered += 1 if doc.time_ranges else 0
+                scores.append(_time_match(g, doc))
             elif isinstance(g, NumericSubGoal):
-                covered += 1 if doc.numeric_vals else 0
+                scores.append(_numeric_match(g, doc))
             elif isinstance(g, GeoSubGoal):
-                covered += 1 if doc.geo_embs else 0
-            else:
-                covered += 1  # SemanticSubGoal / unknown: always "covered"
-        out[i] = covered / K
+                scores.append(_geo_match(g, doc, sg_embeddings.get(k)))
+        out[i] = float(np.mean(scores)) if scores else 0.0
     return out
 
 
-def _phi_pres_vector(docs: list, terms: list[str]) -> "np.ndarray":
-    """(N,) array: fraction of key terms that appear in each doc's text."""
+def _entity_match(g, doc, sg_emb) -> float:
+    """Max cosine between sub-goal entity embedding and doc.entity_embs.
+
+    Falls back to substring match if either embedding is missing.
+    """
     import numpy as np
+    if doc.entity_embs and sg_emb is not None:
+        sg = np.asarray(sg_emb, dtype=np.float32)
+        sg_n = sg / (np.linalg.norm(sg) + 1e-9)
+        sims = []
+        for e in doc.entity_embs:
+            e = np.asarray(e, dtype=np.float32)
+            e_n = e / (np.linalg.norm(e) + 1e-9)
+            sims.append(float(np.dot(sg_n, e_n)))
+        return max(0.0, (max(sims) + 1.0) / 2.0)   # map [-1,1] → [0,1]
+    # fallback: substring match on entity_names
+    val = str(getattr(g, "value", "") or "").lower()
+    if val and getattr(doc, "entity_names", None):
+        return 1.0 if any(val in n.lower() or n.lower() in val for n in doc.entity_names) else 0.0
+    return 0.0
+
+
+def _time_match(g, doc) -> float:
+    """1.0 if any doc.time_range overlaps (g.start, g.end); fractional overlap otherwise."""
+    if not doc.time_ranges:
+        return 0.0
+    sg_start = _parse_iso_to_ts(getattr(g, "start", None))
+    sg_end   = _parse_iso_to_ts(getattr(g, "end", None)) or sg_start
+    if sg_start is None:
+        return 0.0
+    best = 0.0
+    sg_span = max(1.0, (sg_end or sg_start) - sg_start)
+    for d_start, d_end in doc.time_ranges:
+        ov_start = max(sg_start, d_start)
+        ov_end   = min(sg_end or sg_start, d_end)
+        if ov_end >= ov_start:
+            best = max(best, min(1.0, (ov_end - ov_start + 1.0) / sg_span))
+    return float(best)
+
+
+def _numeric_match(g, doc) -> float:
+    """1.0 if doc has a numeric value within 5% of g.value; 0 otherwise."""
+    if not doc.numeric_vals or getattr(g, "value", None) is None:
+        return 0.0
+    target = float(g.value)
+    tol = max(0.05 * abs(target), 1e-6)
+    return 1.0 if any(abs(float(v) - target) <= tol for v in doc.numeric_vals) else 0.0
+
+
+def _geo_match(g, doc, sg_emb) -> float:
+    """Max cosine between sub-goal geo embedding and doc.geo_embs."""
+    import numpy as np
+    if doc.geo_embs and sg_emb is not None:
+        sg = np.asarray(sg_emb, dtype=np.float32)
+        sg_n = sg / (np.linalg.norm(sg) + 1e-9)
+        sims = []
+        for e in doc.geo_embs:
+            e = np.asarray(e, dtype=np.float32)
+            e_n = e / (np.linalg.norm(e) + 1e-9)
+            sims.append(float(np.dot(sg_n, e_n)))
+        return max(0.0, (max(sims) + 1.0) / 2.0)
+    name = (getattr(g, "name", None) or "").lower()
+    if name and getattr(doc, "geo_names", None):
+        return 1.0 if any(name in n.lower() or n.lower() in name for n in doc.geo_names) else 0.0
+    return 0.0
+
+
+def _parse_iso_to_ts(s) -> "float | None":
+    """ISO date string → unix timestamp (UTC). Returns None on failure."""
+    if not s:
+        return None
+    import datetime as _dt
+    try:
+        if len(s) == 4 and s.isdigit():
+            return _dt.datetime(int(s), 1, 1, tzinfo=_dt.timezone.utc).timestamp()
+        if len(s) == 7:
+            return _dt.datetime.strptime(s, "%Y-%m").replace(tzinfo=_dt.timezone.utc).timestamp()
+        return _dt.datetime.fromisoformat(s).replace(tzinfo=_dt.timezone.utc).timestamp()
+    except Exception:
+        return None
+
+
+def _phi_pres_vector(
+    docs: list,
+    sub_goals: list,
+    sg_embeddings: "dict[int, np.ndarray] | None" = None,
+    query_emb: "np.ndarray | None" = None,
+) -> "np.ndarray":
+    """(N,) array: fraction of sub-goals whose presence signal hits each doc.
+
+    Per sub-goal:
+      - Typed (Entity/Time/Numeric/Geo): substring match of key term in doc.text
+      - SemanticSubGoal: cosine(sg_emb, doc.embedding) thresholded at 0.5 (post
+        [-1,1]→[0,1] mapping). Provides a soft "is this doc topically about
+        the semantic intent?" signal when the query lacks typed sub-goals.
+    """
+    import numpy as np
+    from ..decompose.schema import SemanticSubGoal
+
     N = len(docs)
-    if not terms:
+    if not sub_goals:
         return np.ones(N, dtype=np.float32)
+
+    sg_embeddings = sg_embeddings or {}
+    typed_terms = _key_terms([g for g in sub_goals if not isinstance(g, SemanticSubGoal)])
+    semantic_idxs = [k for k, g in enumerate(sub_goals) if isinstance(g, SemanticSubGoal)]
+
+    # Number of signals we'll average over (terms + semantic sub-goals)
+    n_signals = len(typed_terms) + len(semantic_idxs)
+    if n_signals == 0:
+        return np.ones(N, dtype=np.float32)
+
     out = np.zeros(N, dtype=np.float32)
     for i, doc in enumerate(docs):
+        hits = 0.0
         text_lower = doc.text.lower()
-        out[i] = sum(1 for t in terms if t in text_lower) / len(terms)
+        for t in typed_terms:
+            if t in text_lower:
+                hits += 1.0
+        for k in semantic_idxs:
+            sg_emb = sg_embeddings.get(k)
+            if sg_emb is None or query_emb is None or doc.embedding is None:
+                continue
+            sg = np.asarray(sg_emb, dtype=np.float32)
+            doc_e = np.asarray(doc.embedding, dtype=np.float32)
+            sg_n = sg / (np.linalg.norm(sg) + 1e-9)
+            d_n  = doc_e / (np.linalg.norm(doc_e) + 1e-9)
+            if sg_n.shape != d_n.shape:
+                continue
+            sim01 = (float(np.dot(sg_n, d_n)) + 1.0) / 2.0
+            hits += sim01   # soft contribution, not thresholded
+        out[i] = hits / n_signals
     return out
 
 

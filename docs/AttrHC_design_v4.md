@@ -434,16 +434,31 @@ For each document `d` in `ContentDB`, compute three scalars:
 
 | Signal | Formula | Complexity |
 |--------|---------|------------|
-| **ω** | `((d.embedding · q_emb + 1) / 2)`, plateau-binned `B = 10` | O(N·d), single BLAS matmul |
-| **φ_attr** | `Σ has_type(d, τ_k) / |sub_goals|` — fraction of sub-goal types with non-empty `entity_embs / time_ranges / numeric_vals / geo_embs`. The denominator is fixed at query time and is constant across the dataset. | O(N · K_sg) scalar checks |
-| **φ_pres** | `Σ I(key_term(g_k) ∈ d.text, lower) / |active_goals|` — fraction of entity names, years (4-digit), numeric values appearing in `d.text` | O(N · K_sg) substring matches |
+| **ω** | `((d.embedding · q_emb + 1) / 2)` — raw cosine in [0,1] for ranking; **plateau-binned `B = 10`** version used for Pareto (so ties don't block dominance) | O(N·d), single BLAS matmul |
+| **φ_attr** | `mean_k match(d, g_k)` over typed sub-goals (Entity/Time/Numeric/Geo). Per-type match: `max_e cos(g_emb, e)` for Entity/Geo; `overlap(g.range, d.time_ranges)` for Time; `1.0` if any `d.numeric_vals` within 5% of `g.value` for Numeric. Falls back to substring on `entity_names` / `geo_names` if embeddings missing. SemanticSubGoal → 1.0 (neutral, let ω rank). | O(N · K_sg) similarity checks |
+| **φ_pres** | `mean_k I(key_term(g_k) ∈ d.text, lower)` for typed sub-goals + **soft cosine contribution** `(cos(g_emb, d.embedding) + 1)/2` for each `SemanticSubGoal` (averaged over the same `K_sg` denominator) | O(N · K_sg) substring + cosine |
 
 **Pareto skyline selection:** documents not dominated in all three
-dimensions. Ranked within the skyline by ω. Returns top-k skyline
-documents.
+dimensions (using the plateau-binned ω so ties don't block dominance;
+strict `>` in at least one dim is required for a doc to dominate).
+Ranked within the skyline by **raw** ω as tie-breaker.
 
-**Fallback:** if the Pareto skyline is empty (degenerate case), falls back
-to pure dense top-k by cosine.
+**Backfill (LLM context padding):** a non-empty skyline is not
+guaranteed to be ≥ top_k — the dominant cluster may have < top_k members.
+After skyline selection we backfill with the next-highest-raw-ω
+non-skyline docs (still inside the pre-filter) until the LLM gets a full
+top_k context. This trades Pareto purity for completeness: the LLM
+always sees top_k candidates, and the order is "skyline first, dense
+backfill second."
+
+**Semantic pre-filter:** φ_attr and φ_pres are computed on the top
+`N_pre = max(top_k·4, 40)` docs by **raw** ω (not the plateau-binned
+version — that would collapse intra-bin ordering). This is what makes
+Pareto tractable on a 10k-doc corpus: O(N²) → O(N_pre²) ≈ 50000× faster.
+
+**Fallback:** if the Pareto skyline is empty (degenerate case, e.g.,
+all candidates tied in all 3 dims), falls back to pure dense top-k by
+cosine.
 
 The retrieved passages are concatenated as evidence and passed to the LLM
 for generation.
@@ -451,8 +466,10 @@ for generation.
 > Implementation detail: `key_term(g)` for a `TimeSubGoal` extracts only
 > the 4-digit year from `g.start` to avoid month/day format mismatches; for
 > a `NumericSubGoal` the value is integer-formatted when integral (so `"7"`
-> matches `"after 7"` correctly). See `docs/skyline-retrieval.md` for the
-> benchmark showing the 581× → ~5ms speedup (N=3000 docs).
+> matches `"after 7"` correctly). The `overlap(g.range, d.time_ranges)`
+> formula in φ_attr parses ISO dates via `_parse_iso_to_ts` and returns
+> `min(1, ov_secs / sg_span_secs)`. See `docs/skyline-retrieval.md` for
+> the benchmark showing the 581× → ~5ms speedup (N=3000 docs).
 
 ---
 
