@@ -298,8 +298,8 @@ def _phi_attr_vector(
 def _entity_match(g, doc, sg_emb, embedding: bool = True) -> float:
     """Max cosine between sub-goal entity embedding and doc.entity_embs.
 
-    Falls back to substring match if either embedding is missing, or if
-    `embedding=False` (A2 text-only mode).
+    Falls back to substring match if either embedding is missing, dim
+    mismatch, or `embedding=False` (A2 text-only mode).
     """
     import numpy as np
     if embedding and doc.entity_embs and sg_emb is not None:
@@ -309,8 +309,15 @@ def _entity_match(g, doc, sg_emb, embedding: bool = True) -> float:
         for e in doc.entity_embs:
             e = np.asarray(e, dtype=np.float32)
             e_n = e / (np.linalg.norm(e) + 1e-9)
+            # Defensive: skip embs with mismatched dim (e.g. 8d GeoEncoder
+            # sg vs 768d text-encoder doc fallback). Mirrors
+            # _phi_pres_vector L433-434. If all embs are filtered, fall
+            # through to substring below.
+            if sg_n.shape != e_n.shape:
+                continue
             sims.append(float(np.dot(sg_n, e_n)))
-        return max(0.0, (max(sims) + 1.0) / 2.0)   # map [-1,1] → [0,1]
+        if sims:
+            return max(0.0, (max(sims) + 1.0) / 2.0)   # map [-1,1] → [0,1]
     # fallback: substring match on entity_names
     val = str(getattr(g, "value", "") or "").lower()
     if val and getattr(doc, "entity_names", None):
@@ -346,7 +353,12 @@ def _numeric_match(g, doc) -> float:
 
 
 def _geo_match(g, doc, sg_emb, embedding: bool = True) -> float:
-    """Max cosine between sub-goal geo embedding and doc.geo_embs."""
+    """Max cosine between sub-goal geo embedding and doc.geo_embs.
+
+    Defensive: silently skip embs with dim mismatch (e.g. 8d GeoEncoder
+    sub-goal vs 768d text-encoder doc fallback), then fall through to
+    substring match on geo_names. Mirrors the check in _phi_pres_vector.
+    """
     import numpy as np
     if embedding and doc.geo_embs and sg_emb is not None:
         sg = np.asarray(sg_emb, dtype=np.float32)
@@ -355,8 +367,11 @@ def _geo_match(g, doc, sg_emb, embedding: bool = True) -> float:
         for e in doc.geo_embs:
             e = np.asarray(e, dtype=np.float32)
             e_n = e / (np.linalg.norm(e) + 1e-9)
+            if sg_n.shape != e_n.shape:
+                continue
             sims.append(float(np.dot(sg_n, e_n)))
-        return max(0.0, (max(sims) + 1.0) / 2.0)
+        if sims:
+            return max(0.0, (max(sims) + 1.0) / 2.0)
     name = (getattr(g, "name", None) or "").lower()
     if name and getattr(doc, "geo_names", None):
         return 1.0 if any(name in n.lower() or n.lower() in name for n in doc.geo_names) else 0.0

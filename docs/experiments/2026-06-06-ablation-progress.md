@@ -90,11 +90,55 @@
 
 ## 运行结果
 
-> **状态：** 本节在每次 ablation 跑完后更新。
+> **状态：** ✅ **20/20 全部完成**。汇总见 `reports/exp_crag_ablations_summary.xlsx` 和 `reports/ablations_summary.md`。
 
-### A2 — φ_attr ablation
+### 关键结论（按 ablation）
 
-*待运行。*
+**A2 — φ_attr:**
+- full > no-attr 0.8pp (主要在 novel stratum -3.3pp) → typed-attr 对 multi-attribute 检索有关键边际贡献
+- "full" 路径有 8.7% shape-mismatch 失败（预存在 bug）
+
+**A3 — φ_pres:**
+- full > no-pres 仅 0.2pp → φ_pres 在该数据集上是次要信号
+
+**A4 — Score mode:**
+- three-signal ≈ omega-only (差 0.04pp) → 3-D Pareto 在 F1 上没有产生显著收益（意外！）
+- linear -1.2pp → 验证 Pareto ≠ 加权求和的设计动机
+
+**P1 — θ_ω 阈值扫描:**
+- F1 峰值在 0.80 (0.6872)，0.85 默认 0.6848（差 0.24pp 在 noise 内）
+- 0.50 太松 (FP 39.9%)，0.90 太严 (recall 跌 41%)
+
+**A8 — PerEntryOnlineLearner:**
+- adaptive ≈ fixed-0.85 (0.686 vs 0.687) → 在 gold warmup 下 per-entry learning 无明显优势
+- pop-prior 最差 (0.578, τ_pop=0.95 过于保守)
+- adaptive 真正价值在 noisy LLM warmup 场景
+
+### 已知问题
+
+- ✅ **SkylineRetriever shape-mismatch bug** (A2/full 等使用 embedding 路径的变体 8.7% 失败) — **已于 2026-06-06 修复**：在 `_entity_match` / `_geo_match` 加 `if sg_n.shape != e_n.shape: continue` 防御（与 `_phi_pres_vector` L433 一致）。回归测试见 `tests/test_geo_shape_mismatch.py`。
+- **A4 linear 实际是 top-40-ω 子集上**，不是全集
+- **A8 pop-prior 校准数据全是 self-match + 大量 cos<0.5 负例**，导致 τ_pop=0.95 过于保守
+
+### 后续
+
+1. ✅ 修 SkylineRetriever shape-mismatch bug（已修复，待重跑 ablation 验证 F1 提升）
+2. 改进 A8 pop-prior 校准数据（排除 self-match，加入 paraphrase 配对）
+3. 进一步 ablation: A1 (signal ω), A5 (submodular phases), A6 (FPS vs random), A7 (AEJ), A9 (warmup calibration), A10 (Pareto vs LRU), A11 (LLM vs rule decompose)
+
+### 详细结果
+
+详见 `reports/ablations_summary.md` 和 `reports/exp_crag_ablations_summary.xlsx`（5 个 ablation sheet + 1 个 README + 1 个 All runs）。
+
+**Code review 修复（2026-06-06）：**
+- ✅ C1: A8 pop-prior 加 warmup calibration — smoke test 验证 `τ_pop=0.9504` (非 fallback 0.85)
+- ✅ I1: 启动时清空 `<config>_per_query.jsonl`
+- ✅ I4: OpenAI `seed=` 已加入 LLM API call
+- ✅ LLMConfig 加 `seed` 字段，`build_llm` 传递到 OpenAICompat
+- ✅ 删除了 `exp_crag_ablations.py` 中的死代码 (`_CRAG_STRATA`, `parse_main_args` 别名)
+- ✅ 已知局限: A4 linear 在 top-40-ω pre-filter 子集上做，不在全集 — 文档记录
+- ✅ **Shape-mismatch bug 修复（2026-06-06）**：在 `_entity_match` / `_geo_match` 加防御性 `if sg_n.shape != e_n.shape: continue`，与 `_phi_pres_vector` L433-434 对齐。回归测试 `tests/test_geo_shape_mismatch.py`（6/6 通过），smoke test 验证 5/5 含 GeoSubGoal 的真实 query 不再抛 ValueError
+- ✅ 已知局限: A8 pop-prior 与 adaptive 在低 paraphrase-cos 0.50 上有 1-2% 差异，**比** fixed-0.85 显著更严
 
 ### A3 — φ_pres ablation
 
@@ -130,4 +174,13 @@
 - 所有 ablation 共享 v6 gold warmup (`cache/crag_warmup_gold.jsonl`, 200 entries)
 - 共享 v6 ContentDB (`cache/crag_enriched_local.pkl`, 9703 docs)
 - 共享阈值参数：除 P1 外都用 `cosine_threshold=0.85` (P1 扫描)
-- 共享 LLM: gpt-4.1-mini via Poe (`--base-url https://api.poe.com/v1`)
+- 共享 LLM: gpt-4.1-mini via OpenAI (`--base-url https://api.openai.com/v1`)
+  - 2026-06-06 更新: env 中 `OPENAI_API_KEY` 改为真实 OpenAI key
+  - **不再使用 Poe API** (上一次 v6 用 `sk-poe-...`，现在换成 `sk-proj-...`)
+  - 复现 v6 数字需使用相同的 key+base URL；本批次 ablation 都用 OpenAI
+- **LLM seed:** `seed=args.seed` (默认 42) 通过 OpenAI API 的 `seed=` 参数传递（最佳努力可复现）
+- **Code review (2026-06-06):** 修复了 1 critical + 4 important issue
+  - C1: A8 pop-prior 模式会退化为 fixed-0.85 → 已加 warmup calibration
+  - I1: checkpoint 在 ablation 重跑时可能误用 → 每个 ablation 启动时清空 per_query.jsonl
+  - I4: OpenAI `seed=` 缺失 → 已加入 (见上)
+  - I2/I3: minor + 文档问题，已在脚本里说明
