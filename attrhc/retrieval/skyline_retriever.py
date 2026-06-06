@@ -38,6 +38,18 @@ from .content_db import ContentDB, Document
 
 
 class SkylineRetriever:
+    # Ablation mode constants
+    PHI_ATTR_FULL      = "full"        # typed-cosine + range/±5% (production)
+    PHI_ATTR_NO_ATTR   = "no-attr"     # φ_attr = 0 (degenerate to ω + φ_pres Pareto)
+    PHI_ATTR_TEXT_ONLY = "text-only"   # entity/geo use substring instead of cosine
+
+    PHI_PRES_FULL    = "full"          # substring + semantic soft cosine (production)
+    PHI_PRES_NO_PRES = "no-pres"       # φ_pres = 0 (degenerate to ω + φ_attr Pareto)
+
+    SCORE_THREE_SIGNAL = "three-signal"  # Pareto(ω, φ_attr, φ_pres) — production
+    SCORE_OMEGA_ONLY   = "omega-only"    # pure cosine top-k (no Pareto)
+    SCORE_LINEAR       = "linear"        # 0.6ω + 0.3φ_attr + 0.1φ_pres (linear comb.)
+
     def __init__(
         self,
         db: ContentDB,
@@ -45,12 +57,25 @@ class SkylineRetriever:
         B: int = 10,
         theta_tau: float = 0.5,    # kept for API compat; no longer used in scoring
         theta_omega: float = 0.7,
+        phi_attr_mode: str = "full",
+        phi_pres_mode: str = "full",
+        score_mode: str = "three-signal",
+        # linear-mode weights
+        linear_w_omega: float = 0.6,
+        linear_w_attr:  float = 0.3,
+        linear_w_pres:  float = 0.1,
     ) -> None:
         self.db = db
         self.encoder = encoder
         self.B = B
         self.theta_tau = theta_tau
         self.theta_omega = theta_omega
+        self.phi_attr_mode = phi_attr_mode
+        self.phi_pres_mode = phi_pres_mode
+        self.score_mode = score_mode
+        self.linear_w_omega = linear_w_omega
+        self.linear_w_attr = linear_w_attr
+        self.linear_w_pres = linear_w_pres
 
     # ------------------------------------------------------------------
     # Primary interface
@@ -103,8 +128,23 @@ class SkylineRetriever:
         sub_omega_raw = omega_all_raw[pre_idx]          # raw, for tie-breaking
 
         # ── φ_attr, φ_pres on pre-filtered subset only ───────────────────
-        attr = _phi_attr_vector(sub_docs, sub_goals, sg_embeddings)
-        pres = _phi_pres_vector(sub_docs, sub_goals, sg_embeddings, q_n)
+        attr = _phi_attr_vector(sub_docs, sub_goals, sg_embeddings,
+                                 mode=self.phi_attr_mode)
+        pres = _phi_pres_vector(sub_docs, sub_goals, sg_embeddings, q_n,
+                                 mode=self.phi_pres_mode)
+
+        # ── A4 ablation: omega-only / linear shortcut ─────────────────────
+        if self.score_mode == self.SCORE_OMEGA_ONLY:
+            # Skip Pareto; just sort by raw ω within pre-filter
+            order = np.argsort(-sub_omega_raw)[:top_k]
+            return [(sub_docs[int(i)], float(sub_omega_raw[int(i)])) for i in order]
+        if self.score_mode == self.SCORE_LINEAR:
+            # Linear combination — single ranked list
+            score = (self.linear_w_omega * sub_omega_raw
+                     + self.linear_w_attr * attr
+                     + self.linear_w_pres * pres)
+            order = np.argsort(-score)[:top_k]
+            return [(sub_docs[int(i)], float(sub_omega_raw[int(i)])) for i in order]
 
         # ── Pareto skyline within semantic candidates ─────────────────────
         skyline = _pareto_skyline(sub_omega, attr, pres)   # (N_pre,) bool
@@ -208,8 +248,14 @@ def _phi_attr_vector(
     docs: list,
     sub_goals: list,
     sg_embeddings: "dict[int, np.ndarray] | None" = None,
+    mode: str = "full",
 ) -> "np.ndarray":
     """(N,) array: mean similarity of each doc's typed attrs to query sub-goals.
+
+    Modes (A2 ablation):
+      "full"      — typed-cosine (entity/geo) + range-overlap (time) + ±5% (numeric)
+      "no-attr"   — return zeros (degenerate to ω + φ_pres Pareto)
+      "text-only" — force substring matching for entity/geo (skip embedding path)
 
     For each typed sub-goal (Entity/Time/Numeric/Geo) we compute a [0,1] match
     score against the corresponding doc field, then average. SemanticSubGoals
@@ -222,6 +268,9 @@ def _phi_attr_vector(
     )
 
     N = len(docs)
+    if mode == "no-attr":
+        return np.zeros(N, dtype=np.float32)
+
     typed_goals = [(k, g) for k, g in enumerate(sub_goals)
                    if not isinstance(g, SemanticSubGoal)]
     if not typed_goals:
@@ -233,24 +282,27 @@ def _phi_attr_vector(
         scores = []
         for k, g in typed_goals:
             if isinstance(g, EntitySubGoal):
-                scores.append(_entity_match(g, doc, sg_embeddings.get(k)))
+                scores.append(_entity_match(g, doc, sg_embeddings.get(k),
+                                              embedding=mode != "text-only"))
             elif isinstance(g, TimeSubGoal):
                 scores.append(_time_match(g, doc))
             elif isinstance(g, NumericSubGoal):
                 scores.append(_numeric_match(g, doc))
             elif isinstance(g, GeoSubGoal):
-                scores.append(_geo_match(g, doc, sg_embeddings.get(k)))
+                scores.append(_geo_match(g, doc, sg_embeddings.get(k),
+                                          embedding=mode != "text-only"))
         out[i] = float(np.mean(scores)) if scores else 0.0
     return out
 
 
-def _entity_match(g, doc, sg_emb) -> float:
+def _entity_match(g, doc, sg_emb, embedding: bool = True) -> float:
     """Max cosine between sub-goal entity embedding and doc.entity_embs.
 
-    Falls back to substring match if either embedding is missing.
+    Falls back to substring match if either embedding is missing, or if
+    `embedding=False` (A2 text-only mode).
     """
     import numpy as np
-    if doc.entity_embs and sg_emb is not None:
+    if embedding and doc.entity_embs and sg_emb is not None:
         sg = np.asarray(sg_emb, dtype=np.float32)
         sg_n = sg / (np.linalg.norm(sg) + 1e-9)
         sims = []
@@ -293,10 +345,10 @@ def _numeric_match(g, doc) -> float:
     return 1.0 if any(abs(float(v) - target) <= tol for v in doc.numeric_vals) else 0.0
 
 
-def _geo_match(g, doc, sg_emb) -> float:
+def _geo_match(g, doc, sg_emb, embedding: bool = True) -> float:
     """Max cosine between sub-goal geo embedding and doc.geo_embs."""
     import numpy as np
-    if doc.geo_embs and sg_emb is not None:
+    if embedding and doc.geo_embs and sg_emb is not None:
         sg = np.asarray(sg_emb, dtype=np.float32)
         sg_n = sg / (np.linalg.norm(sg) + 1e-9)
         sims = []
@@ -331,8 +383,13 @@ def _phi_pres_vector(
     sub_goals: list,
     sg_embeddings: "dict[int, np.ndarray] | None" = None,
     query_emb: "np.ndarray | None" = None,
+    mode: str = "full",
 ) -> "np.ndarray":
     """(N,) array: fraction of sub-goals whose presence signal hits each doc.
+
+    Modes (A3 ablation):
+      "full"     — typed terms substring + SemanticSubGoal soft cosine (production)
+      "no-pres"  — return zeros (degenerate to ω + φ_attr Pareto)
 
     Per sub-goal:
       - Typed (Entity/Time/Numeric/Geo): substring match of key term in doc.text
@@ -344,6 +401,8 @@ def _phi_pres_vector(
     from ..decompose.schema import SemanticSubGoal
 
     N = len(docs)
+    if mode == "no-pres":
+        return np.zeros(N, dtype=np.float32)
     if not sub_goals:
         return np.ones(N, dtype=np.float32)
 

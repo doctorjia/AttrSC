@@ -19,6 +19,7 @@ class OpenAICompat(LLMBackend):
         api_key_env: str = "OPENAI_API_KEY",
         temperature: float = 0.1,
         max_new_tokens: int = 512,
+        seed: int | None = None,
     ) -> None:
         from openai import OpenAI
 
@@ -27,6 +28,7 @@ class OpenAICompat(LLMBackend):
         self.model_id = model_id
         self.temperature = temperature
         self.max_new_tokens = max_new_tokens
+        self.seed = seed
 
     def generate(self, prompt: str, *, system: str | None = None, json_mode: bool = False, **kw) -> LLMResponse:
         messages: list[dict[str, str]] = []
@@ -39,6 +41,9 @@ class OpenAICompat(LLMBackend):
             "temperature": kw.get("temperature", self.temperature),
             "max_tokens": kw.get("max_new_tokens", self.max_new_tokens),
         }
+        seed = kw.get("seed", self.seed)
+        if seed is not None:
+            params["seed"] = int(seed)
         if json_mode:
             params["response_format"] = {"type": "json_object"}
         resp = self._client.chat.completions.create(**params)

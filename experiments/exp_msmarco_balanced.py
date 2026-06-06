@@ -43,7 +43,7 @@ from attrhc.cache.skyline.typed_skyline import _parse_iso_to_ts
 from attrhc.cache.tier2_lookup import Tier2Result, lookup_tier2_adaptive
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose.rule_based import RuleBasedDecomposer
-from attrhc.decompose.schema import AttrType, EntitySubGoal, GeoSubGoal, NumericSubGoal, TimeSubGoal
+from attrhc.decompose.schema import AttrType, EntitySubGoal, GeoSubGoal, NumericSubGoal, TimeSubGoal, SemanticSubGoal
 from attrhc.metrics import exact_match, f1_score
 from attrhc.rag.pipeline import CacheMode
 from attrhc.rag.prompts import GEN_SYSTEM, GEN_USER_TMPL
@@ -881,6 +881,8 @@ class AttrHCAdaptiveRunner:
         fallback_threshold: float = 0.85,
         top_k: int = 8,
         write_back: bool = False,
+        # A8 ablation: which learner behaviour to use
+        learner_mode: str = "adaptive",  # "adaptive" | "pop-prior"
     ) -> None:
         self.retriever = retriever
         self.llm = llm
@@ -894,6 +896,7 @@ class AttrHCAdaptiveRunner:
         self.fallback_threshold = fallback_threshold
         self.top_k = top_k
         self.write_back = write_back
+        self.learner_mode = learner_mode
         self.learner = PerEntryOnlineLearner(fallback_threshold=fallback_threshold)
         self.aej = AttributeEnhancedJudge()
         cache.register_learner(self.learner)
@@ -963,7 +966,9 @@ class AttrHCAdaptiveRunner:
 
         if t2.state == LookupState.ALL:
             # HIT: phi-gated pseudo-positive feedback (no retrieval cost)
-            if t2.entry is not None and t2.phi >= self._PHI_POS and t2.phi_pres >= self._PHI_PRES_POS:
+            # A8 pop-prior: skip per-entry update (only population model used)
+            if (t2.entry is not None and t2.phi >= self._PHI_POS and t2.phi_pres >= self._PHI_PRES_POS
+                    and self.learner_mode == "adaptive"):
                 self.learner.update(t2.entry.entry_id, t2.features, True)
             return {
                 "answer": t2.answer or "",
@@ -980,7 +985,8 @@ class AttrHCAdaptiveRunner:
             }
 
         # MISS: low-phi → instant negative (skip retrieval + AEJ)
-        if t2.entry is not None and (t2.phi < self._PHI_NEG or t2.phi_pres < self._PHI_PRES_NEG):
+        if (t2.entry is not None and (t2.phi < self._PHI_NEG or t2.phi_pres < self._PHI_PRES_NEG)
+                and self.learner_mode == "adaptive"):
             self.learner.update(t2.entry.entry_id, t2.features, False)
 
         t_ret = time.time()
@@ -1003,7 +1009,8 @@ class AttrHCAdaptiveRunner:
         generate_ms = (time.time() - t_gen) * 1000.0
 
         # MISS: phi 信号模糊时用 AEJ 确认正负标签
-        if t2.entry is not None and not (t2.phi < self._PHI_NEG or t2.phi_pres < self._PHI_PRES_NEG):
+        if (t2.entry is not None and not (t2.phi < self._PHI_NEG or t2.phi_pres < self._PHI_PRES_NEG)
+                and self.learner_mode == "adaptive"):
             try:
                 doc_texts = [d.text for d, _ in docs]
                 correct, _ = self.aej.judge(

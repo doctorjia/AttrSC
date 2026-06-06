@@ -96,6 +96,7 @@ class LLMConfig:
     api_key_env: str = "OPENAI_API_KEY"
     temperature: float = 0.1
     max_new_tokens: int = 512
+    seed: int | None = None  # OpenAI-compatible seed (best-effort reproducibility)
 
 
 @dataclass

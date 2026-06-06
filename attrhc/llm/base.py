@@ -58,6 +58,7 @@ def build_llm(cfg) -> LLMBackend:
             api_key_env=cfg.api_key_env,
             temperature=cfg.temperature,
             max_new_tokens=cfg.max_new_tokens,
+            seed=getattr(cfg, "seed", None),
         )
     if backend == "anthropic_compat":
         from .openai_compat import OpenAICompat
@@ -68,6 +69,7 @@ def build_llm(cfg) -> LLMBackend:
             api_key_env=cfg.api_key_env,
             temperature=cfg.temperature,
             max_new_tokens=cfg.max_new_tokens,
+            seed=getattr(cfg, "seed", None),
         )
     if backend == "minimax":
         from .minimax import Minimax
