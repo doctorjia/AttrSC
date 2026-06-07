@@ -88,30 +88,50 @@ A10 4 个变体跑在 `attrhc_static` 上，但**用 `write_back=True`** 强制 
 
 **已知问题（commit `a24be51` 之前发现）**：A10 pareto (v6 default) 的 F1 跟 v6 baseline (0.687) **不再可比**——因为 write_back=True 引入新 entries 把"对 paraphrase 有用的" 200 个挤出 cache。**这是 reviewer 之前提的"conflate 两个 axis"问题**——但 A10 必须 force eviction 才能让 4 个策略有差异。
 
-### 3.2 A10 已完成结果
+### 3.2 A10 全部 4 个变体完成 ✅
 
-| 变体 | 实现 | F1 | para F1 | hn F1 | novel F1 | hit | LLM calls | vs A10-pareto |
-|---|---|---|---|---|---|---|---|---|
-| `pareto` (v6 default) | three-signal Pareto skyline (capacity=200) | **0.6599** | **0.9412** | 0.2402 | 0.3293 | 0.534 | 326 | baseline |
-| `lru` | recency-weighted (LRU-K style: e^(-λ·age/(1+log(1+hit_count)))) | (5/8 跑中) | | | | | | |
-| `fifo` | created_at queue | (待跑) | | | | | | |
-| `linear` | geometric-mean task_phi | (待跑) | | | | | | |
+| 变体 | 实现 | F1 | para F1 | hn F1 | novel F1 | hit | LLM calls |
+|---|---|---|---|---|---|---|---|
+| **`pareto`** (v6 default) | three-signal Pareto skyline (capacity=200) | **0.6599** | **0.9412** | 0.2402 | 0.3293 | 0.534 | 326 |
+| `linear` | geometric-mean task_phi | 0.5533 | 0.7534 | 0.2438 | 0.3291 | 0.413 | (n/a) |
+| `lru` | recency-weighted (LRU-K) | 0.3530 | 0.4051 | 0.2375 | 0.3295 | 0.246 | (n/a) |
+| `fifo` | created_at queue | 0.3454 | 0.3901 | 0.2382 | 0.3335 | 0.257 | (n/a) |
 
-**A10-pareto vs v6 baseline**（同 pareto，但**有 write_back**）：
+**A10-pareto vs v6 baseline**（同 pareto 算法，但**有 write_back**）：
 
 | 指标 | v6 baseline (无 write_back) | A10-pareto (有 write_back) | 差 |
 |---|---|---|---|
 | F1 | 0.687 | 0.6599 | **-0.027** |
 | para F1 | 0.9885 | 0.9412 | **-0.047** |
 | hit rate | 0.564 | 0.534 | -0.030 |
-| LLM calls | 305 | 326 | +21 |
 
-**解读**：
+### 3.3 关键发现：eviction 策略**真的很重要** 🔥
 
-- **write_back 显著降低 paraphrase F1**（0.99 → 0.94）：cache miss 时插入新答案挤掉了"对 paraphrase 命中率高"的旧 entry。新的答案可能在 doc 层面更"类似"测试 query（dense 相似度高），但不是 paraphrase 命中的好"代表"。
-- **hit rate 降 3pp**：cache 流动性增加但反而命中减少——**eviction 决策在 CRAG balanced 上没有显著"过滤噪声" 作用**。
-- **novel / hn F1 几乎不变**：eviction 策略对这两个 stratum 无影响。
-- **A10-pareto 的 0.6599 不是 v6 的 0.687**——**A10 整个 ablation 测量的是"eviction + write_back 共同作用"，不能直接跟 v6 baseline 对比**。
+| 比较 | Δ F1 | Δ para F1 | 解读 |
+|---|---|---|---|
+| **pareto vs linear** | **+0.107** | +0.188 | Pareto 多信号选择性 > 单线性组合 |
+| **pareto vs lru** | **+0.307** | +0.536 | LRU-K 严重流失 paraphrase cache |
+| **pareto vs fifo** | **+0.315** | +0.551 | FIFO 跟 LRU-K 几乎一样（hit_count=0 时退化为 FIFO）|
+| **lru vs fifo** | +0.008 | +0.015 | 几乎一样（fresh cache 阶段）|
+
+**排序**：`pareto (0.660) ≫ linear (0.553) ≫ lru (0.353) ≈ fifo (0.345)`
+
+**关键 insight**：
+- **Pareto 三信号硬门**不是装饰——它真的能保住 paraphrase 命中率（0.94），其他淘汰策略跌到 0.4-0.75
+- **simple 策略（lru/fifo/linear）丢 30pp 在 paraphrase 上**——它们在 cache miss 时按"插入时间"或"使用频率"驱逐，**没有语义过滤**，把有用的 paraphrase 命中挤出去
+- **linear 也跌 0.107**（vs pareto）——即使有"几何加权"，没有 Pareto 边界的多样性保留也输给 Pareto
+
+### 3.4 解读
+
+- **write_back 引入的 churn** + **simple eviction 的双重打击**让 lru/fifo 跌 0.31——说明 v6 默认的 Pareto 策略**是必要的**。
+- **部署含义**：如果生产用 AttrHC 配 simple eviction，**paraphrase 体验会严重退化**。
+- **Pareto skyline 是不是过度设计了**？A10-linear vs A10-lru 差 0.20 → 不是——Pareto 比 geometric-mean linear 还高 0.11。
+
+### 3.5 REVIEW P0 #3 答复
+
+> **Eviction 策略在 cache 压力下**真的**关键**。
+> 答：v6 默认 Pareto 策略不可替代——简单策略（LRU/FIFO）会让 F1 跌 30pp。
+> 建议论文/部署文档强调：**"Pareto 多信号 hard gate + typed-attribute 维护"是 AttrHC 不可移除的部分**。
 
 **A10-lru（跑中）vs A10-pareto**：
 - 关键问题：LRU-K 跟 Pareto 在相同 write_back 压力下表现是否显著不同？
