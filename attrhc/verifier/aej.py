@@ -1,0 +1,120 @@
+"""Verifier abstraction layer (A7) — pluggable cache-hit correctness oracle.
+
+Different verifiers trade off cost vs accuracy:
+  - AEJVerifier:    zero-LLM spaCy + fuzzy + attribute match (default v6)
+  - EntityOnlyVerifier: AEJ with weights forced to entity-only (ablation)
+  - LLMJudgeVerifier: GPT-4o-mini as oracle (1 LLM call per decision)
+  - NoVerifier:    skip verification (maximize FPR, accept all hits)
+
+All implement `judge(cached_answer, retrieved_docs, sub_goals) -> (correct, score)`.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from typing import Protocol
+
+log = logging.getLogger(__name__)
+
+
+class Verifier(Protocol):
+    def judge(self, cached_answer: str, retrieved_docs: list[str],
+              sub_goals: list) -> tuple[bool, float]:
+        """Return (correct, score) where correct=True if cache hit should be served."""
+        ...
+
+
+class AEJVerifier:
+    """Production verifier: spaCy NER + fuzzy + attribute match. Zero LLM cost."""
+
+    def __init__(self, grounding_threshold: float = 0.50):
+        from attrhc.cache.aej import AttributeEnhancedJudge
+        self._impl = AttributeEnhancedJudge(grounding_threshold=grounding_threshold)
+
+    def judge(self, cached_answer, retrieved_docs, sub_goals):
+        return self._impl.judge(cached_answer, retrieved_docs, sub_goals)
+
+
+class EntityOnlyVerifier:
+    """AEJ with entity-only weighting (w_ent=1, w_kw=0, w_attr=0).
+
+    Tests whether keyword + attribute components are necessary.
+    """
+
+    def __init__(self, grounding_threshold: float = 0.50):
+        from attrhc.cache.aej import AttributeEnhancedJudge
+        self._impl = AttributeEnhancedJudge(
+            entity_weight=1.0, keyword_weight=0.0, attr_weight=0.0,
+            grounding_threshold=grounding_threshold,
+        )
+
+    def judge(self, cached_answer, retrieved_docs, sub_goals):
+        return self._impl.judge(cached_answer, retrieved_docs, sub_goals)
+
+
+class NoVerifier:
+    """Skip verification: accept all cache hits. Maximizes FPR."""
+
+    def __init__(self, **kwargs):
+        pass
+
+    def judge(self, cached_answer, retrieved_docs, sub_goals):
+        # Always accept, no score
+        return True, 1.0
+
+
+class LLMJudgeVerifier:
+    """LLM-as-judge oracle: GPT-4o-mini decides groundedness.
+
+    Mimics vCache-verified (Bergman et al. 2025) but with explicit cost tracking.
+    """
+
+    _SYSTEM = (
+        "You are a strict cache-hit evaluator. "
+        "Decide whether the cached answer is well-supported by the retrieved documents. "
+        "Reply with exactly one line: 'YES' or 'NO' followed by a confidence score in [0, 1]."
+    )
+    _TMPL = """\
+Cached answer: {cached_answer}
+
+Retrieved documents:
+{retrieved_docs}
+
+Is the cached answer correct and well-supported by the documents above?
+Reply format: "<YES|NO> <score>" (e.g., "YES 0.85" or "NO 0.20")"""
+
+    def __init__(self, llm, grounding_threshold: float = 0.50):
+        self.llm = llm
+        self.grounding_thr = grounding_threshold
+
+    def judge(self, cached_answer, retrieved_docs, sub_goals):
+        cached_answer = str(cached_answer or "")
+        retrieved_docs = [str(d) for d in retrieved_docs]
+        if not retrieved_docs:
+            return True, 0.5
+        # Take top-3 docs to keep prompt short
+        doc_text = "\n---\n".join(retrieved_docs[:3])[:3000]
+        prompt = self._TMPL.format(
+            cached_answer=cached_answer[:500], retrieved_docs=doc_text,
+        )
+        try:
+            resp = self.llm.generate(prompt, system=self._SYSTEM)
+            text = resp.text.strip().upper()
+            if text.startswith("YES"):
+                # Parse "YES 0.85" → score 0.85
+                parts = text.split()
+                try:
+                    score = float(parts[1])
+                except (IndexError, ValueError):
+                    score = 1.0
+                return score >= self.grounding_thr, score
+            else:
+                parts = text.split()
+                try:
+                    score = float(parts[1]) if len(parts) > 1 else 0.0
+                except ValueError:
+                    score = 0.0
+                return False, score
+        except Exception as e:
+            log.warning("LLMJudgeVerifier failed: %s — fallback to accept", e)
+            return True, 0.5

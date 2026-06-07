@@ -889,6 +889,8 @@ class AttrHCAdaptiveRunner:
         learner_delta: float = 0.05,
         # P5: AEJ grounding_threshold
         grounding_threshold: float = 0.50,
+        # A7: verifier mode (aej / llm-judge / entity-only / no-aej)
+        verifier_mode: str = "aej",
     ) -> None:
         self.retriever = retriever
         self.llm = llm
@@ -907,7 +909,28 @@ class AttrHCAdaptiveRunner:
             delta=learner_delta,        # P6
             fallback_threshold=fallback_threshold,
         )
-        self.aej = AttributeEnhancedJudge(grounding_threshold=grounding_threshold)  # P5
+        # A7: verifier abstraction
+        from attrhc.verifier import (
+            AEJVerifier, EntityOnlyVerifier, LLMJudgeVerifier, NoVerifier,
+        )
+        if verifier_mode == "aej":
+            self.verifier = AEJVerifier(grounding_threshold=grounding_threshold)
+        elif verifier_mode == "entity-only":
+            self.verifier = EntityOnlyVerifier(grounding_threshold=grounding_threshold)
+        elif verifier_mode == "llm-judge":
+            self.verifier = LLMJudgeVerifier(
+                llm=llm, grounding_threshold=grounding_threshold,
+            )
+        elif verifier_mode == "no-aej":
+            self.verifier = NoVerifier()
+        else:
+            raise ValueError(f"Unknown verifier_mode: {verifier_mode}")
+        # Backward-compat: keep self.aej pointing to the underlying AEJ impl
+        # (some code paths still reference it)
+        if isinstance(self.verifier, (AEJVerifier, EntityOnlyVerifier)):
+            self.aej = self.verifier._impl
+        else:
+            self.aej = self.verifier  # for LLMJudge/NoVerifier, .judge() is on the wrapper
         cache.register_learner(self.learner)
 
     def _encode_sub_goals(self, sub_goals):
@@ -1017,12 +1040,12 @@ class AttrHCAdaptiveRunner:
         answer = resp.text.strip()
         generate_ms = (time.time() - t_gen) * 1000.0
 
-        # MISS: phi 信号模糊时用 AEJ 确认正负标签
+        # MISS: phi 信号模糊时用 verifier 确认正负标签
         if (t2.entry is not None and not (t2.phi < self._PHI_NEG or t2.phi_pres < self._PHI_PRES_NEG)
                 and self.learner_mode == "adaptive"):
             try:
                 doc_texts = [d.text for d, _ in docs]
-                correct, _ = self.aej.judge(
+                correct, _ = self.verifier.judge(
                     str(t2.entry.answer) if not isinstance(t2.entry.answer, str)
                     else t2.entry.answer,
                     doc_texts, list(decomp.sub_goals),
@@ -1472,6 +1495,162 @@ def evaluate_krites(
             log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
             rows.append({"qid": ex.qid, "error": str(exc)})
     return rows, _aggregate(rows)
+
+
+# ── EXP-N2 obvious baselines (self_query / hybrid / metadata_postfilter) ────
+
+
+class MetadataPostfilterRunner:
+    """EXP-N2 baseline: dense top-K → exact metadata filter on typed attrs."""
+
+    def __init__(self, retriever, llm, top_k: int = 8):
+        self.retriever = retriever
+        self.llm = llm
+        self.top_k = top_k
+        from attrhc.decompose.rule_based import RuleBasedDecomposer
+        self.decomposer = RuleBasedDecomposer()
+
+    def run(self, query: str) -> dict:
+        t0 = time.time()
+        decomp = self.decomposer(query)
+        t_ret = time.time()
+        hits = self.retriever.retrieve(query, list(decomp.sub_goals), top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(hits))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        generate_ms = (time.time() - t_gen) * 1000.0
+        usage = resp.usage or {}
+        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": True,
+                "retrieve_ms": round(retrieve_ms, 1),
+                "generate_ms": round(generate_ms, 1),
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": 0, "pre_gen_completion_tokens": 0}
+
+
+class HybridSearchRunner:
+    """EXP-N2 baseline: BM25 + BGE dense + RRF (k=60) fusion."""
+
+    def __init__(self, retriever, llm, top_k: int = 8):
+        self.retriever = retriever
+        self.llm = llm
+        self.top_k = top_k
+        from attrhc.decompose.rule_based import RuleBasedDecomposer
+        self.decomposer = RuleBasedDecomposer()
+
+    def run(self, query: str) -> dict:
+        t0 = time.time()
+        t_ret = time.time()
+        hits = self.retriever.retrieve(query, top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(hits))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        generate_ms = (time.time() - t_gen) * 1000.0
+        usage = resp.usage or {}
+        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": True,
+                "retrieve_ms": round(retrieve_ms, 1),
+                "generate_ms": round(generate_ms, 1),
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": 0, "pre_gen_completion_tokens": 0}
+
+
+class SelfQueryRunner:
+    """EXP-N2 baseline: LLM-extract-subgoals + dense top-K + filter (LangChain pattern)."""
+
+    def __init__(self, retriever, llm, top_k: int = 8):
+        self.retriever = retriever
+        self.llm = llm
+        self.top_k = top_k
+        from attrhc.decompose.rule_based import RuleBasedDecomposer
+        self.decomposer = RuleBasedDecomposer()
+
+    def run(self, query: str) -> dict:
+        t0 = time.time()
+        decomp = self.decomposer(query)
+        t_ret = time.time()
+        hits = self.retriever.retrieve(query, list(decomp.sub_goals), top_k=self.top_k)
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(hits))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        generate_ms = (time.time() - t_gen) * 1000.0
+        usage = resp.usage or {}
+        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": True,
+                "retrieve_ms": round(retrieve_ms, 1),
+                "generate_ms": round(generate_ms, 1),
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": 0, "pre_gen_completion_tokens": 0}
+
+
+def evaluate_metadata_postfilter(
+    runner: MetadataPostfilterRunner,
+    examples: list[QAExample],
+    config_name: str,
+) -> tuple[list[dict], dict]:
+    rows: list[dict] = []
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        try:
+            res = runner.run(ex.question)
+            rows.append({
+                "qid": ex.qid,
+                "original_qid": ex.meta.get("original_qid", ex.qid),
+                "type": ex.meta.get("type", "unknown"),
+                "query": ex.question,
+                "gold": gold,
+                "answer": res["answer"],
+                "hit": res["hit"],
+                "hit_score": res["hit_score"],
+                "em": exact_match(res["answer"], [gold]),
+                "f1": f1_score(res["answer"], [gold]),
+                "latency_ms": round(res["latency_ms"], 1),
+                "llm_called": res["llm_called"],
+                "retrieve_ms": res["retrieve_ms"],
+                "generate_ms": res["generate_ms"],
+                "prompt_tokens": res.get("prompt_tokens", 0),
+                "completion_tokens": res.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": res.get("pre_gen_prompt_tokens", 0),
+                "pre_gen_completion_tokens": res.get("pre_gen_completion_tokens", 0),
+            })
+        except Exception as exc:
+            log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
+            rows.append({"qid": ex.qid, "error": str(exc)})
+    return rows, _aggregate(rows)
+
+
+def evaluate_hybrid_search(
+    runner: HybridSearchRunner,
+    examples: list[QAExample],
+    config_name: str,
+) -> tuple[list[dict], dict]:
+    return evaluate_metadata_postfilter(runner, examples, config_name)
+
+
+def evaluate_self_query(
+    runner: SelfQueryRunner,
+    examples: list[QAExample],
+    config_name: str,
+) -> tuple[list[dict], dict]:
+    return evaluate_metadata_postfilter(runner, examples, config_name)
 
 
 # ── Summary printing ──────────────────────────────────────────────────────────

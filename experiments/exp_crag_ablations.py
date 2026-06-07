@@ -74,7 +74,7 @@ log = logging.getLogger("exp_crag_ablations")
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="CRAG ablation runner (A1/A2/A3/A4/A11/P1/P4/P8/P10)")
     p.add_argument("--ablation", required=True,
-                   choices=["A1", "A2", "A3", "A4", "A8", "A9", "A11",
+                   choices=["A1", "A2", "A3", "A4", "A7", "A8", "A9", "A10", "A11",
                             "P1", "P2", "P4", "P5", "P6", "P7", "P10"],
                    help="Which ablation to run")
     p.add_argument("--variant", required=True,
@@ -246,6 +246,36 @@ def _resolve_a9_mode(variant: str) -> str:
     return variant
 
 
+def _resolve_a7_verifier(variant: str) -> str:
+    """A7: cache-hit correctness verifier (REVIEW P0 #3).
+
+    Variants:
+      aej         — spaCy NER + fuzzy + attribute (default v6, zero LLM)
+      llm-judge   — GPT-4o-mini oracle (1 LLM call per cache decision)
+      entity-only — AEJ with w_ent=1, w_kw=0, w_attr=0
+      no-aej      — skip verification (maximize FPR)
+    """
+    allowed = {"aej", "llm-judge", "entity-only", "no-aej"}
+    if variant not in allowed:
+        raise SystemExit(f"A7 variant must be one of {allowed}, got {variant!r}")
+    return variant
+
+
+def _resolve_a10_eviction(variant: str) -> str:
+    """A10: cache eviction policy (REVIEW P0 #3).
+
+    Variants:
+      pareto — three-signal Pareto skyline (v6 default)
+      lru    — LRU eviction (recency-weighted)
+      fifo   — FIFO queue
+      linear — linear geometric-mean task_phi (existing)
+    """
+    allowed = {"pareto", "lru", "fifo", "linear"}
+    if variant not in allowed:
+        raise SystemExit(f"A10 variant must be one of {allowed}, got {variant!r}")
+    return variant
+
+
 # ── Warmup calibration for A8 pop-prior (C1 fix) ────────────────────────────
 
 def _warmup_calibrate_for_pop_prior(
@@ -345,6 +375,8 @@ def main() -> None:
     grounding_threshold = 0.5
     learner_delta = 0.05
     cache_decay_lambda = 1e-4
+    a7_verifier = "aej"
+    a10_eviction = "pareto"
     threshold = args.threshold
     use_adaptive = False
     learner_mode = "adaptive"
@@ -422,6 +454,14 @@ def main() -> None:
         learner_mode = "pop-prior"
         log.info("A9 variant=%s → learner_mode=%s (warmup calibration enabled)",
                  args.variant, learner_mode)
+    elif args.ablation == "A7":
+        a7_verifier = _resolve_a7_verifier(args.variant)
+        config_to_run = "attrhc_adaptive"
+        log.info("A7 variant=%s → verifier=%s", args.variant, a7_verifier)
+    elif args.ablation == "A10":
+        a10_eviction = _resolve_a10_eviction(args.variant)
+        config_to_run = "attrhc_static"
+        log.info("A10 variant=%s → eviction=%s", args.variant, a10_eviction)
 
     # ── Load dataset + ContentDB + LLM (re-use exp_crag_main setup) ─────
     warmup_examples, test_examples = load_crag_dataset(args.crag_dir)
@@ -449,6 +489,7 @@ def main() -> None:
         max_capacity=args.capacity,
         decay_lambda=cache_decay_lambda,    # P7
         score_plateau_bins=plateau_bins,   # not used by SkylineRetriever but kept for cache
+        skyline_mode=a10_eviction,         # A10 (pareto/lru/fifo/linear)
     )
     bundle = build_pipeline(
         encoder_cfg=encoder_cfg, llm_cfg=llm_cfg, cache_cfg=cache_cfg,
@@ -523,7 +564,7 @@ def main() -> None:
                 grounding_threshold=grounding_threshold,   # P5
             )
         elif config_to_run == "attrhc_adaptive":
-            # A8 / A9 / P6: same runner, different learner_mode + delta
+            # A8 / A9 / A7 / P6: same runner, different learner_mode + verifier + delta
             runner = AttrHCAdaptiveRunner(
                 skyline, gen_llm, cache=attrhc_cache,
                 decomposer=attrhc_decomposer, text_enc=bundle.text_enc,
@@ -531,6 +572,7 @@ def main() -> None:
                 top_k=args.top_k,
                 learner_mode=learner_mode,
                 learner_delta=learner_delta,                # P6
+                verifier_mode=a7_verifier,                  # A7
             )
 
     # ── I1: clear stale per_query.jsonl from prior runs of the same config ──

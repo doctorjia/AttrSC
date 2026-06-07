@@ -68,11 +68,17 @@ from experiments.exp_msmarco_balanced import (
     evaluate_cortex,
     evaluate_gencache,
     evaluate_gptcache,
+    evaluate_hybrid_search,
     evaluate_krites,
+    evaluate_metadata_postfilter,
+    evaluate_self_query,
     evaluate_vcache,
     evaluate_vcache_verified,
     GenCacheRunner,
     GPTCacheRunner,
+    HybridSearchRunner,
+    MetadataPostfilterRunner,
+    SelfQueryRunner,
     VCacheStaticRunner,
     VCacheVerifiedRunner,
 )
@@ -80,7 +86,10 @@ from baselines.gencache import GenCacheWrapper
 from baselines.category_cache import CategoryCacheWrapper
 from baselines.context_cache import ContextCacheWrapper
 from baselines.cortex import CortexWrapper
+from baselines.hybrid_search import HybridSearchRetriever
 from baselines.krites import KritesWrapper
+from baselines.metadata_postfilter import MetadataPostfilterRetriever
+from baselines.self_query import SelfQueryRetriever
 
 log = logging.getLogger("exp_crag_main")
 
@@ -340,6 +349,7 @@ def main() -> None:
         "vcache_static", "vcache_verified",
         "attrhc_off", "attrhc_static", "attrhc_adaptive",
         "gencache", "category_cache", "context_cache", "cortex", "krites",
+        "metadata_postfilter", "hybrid_search", "self_query",
     ]
     active = set(args.configs) if args.configs else set(all_configs)
     log.info("Active configs: %s", sorted(active))
@@ -629,6 +639,37 @@ def main() -> None:
                                           "krites", out_dir)
         summary["krites"] = agg
         _print_summary_crag("krites", agg)
+
+    # EXP-N2 obvious baselines
+    if "metadata_postfilter" in active:
+        log.info("=== metadata_postfilter (EXP-N2) ===")
+        mp_retriever = MetadataPostfilterRetriever(
+            db=bundle.db, encoder=bundle.text_enc, top_k=args.top_k)
+        runner = MetadataPostfilterRunner(mp_retriever, gen_llm, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_metadata_postfilter, runner, test_examples,
+                                          "metadata_postfilter", out_dir)
+        summary["metadata_postfilter"] = agg
+        _print_summary_crag("metadata_postfilter", agg)
+
+    if "hybrid_search" in active:
+        log.info("=== hybrid_search (EXP-N2) ===")
+        hs_retriever = HybridSearchRetriever(
+            db=bundle.db, encoder=bundle.text_enc, top_k=args.top_k)
+        runner = HybridSearchRunner(hs_retriever, gen_llm, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_hybrid_search, runner, test_examples,
+                                          "hybrid_search", out_dir)
+        summary["hybrid_search"] = agg
+        _print_summary_crag("hybrid_search", agg)
+
+    if "self_query" in active:
+        log.info("=== self_query (EXP-N2) ===")
+        sq_retriever = SelfQueryRetriever(
+            db=bundle.db, encoder=bundle.text_enc, top_k=args.top_k)
+        runner = SelfQueryRunner(sq_retriever, gen_llm, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_self_query, runner, test_examples,
+                                          "self_query", out_dir)
+        summary["self_query"] = agg
+        _print_summary_crag("self_query", agg)
 
     # ── Save summary ──────────────────────────────────────────────────────────
     source = warmup_gen_stats.get("source", "cache" if not warmup_gen_stats else "llm")

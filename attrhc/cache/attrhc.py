@@ -138,6 +138,14 @@ class AttrHC:
                 hit_norm=hit_norm,
                 fusion=fusion,
             )
+        elif skyline_mode == "lru":
+            from .skyline.lru_fifo import LRUSkylineMaintainer
+            self.maintainer = LRUSkylineMaintainer(
+                max_size=max_capacity, decay_lambda=decay_lambda,
+            )
+        elif skyline_mode == "fifo":
+            from .skyline.lru_fifo import FIFOSkylineMaintainer
+            self.maintainer = FIFOSkylineMaintainer(max_size=max_capacity)
         else:
             self.maintainer = SkylineMaintainer(
                 max_size=max_capacity,
