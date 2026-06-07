@@ -1,0 +1,64 @@
+{
+  "attrhc_adaptive": {
+    "n": 700,
+    "n_valid": 700,
+    "em": 0.5686,
+    "f1": 0.6872,
+    "cache_hit_rate": 0.5657,
+    "false_positive_rate": 0.0051,
+    "latency_p50_ms": 40.6,
+    "latency_p95_ms": 1355.2,
+    "llm_calls": 304,
+    "total_prompt_tokens": 956384,
+    "total_completion_tokens": 8389,
+    "total_pre_gen_prompt_tokens": 0,
+    "total_pre_gen_completion_tokens": 0,
+    "by_type": {
+      "paraphrase": {
+        "n": 400,
+        "hit_rate": 0.985,
+        "fp_rate": 0.0,
+        "f1": 0.9885,
+        "em": 0.985,
+        "latency_p50_ms": 35.3
+      },
+      "typed_hard_neg": {
+        "n": 150,
+        "hit_rate": 0.0,
+        "fp_rate": 0.0,
+        "f1": 0.2465,
+        "em": 0.02,
+        "latency_p50_ms": 844.8
+      },
+      "novel": {
+        "n": 150,
+        "hit_rate": 0.0133,
+        "fp_rate": 1.0,
+        "f1": 0.3243,
+        "em": 0.0067,
+        "latency_p50_ms": 854.8
+      }
+    }
+  },
+  "ablation": {
+    "ablation_id": "P5",
+    "variant": "0.80",
+    "phi_attr_mode": "full",
+    "phi_pres_mode": "full",
+    "score_mode": "three-signal",
+    "omega_mode": "full",
+    "threshold": 0.85,
+    "learner_mode": "adaptive",
+    "config": "attrhc_adaptive",
+    "decomposer": "rule",
+    "cache_capacity": 200,
+    "warmup_size": 200
+  },
+  "warmup_generation": {
+    "mode": "gold",
+    "source": "gold",
+    "calls": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+  }
+}

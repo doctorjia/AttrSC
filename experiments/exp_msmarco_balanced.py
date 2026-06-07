@@ -709,6 +709,8 @@ class AttrHCStaticRunner:
         geo_enc=None,
         cosine_threshold: float = 0.85,
         top_k: int = 8,
+        # P5: AEJ grounding_threshold (no-op for static, but accepted for unified runner API)
+        grounding_threshold: float = 0.50,
     ) -> None:
         self.retriever = retriever
         self.llm = llm
@@ -883,6 +885,10 @@ class AttrHCAdaptiveRunner:
         write_back: bool = False,
         # A8 ablation: which learner behaviour to use
         learner_mode: str = "adaptive",  # "adaptive" | "pop-prior"
+        # P6: PerEntryOnlineLearner δ (significance level for CI)
+        learner_delta: float = 0.05,
+        # P5: AEJ grounding_threshold
+        grounding_threshold: float = 0.50,
     ) -> None:
         self.retriever = retriever
         self.llm = llm
@@ -897,8 +903,11 @@ class AttrHCAdaptiveRunner:
         self.top_k = top_k
         self.write_back = write_back
         self.learner_mode = learner_mode
-        self.learner = PerEntryOnlineLearner(fallback_threshold=fallback_threshold)
-        self.aej = AttributeEnhancedJudge()
+        self.learner = PerEntryOnlineLearner(
+            delta=learner_delta,        # P6
+            fallback_threshold=fallback_threshold,
+        )
+        self.aej = AttributeEnhancedJudge(grounding_threshold=grounding_threshold)  # P5
         cache.register_learner(self.learner)
 
     def _encode_sub_goals(self, sub_goals):

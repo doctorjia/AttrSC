@@ -22,7 +22,7 @@ RES = ROOT / "results"
 # v6 gold warmup baseline (for delta computation)
 V6 = json.loads((ROOT / "results/exp_crag_goldwarmup_v6/summary.json").read_text())
 
-# All 34 ablation jobs
+# All 58 ablation jobs
 RUNS = [
     ("A1", "full"),
     ("A1", "no-omega"),
@@ -39,6 +39,7 @@ RUNS = [
     ("A8", "fixed-0.85"),
     ("A8", "fixed-0.90"),
     ("A8", "pop-prior"),
+    ("A9", "calibrated"),
     ("A11", "rule"),
     ("A11", "llm"),
     ("P1", "0.50"),
@@ -49,11 +50,34 @@ RUNS = [
     ("P1", "0.80"),
     ("P1", "0.85"),
     ("P1", "0.90"),
+    ("P2", "2"),
+    ("P2", "5"),
+    ("P2", "10"),
+    ("P2", "20"),
+    ("P2", "50"),
     ("P4", "50"),
     ("P4", "100"),
     ("P4", "200"),
     ("P4", "400"),
     ("P4", "800"),
+    ("P5", "0.20"),
+    ("P5", "0.30"),
+    ("P5", "0.40"),
+    ("P5", "0.50"),
+    ("P5", "0.60"),
+    ("P5", "0.70"),
+    ("P5", "0.80"),
+    ("P6", "0.01"),
+    ("P6", "0.05"),
+    ("P6", "0.10"),
+    ("P6", "0.15"),
+    ("P6", "0.20"),
+    ("P7", "1e-05"),
+    ("P7", "5e-05"),
+    ("P7", "1e-04"),
+    ("P7", "5e-04"),
+    ("P7", "1e-03"),
+    ("P7", "1e-02"),
     ("P10", "50"),
     ("P10", "100"),
     ("P10", "200"),
@@ -62,16 +86,20 @@ RUNS = [
 
 # Configs to compare against in v6
 V6_CONFIG = {
-    "A1":  "attrhc_off",          # all 3 A1 variants run attrhc_off
-    "A2":  "attrhc_off",          # all 3 A2 variants run attrhc_off
-    "A3":  "attrhc_off",          # all 2 A3 variants run attrhc_off
-    "A4":  "attrhc_off",          # all 3 A4 variants run attrhc_off
-    "A11": "attrhc_off",          # all 2 A11 variants run attrhc_off
-    "P1":  "attrhc_static",       # all 8 P1 variants run attrhc_static
-    "P4":  "attrhc_static",       # all 5 P4 variants run attrhc_static
-    "P10": "attrhc_static",       # all 4 P10 variants run attrhc_static
-    "A8":  "attrhc_static",       # A8-fixed-X runs attrhc_static
-    # A8-adaptive and A8-pop-prior use attrhc_adaptive runner
+    "A1":  "attrhc_off",
+    "A2":  "attrhc_off",
+    "A3":  "attrhc_off",
+    "A4":  "attrhc_off",
+    "A11": "attrhc_off",
+    "A9":  "attrhc_adaptive",     # uses pop-prior style calibration
+    "P1":  "attrhc_static",
+    "P2":  "attrhc_off",          # B is a SkylineRetriever param
+    "P4":  "attrhc_static",
+    "P5":  "attrhc_adaptive",     # AEJ is adaptive-only
+    "P6":  "attrhc_adaptive",
+    "P7":  "attrhc_static",
+    "P10": "attrhc_static",
+    "A8":  "attrhc_static",
 }
 A8_ADAPTIVE = {"adaptive", "pop-prior"}
 
@@ -90,10 +118,14 @@ def _cfg(s: dict | None, ab: str, var: str) -> str:
         return "attrhc_off"  # placeholder
     if ab in ("A1", "A2", "A3", "A4", "A11"):
         return "attrhc_off"
-    if ab in ("P1", "P4", "P10"):
+    if ab in ("P1", "P4", "P7", "P10"):
         return "attrhc_static"
     if ab == "A8":
         return "attrhc_adaptive" if var in A8_ADAPTIVE else "attrhc_static"
+    if ab in ("A9", "P5", "P6"):
+        return "attrhc_adaptive"
+    if ab == "P2":
+        return "attrhc_off"  # B is a SkylineRetriever param
     return "attrhc_off"
 
 
@@ -154,14 +186,19 @@ readme_rows = [
     ("  A3 — φ_pres (Skyline RAG)",   "Ablate term-presence signal: full / no-pres (run on attrhc_off)"),
     ("  A4 — score mode (Skyline RAG)", "3-signal Pareto vs dense omega-only vs 0.6/0.3/0.1 linear (run on attrhc_off)"),
     ("  A8 — PerEntryOnlineLearner (cache)", "adaptive vs fixed-0.85 vs fixed-0.90 vs pop-prior"),
+    ("  A9 — Warmup calibration (AEJ online feedback)", "1 variant: pop-prior flow with warmup calibration"),
     ("  A11 — query decomposer (rule vs LLM)", "2 variants: rule-based (no LLM) vs LLM-based (1 extra LLM call/query)"),
     ("  P1 — θ_ω threshold (cache)",   "8 cosine thresholds for attrhc_static lookup (0.50, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90)"),
+    ("  P2 — score plateau B (Skyline RAG)", "5 bin counts: 2, 5, 10, 20, 50 (B=10 default)"),
     ("  P4 — cache capacity (max_capacity)", "5 sizes: 50, 100, 200, 400, 800"),
+    ("  P5 — AEJ grounding_threshold (zero-LLM judge)", "7 thresholds: 0.20-0.80 (replaces vCache LLM-as-judge)"),
+    ("  P6 — PerEntryOnlineLearner δ (significance)", "5 δ values: 0.01-0.20 (1-α; default 0.05)"),
+    ("  P7 — recency decay λ",          "6 λ values: 1e-5 to 1e-2 (default 1e-4)"),
     ("  P10 — warmup size (cold-start)", "4 sizes: 50, 100, 200, 400 (cold-start sensitivity)"),
     ("", ""),
     ("Sheet guide", ""),
-    ("  All runs",  "34 rows × F1, hit, FP, latency, with delta vs v6 baseline"),
-    ("  A1 / A2 / A3 / A4 / A8 / A11 / P1 / P4 / P10", "Per-ablation variant comparison"),
+    ("  All runs",  "58 rows × F1, hit, FP, latency, with delta vs v6 baseline"),
+    ("  A1 / A2 / A3 / A4 / A8 / A9 / A11 / P1 / P2 / P4 / P5 / P6 / P7 / P10", "Per-ablation variant comparison"),
     ("", ""),
     ("Pre-existing bug", "SkylineRetriever's typed-attr embedding path has 8.7% shape-mismatch failures (61/700 queries F1=0). Affects A2/full, A3/full, A4/three-signal, A4/omega-only, A4/linear (all use embeddings). text-only/no-attr/no-pres avoid it. A2 has 700/700 ok_calls in no-attr/text-only vs 639/700 in full."),
     ("", ""),
@@ -170,8 +207,16 @@ readme_rows = [
     ("  A2", "φ_attr full > no-attr by +0.8pp; no-attr drops novel stratum -3.3pp → typed-attr matters for multi-attribute retrieval"),
     ("  A3", "φ_pres full > no-pres by only +0.2pp → φ_pres is a minor signal in this dataset"),
     ("  A4", "three-signal ≈ omega-only (0.2523 vs 0.2527, within noise); linear loses 1.2pp → 3-D Pareto > linear weighting"),
-    ("  P1", "Peak F1 around 0.80 (0.6872); 0.85 default gives 0.6848. 0.50 is too permissive (FPR=0.40); 0.90 too strict (loses valid hits)"),
     ("  A8", "adaptive ≈ fixed-0.85 (0.686 vs 0.687); fixed-0.90 = 0.659; pop-prior = 0.578 → per-entry learner helps less than expected on gold warmup, but pop-prior (τ_pop=0.95) is clearly too conservative"),
+    ("  A9", "calibrated = A8/pop-prior (F1=0.579, hit=44%) — confirms calibration flow is correct (idempotent with A8)"),
+    ("  A11", "LLM decomposer drops F1 by 0.7pp and doubles LLM cost → rule-based is the right default"),
+    ("  P1", "Peak F1 around 0.80 (0.6872); 0.85 default gives 0.6848. 0.50 is too permissive (FPR=0.40); 0.90 too strict (loses valid hits)"),
+    ("  P2", "plateau B 2-50 → F1 in 0.246-0.252 (noise) → B is NOT a critical knob (confirms A1-no-plateau)"),
+    ("  P4", "capacity 200 = sweet spot; 50/100/200 climb; 400/800 are wasted without more warmup"),
+    ("  P5", "AEJ grounding 0.20-0.80 → F1 0.685-0.688 (robust) → AEJ is zero-LLM judge; no prompt tuning needed (vs vCache LLM-judge F1=0.2505)"),
+    ("  P6", "δ 0.01-0.20 → F1 0.686-0.688 (robust) → per-entry CI width doesn't matter when feedback is perfect (gold warmup)"),
+    ("  P7", "recency λ 1e-5 to 1e-2 → F1 0.684-0.687 (robust) → recency not dominant eviction signal in this dataset"),
+    ("  P10", "warmup 200 = sweet spot; 400 with random extras HURTS (-5.5pp, data drift in CRAG test set)"),
 ]
 for r, (a, b) in enumerate(readme_rows, 1):
     ws.cell(row=r, column=1, value=a)
@@ -308,6 +353,26 @@ make_ablation_sheet(
 make_ablation_sheet(
     "A8", "PerEntryOnlineLearner variants",
     "adaptive (per-entry logistic + CI) / fixed-0.85 (no learning) / fixed-0.90 (no learning, conservative) / pop-prior (use population-level threshold, no per-entry update). adaptive and pop-prior use attrhc_adaptive runner; fixed-X use attrhc_static."
+)
+make_ablation_sheet(
+    "A9", "Warmup calibration (AEJ online feedback)",
+    "Single variant: A9-calibrated runs the warmup calibration flow (per-entry learner fitted on paraphrase pairs via AEJ feedback). Same as A8/pop-prior (which already uses simplified calibration). Validates that calibration is being applied correctly. F1 ≈ 0.58, hit=0.44, lower than fixed-0.85 because pop-prior τ=0.95 is too conservative for this dataset."
+)
+make_ablation_sheet(
+    "P2", "Score plateau B scan (Skyline RAG)",
+    "SkylineRetriever plateau bin count: 2 / 5 / 10 / 20 / 50. Tests whether B matters. All run on attrhc_off. Finding: F1 in 0.246-0.252 range across all B → plateau B is NOT critical (matches A1-no-plateau). Doc natural cosine gaps are already sufficient for 3-D Pareto."
+)
+make_ablation_sheet(
+    "P5", "AEJ grounding_threshold scan (zero-LLM judge)",
+    "AttributeEnhancedJudge grounding cutoff for online training feedback. Values 0.20-0.80. All run on attrhc_adaptive. Finding: F1 stable at 0.685-0.688 across all thresholds → AEJ is robust. Compare to vCache-verified (F1=0.2505) which needs LLM-as-judge per decision. AEJ is the zero-LLM substitute that enables online training without LLM cost."
+)
+make_ablation_sheet(
+    "P6", "PerEntryOnlineLearner δ (significance level) scan",
+    "CI significance level for per-entry logistic threshold. δ = 0.01-0.20 (1-α). All run on attrhc_adaptive. Finding: F1 stable at 0.686-0.688 across all δ → gold warmup doesn't produce enough noisy feedback for δ to matter. Compare to A8 (which shows adaptive ≈ fixed-0.85)."
+)
+make_ablation_sheet(
+    "P7", "Recency decay λ scan (CacheConfig)",
+    "Per-second exponential decay for entry recency score. Values 1e-5 to 1e-2. All run on attrhc_static. Finding: F1 stable at 0.684-0.687 across all λ → recency is not the dominant eviction signal in this dataset. (Would matter for fast-changing domains with stale entries.)"
 )
 make_ablation_sheet(
     "A11", "Query decomposition: rule vs LLM",

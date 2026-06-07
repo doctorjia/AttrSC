@@ -74,7 +74,8 @@ log = logging.getLogger("exp_crag_ablations")
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="CRAG ablation runner (A1/A2/A3/A4/A11/P1/P4/P8/P10)")
     p.add_argument("--ablation", required=True,
-                   choices=["A1", "A2", "A3", "A4", "A8", "A11", "P1", "P4", "P10"],
+                   choices=["A1", "A2", "A3", "A4", "A8", "A9", "A11",
+                            "P1", "P2", "P4", "P5", "P6", "P7", "P10"],
                    help="Which ablation to run")
     p.add_argument("--variant", required=True,
                    help="Variant name (see module docstring for accepted values)")
@@ -188,6 +189,63 @@ def _resolve_p10_warmup_size(variant: str) -> int:
     return n
 
 
+def _resolve_p2_bins(variant: str) -> int:
+    """P2: SkylineRetriever score-plateau B (2 / 5 / 10 / 20 / 50)."""
+    allowed = {2, 5, 10, 20, 50}
+    try:
+        b = int(variant)
+    except ValueError:
+        raise SystemExit(f"P2 variant must be int, got {variant!r}")
+    if b not in allowed:
+        raise SystemExit(f"P2 B must be one of {sorted(allowed)}, got {b}")
+    return b
+
+
+def _resolve_p5_grounding(variant: str) -> float:
+    """P5: AEJ grounding_threshold (0.20 / 0.30 / ... / 0.80)."""
+    allowed = {0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80}
+    try:
+        t = float(variant)
+    except ValueError:
+        raise SystemExit(f"P5 variant must be float, got {variant!r}")
+    if t not in allowed:
+        raise SystemExit(f"P5 grounding_threshold must be one of {sorted(allowed)}, got {t}")
+    return t
+
+
+def _resolve_p6_delta(variant: str) -> float:
+    """P6: PerEntryOnlineLearner δ (0.01 / 0.05 / 0.10 / 0.15 / 0.20)."""
+    allowed = {0.01, 0.05, 0.10, 0.15, 0.20}
+    try:
+        d = float(variant)
+    except ValueError:
+        raise SystemExit(f"P6 variant must be float, got {variant!r}")
+    if d not in allowed:
+        raise SystemExit(f"P6 δ must be one of {sorted(allowed)}, got {d}")
+    return d
+
+
+def _resolve_p7_decay(variant: str) -> float:
+    """P7: CacheConfig decay_lambda (1e-5 / 5e-5 / 1e-4 / 5e-4 / 1e-3 / 1e-2)."""
+    allowed = {1e-5, 5e-5, 1e-4, 5e-4, 1e-3, 1e-2}
+    try:
+        l = float(variant)
+    except ValueError:
+        raise SystemExit(f"P7 variant must be float, got {variant!r}")
+    if l not in allowed:
+        raise SystemExit(f"P7 λ must be one of {sorted(allowed)}, got {l}")
+    return l
+
+
+def _resolve_a9_mode(variant: str) -> str:
+    """A9: which calibration regime to use. Single variant 'calibrated'
+    runs the warmup calibration flow (same as A8-pop-prior)."""
+    allowed = {"calibrated"}
+    if variant not in allowed:
+        raise SystemExit(f"A9 variant must be one of {allowed}, got {variant!r}")
+    return variant
+
+
 # ── Warmup calibration for A8 pop-prior (C1 fix) ────────────────────────────
 
 def _warmup_calibrate_for_pop_prior(
@@ -283,6 +341,10 @@ def main() -> None:
     sky_pres_mode = "full"
     sky_score_mode = "three-signal"
     sky_omega_mode = "full"
+    plateau_bins = 10
+    grounding_threshold = 0.5
+    learner_delta = 0.05
+    cache_decay_lambda = 1e-4
     threshold = args.threshold
     use_adaptive = False
     learner_mode = "adaptive"
@@ -332,6 +394,34 @@ def main() -> None:
             args.warmup_file = f"{args.crag_dir}/warmup_{warmup_n}.jsonl"
         config_to_run = "attrhc_static"
         log.info("P10 variant=%s → warmup_file=%s", args.variant, args.warmup_file)
+    elif args.ablation == "P2":
+        p2_bins = _resolve_p2_bins(args.variant)
+        plateau_bins = p2_bins
+        config_to_run = "attrhc_off"
+        log.info("P2 variant=%s → plateau_bins=%d", args.variant, p2_bins)
+    elif args.ablation == "P5":
+        p5_g = _resolve_p5_grounding(args.variant)
+        grounding_threshold = p5_g
+        # AEJ is only used in adaptive runner (feedback loop), so P5 must run there
+        config_to_run = "attrhc_adaptive"
+        log.info("P5 variant=%s → grounding_threshold=%.2f (attrhc_adaptive)", args.variant, p5_g)
+    elif args.ablation == "P6":
+        p6_d = _resolve_p6_delta(args.variant)
+        learner_delta = p6_d
+        config_to_run = "attrhc_adaptive"
+        log.info("P6 variant=%s → learner_delta=%.2f", args.variant, p6_d)
+    elif args.ablation == "P7":
+        p7_l = _resolve_p7_decay(args.variant)
+        cache_decay_lambda = p7_l
+        config_to_run = "attrhc_static"
+        log.info("P7 variant=%s → decay_lambda=%g", args.variant, p7_l)
+    elif args.ablation == "A9":
+        a9_mode = _resolve_a9_mode(args.variant)
+        config_to_run = "attrhc_adaptive"
+        # A9-calibrated: enable warmup calibration (pop-prior style)
+        learner_mode = "pop-prior"
+        log.info("A9 variant=%s → learner_mode=%s (warmup calibration enabled)",
+                 args.variant, learner_mode)
 
     # ── Load dataset + ContentDB + LLM (re-use exp_crag_main setup) ─────
     warmup_examples, test_examples = load_crag_dataset(args.crag_dir)
@@ -355,7 +445,11 @@ def main() -> None:
         api_key_env=args.api_key_env,
         seed=args.seed,   # OpenAI-compatible seed for reproducibility
     )
-    cache_cfg = CacheConfig(max_capacity=args.capacity)
+    cache_cfg = CacheConfig(
+        max_capacity=args.capacity,
+        decay_lambda=cache_decay_lambda,    # P7
+        score_plateau_bins=plateau_bins,   # not used by SkylineRetriever but kept for cache
+    )
     bundle = build_pipeline(
         encoder_cfg=encoder_cfg, llm_cfg=llm_cfg, cache_cfg=cache_cfg,
         decomp_llm_cfg=llm_cfg, enrich_docs=False,
@@ -389,6 +483,7 @@ def main() -> None:
         # All three use SkylineRetriever — but with potentially different ablation modes
         skyline = SkylineRetriever(
             db=bundle.db, encoder=bundle.text_enc,
+            B=plateau_bins,                 # P2
             phi_attr_mode=sky_attr_mode,
             phi_pres_mode=sky_pres_mode,
             score_mode=sky_score_mode,
@@ -405,7 +500,10 @@ def main() -> None:
             for (q, a), ex in zip(warmup_pairs, warmup_examples) if a
         ]
         if config_to_run in ("attrhc_static", "attrhc_adaptive"):
-            attrhc_cache = AttrHC(max_capacity=args.capacity)
+            attrhc_cache = AttrHC(
+                max_capacity=args.capacity,
+                decay_lambda=cache_decay_lambda,  # P7
+            )
             n_inj = _inject_warmup_attrhc(
                 attrhc_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
             )
@@ -422,15 +520,17 @@ def main() -> None:
                 decomposer=attrhc_decomposer, text_enc=bundle.text_enc,
                 cosine_threshold=threshold,
                 top_k=args.top_k,
+                grounding_threshold=grounding_threshold,   # P5
             )
         elif config_to_run == "attrhc_adaptive":
-            # A8: pop-prior vs adaptive — same runner, different learner_mode
+            # A8 / A9 / P6: same runner, different learner_mode + delta
             runner = AttrHCAdaptiveRunner(
                 skyline, gen_llm, cache=attrhc_cache,
                 decomposer=attrhc_decomposer, text_enc=bundle.text_enc,
                 fallback_threshold=threshold,
                 top_k=args.top_k,
                 learner_mode=learner_mode,
+                learner_delta=learner_delta,                # P6
             )
 
     # ── I1: clear stale per_query.jsonl from prior runs of the same config ──
