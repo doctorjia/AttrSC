@@ -181,6 +181,8 @@ def _aggregate(rows: list[dict]) -> dict:
     hits = [r for r in valid if r.get("hit", False)]
     fps = [r for r in hits if r.get("f1", 0.0) < 0.5]
     lats = [r["latency_ms"] for r in valid if "latency_ms" in r]
+    n_aej_rejected = sum(r.get("n_aej_rejected", 0) for r in hits)
+    hit_f1s = [r.get("f1", 0.0) for r in hits]
 
     # Per-stratum breakdown
     strata = ["paraphrase", "hard_negative", "novel"]
@@ -196,6 +198,9 @@ def _aggregate(rows: list[dict]) -> dict:
         "f1": round(sum(r.get("f1", 0) for r in valid) / nv, 4),
         "cache_hit_rate": round(len(hits) / nv, 4),
         "false_positive_rate": round(len(fps) / max(len(hits), 1), 4) if hits else 0.0,
+        "n_aej_rejected": n_aej_rejected,
+        "aej_intercept_rate": round(n_aej_rejected / max(len(hits), 1), 4) if hits else 0.0,
+        "cache_answer_f1": round(sum(hit_f1s) / max(len(hit_f1s), 1), 4) if hit_f1s else 0.0,
         "latency_p50_ms": _percentile(lats, 50),
         "latency_p95_ms": _percentile(lats, 95),
         "llm_calls": sum(1 for r in valid if r.get("llm_called", True)),
@@ -1029,18 +1034,47 @@ class AttrHCAdaptiveRunner:
             if (t2.entry is not None and t2.phi >= self._PHI_POS and t2.phi_pres >= self._PHI_PRES_POS
                     and self.learner_mode == "adaptive"):
                 self.learner.update(t2.entry.entry_id, t2.features, True)
+
+            # B/EXP-N5: counterfactual AEJ verification on HIT.
+            # Cache HIT serves the cached answer; we additionally retrieve
+            # fresh evidence and run the verifier to *measure* what AEJ
+            # interception rate would be. Verdict does NOT gate the served
+            # answer (counterfactual only). evidence_ids is empty for both
+            # gold- and llm-mode warmup (see _build_attrhc_entry), so we
+            # must re-retrieve. Adds ~50-100ms to HIT latency.
+            n_aej_rejected = 0
+            retrieve_ms = 0.0
+            try:
+                t_ret_h = time.time()
+                sg_emb_h = self._encode_sub_goals(decomp.sub_goals)
+                doc_hits_h = self.retriever.retrieve_for_subgoals(
+                    list(decomp.sub_goals), sg_emb_h, query_emb,
+                    top_k=self.top_k,
+                )
+                retrieve_ms = (time.time() - t_ret_h) * 1000.0
+                doc_texts_h = [d.text for d, _ in doc_hits_h]
+                if doc_texts_h:
+                    correct_h, _ = self.verifier.judge(
+                        t2.entry.answer if t2.entry is not None else (t2.answer or ""),
+                        doc_texts_h, list(decomp.sub_goals),
+                    )
+                    n_aej_rejected = 0 if correct_h else 1
+            except Exception as exc:
+                log.warning("HIT-path AEJ verification error: %s", exc)
+
             return {
                 "answer": t2.answer or "",
                 "hit": True,
                 "hit_score": round(t2.cos, 4),
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": False,
-                "retrieve_ms": 0.0,
+                "retrieve_ms": round(retrieve_ms, 1),
                 "generate_ms": 0.0,
                 "prompt_tokens": 0,
                 "completion_tokens": 0,
                 "pre_gen_prompt_tokens": 0,
                 "pre_gen_completion_tokens": 0,
+                "n_aej_rejected": n_aej_rejected,
             }
 
         # MISS: low-phi → instant negative (skip retrieval + AEJ)
@@ -1140,6 +1174,7 @@ def evaluate_attrhc(
                 "completion_tokens": res.get("completion_tokens", 0),
                 "pre_gen_prompt_tokens": res.get("pre_gen_prompt_tokens", 0),
                 "pre_gen_completion_tokens": res.get("pre_gen_completion_tokens", 0),
+                "n_aej_rejected": res.get("n_aej_rejected", 0),
             })
             # Record feedback for adaptive runner
             if use_feedback and res.get("hit") and res.get("entry_id"):

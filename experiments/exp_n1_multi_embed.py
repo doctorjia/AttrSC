@@ -164,7 +164,7 @@ def _run_cell(
             cosine_threshold=threshold, top_k=args.top_k,
         )
     elif system == "gptcache_on":
-        from baselines.semantic_caching import GPTCacheWrapper
+        from experiments.gptcache_wrapper import GPTCacheWrapper
         cache = GPTCacheWrapper(
             capacity=args.capacity, threshold=threshold,
         )

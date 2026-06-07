@@ -105,6 +105,8 @@ def _aggregate_crag(rows: list[dict]) -> dict:
     hits = [r for r in valid if r.get("hit", False)]
     fps = [r for r in hits if r.get("f1", 0.0) < 0.5]
     lats = [r["latency_ms"] for r in valid if "latency_ms" in r]
+    n_aej_rejected = sum(r.get("n_aej_rejected", 0) for r in hits)
+    hit_f1s = [r.get("f1", 0.0) for r in hits]
     by_type: dict[str, dict] = {}
     for t in _CRAG_STRATA:
         subset = [r for r in valid if r.get("type") == t]
@@ -116,6 +118,9 @@ def _aggregate_crag(rows: list[dict]) -> dict:
         "f1": round(sum(r.get("f1", 0) for r in valid) / nv, 4),
         "cache_hit_rate": round(len(hits) / nv, 4),
         "false_positive_rate": round(len(fps) / max(len(hits), 1), 4) if hits else 0.0,
+        "n_aej_rejected": n_aej_rejected,
+        "aej_intercept_rate": round(n_aej_rejected / max(len(hits), 1), 4) if hits else 0.0,
+        "cache_answer_f1": round(sum(hit_f1s) / max(len(hit_f1s), 1), 4) if hit_f1s else 0.0,
         "latency_p50_ms": _percentile(lats, 50),
         "latency_p95_ms": _percentile(lats, 95),
         "llm_calls": sum(1 for r in valid if r.get("llm_called", True)),

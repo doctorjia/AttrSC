@@ -3,13 +3,18 @@
 # Plan: docs/experiments/2026-06-07-exp-n5-plan.md
 # 3 LLMs × 1 system (attrhc_adaptive) × 1 τ × 700 query
 # Same model for warmup generation AND test (per user decision 2).
-set -e
+# NOTE: no `set -e` — individual LLM failures must not abort the rest.
 cd /root/AttrHC
 LOG_DIR=logs
 RES_DIR=results
 SEED=42
 CRAG_DIR=cache/crag_balanced
 DB_CACHE=cache/crag_enriched_local.pkl
+# v6 baseline defaults (pinned here so future default changes don't silently drift):
+THRESHOLD=0.85
+TOP_K=8
+CAPACITY=200
+TEXT_MODEL=BAAI/bge-base-en-v1.5
 
 # Per user decisions:
 #   1. Models: gpt-3.5-turbo + gpt-4.1-mini (v6 baseline) + gpt-4o-mini
@@ -52,6 +57,10 @@ for J in "${JOBS[@]}"; do
         --warmup-mode llm \
         --warmup-generated $WARMUP_FILE \
         --configs attrhc_adaptive \
+        --threshold $THRESHOLD \
+        --top-k $TOP_K \
+        --capacity $CAPACITY \
+        --text-model $TEXT_MODEL \
         $FLAGS \
         --out $OUT --seed $SEED > $LOG 2>&1
     EXIT=$?
