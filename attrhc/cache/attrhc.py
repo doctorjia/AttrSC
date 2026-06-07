@@ -168,6 +168,22 @@ class AttrHC:
         self._lock = threading.Lock()
         # Optional PerEntryOnlineLearner — notified on eviction.
         self._learner = None
+        # EXP-N4: insert-path wall-clock timing buffer. Populated only when
+        # `_measure_insert_timing` is set via `enable_insert_timing()`. The
+        # buffer is appended to inside `insert()`; call `clear_insert_timing()`
+        # to reset and `get_insert_timings()` to read back a copy.
+        self._insert_timings_ms: list[float] = []
+        self._measure_insert_timing: bool = False
+
+    # EXP-N4: turn on/off per-insert wall-clock timing collection.
+    def enable_insert_timing(self) -> None:
+        self._measure_insert_timing = True
+
+    def clear_insert_timing(self) -> None:
+        self._insert_timings_ms = []
+
+    def get_insert_timings(self) -> list[float]:
+        return list(self._insert_timings_ms)
 
     def register_learner(self, learner: "PerEntryOnlineLearner") -> None:
         """Attach a PerEntryOnlineLearner so evicted entries are cleaned up."""
@@ -197,6 +213,13 @@ class AttrHC:
         return self._attr_dist_sum / self._attr_dist_count
 
     def insert(self, entry: CacheEntry) -> None:
+        # EXP-N4: optional wall-clock timing of full insert path
+        # (centroid updates + index.add + conditional _dropout).
+        # Caller is expected to wrap the loop with time.perf_counter() if
+        # they want per-call timing; this field is for callers that prefer
+        # to read it back after the loop.
+        import time as _time
+        _t0 = _time.perf_counter() if getattr(self, "_measure_insert_timing", False) else 0.0
         with self._lock:
             # Update query centroid (existing)
             if self._centroid_sum is None:
@@ -246,6 +269,8 @@ class AttrHC:
                 self.maintainer._tracker.update(entry.entry_id, phi)
             if len(self.entries) > self.max_capacity:
                 self._dropout()
+        if _t0:
+            self._insert_timings_ms.append((_time.perf_counter() - _t0) * 1000.0)
 
     def update_feedback(self, entry_id: str, evaluator_signal: float) -> None:
         e = self.entries.get(entry_id)
