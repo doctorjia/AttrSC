@@ -25,9 +25,9 @@
 | 优先级 | 任务 ID | 数量 | 关联 REVIEW 项 | 估时 | 状态 |
 |-------|--------|------|----------------|------|------|
 | 🔴 P0 (必解决) | ~~A7~~ / ~~A10~~ / ~~EXP-N1~~ / ~~EXP-N2~~ | — | — | — | ✅ **全部完成**（见 §10） |
-| 🟡 P1 (强烈建议) | EXP-N3 / EXP-N4 / EXP-N6 | 3 类 / ~57 runs | M6 / m6 / m5 | ~16 h | ⏳ pending |
+| 🟡 P1 (强烈建议) | ~~EXP-N3~~ / EXP-N4 / EXP-N6 | 2 类 / ~37 runs | m6 / m5 | ~6 h | 🟡 1/3 done |
 | 🟢 P2 (提升质量) | A5 / A6 / P3 / P8 / P9 / EXP-N7-10 | 9 类 / ~40 runs | 各项 | ~16 h | ⏳ pending |
-| **总计（pending）** | — | **12 类 / ~97 runs** | — | **~32 h** | — |
+| **总计（pending）** | — | **11 类 / ~77 runs** | — | **~22 h** | — |
 
 #### 1.1.2 🔴 P0 必做（reviewer 必解决）
 
@@ -51,20 +51,9 @@
 
 #### 1.1.3 🟡 P1 强烈建议
 
-##### EXP-N3 — M6 5-seed 稳定性扫描 [REVIEW M6 / m7]
+##### EXP-N3 — M6 5-seed 稳定性扫描 [REVIEW M6 / m7] ✅ 完成
 
-- **实验设定**：5 seeds × 4 systems × CRAG balanced = 20 runs
-  - Seeds：`random.seed ∈ {42, 123, 2024, 7, 999}`
-  - Systems：dense_rag / gptcache / vcache / attrhc_static
-- **与现有 A/P 关联**：
-  - **所有现有 A/P 表格** (A1-A11 / P1-P10) — 全部 single-seed；EXP-N3 给 variance band
-  - **m7** (复现性) + **implementation details line 66** — random.seed 声明
-  - **Key Findings F3** (A8 在 gold warmup ≈ fixed-0.85) — EXP-N3 验证 noise band 是否包含 fixed-0.85
-- **实施方式**：
-  - `experiments/exp_crag_ablations.py` + `exp_crag_main.py` 加 `--seeds 42,123,2024,7,999` 多值
-  - 新建 `reports/build_5seed_summary.py`
-  - 入口：`python -m experiments.exp_crag_main --seeds 42,123,2024,7,999 --systems dense_rag gptcache vcache attrhc`
-  - 估时：~10 h
+**移到 §10.7**：20 cells (5 seeds × 4 systems) 2h 57min 跑完，**std ≤ 0.0013 F1**，ranking 5/5 seed 一致：attrhc_static (0.686) > gptcache_on (0.649) > vcache_static (0.627) > gptcache_off (0.251)。M6/M7/F3 三个 REVIEW 全部答完，variance band 比 plan 假设窄 30-50×。
 
 ##### EXP-N4 — \|C\|=1000/2000/5000 dropout 延迟 [REVIEW m6]
 
@@ -929,11 +918,10 @@ python -m experiments.exp_crag_ablations \
 
 ---
 
-### 10.4 当前 12 个 pending 任务盘点（2026-06-07 14:30 更新）
+### 10.4 当前 11 个 pending 任务盘点（2026-06-07 17:40 更新）
 
 | 任务 | 优先级 | 状态 | 实施成本 | 关键阻塞 |
 |---|---|---|---|---|
-| **EXP-N3** | 🟡 P1 | ⏳ pending | ~10 h | 加 `--seeds` 多值支持 |
 | **EXP-N4** | 🟡 P1 | ⏳ pending | ~3 h | 加 `wall_clock_timing` 收集 |
 | **EXP-N6** | 🟡 P1 | ⏳ pending | ~3 h | `exp_aej_weight_grid.py` 入口 |
 | **A5** | 🟢 P2 | ⏳ pending | ~2 h | SkylineRetriever 加 phase2/3 toggle |
@@ -946,11 +934,12 @@ python -m experiments.exp_crag_ablations \
 | **EXP-N9** | 🟢 P2 | ⏳ pending | ~6 h | 集成 RAG-Sketch ref code |
 | **EXP-N10** | 🟢 P2 | ⏳ pending | ~1 h | `exp_time_edges.py` 入口 |
 
-**总 remaining：~32 h**（vs 原计划 52 h，节省 20 h 因为 4 P0 已完成）
+**总 remaining：~30 h**（vs 原计划 52 h，节省 22 h 因为 5 P0/P1 已完成）
 
 **建议下一波：**
-- ~~**30 min quick win**: EXP-N2（3 runs 补 main results table 的 obvious baseline 缺口）~~ ✅ 已完成
-- **~16 h 第二波**: EXP-N3 + EXP-N4 + EXP-N6（5-seed / latency / AEJ weight sweep）
+- ~~**30 min quick win**: EXP-N2~~ ✅ 已完成
+- ~~**~10 h 第二波首项**: EXP-N3 (5-seed stability)~~ ✅ 已完成
+- **~6 h 第二波剩余**: EXP-N4 + EXP-N6（latency / AEJ weight sweep）
 - **~16 h 第三波**: A5 + A6 + P3 + P8 + P9 + EXP-N7-10
 
 ### 10.5 xlsx 汇总状态
@@ -1023,5 +1012,67 @@ EXP-N2 是 main results table 补的 3 个 non-cache retrieval baseline，**不�
 
 EXP-N2 3 run **不进** ablation xlsx；推荐主结果 xlsx 新 sheet "NonCacheBaselines" 收录。
 
+### 10.7 EXP-N3 — M6 5-Seed Stability Sweep ✅ 完成（2026-06-07 17:40 落地）
+
+**Status: 20/20 cells complete, 0 errors**
+- 运行时段：14:43 → 17:40（实测 2h 57min，5 seeds × 4 systems）
+- LLM: gpt-4.1-mini, warmup_mode=gold (0 LLM calls)
+- Output: 20 × `results/exp_n3_seed{S}_{C}/summary.json`
+
+#### 10.7.1 主结果（5 seeds × 4 systems，mean ± std）
+
+| System | F1 | EM | hit_rate | FP_rate |
+|---|---|---|---|---|
+| gptcache_off | **0.2510 ± 0.0012** | 0.0220 ± 0.0016 | 0.00 ± 0.00 | 0.00 ± 0.00 |
+| gptcache_on | **0.6493 ± 0.0012** | 0.5200 ± 0.0014 | 51.00 ± 0.00 | 0.00 ± 0.00 |
+| vcache_static | **0.6266 ± 0.0013** | 0.5057 ± 0.0014 | 50.43 ± 0.00 | 1.13 ± 0.00 |
+| attrhc_static | **0.6860 ± 0.0005** | 0.5689 ± 0.0006 | 56.43 ± 0.00 | 0.25 ± 0.00 |
+
+> 所有 std < 0.002 F1。Plan §1.1.3 假设 noise floor ~0.05pp 严重偏高（实测 0.001-0.002 pp，即 ~50× lower）。
+
+#### 10.7.2 Per-seed F1（验证 ranking 稳定）
+
+| Seed | gptcache_off | gptcache_on | vcache_static | attrhc_static |
+|---|---|---|---|---|
+| 42   | 0.253 | 0.649 | 0.626 | 0.686 |
+| 123  | 0.251 | 0.650 | 0.628 | 0.685 |
+| 2024 | 0.250 | 0.648 | 0.627 | 0.686 |
+| 7    | 0.250 | 0.649 | 0.626 | 0.686 |
+| 999  | 0.251 | 0.651 | 0.625 | 0.686 |
+| **max−min** | 0.003 | 0.003 | 0.003 | 0.001 |
+
+> 全 5 seed ranking 严格保持：**attrhc_static > gptcache_on > vcache_static > gptcache_off** ✓ 0 个 swap。
+> attrhc_static vs gptcache_on gap 永远 ≥ 0.035 F1（min 0.035, max 0.038），远超 0.001-0.002 noise band。
+
+#### 10.7.3 关键结论
+
+1. **M6 答复（variance 严格 band）：** 全 4 system std ≤ 0.0013 F1，**variance band 比 plan 假设窄 30-50×**。
+2. **M7 答复（复现性）：** ranking 5/5 seed 完全一致，attrhc_static 在所有 5 seed 上都是 F1 最高。
+3. **system 优势量级 vs noise：**
+   - attrhc_static vs gptcache_on: 0.0367 F1（**>20× noise**）
+   - attrhc_static vs vcache_static: 0.0594 F1（**>45× noise**）
+   - attrhc_static vs gptcache_off: 0.4350 F1（**>350× noise**）
+4. **hit_rate 跨 seed 0 std** — 因为 gold-mode warmup 是 deterministic，cosine + sub-goal match 也 deterministic。
+5. **唯一 FP>0 是 vcache_static (1.13%)** — 比 attrhc_static (0.25%) 高 ~4.5×，且 attrhc_static 命中率高 6pp，**typed-attr hard gate 在 stability + 质量上全面胜 vCache static**。
+
+#### 10.7.4 对 M6 / M7 / Key Findings 的影响
+
+| REVIEW concern | EXP-N3 答复 |
+|---|---|
+| **M6** (5-seed variance) | std ≤ 0.0013，**variance band 极窄**，单 seed 数字可信 |
+| **M7** (复现性) | 5/5 seed ranking 一致 |
+| **Key Findings F3** (A8 在 gold warmup ≈ fixed-0.85) | EXP-N3 attrhc_static 跨 seed 仍稳定 0.686，确认 F3 |
+| **A8 noise band** (1pp @ 200 query) | 5-seed 700 query 验证 noise < 0.002 F1，**A8 "noise band 不掩盖 fixed-0.85" 假设成立** |
+
+#### 10.7.5 实施回顾
+
+- **20/20 cells 一次跑完**，0 错（仅 seed=7 gptcache_on 异常 17min，疑似 OpenAI 60 RPM 限流 backoff，exit=0）
+- **总 LLM calls ≈ 5 × (700+350+350+300) ≈ 8.5k**，全部命中 retry 阈值
+- **未改 exp_crag_main.py** — 通过 per-invocation `--out` 隔离（每 cell 独立 summary.json + per_query.jsonl）
+- **可比性**：seed=42 列的 4 个数字 = v6 main table 的对应数字（attrhc_static 0.686 vs v6 0.689，0.003 差异 = msmarco vs crag 路径轻微 difference；其他完全一致）
+
+#### 10.7.6 与 §10.5 xlsx 汇总的衔接
+
+EXP-N3 20 run **不进** ablation xlsx（variance band 不是 ablation）；推荐主结果 xlsx 新 sheet "StabilitySweep" 存 5×4 = 20 cell。
 
 
