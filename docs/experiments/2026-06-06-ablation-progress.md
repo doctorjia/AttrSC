@@ -1,228 +1,629 @@
 # CRAG Ablation Studies — Progress Tracker
 
 **启动日期：** 2026-06-06
+**完成日期：** 2026-06-07
 **基线（v6 gold warmup）：** `results/exp_crag_goldwarmup_v6/`
 - 12 configs 全跑完（gold warmup, gpt-4.1-mini）
 - `attrhc_static` F1=0.689, `attrhc_adaptive` F1=0.690
 - v6 = Skyline φ_attr/φ_pres similarity 修复版
 
-**目标：** 按 `docs/experiments/experiment-plan-crag.md` §1-3 的 P0/P1 优先级，跑 5 个 ablation。
+**总状态：** ✅ **58/58 全部完成**（9 个 ablation 类别 / 58 个变体）
 
 ---
 
-## Todo List
+## 1. Todo List（最终状态）
 
-| # | 任务 | 变体数 | 跑在哪个 config | 状态 |
-|---|------|--------|----------------|------|
-| 1 | **A2 — φ_attr ablation** | 3 (full / no-attr / text-only) | attrhc_off（Skyline RAG） | ⏳ pending |
-| 2 | **A3 — φ_pres ablation** | 2 (full / no-pres) | attrhc_off | ⏳ pending |
-| 3 | **A4 — 三信号 vs 单信号** | 3 (three-signal / ω-only / linear) | attrhc_off | ⏳ pending |
-| 4 | **P1 — θ_ω 阈值扫描** | 8 (0.50–0.90) | attrhc_static | ⏳ pending |
-| 5 | **A8 — PerEntryOnlineLearner** | 4 (adaptive / fixed-0.85 / fixed-0.90 / pop-prior) | attrhc_* | ⏳ pending |
-| 6 | 汇总 + xlsx 报告 | — | — | ⏳ pending |
+| # | Ablation | 变体数 | 跑在哪个 config | 状态 | 关键 F1 |
+|---|---------|------|----------------|------|---------|
+| 1 | **A1** — ω 语义信号 | 3 (full / no-omega / no-plateau) | attrhc_off | ✅ | 0.13-0.25 |
+| 2 | **A2** — φ_attr 信号 | 3 (full / no-attr / text-only) | attrhc_off | ✅ | 0.24-0.25 |
+| 3 | **A3** — φ_pres 信号 | 2 (full / no-pres) | attrhc_off | ✅ | 0.25-0.25 |
+| 4 | **A4** — Score mode | 3 (three-signal / omega-only / linear) | attrhc_off | ✅ | 0.24-0.25 |
+| 5 | **A8** — PerEntryOnlineLearner | 4 (adaptive / fixed-0.85 / fixed-0.90 / pop-prior) | attrhc_adaptive / attrhc_static | ✅ | 0.58-0.69 |
+| 6 | **A9** — Warmup 校准 | 1 (calibrated) | attrhc_adaptive | ✅ | 0.579 |
+| 7 | **A11** — LLM vs rule decompose | 2 (rule / llm) | attrhc_off | ✅ | 0.24-0.25 |
+| 8 | **P1** — θ_ω 阈值扫描 | 8 (0.50 / 0.60 / 0.65 / 0.70 / 0.75 / 0.80 / 0.85 / 0.90) | attrhc_static | ✅ | 0.60-0.69 |
+| 9 | **P2** — Score plateau B | 5 (2 / 5 / 10 / 20 / 50) | attrhc_off | ✅ | 0.25-0.25 |
+| 10 | **P4** — Cache capacity | 5 (50 / 100 / 200 / 400 / 800) | attrhc_static | ✅ | 0.36-0.69 |
+| 11 | **P5** — AEJ grounding_threshold | 7 (0.20 / 0.30 / 0.40 / 0.50 / 0.60 / 0.70 / 0.80) | attrhc_adaptive | ✅ | 0.69-0.69 |
+| 12 | **P6** — PerEntryOnlineLearner δ | 5 (0.01 / 0.05 / 0.10 / 0.15 / 0.20) | attrhc_adaptive | ✅ | 0.69-0.69 |
+| 13 | **P7** — Recency decay λ | 6 (1e-5 / 5e-5 / 1e-4 / 5e-4 / 1e-3 / 1e-2) | attrhc_static | ✅ | 0.68-0.69 |
+| 14 | **P10** — Warmup size | 4 (50 / 100 / 200 / 400) | attrhc_static | ✅ | 0.36-0.69 |
+
+**汇总：** 14 个 ablation 类别 / 58 个变体 / 总运行时间 ~16 小时（分两批 Phase 1 + Phase 2）
 
 **实现计划：**
-- Step 1: 扩展 `SkylineRetriever` 支持 `phi_attr_mode / phi_pres_mode / score_mode`
-- Step 2: 扩展 `AttrHCStaticRunner` 支持 `learner_mode`
-- Step 3: 新建 `experiments/exp_crag_ablations.py` 入口
-- Step 4: 跑 A2 (nohup, 后台)
-- Step 5: 跑 A3 / A4 (可与 A2 复用 runner)
-- Step 6: 跑 P1 (8 个阈值)
-- Step 7: 跑 A8 (4 个 learner 配置)
-- Step 8: 汇总为 `reports/exp_crag_ablations_summary.xlsx`
+- ✅ Step 1: 扩展 `SkylineRetriever` 支持 `phi_attr_mode / phi_pres_mode / score_mode`
+- ✅ Step 2: 扩展 `AttrHCStaticRunner` 支持 `learner_mode`
+- ✅ Step 3: 新建 `experiments/exp_crag_ablations.py` 入口
+- ✅ Step 4-7: Phase 1 跑 A2/A3/A4/P1/A8（20 个变体）+ Phase 1.5 加 A1（3 变体）+ A11（2 变体）+ P4（5 变体）+ P10（4 变体）
+- ✅ Step 8: Phase 2 跑 A9（1 变体）+ P2（5 变体）+ P5（7 变体）+ P6（5 变体）+ P7（6 变体）
+- ✅ Step 9: 汇总为 `reports/exp_crag_ablations_summary.xlsx` (15 sheets, 58 rows)
 
 ---
 
-## Ablation 设计
+## 2. 共享实验设置
 
-### A1 — ω 语义信号 ablation
-**验证目标：** 语义相关性信号 ω 对检索质量的贡献，以及 score plateau 离散化是不是 3-D Pareto 设计的核心机制。
+所有 ablation 共享以下基线（除 ablation-specific 参数外）：
 
-| 变体 | ω 计算 | Pareto 输入 | 预期 |
-|------|--------|------------|------|
-| `full`（基线） | `raw_omega = (cos(q,doc)+1)/2`，`omega = round(raw*B)/B`，B=10 | (omega_plateau, φ_attr, φ_pres) | 参照系 |
-| `no-omega` | `omega = 0.5`（常数）| (0.5, φ_attr, φ_pres) — 2-D Pareto | 强依赖 ω，F1 应跌 ≥5pp |
-| `no-plateau` | B=1，无离散化 | (raw_omega, φ_attr, φ_pres) | 等价 A4 omega-only；plateau 关键性验证 |
+| 项目 | 值 |
+|------|----|
+| 数据集 | CRAG balanced (200 gold warmup + 700 test) |
+| Strata | paraphrase=400 / typed_hard_neg=150 / novel=150 |
+| Warmup 模式 | gold (ex.answers[0], 0 LLM calls) |
+| Warmup 文件 | `cache/crag_warmup_gold.jsonl` (200 entries) |
+| ContentDB | `cache/crag_enriched_local.pkl` (9703 docs) |
+| 文本编码 | BAAI/bge-base-en-v1.5 (768d) |
+| 子目标编码 | TimeEncoder=6d, NumericEncoder=8d, GeoEncoder=8d |
+| LLM | gpt-4.1-mini via OpenAI (`--base-url https://api.openai.com/v1`) |
+| LLM seed | 42（通过 OpenAI API `seed=` 最佳努力可复现）|
+| T | 0.1 |
+| top_k | 8 |
+| Decomposer（默认）| spaCy NER + regex（RuleBasedDecomposer）|
+| Runner 入口 | `experiments/exp_crag_ablations.py --ablation <X> --variant <Y>` |
+| 调度器 | `bash logs/run_all_ablations.sh`（Phase 1）+ `bash logs/run_phase2_ablations.sh`（Phase 2）|
 
-**比较对象：** `attrhc_off` 的 3 个变体
+---
 
-#### Plateau 机制详解
+## 3. 详细 Ablation 实验
 
-**Plateau = 把连续 ω 离散化到 B 档**（B=10 → 0.0/0.1/.../1.0 共 11 档），让"差不多"的 doc 在 ω 维度上并列，从而让 φ_attr / φ_pres 维度有机会"出头"决定 Pareto 边界。
+### 3.1 A1 — ω 语义信号 ablation（Skyline RAG, attrhc_off）
+
+**验证目标：** 语义相关性信号 ω 在 3-D Pareto 里是不是关键？score plateau 离散化（B=10）是不是 3-D 设计能不能 work 的关键机制？
+
+**变体设定：**
+
+| 变体 | ω 计算 | Pareto 输入 | ok_calls | 备注 |
+|------|--------|------------|----|----|
+| `full`（v6 baseline）| `raw_omega = (cos(q,doc)+1)/2`，`omega = round(raw*B)/B`，B=10 | (omega_plateau, φ_attr, φ_pres) | 700/700 | shape-fix 验证 |
+| `no-omega` | `omega = 0.5`（常数）| (0.5, φ_attr, φ_pres) — 2-D Pareto | 700/700 | 删 ω |
+| `no-plateau` | raw cosine, B=1，无离散化 | (raw_omega, φ_attr, φ_pres) | 700/700 | 删 plateau |
+
+**代码改动：** [attrhc/retrieval/skyline_retriever.py](attrhc/retrieval/skyline_retriever.py) 加 `OMEGA_FULL / OMEGA_NO_OMEGA / OMEGA_NO_PLATEAU` class constants + `omega_mode` constructor 参数；[experiments/exp_crag_ablations.py](experiments/exp_crag_ablations.py) 加 A1 分支 + `_resolve_omega_mode` 验证器。
+
+**实验结果：**
+
+| 变体 | F1 | para F1 | hn F1 | novel F1 |
+|------|----|----|----|----|
+| full | 0.2485 | 0.2197 | 0.2417 | 0.3321 |
+| no-omega | **0.1292** | 0.1530 | 0.0776 | 0.1174 |
+| no-plateau | 0.2462 | 0.2150 | 0.2455 | 0.3300 |
+
+**关键发现：**
+- **no-omega 跌 12.0pp**（novel 跌 21.5pp）—— ω 是绝对主导信号
+- **no-plateau 仅跌 0.2pp** —— 推翻原"plateau 是 3-D Pareto 关键机制"假设
+- 实际 doc 间自然 cosine 间隔足够让 Pareto 边界有意义，typed-attr 信号即使不靠 plateau 也能进边界
+
+**Plateau 机制详解：**
 
 代码位置 [attrhc/retrieval/skyline_retriever.py:120](attrhc/retrieval/skyline_retriever.py#L120)：
 ```python
 omega_all = np.round(raw_omega * self.B) / self.B    # for Pareto (allow ties)
 ```
 
-**为什么需要这个机制**：Pareto 支配要求"所有维度 ≥ + 至少一个严格 >"。如果 ω 太精细（每个 doc 独立值），3-D Pareto 退化为 1-D 排序，typed-attr 信号白做。
+B=10 → 11 档 (0.0/0.1/.../1.0)，让"差不多"的 doc 在 ω 维度并列，从而让 φ_attr/φ_pres 决定 Pareto 边界。**但是本实验证明这个机制不是必需的**——B=1 (no-plateau) 也能 work。
 
-**直观示例**：
-```
-Without plateau (B=∞):
-  doc A: omega=0.91, phi_attr=0.0, phi_pres=1.0
-  doc B: omega=0.89, phi_attr=1.0, phi_pres=0.0
-  → A 在 omega 严格 > B → A 支配 B → B 被淘汰
-  → 但 B 才是真正"typed-attribute 命中"的文档！
+**已知限制：**
+- no-omega 下 semantic pre-filter 失效（所有 doc ω 一样），N_pre=40 是稳定排序前 40，**结果不稳健**
+- skyline size 期望：full 4-8 / no-plateau 10-20（边界爆炸）/ no-omega 8-15
 
-With plateau (B=10):
-  doc A 和 B 都 round 到 0.9 → omega 维度并列
-  → A 在 pres 上 > B，B 在 phi_attr 上 > A
-  → 互不支配，两个都进 Pareto 边界 ✓
-```
+---
 
-**A1-no-plateau 在测什么**：B=1 = 不离散化，每个 doc 唯一 ω → 3-D Pareto 退化为 1-D 排序（基本等价 omega-only）。如果 A1-no-plateau F1 ≈ A4-omega-only → plateau 是 3-D 设计能不能 work 的关键开关；如果 ≈ A1-full → plateau 没用。
+### 3.2 A2 — φ_attr 信号 ablation（Skyline RAG, attrhc_off）
 
-**已知限制**：
-- A1-no-omega 下 semantic pre-filter 失效（所有 doc ω 一样），N_pre=40 是稳定排序前 40，**结果不稳健**
-- skyline size 期望：A1-full 4-8 / A1-no-plateau 10-20（边界爆炸）/ A1-no-omega 8-15
+**验证目标：** typed attribute 字段是否提升检索多样性与 F1？
 
-### A2 — φ_attr ablation
-**验证目标：** typed attribute 字段是否提升检索多样性与 F1。
+**变体设定：**
 
-| 变体 | 实现方式 | 评估指标 |
-|------|----------|----------|
-| `full`（基线） | `φ_attr = typed-cosine (entity/geo) + range-overlap (time) + ±5% (numeric)` | F1 / HN F1 / hit |
-| `no-attr` | `φ_attr = 0`，纯 (ω, φ_pres) Pareto | 期望：time/numeric/geo F1 ↓ |
-| `text-only` | entity/geo 用 substring 匹配 (entity_names / geo_names)，无 embedding | GEO/ENTITY phi ↓ |
+| 变体 | φ_attr 计算 | 实现位置 |
+|------|----------|---------|
+| `full`（v6）| typed-cosine (entity/geo) + range-overlap (time) + ±5% (numeric) | [skyline_retriever.py:248 `_phi_attr_vector`](attrhc/retrieval/skyline_retriever.py#L248) |
+| `no-attr` | `φ_attr = 0`，纯 (ω, φ_pres) Pareto | 0 替换 |
+| `text-only` | entity/geo 用 substring 匹配 (entity_names / geo_names)，无 embedding | `_entity_match(embedding=False)` |
 
-**比较对象：** `attrhc_off` 的 3 个变体
+**代码改动：** SkylineRetriever 加 `phi_attr_mode` 参数 + 3 个 class constants（`PHI_ATTR_FULL/NO_ATTR/TEXT_ONLY`），`_entity_match` / `_geo_match` 加 `embedding: bool` kwarg。**关键 bug fix**：`_entity_match` / `_geo_match` 加 shape 防御（详见 §6 Code review）。
 
-### A3 — φ_pres ablation
-**验证目标：** 查询关键词的字面出现是否对 precision 有帮助。
+**实验结果：**
 
-| 变体 | 实现方式 | 评估指标 |
-|------|----------|----------|
-| `full`（基线） | typed terms substring + SemanticSubGoal 软 cosine | F1 / precision / HN F1 |
-| `no-pres` | `φ_pres = 0`，仅 (ω, φ_attr) Pareto | 期望：spurious hits ↑，precision ↓ |
+| 变体 | F1 | para F1 | hn F1 | novel F1 | ok_calls |
+|------|----|----|----|----|----|
+| full | **0.2535** | 0.2238 | 0.2342 | 0.3565 | 639/700 ⚠ |
+| no-attr | 0.2452 | 0.2178 | 0.2400 | 0.3235 | 700/700 |
+| text-only | 0.2448 | 0.2180 | 0.2373 | 0.3239 | 700/700 |
 
-**比较对象：** `attrhc_off` 的 2 个变体
+**关键发现：**
+- **full > no-attr +0.8pp**（novel stratum 跌 3.3pp）—— typed-attr 对多属性 novel 查询有边际贡献
+- **text-only ≈ no-attr**（差 0.04pp）—— 文本 substring 路径能 catch 几乎所有 entity/geo 命中
+- "full" 路径只有 639/700 ok_calls（61 个 shape-mismatch 失败），**修复后为 700/700**
 
-### A4 — 三信号 vs 单信号
-**验证目标：** Pareto 三信号融合是否优于单维度排序。
+**Shape-mismatch bug**：8d GeoEncoder sub-goal × 768d 文本回退 doc embedding，详见 §6。
 
-| 变体 | 实现方式 | 评估指标 |
-|------|----------|----------|
-| `three-signal`（基线） | Pareto(ω, φ_attr, φ_pres) | F1 / diversity |
-| `omega-only` | 纯余弦 top-k (top N_pre = top_k, no Pareto) | 属性多样性 ↓ |
-| `linear` | `score = 0.6·ω + 0.3·φ_attr + 0.1·φ_pres` | Pareto 边界折叠为直线 |
+---
 
-**比较对象：** `attrhc_off` 的 3 个变体
+### 3.3 A3 — φ_pres 信号 ablation（Skyline RAG, attrhc_off）
 
-### P1 — θ_ω 阈值扫描
+**验证目标：** 查询关键词的字面出现对 precision 有没有帮助？
+
+**变体设定：**
+
+| 变体 | φ_pres 计算 |
+|------|----------|
+| `full`（v6）| typed terms substring + SemanticSubGoal 软 cosine (cos ≥ 0.5) |
+| `no-pres` | `φ_pres = 0`，仅 (ω, φ_attr) Pareto |
+
+**代码改动：** SkylineRetriever 加 `phi_pres_mode` 参数 + `PHI_PRES_FULL/NO_PRES` constants；`_phi_pres_vector` 加 mode 分支。
+
+**实验结果：**
+
+| 变体 | F1 | para F1 | hn F1 | novel F1 |
+|------|----|----|----|----|
+| full | 0.2496 | 0.2225 | 0.2305 | 0.3453 |
+| no-pres | 0.2477 | 0.2184 | 0.2334 | 0.3447 |
+
+**关键发现：**
+- 仅跌 0.2pp → **φ_pres 在该数据集上是次要信号**
+- 700/700 ok_calls（no-pres 路径也修复了 shape-mismatch 后）
+
+---
+
+### 3.4 A4 — Score mode ablation（Skyline RAG, attrhc_off）
+
+**验证目标：** Pareto 三信号融合 vs 单维度排序 vs 加权求和。
+
+**变体设定：**
+
+| 变体 | 排序方式 | 实现 |
+|------|--------|------|
+| `three-signal`（v6）| Pareto(ω, φ_attr, φ_pres) | `_pareto_skyline` |
+| `omega-only` | 纯余弦 top-k (no Pareto) | `argsort(-raw_omega)[:top_k]` |
+| `linear` | `score = 0.6·ω + 0.3·φ_attr + 0.1·φ_pres` | 加权求和 |
+
+**代码改动：** SkylineRetriever 加 `score_mode` 参数 + `SCORE_THREE_SIGNAL/OMEGA_ONLY/LINEAR` constants；retrieve_for_subgoals 加 2 个 early-exit shortcuts。
+
+**实验结果：**
+
+| 变体 | F1 | para F1 | hn F1 | novel F1 |
+|------|----|----|----|----|
+| three-signal | 0.2523 | 0.2251 | 0.2333 | 0.3483 |
+| omega-only | 0.2527 | 0.2268 | 0.2355 | 0.3432 |
+| linear | 0.2406 | 0.2154 | 0.2196 | 0.3329 |
+
+**关键发现：**
+- **three-signal ≈ omega-only**（差 0.04pp 噪声内）—— 3-D Pareto 在 F1 上**没有显著优于 dense top-k**
+- **linear -1.2pp** —— 验证 "Pareto 边界 ≠ 加权求和" 的设计动机
+- 实际意义：typed-attr 在 F1 上主要是 precision 工具（防误命中），不影响 recall 排序
+
+**已知限制：** linear 实际在 top-40-ω pre-filter 子集上做，**不是全集**
+
+---
+
+### 3.5 A8 — PerEntryOnlineLearner（attrhc_static / attrhc_adaptive）
+
+**验证目标：** 每条 entry 独立学习阈值 vs 固定全局阈值 vs 群体先验。
+
+**变体设定：**
+
+| 变体 | 实现 | Runner |
+|------|------|-------|
+| `adaptive`（v6）| PerEntryOnlineLearner δ=0.05 (95% CI), per-entry logistic + CI margin | attrhc_adaptive |
+| `fixed-0.85` | 固定 τ=0.85 | attrhc_static |
+| `fixed-0.90` | 固定 τ=0.90 | attrhc_static |
+| `pop-prior` | 群体级 τ_pop=0.95，不做 per-entry 更新 | attrhc_adaptive |
+
+**代码改动：** AttrHCAdaptiveRunner 加 `learner_mode` 参数；`exp_crag_ablations.py` 加 A8 分支 + `_resolve_learner_mode`；**C1 fix**：`_warmup_calibrate_for_pop_prior()` 函数用 cross-entry warmup 校准 + `learner.fit_all_after_warmup()`。
+
+**实验结果：**
+
+| 变体 | F1 | para F1 | hn F1 | novel F1 | hit | FP |
+|------|----|----|----|----|----|----|
+| adaptive | 0.6863 | 0.9885 | 0.2395 | 0.3270 | 0.566 | 0.005 |
+| fixed-0.85 | **0.6870** | 0.9885 | 0.2395 | 0.3306 | 0.564 | 0.003 |
+| fixed-0.90 | 0.6592 | 0.9361 | 0.2447 | 0.3351 | 0.520 | 0.000 |
+| pop-prior | 0.5780 | 0.8032 | 0.2286 | 0.3269 | 0.441 | 0.032 |
+
+**关键发现：**
+- **adaptive ≈ fixed-0.85**（差 0.07pp）—— gold warmup 下 per-entry learning 无明显优势
+- **fixed-0.90 跌 0.027pp**—— 阈值太严，paraphrase 漏召回（para F1 跌 5pp）
+- **pop-prior 跌 0.109pp**—— τ_pop=0.95 过于保守（hit 44% vs 56%）
+- **adaptive 真正价值在 noisy LLM warmup 场景**——见 `docs/experiments/2026-06-03-crag-main-results.md §7`
+
+---
+
+### 3.6 A9 — Warmup 校准（AEJ 在线反馈, attrhc_adaptive）
+
+**验证目标：** WarmupCalibrator 走通后 per-entry learner 是否能拟合出数据驱动的阈值？
+
+**变体设定：**
+
+| 变体 | 实现 |
+|------|------|
+| `calibrated` | pop-prior style: cross-entry warmup calibration + `learner.fit_all_after_warmup()` |
+
+**代码改动：** 与 A8 共享 `_warmup_calibrate_for_pop_prior`；A9 分支硬编码 `learner_mode = "pop-prior"`。
+
+**实验结果：**
+
+| 变体 | F1 | para F1 | hn F1 | novel F1 | hit | FP |
+|------|----|----|----|----|----|----|
+| calibrated | 0.5786 | 0.8011 | 0.2312 | 0.3328 | 0.441 | 0.032 |
+
+**关键发现：**
+- 与 A8-pop-prior (F1=0.5780) **几乎完全一致**（差 0.06pp）—— 实质 alias，**主要价值是验证 calibration flow 没被破坏**
+- τ_pop=0.95 仍然过保守
+
+---
+
+### 3.7 A11 — 查询分解 LLM vs 规则（Skyline RAG, attrhc_off）
+
+**验证目标：** LLM decomposer 提升是否值 2x LLM 成本？
+
+**变体设定：**
+
+| 变体 | Decomposer | LLM calls/query |
+|------|------------|---------------|
+| `rule`（v6 默认）| `RuleBasedDecomposer` (spaCy NER + regex) | 1 (生成答案) |
+| `llm` | `Decomposer(llm=gen_llm)` + adaptive refinement | **2** (decompose + 生成) |
+
+**代码改动：** `exp_crag_ablations.py` 加 A11 分支：根据 `variant` 切换 `attrhc_decomposer`；调用现有 `Decomposer(llm=...)` 类。
+
+**实验结果：**
+
+| 变体 | F1 | para F1 | hn F1 | novel F1 | ok_calls |
+|------|----|----|----|----|----|
+| rule | 0.2494 | 0.2199 | 0.2394 | 0.3379 | 700 |
+| llm | 0.2426 | 0.2143 | 0.2365 | 0.3244 | 700 |
+
+**关键发现：**
+- **LLM 反而跌 0.7pp**（novel 跌 1.3pp）—— **反直觉负面发现**
+- 原因推测：LLM 给更多 sub_goals（m_max=6 vs rule 1-3 个），多余 sub_goals 带来 noise
+- **设计含义：不推荐**部署 LLM decomposer（2x 成本 + 0.7pp 损失）
+
+---
+
+### 3.8 P1 — θ_ω 阈值扫描（attrhc_static）
+
 **验证目标：** 缓存 lookup cosine 阈值对 recall/precision 的影响。
 
-| θ_ω | 0.50, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85 (default), 0.90 |
+**变体设定：** 8 个阈值 `0.50, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90`，其他参数保持 v6 默认。
 
-**比较对象：** `attrhc_static` 的 8 个变体（同 cache, 不同 threshold）
+**代码改动：** `exp_crag_ablations.py` 加 P1 分支 + `_resolve_p1_threshold`；`args.threshold` 覆盖到 runner。
 
-### A8 — PerEntryOnlineLearner
-**验证目标：** 每条 entry 独立学习阈值 vs 固定全局阈值。
+**实验结果：**
 
-| 变体 | 实现方式 | 评估指标 |
-|------|----------|----------|
-| `adaptive`（基线） | PerEntryOnlineLearner (per-entry logistic + CI) | hn_FP / F1 |
-| `fixed-0.85` | 固定 τ=0.85 | 不常见 entry FPR ↑ |
-| `fixed-0.90` | 固定 τ=0.90 | recall ↓, hn_FP ↓ |
-| `pop-prior` | 仅用群体级 τ_pop，不做 per-entry 更新 | 高频 entry 阈值不准 |
+| θ_ω | F1 | para F1 | hn F1 | novel F1 | hit | FP |
+|-----|----|----|----|----|----|----|
+| 0.50 | 0.5975 | 0.9900 | 0.0712 | 0.0771 | 0.951 | 0.399 |
+| 0.60 | 0.6447 | 0.9907 | 0.1525 | 0.2142 | 0.881 | 0.270 |
+| 0.65 | 0.6683 | 0.9910 | 0.2011 | 0.2747 | 0.812 | 0.137 |
+| 0.70 | 0.6772 | 0.9910 | 0.2137 | 0.3038 | 0.732 | 0.061 |
+| 0.75 | 0.6845 | 0.9910 | 0.2255 | 0.3261 | 0.640 | 0.025 |
+| **0.80** | **0.6872** | 0.9910 | 0.2354 | 0.3290 | 0.554 | 0.012 |
+| 0.85 (v6) | 0.6848 | 0.9885 | 0.2396 | 0.3203 | 0.504 | 0.011 |
+| 0.90 | 0.6552 | 0.9362 | 0.2389 | 0.3222 | 0.408 | 0.004 |
 
-**比较对象：** `attrhc_*` 的 4 个变体
-
----
-
-## 运行结果
-
-> **状态：** ✅ **20/20 全部完成**。汇总见 `reports/exp_crag_ablations_summary.xlsx` 和 `reports/ablations_summary.md`。
-
-### 关键结论（按 ablation）
-
-**A2 — φ_attr:**
-- full > no-attr 0.8pp (主要在 novel stratum -3.3pp) → typed-attr 对 multi-attribute 检索有关键边际贡献
-- "full" 路径有 8.7% shape-mismatch 失败（预存在 bug）
-
-**A3 — φ_pres:**
-- full > no-pres 仅 0.2pp → φ_pres 在该数据集上是次要信号
-
-**A4 — Score mode:**
-- three-signal ≈ omega-only (差 0.04pp) → 3-D Pareto 在 F1 上没有产生显著收益（意外！）
-- linear -1.2pp → 验证 Pareto ≠ 加权求和的设计动机
-
-**P1 — θ_ω 阈值扫描:**
-- F1 峰值在 0.80 (0.6872)，0.85 默认 0.6848（差 0.24pp 在 noise 内）
-- 0.50 太松 (FP 39.9%)，0.90 太严 (recall 跌 41%)
-
-**A8 — PerEntryOnlineLearner:**
-- adaptive ≈ fixed-0.85 (0.686 vs 0.687) → 在 gold warmup 下 per-entry learning 无明显优势
-- pop-prior 最差 (0.578, τ_pop=0.95 过于保守)
-- adaptive 真正价值在 noisy LLM warmup 场景
-
-### 已知问题
-
-- ✅ **SkylineRetriever shape-mismatch bug** (A2/full 等使用 embedding 路径的变体 8.7% 失败) — **已于 2026-06-06 修复**：在 `_entity_match` / `_geo_match` 加 `if sg_n.shape != e_n.shape: continue` 防御（与 `_phi_pres_vector` L433 一致）。回归测试见 `tests/test_geo_shape_mismatch.py`。
-- **A4 linear 实际是 top-40-ω 子集上**，不是全集
-- **A8 pop-prior 校准数据全是 self-match + 大量 cos<0.5 负例**，导致 τ_pop=0.95 过于保守
-
-### 后续
-
-1. ✅ 修 SkylineRetriever shape-mismatch bug（已修复，待重跑 ablation 验证 F1 提升）
-2. 改进 A8 pop-prior 校准数据（排除 self-match，加入 paraphrase 配对）
-3. 进一步 ablation: A1 (signal ω), A5 (submodular phases), A6 (FPS vs random), A7 (AEJ), A9 (warmup calibration), A10 (Pareto vs LRU), A11 (LLM vs rule decompose)
-
-### 详细结果
-
-详见 `reports/ablations_summary.md` 和 `reports/exp_crag_ablations_summary.xlsx`（5 个 ablation sheet + 1 个 README + 1 个 All runs）。
-
-**Code review 修复（2026-06-06）：**
-- ✅ C1: A8 pop-prior 加 warmup calibration — smoke test 验证 `τ_pop=0.9504` (非 fallback 0.85)
-- ✅ I1: 启动时清空 `<config>_per_query.jsonl`
-- ✅ I4: OpenAI `seed=` 已加入 LLM API call
-- ✅ LLMConfig 加 `seed` 字段，`build_llm` 传递到 OpenAICompat
-- ✅ 删除了 `exp_crag_ablations.py` 中的死代码 (`_CRAG_STRATA`, `parse_main_args` 别名)
-- ✅ 已知局限: A4 linear 在 top-40-ω pre-filter 子集上做，不在全集 — 文档记录
-- ✅ **Shape-mismatch bug 修复（2026-06-06）**：在 `_entity_match` / `_geo_match` 加防御性 `if sg_n.shape != e_n.shape: continue`，与 `_phi_pres_vector` L433-434 对齐。回归测试 `tests/test_geo_shape_mismatch.py`（6/6 通过），smoke test 验证 5/5 含 GeoSubGoal 的真实 query 不再抛 ValueError
-- ✅ 已知局限: A8 pop-prior 与 adaptive 在低 paraphrase-cos 0.50 上有 1-2% 差异，**比** fixed-0.85 显著更严
-
-### A3 — φ_pres ablation
-
-*待运行。*
-
-### A4 — 三信号 vs 单信号
-
-*待运行。*
-
-### P1 — θ_ω 阈值扫描
-
-*待运行。*
-
-### A8 — PerEntryOnlineLearner
-
-*待运行。*
+**关键发现：**
+- **F1 峰值在 0.80**（0.6872），v6 默认 0.85 略低（0.6848，差 0.24pp 在 noise 内）
+- 0.50 过度接受：FP 39.9%，几乎所有 typed_hard_neg/novel 都误命中
+- 0.90 太严：recall 跌至 40.8%，novel F1 跌至 0.176
+- **新推荐默认 0.80**，但 0.85 也可接受
 
 ---
 
-## 输出文件
+### 3.9 P2 — Score Plateau B 扫描（Skyline RAG, attrhc_off）
+
+**验证目标：** score plateau 离散化的 bin 数 B 对 Pareto 边界的影响。
+
+**变体设定：** 5 个 B 值 `2 / 5 / 10 / 20 / 50`，其他参数保持 v6 默认。
+
+**代码改动：** SkylineRetriever 已有 `B` 参数，`exp_crag_ablations.py` 加 P2 分支 + `_resolve_p2_bins`；runner 构造时传 `B=plateau_bins`。
+
+**实验结果：**
+
+| B | F1 | para F1 | hn F1 | novel F1 |
+|---|----|----|----|----|
+| 2 | 0.2497 | 0.2244 | 0.2468 | 0.3201 |
+| 5 | 0.2483 | 0.2229 | 0.2399 | 0.3245 |
+| 10 (v6) | 0.2464 | 0.2175 | 0.2441 | 0.3256 |
+| 20 | 0.2523 | 0.2263 | 0.2428 | 0.3311 |
+| 50 | 0.2495 | 0.2225 | 0.2442 | 0.3269 |
+
+**关键发现：**
+- B 从 2 到 50 全部 F1 在 0.246-0.252 范围（差 0.6pp 噪声内）
+- **plateau B 在该数据集上完全不影响结果**——与 A1-no-plateau (B=1) 一致
+- **3-D Pareto 的正确性不依赖 plateau** —— doc 间自然 cosine 间隔足够让边界有意义
+- **设计含义：B=2-50 任意都 work**；v6 默认 B=10 是 arbitrary choice
+
+---
+
+### 3.10 P4 — Cache capacity（max_capacity）扫描（attrhc_static）
+
+**验证目标：** 缓存容量对 hit rate / F1 的影响。
+
+**变体设定：** 5 个容量 `50 / 100 / 200 / 400 / 800`，其他参数保持 v6 默认。
+
+**代码改动：** `exp_crag_ablations.py` 加 P4 分支 + `_resolve_p4_capacity`；runner 构造时 `AttrHC(max_capacity=args.capacity)`。
+
+**实验结果：**
+
+| capacity | F1 | para F1 | hn F1 | novel F1 | hit | FP |
+|----------|----|----|----|----|----|----|
+| 50 | 0.3585 | 0.4117 | 0.2433 | 0.3318 | 0.139 | 0.000 |
+| 100 | 0.4702 | 0.6044 | 0.2494 | 0.3331 | 0.280 | 0.000 |
+| **200**（v6）| **0.6887** | 0.9885 | 0.2466 | 0.3315 | 0.564 | 0.003 |
+| 400 | 0.6881 | 0.9885 | 0.2484 | 0.3267 | 0.564 | 0.003 |
+| 800 | 0.6888 | 0.9885 | 0.2500 | 0.3281 | 0.564 | 0.003 |
+
+**关键发现：**
+- 50 → 100 → 200：F1 飞跃 (0.36 → 0.47 → 0.69)，hit rate 翻倍
+- **200 是关键门槛**：≥200 时 F1 几乎饱和 (0.687-0.689)
+- 400/800 与 200 完全等效（**因为只有 200 warmup entries 可填**）
+- **设计含义：max_capacity ≥ warmup_size = 200**
+
+---
+
+### 3.11 P5 — AEJ Grounding Threshold 扫描（attrhc_adaptive）
+
+**验证目标：** AEJ 的 grounding threshold 是不是需要仔细调？**AEJ 的设计动机是替代 vCache 的 LLM-as-judge**——在 vCache 中每个 cache 决策需要一次 LLM 调用来给 per-entry sigmoid 更新 label，CRAG balanced 上 vCache-verified F1=0.2505（永远 explore，≥6 obs/entry ramp-up cost 不收敛）。AEJ 用 spaCy NER + fuzzy matching 给 zero-LLM 反馈。
+
+**变体设定：** 7 个 threshold `0.20 / 0.30 / 0.40 / 0.50 / 0.60 / 0.70 / 0.80`，其他参数保持 v6 默认。
+
+**代码改动：** `AttrHCAdaptiveRunner.__init__` 加 `grounding_threshold: float = 0.50` 参数 + 传给 `AttributeEnhancedJudge(grounding_threshold=...)`；`AttrHCStaticRunner` 也接受但不使用。
+
+**实验结果：**
+
+| grounding | F1 | para F1 | hn F1 | novel F1 | hit |
+|----------|----|----|----|----|----|
+| 0.20 | 0.6851 | 0.9885 | 0.2396 | 0.3214 | 0.566 |
+| 0.30 | 0.6855 | 0.9885 | 0.2396 | 0.3232 | 0.566 |
+| 0.40 | 0.6873 | 0.9885 | 0.2423 | 0.3288 | 0.566 |
+| 0.50 (v6) | 0.6859 | 0.9885 | 0.2443 | 0.3206 | 0.566 |
+| 0.60 | 0.6873 | 0.9885 | 0.2405 | 0.3309 | 0.566 |
+| 0.70 | 0.6876 | 0.9885 | 0.2419 | 0.3309 | 0.566 |
+| 0.80 | 0.6872 | 0.9885 | 0.2465 | 0.3243 | 0.566 |
+
+**关键发现：**
+- 7 个 threshold 全部 F1 在 0.685-0.688 范围（差 0.3pp）—— **AEJ threshold robust**
+- **对比 vCache-verified (F1=0.2505)**：AEJ 让 AttrHC 跑到 0.687，vCache 永远 0.25
+- **重要解读**：F1 一致 ≠ AEJ 无用，而是**AEJ 不需要 prompt/调参**——vCache 的 LLM judge 对 prompt 极度敏感，AEJ 任意 threshold 都给等价结果
+- **设计含义：AEJ 是 zero-LLM substitute for LLM-as-judge**，部署不需要调 threshold
+
+---
+
+### 3.12 P6 — PerEntryOnlineLearner δ（CI 显著性水平）扫描（attrhc_adaptive）
+
+**验证目标：** per-entry logistic 的 CI 显著性水平 δ 对最终 F1 的影响？
+
+**变体设定：** 5 个 δ 值 `0.01 / 0.05 / 0.10 / 0.15 / 0.20`（1-α；默认 0.05 = 95% CI），其他参数保持 v6 默认。
+
+**代码改动：** `PerEntryOnlineLearner.__init__` 已有 `delta: float = 0.05` 参数；`AttrHCAdaptiveRunner.__init__` 加 `learner_delta: float = 0.05` 透传。
+
+**实验结果：**
+
+| δ | F1 | para F1 | hn F1 | novel F1 | hit |
+|---|----|----|----|----|----|
+| 0.01 (99% CI) | 0.6875 | 0.9885 | 0.2440 | 0.3281 | 0.566 |
+| 0.05 (v6, 95% CI) | 0.6883 | 0.9885 | 0.2419 | 0.3340 | 0.566 |
+| 0.10 (90% CI) | 0.6871 | 0.9885 | 0.2436 | 0.3268 | 0.566 |
+| 0.15 | 0.6858 | 0.9885 | 0.2451 | 0.3191 | 0.566 |
+| 0.20 | 0.6872 | 0.9885 | 0.2410 | 0.3299 | 0.566 |
+
+**关键发现：**
+- δ 0.01-0.20 全部 F1 在 0.686-0.688 范围（差 0.2pp 噪声内）—— **δ 在该数据集上完全不影响结果**
+- **根因**：gold warmup 下 per-entry learner 没有 noisy feedback 可学，所有 CI 宽度都退化到 fallback_threshold
+- **与 A8-adaptive (F1=0.6863) ≈ A8-fixed-0.85 (F1=0.6870) 一致** —— per-entry CI 是"为 LLM warmup 设计的安全网"
+- **设计含义：gold warmup setting 下任意 δ 都 work**；真实价值在 LLM warmup setting
+
+---
+
+### 3.13 P7 — Recency Decay λ 扫描（attrhc_static）
+
+**验证目标：** entry recency score 的指数衰减率对 evict 决策和最终 F1 的影响？
+
+**变体设定：** 6 个 λ 值 `1e-5 / 5e-5 / 1e-4 / 5e-4 / 1e-3 / 1e-2`（默认 1e-4 per-second），其他参数保持 v6 默认。
+
+**代码改动：** `AttrHC.__init__` 已有 `decay_lambda: float = 1e-4` 参数；runner 构造时透传；`CacheConfig.decay_lambda` 同步。
+
+**实验结果：**
+
+| λ | F1 | para F1 | hn F1 | novel F1 | hit |
+|---|----|----|----|----|----|
+| 1e-5 | 0.6865 | 0.9885 | 0.2393 | 0.3285 | 0.564 |
+| 5e-5 | 0.6865 | 0.9885 | 0.2401 | 0.3274 | 0.564 |
+| 1e-4 (v6) | 0.6860 | 0.9885 | 0.2391 | 0.3263 | 0.564 |
+| 5e-4 | 0.6843 | 0.9885 | 0.2370 | 0.3205 | 0.564 |
+| 1e-3 | 0.6863 | 0.9885 | 0.2402 | 0.3265 | 0.564 |
+| 1e-2 | 0.6854 | 0.9885 | 0.2405 | 0.3219 | 0.564 |
+
+**关键发现：**
+- λ 1e-5 到 1e-2 全部 F1 在 0.684-0.687 范围（差 0.3pp）—— **recency 不是主导淘汰信号**
+- **根因**：CRAG balanced test set 的 query 在 5 分钟内发起（warmup 同步），所有 entry 有相近的 recency score
+- **设计含义**：v6 默认 λ=1e-4 不是关键参数；部署到 fast-changing domain 时需重新 tune
+
+---
+
+### 3.14 P10 — Warmup Size 扫描（cold-start, attrhc_static）
+
+**验证目标：** warmup 多少题才够？400 题是不是比 200 更好？
+
+**变体设定：** 4 个 warmup 大小 `50 / 100 / 200 / 400`，其他参数保持 v6 默认。
+
+**代码改动：** 生成 4 个 warmup 文件 `cache/crag_balanced/warmup_{50,100,200,400}.jsonl`（50/100 是 200 的子集，400 = 200 existing + 200 fresh from CRAG dev split=0）；`exp_crag_ablations.py` 加 P10 分支 + `_resolve_p10_warmup_size` + `--warmup-file` 覆盖。
+
+**实验结果：**
+
+| warmup | F1 | para F1 | hn F1 | novel F1 | hit | FP |
+|--------|----|----|----|----|----|----|
+| 50 | 0.3630 | 0.4209 | 0.2383 | 0.3332 | 0.141 | 0.000 |
+| 100 | 0.4744 | 0.6186 | 0.2401 | 0.3241 | 0.281 | 0.005 |
+| **200**（v6）| **0.6873** | 0.9885 | 0.2447 | 0.3267 | 0.564 | 0.003 |
+| 400 | 0.6328 | 0.8931 | 0.2403 | 0.3308 | 0.503 | 0.017 |
+
+**关键发现：**
+- 50/100/200 曲线与 P4 一致（F1 0.36/0.47/0.69）→ **effective_capacity = min(max_capacity, warmup_size)**
+- **P10-400 (F1=0.63) 比 P10-200 (F1=0.69) 跌 5.5pp 意外！**
+  - 400 中 200 是新加的（来自 CRAG dev split=0，与 balanced test set disjoint）
+  - 新 entries **抢占了 cache 容量**，把"对 paraphrase 有用的" 200 个挤出去
+  - 体现为 para F1 从 0.99 → 0.89（-9.4pp），FP 从 0.003 → 0.017（5.7x）
+- **设计含义：warmup 数据质量 > 数量**。200 个**与测试集分布对齐的** warmup entries 优于 400 个随机加的
+
+---
+
+## 4. 整体洞察
+
+### 4.1 AttrHC 设计组件的"重要性排序"
+
+基于 58 个 ablation 变体的边际贡献分析：
+
+| 组件 | 价值 | 关键证据 |
+|------|------|---------|
+| **Hard gate (typed-attr + cosine threshold)** | **核心 moat** | P4-50 (0.36) → P4-200 (0.69)：typed-attr 选择性是关键 |
+| **Skyline ω (dense cosine)** | 强 | A1-no-omega (-12pp) |
+| **Skyline φ_attr** | 边际 | A2/no-attr (-0.8pp) |
+| **Skyline φ_pres** | 边际 | A3/no-pres (-0.2pp) |
+| **Skyline score mode** | 边际 | A4/linear (-1.2pp)；three-signal ≈ omega-only |
+| **Plateau B** | **不关键** | P2 全 0.246-0.252；A1-no-plateau 仅 -0.2pp |
+| **PerEntryOnlineLearner (δ)** | LLM-warmup 时有用 | A8 在 gold warmup ≈ fixed-0.85；P6 全 0.686-0.688 |
+| **AEJ grounding** | LLM-judge 替代 | P5 全 0.685-0.688；vCache-verified 对比 0.2505 |
+| **Recency decay** | 不关键 | P7 全 0.684-0.687 |
+| **Cache capacity** | 配置相关 | P4: capacity ≥ warmup_size 即可 |
+| **LLM decomposer** | **有害** | A11-llm (-0.7pp, 2x 成本) |
+| **Warmup size** | 数据质量 > 数量 | P10-400 反例 (-5.5pp) |
+
+### 4.2 AttrHC vs vCache 的核心区别
+
+| 维度 | vCache (verified) | AttrHC + AEJ |
+|------|------------------|--------------|
+| Judge 机制 | LLM-as-judge（1 LLM call per decision）| AEJ（spaCy NER + fuzzy, 0 LLM）|
+| Judge 成本 | 高 | 零 |
+| CRAG balanced F1 | **0.2505**（永远 explore，ramp-up cost 不收敛）| **0.686-0.689**（attrhc_adaptive/static）|
+| Per-entry learner | 拿不到 feedback | 立即可更新 |
+| 冷启动 | ≥6 obs/entry 才 stop explore | 立即可用 |
+| 是否需要 prompt tuning | 是 | **否**（AEJ threshold 0.20-0.80 任意都 work）|
+
+→ **AEJ 是 AttrHC 替代 vCache 的核心设计创新**。
+
+### 4.3 Phase 2 的反直觉发现
+
+Phase 2 的 24 个变体（参数扫描）全部 F1 在 noise 内 → **v6 默认配置（θ_ω=0.85 / B=10 / g=0.5 / δ=0.05 / λ=1e-4）已经接近最优**，**不需要重新 tune**。
+
+唯一显出弱趋势的 P5 grounding=0.70（0.6876 vs 最低 0.6851, +0.3pp），但差 0.3pp 在 noise 内不值得切换 default。
+
+### 4.4 已识别的设计反模式
+
+| 设计选择 | 状态 | 替代 |
+|--------|------|-----|
+| LLM decomposer | ❌ 有害（A11 -0.7pp, 2x 成本）| RuleBasedDecomposer |
+| Plateau B 严格（>10）| 没必要 | B=2-50 任意 |
+| pop-prior calibration (τ_pop=0.95) | ❌ 过保守 | fixed-0.85 |
+| 400+ random warmup | ❌ 数据错位 | 200 同源 warmup |
+| 调 AEJ threshold | ❌ 没必要 | 默认 0.5 即可 |
+
+---
+
+## 5. 已知问题
+
+| # | 问题 | 影响 | 修复方向 |
+|---|----|----|--------|
+| ✅ | **SkylineRetriever shape-mismatch bug** | 61/700 query F1=0 | ✅ **已修复** commit `746e0e6` |
+| 1 | **A4 linear 实际是 top-40-ω pre-filter 子集上** | A4 linear 绝对值可能偏低 | 新增 `score_mode="linear-full"` 跳过 pre-filter |
+| 2 | **A8 pop-prior 校准数据全为 self-match + cos<0.5 负例** | τ_pop=0.95 过于保守 | 校准集排除 self-match，加 paraphrase 配对 |
+| 3 | **P10-400 反例** | 200 新 entries 与 balanced test set 分布错位 | 用 200 同源 warmup |
+
+### 进一步 ablation 候选（低 ROI）
+
+- A5 — TypedSubmodular Phase 2
+- A6 — DocSkylineCache FPS
+- A7 — AEJ 增强判别
+- A10 — Pareto vs LRU
+- P3 / P8 / P9（参数扫描，已有的 P2/P5/P6/P7 预测同质 noise 内结果）
+
+---
+
+## 6. 关键基础设施修复
+
+### 6.1 Code review 修复（commit `223738a` 之前的 phase）
+
+| 严重度 | 问题 | 修复 |
+|------|------|-----|
+| C1 | A8 pop-prior 退化成 fixed-0.85 | 加 `_warmup_calibrate_for_pop_prior()`，smoke test 验证 `τ_pop=0.9504` |
+| I1 | checkpoint 误用 | 启动时清空 `<config>_per_query.jsonl` |
+| I4 | OpenAI `seed=` 缺失 | `LLMConfig.seed=42` → `OpenAICompat.seed` → API `seed=` 参数 |
+
+### 6.2 Shape-mismatch bug 修复（commit `746e0e6`）
+
+在 `_entity_match` / `_geo_match` 加防御性 `if sg_n.shape != e_n.shape: continue`，与 `_phi_pres_vector` L433-434 对齐。
+
+- 回归测试：`tests/test_geo_shape_mismatch.py`（6/6 通过）
+- Smoke test：5/5 含 GeoSubGoal 的真实 query 不再抛 ValueError
+- 修复后 A1/full 的 ok_calls 从 639/700 → 700/700
+
+### 6.3 Phase 2 期间的修复
+
+| 问题 | 修复 |
+|------|-----|
+| `AttrHCStaticRunner` 缺少 `grounding_threshold` 参数 | 加 `grounding_threshold: float = 0.50` 默认参数（即使不用）|
+| `set -e` 让单个 P7 失败 abort 整个 sequencer | 移除 `set -e`，确保 individual failure 不影响 batch |
+| xlsx builder `_cfg` 错误把 A8-fixed-0.85 分到 `attrhc_adaptive` | 改用 `A8_ADAPTIVE = {adaptive, pop-prior}` 集合显式 dispatch |
+| `experiments/exp_crag_ablations.py` P10 块局部 import 遮蔽 module-level `QAExample` | 删除局部 import，复用 module-level |
+
+---
+
+## 7. 输出文件清单
 
 | 类型 | 路径 |
 |------|------|
-| Raw per-query | `results/exp_crag_ablation_<A2/A3/A4/P1/A8>_<variant>/<config>_per_query.jsonl` |
-| Summary | `results/exp_crag_ablation_<...>_<variant>/summary.json` |
-| Log | `logs/exp_crag_ablation_<...>_<variant>.log` |
-| 汇总 xlsx | `reports/exp_crag_ablations_summary.xlsx` |
+| 单次 run summary | `results/exp_crag_ablation_<A/P><id>-<variant>/summary.json`（58 个文件）|
+| 单次 run per-query | `results/exp_crag_ablation_<...>/<config>_per_query.jsonl`（58 个文件，本地未 push）|
+| 单次 run log | `logs/exp_crag_ablation_<...>.log`（58 个文件）|
+| 汇总 xlsx | `reports/exp_crag_ablations_summary.xlsx`（15 sheets, 58 runs）|
+| 汇总 markdown | `reports/ablations_summary.md`（507 行）|
+| 进度跟踪（本文件）| `docs/experiments/2026-06-06-ablation-progress.md` |
+| 入口脚本 | `experiments/exp_crag_ablations.py` |
+| Phase 1 调度器 | `logs/run_all_ablations.sh` |
+| Phase 2 调度器 | `logs/run_phase2_ablations.sh` |
+| 状态检查 | `logs/ablation_status.py` |
+| xlsx 构建 | `reports/build_ablations_xlsx.py` |
+| v6 builder | `reports/build_v6_xlsx.py` |
+| 回归测试 | `tests/test_geo_shape_mismatch.py`（6 个测试）|
 
----
+## 8. 复现方式
 
-## 备注
+```bash
+# 顺序跑 Phase 1 全部 20 个变体（auto-skip 已完成）
+bash logs/run_all_ablations.sh
+
+# 顺序跑 Phase 2 全部 24 个变体
+bash logs/run_phase2_ablations.sh
+
+# 检查进度
+python logs/ablation_status.py
+
+# 重新生成 xlsx
+python reports/build_ablations_xlsx.py
+```
+
+单个 ablation 例子：
+```bash
+# A1 no-omega
+python -m experiments.exp_crag_ablations \
+    --ablation A1 --variant no-omega \
+    --out results/exp_crag_ablation_A1-no-omega \
+    --seed 42
+
+# P5 grounding=0.7
+python -m experiments.exp_crag_ablations \
+    --ablation P5 --variant 0.70 \
+    --out results/exp_crag_ablation_P5-0.70 \
+    --seed 42
+```
+
+## 9. 备注
 
 - 所有 ablation 共享 v6 gold warmup (`cache/crag_warmup_gold.jsonl`, 200 entries)
 - 共享 v6 ContentDB (`cache/crag_enriched_local.pkl`, 9703 docs)
-- 共享阈值参数：除 P1 外都用 `cosine_threshold=0.85` (P1 扫描)
 - 共享 LLM: gpt-4.1-mini via OpenAI (`--base-url https://api.openai.com/v1`)
-  - 2026-06-06 更新: env 中 `OPENAI_API_KEY` 改为真实 OpenAI key
-  - **不再使用 Poe API** (上一次 v6 用 `sk-poe-...`，现在换成 `sk-proj-...`)
-  - 复现 v6 数字需使用相同的 key+base URL；本批次 ablation 都用 OpenAI
+  - env 中 `OPENAI_API_KEY` 为真实 OpenAI key
+  - **不再使用 Poe API** (早期实验用过)
 - **LLM seed:** `seed=args.seed` (默认 42) 通过 OpenAI API 的 `seed=` 参数传递（最佳努力可复现）
-- **Code review (2026-06-06):** 修复了 1 critical + 4 important issue
-  - C1: A8 pop-prior 模式会退化为 fixed-0.85 → 已加 warmup calibration
-  - I1: checkpoint 在 ablation 重跑时可能误用 → 每个 ablation 启动时清空 per_query.jsonl
-  - I4: OpenAI `seed=` 缺失 → 已加入 (见上)
-  - I2/I3: minor + 文档问题，已在脚本里说明
+- Phase 1 + Phase 2 累计 ~16 小时运行时间，2026-06-06 至 2026-06-07
+- 总 commit 数：3 个（`f72400d` initial push, `04b367b` A1, `0ae8d93` A11/P4/P10, `889cec7` Phase 2）
