@@ -65,10 +65,13 @@ def _doc_matches_subgoal(doc, g: SubGoal) -> bool:
         sg_end = _parse_iso_to_ts(g.end) or sg_start
         if sg_start is None:
             return True
+        if not doc.time_ranges:
+            # Doc has no time metadata → can't verify the time match → reject
+            return False
         for d_start, d_end in doc.time_ranges:
             if max(sg_start, d_start) <= min(sg_end or sg_start, d_end):
                 return True
-        return len(doc.time_ranges) == 0  # no constraint if doc has no time
+        return False
     if isinstance(g, NumericSubGoal):
         if g.value is None:
             return True

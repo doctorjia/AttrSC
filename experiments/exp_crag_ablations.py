@@ -543,7 +543,8 @@ def main() -> None:
         if config_to_run in ("attrhc_static", "attrhc_adaptive"):
             attrhc_cache = AttrHC(
                 max_capacity=args.capacity,
-                decay_lambda=cache_decay_lambda,  # P7
+                decay_lambda=cache_decay_lambda,        # P7
+                skyline_mode=a10_eviction,             # A10
             )
             n_inj = _inject_warmup_attrhc(
                 attrhc_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
@@ -562,6 +563,8 @@ def main() -> None:
                 cosine_threshold=threshold,
                 top_k=args.top_k,
                 grounding_threshold=grounding_threshold,   # P5
+                # A10: force eviction by writing LLM answers back on miss
+                write_back=(args.ablation == "A10"),
             )
         elif config_to_run == "attrhc_adaptive":
             # A8 / A9 / A7 / P6: same runner, different learner_mode + verifier + delta

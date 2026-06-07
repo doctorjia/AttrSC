@@ -139,8 +139,8 @@ class AttrHC:
                 fusion=fusion,
             )
         elif skyline_mode == "lru":
-            from .skyline.lru_fifo import LRUSkylineMaintainer
-            self.maintainer = LRUSkylineMaintainer(
+            from .skyline.lru_fifo import RecencyWeightedSkylineMaintainer
+            self.maintainer = RecencyWeightedSkylineMaintainer(
                 max_size=max_capacity, decay_lambda=decay_lambda,
             )
         elif skyline_mode == "fifo":

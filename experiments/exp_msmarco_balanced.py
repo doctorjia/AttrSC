@@ -711,6 +711,8 @@ class AttrHCStaticRunner:
         top_k: int = 8,
         # P5: AEJ grounding_threshold (no-op for static, but accepted for unified runner API)
         grounding_threshold: float = 0.50,
+        # A10: write_back=True inserts LLM answer into cache on miss (forces eviction)
+        write_back: bool = False,
     ) -> None:
         self.retriever = retriever
         self.llm = llm
@@ -829,9 +831,24 @@ class AttrHCStaticRunner:
             GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
             system=GEN_SYSTEM,
         )
+        generate_ms = (time.time() - t_gen) * 1000.0
+        answer = resp.text.strip()
+
+        # A10: write_back inserts the LLM answer on miss → forces eviction
+        if self.write_back and answer:
+            try:
+                from experiments.exp_msmarco_balanced import _build_attrhc_entry
+                entry = _build_attrhc_entry(
+                    query, answer, query_emb, decomp_for_retrieval,
+                    self.text_enc, confidence=0.7,
+                )
+                self.cache.insert(entry)
+            except Exception as exc:
+                log.warning("static write_back insert failed: %s", exc)
+
         usage = resp.usage or {}
         return {
-            "answer": resp.text.strip(),
+            "answer": answer,
             "hit": False,
             "hit_score": 0.0,
             "latency_ms": (time.time() - t0) * 1000.0,
@@ -891,6 +908,10 @@ class AttrHCAdaptiveRunner:
         grounding_threshold: float = 0.50,
         # A7: verifier mode (aej / llm-judge / entity-only / no-aej)
         verifier_mode: str = "aej",
+        # A7: separate judge LLM (for llm-judge mode). Defaults to same LLM
+        # as the answer generator (backward compat). Pass a distinct model
+        # for a meaningful LLM-as-judge baseline (avoid self-consistency bias).
+        judge_llm: "LLMBackend | None" = None,
     ) -> None:
         self.retriever = retriever
         self.llm = llm
@@ -919,7 +940,8 @@ class AttrHCAdaptiveRunner:
             self.verifier = EntityOnlyVerifier(grounding_threshold=grounding_threshold)
         elif verifier_mode == "llm-judge":
             self.verifier = LLMJudgeVerifier(
-                llm=llm, grounding_threshold=grounding_threshold,
+                llm=judge_llm if judge_llm is not None else llm,
+                grounding_threshold=grounding_threshold,
             )
         elif verifier_mode == "no-aej":
             self.verifier = NoVerifier()
@@ -1044,7 +1066,7 @@ class AttrHCAdaptiveRunner:
         if (t2.entry is not None and not (t2.phi < self._PHI_NEG or t2.phi_pres < self._PHI_PRES_NEG)
                 and self.learner_mode == "adaptive"):
             try:
-                doc_texts = [d.text for d, _ in docs]
+                doc_texts = [d.text for d, _ in doc_hits]
                 correct, _ = self.verifier.judge(
                     str(t2.entry.answer) if not isinstance(t2.entry.answer, str)
                     else t2.entry.answer,

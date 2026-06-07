@@ -67,6 +67,11 @@ class LLMJudgeVerifier:
     """LLM-as-judge oracle: GPT-4o-mini decides groundedness.
 
     Mimics vCache-verified (Bergman et al. 2025) but with explicit cost tracking.
+
+    IMPORTANT: the judge LLM should be a SEPARATE model from the answer
+    generator. Reusing the same LLM introduces self-consistency bias — the
+    judge tends to confirm its own previous answers, inflating hit rate.
+    Pass `judge_llm` distinct from the gen LLM for a meaningful ablation.
     """
 
     _SYSTEM = (
@@ -75,10 +80,10 @@ class LLMJudgeVerifier:
         "Reply with exactly one line: 'YES' or 'NO' followed by a confidence score in [0, 1]."
     )
     _TMPL = """\
-Cached answer: {cached_answer}
+Cached answer: __CACHED_ANSWER__
 
 Retrieved documents:
-{retrieved_docs}
+__RETRIEVED_DOCS__
 
 Is the cached answer correct and well-supported by the documents above?
 Reply format: "<YES|NO> <score>" (e.g., "YES 0.85" or "NO 0.20")"""
@@ -87,21 +92,25 @@ Reply format: "<YES|NO> <score>" (e.g., "YES 0.85" or "NO 0.20")"""
         self.llm = llm
         self.grounding_thr = grounding_threshold
 
+    def _safe_format(self, answer: str, doc_text: str) -> str:
+        """Replace-style templating to avoid KeyError on '{' in user input."""
+        return self._TMPL.replace("__CACHED_ANSWER__", answer).replace(
+            "__RETRIEVED_DOCS__", doc_text
+        )
+
     def judge(self, cached_answer, retrieved_docs, sub_goals):
         cached_answer = str(cached_answer or "")
         retrieved_docs = [str(d) for d in retrieved_docs]
         if not retrieved_docs:
-            return True, 0.5
+            # No docs to verify against — reject (default conservative)
+            return False, 0.0
         # Take top-3 docs to keep prompt short
         doc_text = "\n---\n".join(retrieved_docs[:3])[:3000]
-        prompt = self._TMPL.format(
-            cached_answer=cached_answer[:500], retrieved_docs=doc_text,
-        )
+        prompt = self._safe_format(cached_answer[:500], doc_text)
         try:
             resp = self.llm.generate(prompt, system=self._SYSTEM)
             text = resp.text.strip().upper()
             if text.startswith("YES"):
-                # Parse "YES 0.85" → score 0.85
                 parts = text.split()
                 try:
                     score = float(parts[1])
@@ -116,5 +125,5 @@ Reply format: "<YES|NO> <score>" (e.g., "YES 0.85" or "NO 0.20")"""
                     score = 0.0
                 return False, score
         except Exception as e:
-            log.warning("LLMJudgeVerifier failed: %s — fallback to accept", e)
-            return True, 0.5
+            log.warning("LLMJudgeVerifier failed: %s — fallback to reject", e)
+            return False, 0.0
