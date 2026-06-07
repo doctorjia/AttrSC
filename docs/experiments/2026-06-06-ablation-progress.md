@@ -11,7 +11,238 @@
 
 ---
 
-## 1. Todo List（最终状态）
+## 1. Todo List（2026-06-07 增补 pending 任务）
+
+### 1.1 Pending Ablation Studies (To Do) — 2026-06-07 增补
+
+> **背景**：§1.2 已完成 14 个 ablation 类别 / 58 个变体。本节列出 REVIEW + m 系列**仍需补做**的 16 个任务。每个任务给出 (1) 实验设定、(2) 与现有 A/P 系列的关联、(3) 实施方式（代码改动 + 入口命令 + 估时）。
+
+#### 1.1.1 缺口优先级总览
+
+| 优先级 | 任务 ID | 数量 | 关联 REVIEW 项 | 估时 |
+|-------|--------|------|----------------|------|
+| 🔴 P0 (必解决) | A7 / A10 / EXP-N2 | 3 类 / ~12 runs | P0 #3 / M5 | ~12 h |
+| 🔴 P0 (必解决) | EXP-N1 | 1 类 / ~30 runs | M4 / m8 | ~8 h |
+| 🟡 P1 (强烈建议) | EXP-N3 / EXP-N4 / EXP-N6 | 3 类 / ~37 runs | M6 / m6 / m5 | ~16 h |
+| 🟢 P2 (提升质量) | A5 / A6 / P3 / P8 / P9 / EXP-N7-10 | 9 类 / ~40 runs | 各项 | ~16 h |
+| **总计** | — | **16 类 / ~118 runs** | — | **~52 h** |
+
+#### 1.1.2 🔴 P0 必做（reviewer 必解决）
+
+##### A7 — AEJ vs LLM-as-judge vs no verifier [REVIEW P0 #3]
+
+- **实验设定**：4 变体 × attrhc_adaptive
+  - `aej` (v6 default) / `llm-judge` (GPT-4o-mini oracle, +1 LLM/call) / `entity-only` (`w_ent=1, others=0`) / `no-aej` (skip check, maximize FPR)
+- **与现有 A/P 关联**：
+  - **P5** (AEJ θ sweep, 7 variants) — 同一 verifier 调 threshold；A7 调 verifier 模式
+  - **A8** (adaptive) — A7-aej 用 A8-adaptive 做接受/拒绝决策
+  - **P9** (AEJ fuzzy) — 固定 verifier sweep fuzzy
+- **实施方式**：
+  - 改 `attrhc/verifier/aej.py`：加 `weights: Tuple[float,float,float]` + `enabled: bool` 参数
+  - 新建 `attrhc/verifier/llm_judge.py`（包 GPT-4o-mini grounding check）
+  - `experiments/exp_crag_ablations.py` 加 A7 分支 + `_resolve_verifier_mode`
+  - 入口：`python -m experiments.exp_crag_ablations --ablation A7 --variant {aej,llm-judge,entity-only,no-aej} --seed 42`
+  - 估时：~4 h
+
+##### A10 — Pareto-diversity dropout vs LRU/FIFO [REVIEW P0 #3]
+
+- **实验设定**：4 变体 × attrhc_static
+  - `pareto` (v6) / `lru` (LRUEvictionMaintainer) / `fifo` (FIFOEvictionMaintainer) / `linear` (LinearSkylineMaintainer)
+- **与现有 A/P 关联**：
+  - **P4** (cache capacity, 50–800) — 测容量，**不**测 eviction
+  - **P7** (recency λ) — 内部权重，非替代策略
+  - **EXP-N4** (dropout latency) — 同一 Pareto 路径的延迟测量
+- **实施方式**：
+  - 新建 `attrhc/cache/skyline/lru.py` + `fifo.py`
+  - `attrhc/cache/skyline/linear.py` 已存在
+  - `attrhc/cache/attrhc.py` 统一 `eviction_policy` interface
+  - `experiments/exp_crag_ablations.py` 加 A10 分支
+  - 入口：`python -m experiments.exp_crag_ablations --ablation A10 --variant {pareto,lru,fifo,linear} --seed 42`
+  - 估时：~4 h
+
+##### EXP-N2 — M5 三个 obvious baselines [REVIEW M5]
+
+- **实验设定**：3 baselines × CRAG balanced，与 attrhc_static 共享 ContentDB
+  - `self-query` (LangChain SelfQueryRetriever)
+  - `hybrid-search` (BM25 + BGE-base dense + RRF fusion)
+  - `metadata-postfilter` (dense top-40 → exact metadata filter)
+- **与现有 A/P 关联**：
+  - **Main results table** (`tab:main:overall`) — 现有 4 system（dense_rag / gptcache / vcache / attrhc），缺 3 obvious baseline
+  - **vCache baseline** (Bergman2025) — hybrid-search 类似 vCache 但无 cache
+  - **m1-6 + A1-A4** — 全套"type-aware / metadata-filter"已存在实施，可直接 import
+- **实施方式**：
+  - 新建 `baselines/self_query.py` / `hybrid_search.py` / `metadata_postfilter.py`
+  - `experiments/exp_crag_main.py` 扩展 `--systems` 参数
+  - 入口：`python -m experiments.exp_crag_main --systems dense_rag gptcache vcache attrhc self_query hybrid_search metadata_postfilter`
+  - 估时：~3 h
+
+##### EXP-N1 — M4 多嵌入曲线 [REVIEW M4 / m8]
+
+- **实验设定**：2 datasets × 3 embedders × 3 systems × 5 τ = 90 runs（实用子集 30 runs）
+  - Datasets：HotpotQA (1000) + PopQA (1000)
+  - Embedders：ALBERT (paraphrase-albert-onnx) / BGE-base-en-v1.5 / mpnet-base-v2
+  - Systems：GPTCache / vCache / AttrHC
+  - τ ∈ {0.60, 0.70, 0.80, 0.85, 0.90}
+- **与现有 A/P 关联**：
+  - **A1** (ω 主导信号) — A1 在 BGE 下跑；EXP-N1 验证 ALBERT 下 ω 是否仍主导
+  - **Preliminary §II** 失败模式 — 当前仅 ALBERT；EXP-N1 给出"实体盲"是否依赖弱嵌入的对照曲线
+  - **m8** (HotpotQA 0% 命中率解释) — 直接答复
+- **实施方式**：
+  - `attrhc/retrieval/embedder.py` 加 `ALBERTEmbedder` wrapper
+  - 新建 `experiments/exp_multi_embed_sweep.py`
+  - 入口：`python -m experiments.exp_multi_embed_sweep --datasets hotpotqa popqa --embedders albert bge mpnet --systems gptcache vcache attrhc --thresholds 0.60,0.70,0.80,0.85,0.90`
+  - 估时：~8 h
+
+#### 1.1.3 🟡 P1 强烈建议
+
+##### EXP-N3 — M6 5-seed 稳定性扫描 [REVIEW M6 / m7]
+
+- **实验设定**：5 seeds × 4 systems × CRAG balanced = 20 runs
+  - Seeds：`random.seed ∈ {42, 123, 2024, 7, 999}`
+  - Systems：dense_rag / gptcache / vcache / attrhc_static
+- **与现有 A/P 关联**：
+  - **所有现有 A/P 表格** (A1-A11 / P1-P10) — 全部 single-seed；EXP-N3 给 variance band
+  - **m7** (复现性) + **implementation details line 66** — random.seed 声明
+  - **Key Findings F3** (A8 在 gold warmup ≈ fixed-0.85) — EXP-N3 验证 noise band 是否包含 fixed-0.85
+- **实施方式**：
+  - `experiments/exp_crag_ablations.py` + `exp_crag_main.py` 加 `--seeds 42,123,2024,7,999` 多值
+  - 新建 `reports/build_5seed_summary.py`
+  - 入口：`python -m experiments.exp_crag_main --seeds 42,123,2024,7,999 --systems dense_rag gptcache vcache attrhc`
+  - 估时：~10 h
+
+##### EXP-N4 — \|C\|=1000/2000/5000 dropout 延迟 [REVIEW m6]
+
+- **实验设定**：5 capacities × 2 policies × 100 inserts = 10 configs
+  - Capacities：200 (warmup size) / 500 / 1000 / 2000 / 5000
+  - Policies：Pareto (3-signal) / LRU（来自 A10）
+  - 测 insert p50 / p95 latency
+- **与现有 A/P 关联**：
+  - **P4** (capacity, 50–800) — 测 F1 维度；EXP-N4 测 latency 维度
+  - **A10** (eviction policy) — 共享 LRU 实施
+  - **m6** (Pareto-diversity dropout 复杂度) — 直接答复
+- **实施方式**：
+  - `attrhc/cache/attrhc.py` insert 加 wall-clock timing
+  - 新建 `experiments/exp_dropout_latency.py`
+  - 入口：`python -m experiments.exp_dropout_latency --capacities 200,500,1000,2000,5000 --policies pareto,lru`
+  - 估时：~3 h
+
+##### EXP-N6 — AEJ 权重 (0.45, 0.30, 0.25) 来源 [REVIEW m5]
+
+- **实验设定**：5×5 网格（sum=1 约束）→ 27 unique configs
+  - `w_ent ∈ {0.3, 0.4, 0.45, 0.5, 0.6}` × `w_kw ∈ {0.2, 0.25, 0.3, 0.35, 0.4}` (w_attr = 1 - w_ent - w_kw)
+  - 跑在 attrhc_adaptive
+- **与现有 A/P 关联**：
+  - **A7** (AEJ variants) — A7 用 default weights；EXP-N6 找最优
+  - **P5** (AEJ θ) — 固定 weights 调 θ
+  - **P9** (AEJ fuzzy) — 固定 weights 调 fuzzy
+  - **m5** method.tex:174 文字"selected by a small grid search" — EXP-N6 是该声明的实证
+- **实施方式**：
+  - `attrhc/verifier/aej.py` 已有 `weights` param
+  - 新建 `experiments/exp_aej_weight_grid.py`
+  - 入口：`python -m experiments.exp_aej_weight_grid --w_ent 0.3,0.4,0.45,0.5,0.6 --w_kw 0.2,0.25,0.3,0.35,0.4`
+  - 估时：~3 h
+
+#### 1.1.4 🟢 P2 提升质量
+
+##### A5 — TypedSubmodular Phase 2 Greedy Coverage [P1]
+
+- **实验设定**：4 变体 × attrhc_off
+  - `three-phase` (v6) / `no-phase2` / `no-phase3` / `dense-only`
+- **与现有 A/P 关联**：
+  - **A1** (ω 主导) — Phase 1 输出的 ω-sorted 候选池
+  - **A4** (three-signal Pareto) — Phase 1 内部 ablation
+  - **P3** (τ_cov sweep) — Phase 2/3 用 τ_cov
+- **实施方式**：
+  - `attrhc/retrieval/skyline_retriever.py` 加 `phase2_enabled` / `phase3_enabled` 参数
+  - `experiments/exp_crag_ablations.py` 加 A5 分支 + `_resolve_phase_mode`
+  - 入口：`python -m experiments.exp_crag_ablations --ablation A5 --variant <name>`
+  - 估时：~2 h
+
+##### A6 — DocumentSkylineCache (richness-weighted FPS) [P1]
+
+- **实验设定**：4 变体 × attrhc_static（document seed 阶段）
+  - `fps-rich` (v6) / `random` / `no-richness` (unweighted FPS) / `dense-top` (cosine top-k)
+- **与现有 A/P 关联**：
+  - **P8** (richness floor) — A6 测 seeding 策略，P8 测 floor
+  - **A5** — DocSkylineCache 提供给 Phase 1 的输入文档
+- **实施方式**：
+  - `attrhc/cache/document_skyline.py` 加 `cache_seed_mode: Literal["fps_rich","random","fps_uniform","dense_top"]`
+  - `experiments/exp_crag_ablations.py` 加 A6 分支
+  - 入口：`python -m experiments.exp_crag_ablations --ablation A6 --variant <name>`
+  - 估时：~2 h
+
+##### P3 — TypedSubmodular coverage threshold τ_cov sweep [P2]
+
+- **实验设定**：τ_cov ∈ {0.2, 0.4, 0.6 (v6), 0.7, 0.8, 0.9} × attrhc_off
+- **与现有 A/P 关联**：
+  - **A5** (Phase 2) — P3 找最优 τ_cov
+- **实施方式**：`experiments/exp_crag_ablations.py` 加 P3 分支（SkylineRetriever 已有 τ_cov 参数）
+- 估时：~1.5 h
+
+##### P8 — DocumentSkylineCache richness floor ρ_floor sweep [P2]
+
+- **实验设定**：ρ_floor ∈ {0 (v6), 1, 2, 3} × attrhc_static
+- **与现有 A/P 关联**：
+  - **A6** (DocSkylineCache seeding) — P8 找最优 floor
+- **实施方式**：`experiments/exp_crag_ablations.py` 加 P8 分支
+- 估时：~1 h
+
+##### P9 — AEJ fuzzy thresholds (entity × keyword) sweep [P2]
+
+- **实验设定**：entity ∈ {70,75,80,85(v6),90,95} × kw ∈ {65,70,75,80(v6),85,90} = 12 configs
+- **与现有 A/P 关联**：
+  - **A7** (verifier mode) / **P5** (AEJ θ) / **EXP-N6** (AEJ weight) — 固定一个变量调其他
+- **实施方式**：`experiments/exp_crag_ablations.py` 加 P9 分支
+- 估时：~1.5 h
+
+##### EXP-N7 — AEJ 空证据 (1,0.5)→(0.5,0.5) 修正 [REVIEW P2-3]
+
+- **实验设定**：1 行代码改动 + 重跑 A7
+  - 当前 method.tex:180 "AEJ returns the neutral pair (1, 0.5)"
+  - 改后：return (0.5, 0.5) — 不给 free pass
+- **与现有 A/P 关联**：
+  - **A7** (AEJ variants) — A7-aej 用 (0.5, 0.5) 后行为变
+  - **P5** (AEJ θ) — (0.5, 0.5) 接近 θ=0.5 边界，影响 P5 0.50 附近 sensitivity
+- **实施方式**：`attrhc/verifier/aej.py` 1 行 + 重跑 A7
+- 估时：~0.5 h
+
+##### EXP-N8 — n=8 per-entry bootstrap 偏差/方差 [REVIEW m4]
+
+- **实验设定**：1000 bootstrap resamples × A8-adaptive 8 entries
+  - 测 $\hat{\gamma}_1, \hat{\beta}$ 的 bootstrap CI width
+- **与现有 A/P 关联**：
+  - **A8** (per-entry adaptive) — A8 MLE 单点估计；EXP-N8 给 finite-sample 行为
+  - **P6** (δ confidence sweep) — P6 sweep δ，EXP-N8 给定 δ 时 CI 宽度
+  - **m4** (N_min=8 + δ-method) — 直接答复
+- **实施方式**：新建 `experiments/exp_bootstrap_gamma.py`
+- 估时：~1 h
+
+##### EXP-N9 — RAG-Sketch 同 ContentDB 对比 [REVIEW m9]
+
+- **实验设定**：在 `cache/crag_enriched_local.pkl` 上跑 RAG-Sketch (ref [16] Zhu 2026, eprint 2602.04491)
+  - 跑 RAG-Sketch + AttrHC shared ContentDB / BGE-base / gpt-4.1-mini generator
+- **与现有 A/P 关联**：
+  - **Main results table** — 加 RAG-Sketch 一行
+  - **m9** (RAG-Sketch 差异) — 直接答复
+- **实施方式**：集成 RAG-Sketch reference code
+- 估时：~6 h
+
+##### EXP-N10 — 时间子目标边角案例表 [REVIEW m3]
+
+- **实验设定**：20–30 edge case query × measure Jaccard
+  - 例子："2019-2020" vs "2020", "Q3 2020" vs "2020", "early 2020" vs "2020"
+- **与现有 A/P 关联**：
+  - **m3** method.tex:22 Jaccard 1/2 算例 — EXP-N10 扩展示例
+- **实施方式**：新建 `experiments/exp_time_edges.py`
+- 估时：~1 h
+
+#### 1.1.5 建议执行顺序
+
+1. **第一波（P0，必解决）**：A7 + A10 + EXP-N2 + EXP-N1 — 一次性给 reviewer 兜底 P0 #3 + M4 + M5；估时 ~28 h
+2. **第二波（P1，强烈建议）**：EXP-N3 + EXP-N4 + EXP-N6 — 给 5-seed + dropout 延迟 + AEJ 权重；估时 ~16 h
+3. **第三波（P2，提升质量）**：A5 + A6 + P3 + P8 + P9 + EXP-N7-10 — 收尾；估时 ~16 h
+
+### 1.2 Completed Ablation Studies (58/58 全部完成)
 
 | # | Ablation | 变体数 | 跑在哪个 config | 状态 | 关键 F1 |
 |---|---------|------|----------------|------|---------|
