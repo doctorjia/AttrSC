@@ -108,7 +108,10 @@ class AttributeEnhancedJudge:
         retrieved_docs = [str(d) if not isinstance(d, str) else d for d in retrieved_docs]
 
         if not retrieved_docs:
-            return True, 0.5
+            # No docs to verify against → reject (conservative default).
+            # Previous "True, 0.5" silently accepted any cache hit when
+            # retrieval failed, inflating hit rate under broken retriever.
+            return False, 0.0
 
         nlp = _get_nlp()
         if nlp is None:

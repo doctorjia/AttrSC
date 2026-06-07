@@ -37,7 +37,6 @@ from pathlib import Path
 import numpy as np
 
 from attrhc.cache import AttrHC, AttrPayload, CacheEntry, LookupState
-from attrhc.cache.aej import AttributeEnhancedJudge
 from attrhc.cache.online_learner import PerEntryOnlineLearner
 from attrhc.cache.skyline.typed_skyline import _parse_iso_to_ts
 from attrhc.cache.tier2_lookup import Tier2Result, lookup_tier2_adaptive
@@ -831,13 +830,17 @@ class AttrHCStaticRunner:
             GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
             system=GEN_SYSTEM,
         )
+        # Capture generate_ms BEFORE write_back so the metric reflects
+        # LLM call latency only — write_back overhead (cache.insert) is
+        # measured separately in latency_ms (total time).
         generate_ms = (time.time() - t_gen) * 1000.0
         answer = resp.text.strip()
 
-        # A10: write_back inserts the LLM answer on miss → forces eviction
+        # A10: write_back inserts the LLM answer on miss → forces eviction.
+        # _build_attrhc_entry is defined at module scope; we call it
+        # directly so an ImportError is loud, not silently swallowed.
         if self.write_back and answer:
             try:
-                from experiments.exp_msmarco_balanced import _build_attrhc_entry
                 entry = _build_attrhc_entry(
                     query, answer, query_emb, decomp_for_retrieval,
                     self.text_enc, confidence=0.7,
@@ -854,7 +857,7 @@ class AttrHCStaticRunner:
             "latency_ms": (time.time() - t0) * 1000.0,
             "llm_called": True,
             "retrieve_ms": round(retrieve_ms, 1),
-            "generate_ms": round((time.time() - t_gen) * 1000.0, 1),
+            "generate_ms": round(generate_ms, 1),
             "prompt_tokens": usage.get("prompt_tokens", 0),
             "completion_tokens": usage.get("completion_tokens", 0),
             "pre_gen_prompt_tokens": 0,
@@ -1553,7 +1556,11 @@ class MetadataPostfilterRunner:
                 "generate_ms": round(generate_ms, 1),
                 "prompt_tokens": usage.get("prompt_tokens", 0),
                 "completion_tokens": usage.get("completion_tokens", 0),
-                "pre_gen_prompt_tokens": 0, "pre_gen_completion_tokens": 0}
+                "pre_gen_prompt_tokens": 0, "pre_gen_completion_tokens": 0,
+                # Diagnostic: did the postfilter actually filter, or fall back?
+                "metadata_postfilter_fallback": getattr(
+                    self.retriever, "n_fallbacks", 0
+                ),}
 
 
 class HybridSearchRunner:
@@ -1629,10 +1636,12 @@ def evaluate_metadata_postfilter(
     config_name: str,
 ) -> tuple[list[dict], dict]:
     rows: list[dict] = []
+    n_fallback_total = 0
     for ex in examples:
         gold = ex.answers[0] if ex.answers else ""
         try:
             res = runner.run(ex.question)
+            n_fallback_total += res.get("metadata_postfilter_fallback", 0)
             rows.append({
                 "qid": ex.qid,
                 "original_qid": ex.meta.get("original_qid", ex.qid),
@@ -1656,7 +1665,15 @@ def evaluate_metadata_postfilter(
         except Exception as exc:
             log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
             rows.append({"qid": ex.qid, "error": str(exc)})
-    return rows, _aggregate(rows)
+    # Surface the metadata_postfilter fallback rate so the report can
+    # tell whether the filter actually filtered or degenerated to dense top-k.
+    log.info("[%s] metadata_postfilter fallback rate: %d/%d (%.1f%%) queries fell back to unfiltered",
+             config_name, n_fallback_total, len(examples),
+             100.0 * n_fallback_total / max(len(examples), 1))
+    agg = _aggregate(rows)
+    agg["metadata_postfilter_fallbacks"] = n_fallback_total
+    agg["metadata_postfilter_fallback_rate"] = n_fallback_total / max(len(examples), 1)
+    return rows, agg
 
 
 def evaluate_hybrid_search(

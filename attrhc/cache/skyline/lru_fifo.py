@@ -30,7 +30,7 @@ class RecencyWeightedSkylineMaintainer(SkylineMaintainer):
     For hit_count=0 this reduces to pure age-decay (≈FIFO).
     """
 
-    def __init__(self, max_size: int = 1000, decay_lambda: float = 1e-4, **kwargs):
+    def __init__(self, max_size: int = 1000, decay_lambda: float = 1e-4):
         super().__init__(max_size=max_size)
         self.decay_lambda = decay_lambda
 
@@ -57,7 +57,7 @@ class RecencyWeightedSkylineMaintainer(SkylineMaintainer):
 class FIFOSkylineMaintainer(SkylineMaintainer):
     """Evict the entry inserted earliest (FIFO queue)."""
 
-    def __init__(self, max_size: int = 1000, **kwargs):
+    def __init__(self, max_size: int = 1000):
         super().__init__(max_size=max_size)
 
     def maybe_dropout(
@@ -74,7 +74,3 @@ class FIFOSkylineMaintainer(SkylineMaintainer):
         scored.sort()  # ascending: earliest first
         keep_idx = sorted(i for _, i in scored[-self.max_size :])
         return [entries[i] for i in keep_idx]
-
-
-# Backward-compat alias (was named LRU but is actually LRU-K)
-LRUSkylineMaintainer = RecencyWeightedSkylineMaintainer

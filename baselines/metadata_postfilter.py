@@ -87,6 +87,8 @@ class MetadataPostfilterRetriever:
     """Retrieve top-N by dense cosine, then filter by typed-attribute match.
 
     If filtering leaves < top_k docs, fall back to unfiltered top-k (graceful).
+    Tracks `n_fallbacks` so the ablation report can see how often the
+    filter degenerated to plain dense (high = filter not actually filtering).
     """
 
     def __init__(self, db: "ContentDB", encoder, top_k: int = 8, prefilter_k: int = 40):
@@ -94,6 +96,7 @@ class MetadataPostfilterRetriever:
         self.encoder = encoder
         self.top_k = top_k
         self.prefilter_k = prefilter_k
+        self.n_fallbacks = 0  # times the postfilter rejected everything → unfiltered returned
 
     def retrieve(self, query: str, sub_goals: list[SubGoal], top_k: int | None = None):
         """Retrieve docs for `query`, filtered by typed-attribute match against `sub_goals`.
@@ -117,6 +120,7 @@ class MetadataPostfilterRetriever:
                 filtered.append((doc, score))
         if not filtered:
             # Graceful fallback: no docs match the filter → return unfiltered top-k
+            self.n_fallbacks += 1
             return candidates[:top_k]
         return filtered[:top_k]
 
