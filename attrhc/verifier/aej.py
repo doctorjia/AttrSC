@@ -27,9 +27,24 @@ class Verifier(Protocol):
 class AEJVerifier:
     """Production verifier: spaCy NER + fuzzy + attribute match. Zero LLM cost."""
 
-    def __init__(self, grounding_threshold: float = 0.50):
+    def __init__(
+        self,
+        grounding_threshold: float = 0.50,
+        # EXP-N6: weight sweep. If all three are None (default), use the
+        # AttributeEnhancedJudge defaults (0.45, 0.30, 0.25).
+        entity_weight: float | None = None,
+        keyword_weight: float | None = None,
+        attr_weight: float | None = None,
+    ):
         from attrhc.cache.aej import AttributeEnhancedJudge
-        self._impl = AttributeEnhancedJudge(grounding_threshold=grounding_threshold)
+        kwargs = {"grounding_threshold": grounding_threshold}
+        if entity_weight is not None:
+            kwargs["entity_weight"] = entity_weight
+        if keyword_weight is not None:
+            kwargs["keyword_weight"] = keyword_weight
+        if attr_weight is not None:
+            kwargs["attr_weight"] = attr_weight
+        self._impl = AttributeEnhancedJudge(**kwargs)
 
     def judge(self, cached_answer, retrieved_docs, sub_goals):
         return self._impl.judge(cached_answer, retrieved_docs, sub_goals)

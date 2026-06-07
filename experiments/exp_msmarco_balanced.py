@@ -918,6 +918,12 @@ class AttrHCAdaptiveRunner:
         grounding_threshold: float = 0.50,
         # A7: verifier mode (aej / llm-judge / entity-only / no-aej)
         verifier_mode: str = "aej",
+        # EXP-N6: AEJ weights (entity / keyword / attr). Default None → use
+        # AttributeEnhancedJudge defaults (0.45, 0.30, 0.25). Only used when
+        # verifier_mode == "aej".
+        aej_entity_weight: float | None = None,
+        aej_keyword_weight: float | None = None,
+        aej_attr_weight: float | None = None,
         # A7: separate judge LLM (for llm-judge mode). Defaults to same LLM
         # as the answer generator (backward compat). Pass a distinct model
         # for a meaningful LLM-as-judge baseline (avoid self-consistency bias).
@@ -945,7 +951,12 @@ class AttrHCAdaptiveRunner:
             AEJVerifier, EntityOnlyVerifier, LLMJudgeVerifier, NoVerifier,
         )
         if verifier_mode == "aej":
-            self.verifier = AEJVerifier(grounding_threshold=grounding_threshold)
+            self.verifier = AEJVerifier(
+                grounding_threshold=grounding_threshold,
+                entity_weight=aej_entity_weight,
+                keyword_weight=aej_keyword_weight,
+                attr_weight=aej_attr_weight,
+            )
         elif verifier_mode == "entity-only":
             self.verifier = EntityOnlyVerifier(grounding_threshold=grounding_threshold)
         elif verifier_mode == "llm-judge":
