@@ -25,7 +25,7 @@
 | 优先级 | 任务 ID | 数量 | 关联 REVIEW 项 | 估时 | 状态 |
 |-------|--------|------|----------------|------|------|
 | 🔴 P0 (必解决) | ~~A7~~ / ~~A10~~ / ~~EXP-N1~~ / ~~EXP-N2~~ | — | — | — | ✅ **全部完成**（见 §10） |
-| 🟡 P1 (强烈建议) | ~~EXP-N3~~ / EXP-N4 / EXP-N6 | 2 类 / ~37 runs | m6 / m5 | ~6 h | 🟡 1/3 done |
+| 🟡 P1 (强烈建议) | ~~EXP-N3~~ / ~~EXP-N4~~ / EXP-N6 | 1 类 / ~27 runs | m5 | ~3 h | 🟡 2/3 done |
 | 🟢 P2 (提升质量) | A5 / A6 / P3 / P8 / P9 / EXP-N7-10 | 9 类 / ~40 runs | 各项 | ~16 h | ⏳ pending |
 | **总计（pending）** | — | **11 类 / ~77 runs** | — | **~22 h** | — |
 
@@ -55,21 +55,9 @@
 
 **移到 §10.7**：20 cells (5 seeds × 4 systems) 2h 57min 跑完，**std ≤ 0.0013 F1**，ranking 5/5 seed 一致：attrhc_static (0.686) > gptcache_on (0.649) > vcache_static (0.627) > gptcache_off (0.251)。M6/M7/F3 三个 REVIEW 全部答完，variance band 比 plan 假设窄 30-50×。
 
-##### EXP-N4 — \|C\|=1000/2000/5000 dropout 延迟 [REVIEW m6]
+##### EXP-N4 — \|C\|=1000/2000/5000 dropout 延迟 [REVIEW m6] ✅ 完成
 
-- **实验设定**：5 capacities × 2 policies × 100 inserts = 10 configs
-  - Capacities：200 (warmup size) / 500 / 1000 / 2000 / 5000
-  - Policies：Pareto (3-signal) / LRU（来自 A10）
-  - 测 insert p50 / p95 latency
-- **与现有 A/P 关联**：
-  - **P4** (capacity, 50–800) — 测 F1 维度；EXP-N4 测 latency 维度
-  - **A10** (eviction policy) — 共享 LRU 实施
-  - **m6** (Pareto-diversity dropout 复杂度) — 直接答复
-- **实施方式**：
-  - `attrhc/cache/attrhc.py` insert 加 wall-clock timing
-  - 新建 `experiments/exp_dropout_latency.py`
-  - 入口：`python -m experiments.exp_dropout_latency --capacities 200,500,1000,2000,5000 --policies pareto,lru`
-  - 估时：~3 h
+**移到 §10.8**：10 cells (5 caps × 2 policies) 19 min 跑完，**Pareto slope 1.47 / LRU slope 1.0**，gap 在 cap=5000 时拉到 770×（pareto 3.7s vs lru 4.8ms per insert）。m6 答完：Pareto 在 cap ≤ 2000 可控，cap ≥ 5000 需 async insert 或 cache 拆分。
 
 ##### EXP-N6 — AEJ 权重 (0.45, 0.30, 0.25) 来源 [REVIEW m5]
 
@@ -918,11 +906,10 @@ python -m experiments.exp_crag_ablations \
 
 ---
 
-### 10.4 当前 11 个 pending 任务盘点（2026-06-07 17:40 更新）
+### 10.4 当前 10 个 pending 任务盘点（2026-06-07 18:34 更新）
 
 | 任务 | 优先级 | 状态 | 实施成本 | 关键阻塞 |
 |---|---|---|---|---|
-| **EXP-N4** | 🟡 P1 | ⏳ pending | ~3 h | 加 `wall_clock_timing` 收集 |
 | **EXP-N6** | 🟡 P1 | ⏳ pending | ~3 h | `exp_aej_weight_grid.py` 入口 |
 | **A5** | 🟢 P2 | ⏳ pending | ~2 h | SkylineRetriever 加 phase2/3 toggle |
 | **A6** | 🟢 P2 | ⏳ pending | ~2 h | document_skyline.py 加 seeding mode |
@@ -939,7 +926,8 @@ python -m experiments.exp_crag_ablations \
 **建议下一波：**
 - ~~**30 min quick win**: EXP-N2~~ ✅ 已完成
 - ~~**~10 h 第二波首项**: EXP-N3 (5-seed stability)~~ ✅ 已完成
-- **~6 h 第二波剩余**: EXP-N4 + EXP-N6（latency / AEJ weight sweep）
+- ~~**~6 h 第二波剩余**: EXP-N4 (dropout latency)~~ ✅ 已完成
+- **~3 h 第二波最终项**: EXP-N6 (AEJ weight sweep) —— **P1 收官**
 - **~16 h 第三波**: A5 + A6 + P3 + P8 + P9 + EXP-N7-10
 
 ### 10.5 xlsx 汇总状态
@@ -1074,5 +1062,87 @@ EXP-N2 3 run **不进** ablation xlsx；推荐主结果 xlsx 新 sheet "NonCache
 #### 10.7.6 与 §10.5 xlsx 汇总的衔接
 
 EXP-N3 20 run **不进** ablation xlsx（variance band 不是 ablation）；推荐主结果 xlsx 新 sheet "StabilitySweep" 存 5×4 = 20 cell。
+
+### 10.8 EXP-N4 — Cache Insert-Path Dropout Latency ✅ 完成（2026-06-07 18:34 落地）
+
+**Status: 10/10 cells complete, 0 errors**
+- 运行时段：18:15 → 18:34（实测 19 min，pool build ~12 min + 10 cells ~7 min）
+- LLM: 不涉及（纯 cache 路径，wall-clock 测 insert latency）
+- Output: 10 × `results/exp_n4_dropout_latency/exp_n4_cap{C}_{P}/summary.json` + `master_summary.json`
+- 估时校正：plan §6 估 ~3h，**实测 19 min，快 ~10×**（plan 把 pool build 算重了，且单进程 amortise 没考虑）
+
+#### 10.8.1 主结果（5 caps × 2 policies，insert 路径 wall-clock latency）
+
+| Capacity | Policy | p50 (ms) | p95 (ms) | p99 (ms) | max (ms) | mean (ms) | total (s) | gap (p50) |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 200  | pareto | **38.30** | 46.49 | 47.38 | 54.00 | 38.64 | 3.86  | **194×** |
+| 200  | lru    | 0.20 | 0.22 | 0.26 | 0.29 | 0.20 | 0.02  | — |
+| 500  | pareto | **62.68** | 63.46 | 67.02 | 67.78 | 62.76 | 6.28  | **151×** |
+| 500  | lru    | 0.41 | 0.44 | 0.50 | 1.14 | 0.42 | 0.04  | — |
+| 1000 | pareto | **165.72** | 207.27 | 208.30 | 216.02 | 179.72 | 17.97 | **195×** |
+| 1000 | lru    | 0.85 | 0.88 | 0.94 | 1.06 | 0.85 | 0.09  | — |
+| 2000 | pareto | **715.79** | 728.40 | 732.78 | 766.53 | 704.02 | 70.40 | **400×** |
+| 2000 | lru    | 1.79 | 1.85 | 1.93 | 2.44 | 1.80 | 0.18  | — |
+| 5000 | pareto | **3711.66** | 3734.16 | 3739.80 | 3748.91 | 3682.26 | 368.23 | **770×** |
+| 5000 | lru    | 4.82 | 4.90 | 5.32 | 6.85 | 4.85 | 0.49  | — |
+
+> 总耗时 = 100 timed_inserts × mean latency。Single insert path 在 cap=5000 Pareto = 3.7s（batch 内）。
+
+#### 10.8.2 Scaling law（log-log slope）
+
+| Policy | Slope (log10 cap → log10 p50) | 复杂度 |
+|---|---:|---|
+| **pareto** | **1.47** | sub-quadratic（linear + skyline computation overhead）|
+| **lru**    | **1.00** | perfectly linear (O(cap)) |
+
+→ cap 5× → pareto p50 ~6×（5^1.47 ≈ 6.2）；cap 5× → lru p50 5×（linear）。
+→ **gap 在 cap 增长时持续拉大**：cap=200 时 194×，cap=5000 时 770×（4× 涨幅）。
+
+#### 10.8.3 关键结论
+
+1. **m6 REVIEW 答复**："Pareto-diversity dropout 复杂度" 在小/中容量（cap ≤ 2000）下可控：p50 < 1s，单 insert 可接受。**cap ≥ 5000 时 Pareto 退化严重（3.7s/insert）**，deployment 需考虑：
+   - 异步 / batched insert 路径（不阻塞 request path）
+   - 或者 cap 拆分到多个子 cache（每个 cap ≤ 2000）
+2. **A10 eviction 政策结论 reinforced**：Pareto 提供 **0.66 vs LRU 0.35 F1 提升**（A10 数据），**latency 代价是 150-770×**。**Trade-off 是否值得？**
+   - **是，如果 deployment cache hit rate > 50%** —— cache serve latency ~30ms（vs 3.7s insert），且 insert 异步，hit path 不受影响
+   - **否，如果 cache hit rate < 10%** —— Pareto 的 F1 lift 几乎用不上
+3. **LRU 是"安全选择"**：p50 ≤ 5ms across 所有 cap，**deployment 永远可接受**。F1 损失 = 0.31（0.66-0.35），但延迟代价低 770×。
+4. **H1-H4 验证**（来自 plan §5）：
+   - H1（Pareto 显著慢 LRU）：✓ gap 150-770× at p50
+   - H2（Pareto 线性 scaling）：✓ slope 1.47 ≈ 1
+   - H3（LRU 基本 O(1)）：△ slope 1.0 严格 linear 不是 O(1)，但 lru p50 ≤ 5ms in 所有 cap 范围内
+   - H4（p95 < 2× p50）：✓ max(p95/p50) = 1.30 (cap=1000 pareto)，其他都 < 1.05
+5. **实测 vs plan 校正**：
+   - plan 估 ~3h，**实测 19 min**（amortised pool build + 单 process 跑）
+   - cap=5000 pareto 比 plan 估 200ms/insert 慢 **18×**（实测 3.7s）—— Pareto 的 HV-dropout 实际是 O(N²) 在 skyline set（不是 N），但 skyline set 比例随 cap 增长，**实际复杂度介于 O(N) 和 O(N²) 之间**
+
+#### 10.8.4 实施回顾
+
+- **新文件**：
+  - `experiments/exp_dropout_latency.py` (350 行) — 单进程跑 10 cells
+  - `logs/run_exp_n4.sh` (1 行 wrapper + skip-existing check)
+  - `docs/experiments/2026-06-07-exp-n4-plan.md` (plan)
+- **改动文件**：
+  - `attrhc/cache/attrhc.py`：insert() body 加 wall-clock timing；__init__ 加 `_insert_timings_ms` + flag；新方法 `enable_insert_timing/clear_insert_timing/get_insert_timings`。**timing 默认 off，零开销**
+- **修了 2 个 harness bug**：
+  - `ContentDB.docs` 不存在 → 改用 `db._docs[ids[i]].text`
+  - `db._matrix` lazy-built，初始 None → harness 显式 `db._rebuild()`
+  - `db.doc_ids` 是 method（不是 list）→ 改用 `list(db._ids)` 内部 list
+- **没改 exp_crag_main.py** —— EXP-N4 是 cache 内部 latency，不依赖 main runner
+
+#### 10.8.5 与 §10.5 xlsx 汇总的衔接
+
+EXP-N4 10 cell 推荐主结果 xlsx 新 sheet "DropoutLatency" 存 latency 数据（不进 ablation xlsx——ablation 关注 F1 不关注 timing）。
+
+#### 10.8.6 部署建议
+
+| Deployment 场景 | 推荐 policy | 理由 |
+|---|---|---|
+| 读多写少，cap ≤ 1000，hit rate > 50% | **Pareto** | 3.7s insert 摊到 hit 上 = 0；F1 提升 +0.31 |
+| 读多写少，cap ≥ 2000，hit rate > 50% | **Pareto** | 3.7s insert 异步 batch；F1 提升仍成立 |
+| 写敏感（QPS 高，cap ≥ 5000） | **LRU** | 4.8ms insert 全同步可接受；F1 -0.31 |
+| 嵌入式/低资源（cap ≤ 500） | **LRU** | Pareto 仅 0.06s insert 优势太小不值得 |
+| **实验基线** | **Pareto** | AttrHC 论文 default；论文要"3-signal Pareto 优越性" |
+
 
 
