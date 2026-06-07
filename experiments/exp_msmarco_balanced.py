@@ -729,6 +729,8 @@ class AttrHCStaticRunner:
         self.geo_enc = geo_enc or GeoEncoder()
         self.cosine_threshold = cosine_threshold
         self.top_k = top_k
+        # A10: write_back=True inserts LLM answer on miss → forces eviction
+        self.write_back = write_back
 
     def _encode_sub_goals(self, sub_goals):
         """Encode sub-goals with type-specific encoders for Skyline retrieval.
