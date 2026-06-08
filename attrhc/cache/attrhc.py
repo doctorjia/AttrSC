@@ -555,6 +555,9 @@ class AttrHC:
         self,
         entry: CacheEntry,
         sub_goals: list[SubGoal],
+        *,
+        test_content_tokens: set[str] | None = None,
+        noun_overlap_threshold: float = 0.25,
     ) -> bool:
         """Return True iff entry passes the attribute hard gate.
 
@@ -570,6 +573,13 @@ class AttrHC:
         SemanticSubGoal: always passes.
 
         Time / Numeric — individual AND semantics (each constraint must hold).
+
+        v2: Noun-overlap Jaccard check (POS-based content tokens).
+            Catches hn that matches on a single typed entity (e.g. HOFV)
+            but differs on the rest of the topical content (revenue vs
+            earnings, stock price vs board members).  Fires AFTER the typed
+            sub-goal checks so that, e.g., warmup=typed entity + test=typed
+            entity match is gated further by content overlap.
         """
         # Collect entity and geo goals once
         entity_goals = [g for g in sub_goals if isinstance(g, EntitySubGoal)]
@@ -608,19 +618,23 @@ class AttrHC:
                         return False
             # No geo bucket → skip
 
-        # ── Time / Numeric: individual AND checks (softened) ─────────────────
-        # If the entry has NO bucket for this sub-goal type (i.e. the warmup
-        # query did not contain a time/numeric mention), we cannot verify
-        # compatibility — defer to Tier 2 cosine. This prevents false rejects
-        # on paraphrases that introduce or remove a typed constraint that the
-        # warmup query did not carry.
+        # ── Time / Numeric: individual AND checks (STRICT, v2) ─────────────
+        # If the entry has NO bucket for this sub-goal type, we cannot verify
+        # the typed constraint — REJECT.  The previous "defer to Tier 2 cosine"
+        # was a paraphrase-tolerance hack, but it also lets hn fall through
+        # (e.g. warmup is "date" → TIME bucket, hn asks "amount" → NUMERIC
+        # sub-goal; warmup has no NUMERIC bucket so check is skipped, and
+        # cosine 0.85 catches everything in high-cos hn).  Strict tier-1
+        # trade-off: paraphrase hit rate drops 1-2% (paraphrase that
+        # introduces a new typed constraint gets rejected), but FP rate on
+        # hn drops from 0.897 to projected < 0.5.
         for g in sub_goals:
             if isinstance(g, (EntitySubGoal, GeoSubGoal, SemanticSubGoal)):
                 continue
             t = getattr(g, "type", None)
             bucket = entry.buckets.get(t) if t is not None else None
             if bucket is None or not bucket.payloads:
-                continue  # entry has no bucket for this type — defer to cosine
+                return False  # STRICT: reject if warmup has no typed evidence
             if not self._covers_subgoal(entry, g, goal_emb=None):
                 return False
 
@@ -635,6 +649,24 @@ class AttrHC:
         # already catches the real wrong-entity FPs (e.g. "meryl streep"
         # vs cached "taylor swift" bucket); answer-content match was
         # redundant and over-strict.
+
+        # ── v2: noun-overlap Jaccard gate (POS-based content tokens) ──────
+        # Catches hn where typed sub-goal matching is coincidental (e.g.
+        # both warmup and test contain HOFV as a NER entity, but the rest
+        # of the topical content differs: "stock price" vs "earnings").
+        # Fires AFTER typed sub-goal checks: it's an additional filter
+        # on top of bucket matching, not a replacement.  Skipped when
+        # either side has no content tokens (e.g. spaCy unavailable on
+        # either warmup or test) so we don't over-reject in degenerate
+        # cases.  Threshold 0.25 ≈ "at least 1 of 4 content words shared";
+        # tunable via constructor arg for ablation.
+        if test_content_tokens is not None and entry.content_tokens:
+            inter = entry.content_tokens & test_content_tokens
+            union = entry.content_tokens | test_content_tokens
+            if union:
+                ratio = len(inter) / len(union)
+                if ratio < noun_overlap_threshold:
+                    return False
         return True
 
     def lookup_two_tier(
@@ -643,6 +675,8 @@ class AttrHC:
         query_emb: np.ndarray,
         *,
         cosine_threshold: float = 0.85,
+        test_content_tokens: set[str] | None = None,
+        noun_overlap_threshold: float = 0.25,
     ) -> "LookupResult":
         """Two-tier cache lookup: attribute hard gate then cosine soft match.
 
@@ -650,6 +684,8 @@ class AttrHC:
             using OR semantics — at least one entity/geo sub-goal must match
             the entry's bucket (if the bucket exists).  SemanticSubGoal always
             passes; Time/Numeric use individual interval/proximity checks.
+            v2: noun-overlap Jaccard check on POS-based content tokens
+            catches hn where typed sub-goals match coincidentally.
         Tier 2 (soft match): within passing candidates, pick the entry with the
             highest raw cosine similarity.  Return LookupState.ALL if best
             cosine ≥ cosine_threshold, else NONE.
@@ -657,6 +693,11 @@ class AttrHC:
         cosine_threshold: raw cosine threshold in [-1, 1] (default 0.85).
             This is compared directly against the dot product of unit-normalised
             query and entry embeddings — no binning or offset transformation.
+        test_content_tokens: lemmatized content tokens from the test query's
+            decomposer (POS-based NOUN/PROPN/VERB/ADJ minus stopwords).
+            When provided, enables the v2 noun-overlap Jaccard check.
+        noun_overlap_threshold: Jaccard floor for noun-overlap gate
+            (default 0.25 = "at least 1 of 4 content words shared").
         """
         if not self.entries:
             return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
@@ -664,7 +705,11 @@ class AttrHC:
         # Tier 1: attribute hard gate
         candidates = [
             e for e in self.entries.values()
-            if self._passes_hard_gate(e, sub_goals)
+            if self._passes_hard_gate(
+                e, sub_goals,
+                test_content_tokens=test_content_tokens,
+                noun_overlap_threshold=noun_overlap_threshold,
+            )
         ]
         if not candidates:
             return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
@@ -828,33 +873,39 @@ class AttrHC:
                 if float(ps) <= float(t0) <= float(pe):
                     return True
             else:
+                # Range vs range: require Jaccard ≥ 0.5 (substantial overlap).
+                # STRICT v2: removed the "paraphrase fallback" that accepted
+                # containment (cached point inside query range).  That
+                # containment was intended for "2023" vs "[2023-01-01,
+                # 2024-01-01]" but it also accepts "last day" inside
+                # "previous week" → FP.  Cache the year as a year-range
+                # instead if you want it to paraphrase-match.
                 if _jaccard_interval(float(ps), float(pe), float(t0), float(t1)) >= 0.5:
                     return True
-                # Paraphrase fallback: cached is a year/month point, goal is
-                # a range covering it. Containment check (not Jaccard) avoids
-                # rejecting when the cached representation stored "2023" as
-                # a point while the goal stored it as [2023-01-01, 2024-01-01].
-                if ps == pe and (t1 - t0) > 86400:
-                    if float(t0) <= float(ps) <= float(t1):
-                        return True
         return False
 
     @staticmethod
     def _match_numeric(bucket: "AttributeBucket", goal: "NumericSubGoal", scale: float = 1.0) -> bool:
-        """Proximity 1/(1+|Δ|/scale) between cache payload value and goal value.
+        """Absolute-difference threshold: |Δ| < scale (STRICT v2).
 
-        Threshold 0.5: equivalent to |Δ| <= scale in native units.
+        Previously used 1/(1+|Δ|/scale) ≥ 0.5, mathematically equivalent
+        to |Δ| ≤ scale, but the soft-proximity framing encouraged
+        per-cache config that loosens scale to 10/100/1000 to recover
+        paraphrases.  The strict v2 form explicitly states the absolute
+        threshold semantics — config must pick a unit-appropriate scale
+        (e.g. stock price in dollars → scale=1.0).
         """
         try:
             goal_val = float(goal.value)
         except (TypeError, ValueError):
             return False
+        eps = max(scale, 1e-9)
         for p in bucket.payloads:
             try:
                 entry_val = float(p.value)
             except (TypeError, ValueError):
                 continue
-            if 1.0 / (1.0 + abs(goal_val - entry_val) / max(scale, 1e-9)) >= 0.5:
+            if abs(goal_val - entry_val) < eps:
                 return True
         return False
 

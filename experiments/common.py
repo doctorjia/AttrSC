@@ -193,6 +193,7 @@ def direct_inject_warmup(
                 query_embedding=q_emb,
                 evidence_ids=evidence_ids,
                 confidence=confidence,
+                content_tokens=set(decomp.content_tokens),  # v2 noun-overlap gate
             )
             for i, g in enumerate(decomp.sub_goals):
                 emb = sg_emb.get(i)
@@ -312,6 +313,7 @@ def inject_llm_warmup(
                 answer=answer,
                 query_embedding=q_emb,
                 confidence=confidence,
+                content_tokens=set(decomp.content_tokens),  # v2 noun-overlap gate
             )
             for i, g in enumerate(decomp.sub_goals):
                 emb = sg_emb.get(i)
@@ -390,6 +392,7 @@ def direct_inject_warmup_with_retrieval(
                 query_embedding=q_emb,
                 evidence_ids=evidence_ids,
                 confidence=confidence,
+                content_tokens=set(decomp.content_tokens),  # v2 noun-overlap gate
             )
             for i, g in enumerate(decomp.sub_goals):
                 emb = sg_emb.get(i)

@@ -349,15 +349,19 @@ class AttrHCPipeline:
         t_lookup = time.time()
         _tier2_result: Tier2Result | None = None
         if self.cache_mode == CacheMode.ENABLED:
+            # v2: pass test_content_tokens for hard-gate noun-overlap Jaccard check
+            _test_ct = decomp.content_tokens if hasattr(decomp, "content_tokens") else None
             if self.lookup_mode == "adaptive":
                 _tier2_result = lookup_tier2_adaptive(
-                    self.cache, list(decomp.sub_goals), query_emb, self.learner
+                    self.cache, list(decomp.sub_goals), query_emb, self.learner,
+                    test_content_tokens=_test_ct,
                 )
                 lookup = tier2_to_lookup_result(_tier2_result, len(decomp.sub_goals))
             else:  # "two_tier" — static cosine threshold
                 lookup = self.cache.lookup_two_tier(
                     list(decomp.sub_goals), query_emb,
                     cosine_threshold=self.omega_threshold,
+                    test_content_tokens=_test_ct,
                 )
             lookup_time_ms = (time.time() - t_lookup) * 1000.0
             if lookup.state == LookupState.ALL:

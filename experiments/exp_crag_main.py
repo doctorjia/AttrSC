@@ -96,6 +96,34 @@ log = logging.getLogger("exp_crag_main")
 # CRAG uses "typed_hard_neg"; override the stratum list used by _aggregate.
 _CRAG_STRATA = ["paraphrase", "typed_hard_neg", "novel"]
 
+# Stratum-aware cache primary metrics (v7 main + v6 main redesign).
+#
+# Why this design: a 3-stratum test set asks 3 different questions of the
+# cache, and the right metric differs by stratum:
+#
+#   paraphrase: "Can the cache HIT correctly?"
+#     → F1 measures cache precision@HIT (served answer matches gold).
+#     → hit_rate is secondary (how often cache was tried).
+#
+#   typed_hard_neg / novel: "Does the cache wrongly HIT?"
+#     → F1 is confounded with RAG/LLM/answer-construction quality and is
+#       NOT a cache metric on this stratum. The gold answer is a *different
+#       fact* from warmup by design, so F1-vs-gold has nothing to do with
+#       whether the cache was right to reject.
+#     → FP rate is the primary cache metric: among HITs, how many served
+#       a wrong answer. (Complement: precision@HIT = 1 - FP.)
+#     → hit_rate is secondary (how often the cache even tried).
+#
+# This dict is the single source of truth for both `_aggregate_crag` (which
+# stamps the `primary` field into each stratum) and `_print_summary_crag`
+# (which uses the `primary` field to pick the right metric to print).
+CACHE_PRIMARY_METRICS: dict[str, str] = {
+    "paraphrase": "F1",          # F1 of served answer vs gold
+    "typed_hard_neg": "FP",      # false-positive rate (wrong HIT)
+    "novel": "FP",
+    "high_cos_hn": "FP",         # v7 main's single stratum
+}
+
 
 def _aggregate_crag(rows: list[dict]) -> dict:
     """Like _aggregate() but with CRAG stratum names."""
@@ -107,10 +135,20 @@ def _aggregate_crag(rows: list[dict]) -> dict:
     lats = [r["latency_ms"] for r in valid if "latency_ms" in r]
     n_aej_rejected = sum(r.get("n_aej_rejected", 0) for r in hits)
     hit_f1s = [r.get("f1", 0.0) for r in hits]
+    # Derive strata from data when possible (so v7 main's "high_cos_hn" shows up
+    # and unused v6 strata don't pollute by_type). Fall back to the canonical
+    # _CRAG_STRATA list if data has no recognizable types.
+    detected = [t for t in {r.get("type", "") for r in valid} if t]
+    strata = detected if detected else list(_CRAG_STRATA)
     by_type: dict[str, dict] = {}
-    for t in _CRAG_STRATA:
+    for t in strata:
         subset = [r for r in valid if r.get("type") == t]
-        by_type[t] = _aggregate_stratum(subset)
+        sub_agg = _aggregate_stratum(subset)
+        # Stamp stratum-aware primary metric (paraphrase→F1, hn/novel→FP).
+        # The full numeric fields (f1, hit_rate, fp_rate) are still kept so
+        # downstream code can read whichever it wants.
+        sub_agg["primary"] = CACHE_PRIMARY_METRICS.get(t, "F1")
+        by_type[t] = sub_agg
     return {
         "n": len(rows),
         "n_valid": len(valid),
@@ -134,20 +172,27 @@ def _aggregate_crag(rows: list[dict]) -> dict:
 
 def _print_summary_crag(name: str, agg: dict) -> None:
     bt = agg.get("by_type", {})
-    para = bt.get("paraphrase", {})
-    hn   = bt.get("typed_hard_neg", {})
-    nov  = bt.get("novel", {})
     log.info(
         "%s → F1=%.3f  hit=%.3f  FP=%.3f  p50=%.0fms  llm=%d",
         name, agg["f1"], agg["cache_hit_rate"], agg["false_positive_rate"],
         agg["latency_p50_ms"], agg["llm_calls"],
     )
-    log.info(
-        "  para: hit=%.3f FP=%.3f | typed_hard_neg: hit=%.3f FP=%.3f | novel: hit=%.3f FP=%.3f",
-        para.get("hit_rate", 0), para.get("fp_rate", 0),
-        hn.get("hit_rate", 0),   hn.get("fp_rate", 0),
-        nov.get("hit_rate", 0),  nov.get("fp_rate", 0),
-    )
+    # Print stratum-aware primary metric (per CACHE_PRIMARY_METRICS).
+    # For paraphrase: F1 of served vs gold (cache precision@HIT).
+    # For hn/novel/high_cos_hn: FP rate (cache wrongly-HIT rate).
+    # Hit rate is always shown as a secondary signal (was the cache tried?).
+    if bt:
+        def _primary_value(primary: str, s: dict) -> float:
+            if primary == "F1":
+                return s.get("f1", 0.0)
+            elif primary == "FP":
+                return s.get("fp_rate", 0.0)
+            return 0.0
+        parts = " | ".join(
+            f"{t}: {s.get('primary', 'F1')}={_primary_value(s.get('primary', 'F1'), s):.3f}  hit={s.get('hit_rate', 0):.3f}"
+            for t, s in bt.items()
+        )
+        log.info("  %s", parts)
 
 
 # ── Warmup generation ─────────────────────────────────────────────────────────

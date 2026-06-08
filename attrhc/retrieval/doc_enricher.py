@@ -36,13 +36,24 @@ _TIME_LABELS = {"DATE", "TIME"}
 _NUM_LABELS = {"MONEY", "QUANTITY", "PERCENT", "CARDINAL", "ORDINAL"}
 
 
-def parse_ts_range(text: str) -> tuple[float, float] | None:
+def parse_ts_range(
+    text: str,
+    today: "datetime | None" = None,
+) -> tuple[float, float] | None:
     """Parse a spaCy date/time string to a (start_ts, end_ts) Unix range.
 
     Pure 4-digit year "2020" → [jan1_2020, jan1_2021) to avoid degenerate
     Jaccard intervals. All other dates produce (ts, ts) point intervals.
+
+    Extended (v2): handles relative-date expressions that spaCy NER flags
+    as DATE but dateutil cannot parse — "last/previous/this/next X" where
+    X ∈ {day, week, month, year, monday-sunday, trading day, weekend,
+    quarter, decade}.  These were previously silent-dropped by
+    RuleBasedDecomposer, causing hard-gate blind spots on v7 main hn.
+    `today` defaults to datetime.now(UTC); callers can pin it for
+    reproducibility.
     """
-    from datetime import datetime, timezone
+    from datetime import datetime, timezone, timedelta
 
     text = text.strip()
     # Pure 4-digit year → full-year range
@@ -55,6 +66,10 @@ def parse_ts_range(text: str) -> tuple[float, float] | None:
             return (t0, t1)
         except Exception:
             return None
+    # Relative-date patterns: "last/previous/this/next <X>"
+    rel = _try_relative(text, today or datetime.now(timezone.utc))
+    if rel is not None:
+        return rel
     # Try dateutil for richer expressions
     try:
         from dateutil import parser as dp
@@ -73,6 +88,200 @@ def parse_ts_range(text: str) -> tuple[float, float] | None:
         except Exception:
             pass
     return None
+
+
+# ── Relative date parser (v2 extension) ──────────────────────────────────
+# day-of-week → weekday() (Mon=0)
+_DOW = {"monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3,
+        "friday": 4, "saturday": 5, "sunday": 6}
+
+
+def _today_midnight_utc(d):
+    from datetime import timezone
+    return d.replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=timezone.utc)
+
+
+def _quarter_range_utc(d):
+    from datetime import datetime, timezone
+    q = (d.month - 1) // 3
+    start = datetime(d.year, q * 3 + 1, 1, tzinfo=timezone.utc)
+    end = datetime(d.year, q * 3 + 4, 1, tzinfo=timezone.utc) if q < 3 \
+        else datetime(d.year + 1, 1, 1, tzinfo=timezone.utc)
+    return start, end
+
+
+def _month_range_utc(d):
+    from datetime import datetime, timezone
+    if d.month == 1:
+        prev = datetime(d.year - 1, 12, 1, tzinfo=timezone.utc)
+    else:
+        prev = datetime(d.year, d.month - 1, 1, tzinfo=timezone.utc)
+    this = datetime(d.year, d.month, 1, tzinfo=timezone.utc)
+    return prev, this
+
+
+def _year_range_utc(d):
+    from datetime import datetime, timezone
+    prev = datetime(d.year - 1, 1, 1, tzinfo=timezone.utc)
+    this = datetime(d.year, 1, 1, tzinfo=timezone.utc)
+    return prev, this
+
+
+def _decade_range_utc(d):
+    from datetime import datetime, timezone
+    base = (d.year // 10) * 10
+    return (datetime(base, 1, 1, tzinfo=timezone.utc),
+            datetime(base + 10, 1, 1, tzinfo=timezone.utc))
+
+
+def _week_range_utc(d, quant: str):
+    from datetime import timedelta
+    base = _today_midnight_utc(d)
+    monday_this_week = base - timedelta(days=base.weekday())
+    if quant == "last":
+        return (monday_this_week - timedelta(weeks=1), monday_this_week)
+    if quant == "next":
+        return (monday_this_week + timedelta(weeks=1),
+                monday_this_week + timedelta(weeks=2))
+    return (monday_this_week, monday_this_week + timedelta(weeks=1))
+
+
+def _point_range_utc(d):
+    """Single-day point range — returns (ts, ts+1day) as Unix floats."""
+    from datetime import timedelta
+    midnight = _today_midnight_utc(d)
+    return (midnight.timestamp(), (midnight + timedelta(days=1)).timestamp())
+
+
+_GRAN_FN = {
+    "day":         _point_range_utc,
+    "month":       _month_range_utc,
+    "quarter":     _quarter_range_utc,
+    "year":        _year_range_utc,
+    "decade":      _decade_range_utc,
+    "trading day": _point_range_utc,
+    "weekday":     _point_range_utc,
+}
+
+
+def _try_relative(text: str, today) -> "tuple[float, float] | None":
+    from datetime import timedelta
+    t = text.lower().strip()
+    # Strip leading "the"
+    if t.startswith("the "):
+        t = t[4:]
+
+    # Bare: yesterday / today / tomorrow
+    if t == "yesterday":
+        return _point_range_utc(today - timedelta(days=1))
+    if t == "today":
+        return _point_range_utc(today)
+    if t == "tomorrow":
+        return _point_range_utc(today + timedelta(days=1))
+
+    # Compound: "trading day in 2023" → resolve "trading day" with year-anchor
+    year_m = re.search(r"\b(?:in|of|for)\s+(\d{4})\b", t)
+    if year_m:
+        from datetime import datetime, timezone
+        year = int(year_m.group(1))
+        anchor = datetime(year, 12, 31, tzinfo=timezone.utc)
+        t_clean = re.sub(r"\s+(?:in|of|for)\s+\d{4}\b", "", t).strip()
+        rng = _try_relative(t_clean, anchor)
+        if rng is not None:
+            return rng
+
+    # Detect quantifier
+    quant = "last"  # default for bare "monday" / "week" / etc.
+    if t.startswith(("last ", "previous ", "past ")):
+        t = t.split(" ", 1)[1]
+        quant = "last"
+    elif t.startswith(("this ", "current ")):
+        t = t.split(" ", 1)[1]
+        quant = "this"
+    elif t.startswith(("next ", "upcoming ", "following ")):
+        t = t.split(" ", 1)[1]
+        quant = "next"
+
+    # Day-of-week
+    if t in _DOW:
+        target_dow = _DOW[t]
+        if quant == "next":
+            delta = (target_dow - today.weekday()) % 7
+            if delta == 0: delta = 7
+            d = today + timedelta(days=delta)
+        else:  # last / this
+            delta = (today.weekday() - target_dow) % 7
+            if quant == "last" and delta == 0:
+                delta = 7
+            d = today - timedelta(days=delta)
+        return _point_range_utc(d)
+
+    # Week (multi-word)
+    if t == "week":
+        s, e = _week_range_utc(today, quant)
+        return (s.timestamp(), e.timestamp())
+
+    # Granularity
+    if t in _GRAN_FN:
+        # For "this X" we want range containing today.
+        # For "last X" / "next X" we offset anchor by one period back/forward.
+        if quant == "last":
+            anchor = _sub_one_period(today, t)
+        elif quant == "next":
+            anchor = _add_one_period(today, t)
+        else:
+            anchor = today
+        s, e = _GRAN_FN[t](anchor)
+        # _GRAN_FN entries return either (ts, ts) or (datetime, datetime) — normalize
+        if hasattr(s, 'timestamp'):
+            s = s.timestamp(); e = e.timestamp()
+        return (s, e)
+    return None
+
+
+def _sub_one_period(today, gran: str):
+    from datetime import timedelta
+    if gran == "day": return today - timedelta(days=1)
+    if gran == "month":
+        from datetime import datetime, timezone
+        return today.replace(day=1) - timedelta(days=1) if today.month > 1 \
+            else today.replace(year=today.year - 1, month=12, day=1)
+    if gran == "quarter":
+        from datetime import datetime, timezone
+        q = (today.month - 1) // 3
+        if q > 0:
+            return today.replace(month=q * 3, day=1)
+        return today.replace(year=today.year - 1, month=10, day=1)
+    if gran == "year":
+        return today.replace(year=today.year - 1, month=1, day=1)
+    if gran == "decade":
+        return today.replace(year=today.year - 10, month=1, day=1)
+    if gran in ("trading day", "weekday"):
+        return today - timedelta(days=1)
+    return today - timedelta(days=1)
+
+
+def _add_one_period(today, gran: str):
+    from datetime import timedelta
+    if gran == "day": return today + timedelta(days=1)
+    if gran == "month":
+        from datetime import datetime, timezone
+        if today.month < 12:
+            return today.replace(month=today.month + 1, day=1)
+        return today.replace(year=today.year + 1, month=1, day=1)
+    if gran == "quarter":
+        from datetime import datetime, timezone
+        q = (today.month - 1) // 3
+        if q < 3:
+            return today.replace(month=q * 3 + 4, day=1)
+        return today.replace(year=today.year + 1, month=1, day=1)
+    if gran == "year":
+        return today.replace(year=today.year + 1, month=1, day=1)
+    if gran == "decade":
+        return today.replace(year=today.year + 10, month=1, day=1)
+    if gran in ("trading day", "weekday"):
+        return today + timedelta(days=1)
+    return today + timedelta(days=1)
 
 
 @dataclass

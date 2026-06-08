@@ -72,6 +72,11 @@ class CacheEntry:
     time_ranges: list[tuple[float, float]] = field(default_factory=list)  # Unix ts pairs
     numeric_vals: list[float] = field(default_factory=list)  # raw numeric values
     answer_token_len: int = 0  # for Set-Cover cost
+    # v2: lemmatized content tokens (NOUN/PROPN/VERB/ADJ minus stopwords).
+    # Used by hard gate's noun-overlap Jaccard check to compare warmup vs
+    # test query when typed-attribute extraction is sparse.  Independent
+    # of sub_goals — kept here as a flat set for O(1) lookup.
+    content_tokens: set[str] = field(default_factory=set)
     entry_id: str = field(default_factory=lambda: uuid.uuid4().hex[:16])
 
     def __post_init__(self) -> None:

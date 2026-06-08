@@ -106,6 +106,13 @@ SubGoal = Union[EntitySubGoal, TimeSubGoal, NumericSubGoal, GeoSubGoal, RawSubGo
 class Decomposition(BaseModel):
     sub_goals: list[SubGoal] = Field(default_factory=list)
     raw_query: str = ""
+    # v2: lemmatized lowercase content tokens (NOUN/PROPN/VERB/ADJ minus
+    # stopwords).  Used by hard gate's noun-overlap Jaccard check to
+    # detect queries that share most content words but differ on key
+    # ones — a signal that survives typed-attribute extraction failure
+    # (e.g. when spaCy NER misses tickers but a noun like "week" still
+    # gets tagged).
+    content_tokens: set[str] = Field(default_factory=set)
 
     @property
     def active_types(self) -> set[AttrType]:

@@ -52,10 +52,13 @@ def lookup_tier2_adaptive(
     sub_goals: list["SubGoal"],
     query_emb: np.ndarray,
     learner: "PerEntryOnlineLearner",
+    test_content_tokens: set[str] | None = None,
 ) -> Tier2Result:
     """Two-tier lookup with per-entry adaptive threshold (3-signal version).
 
     Tier 1: cache._passes_hard_gate filters candidates (entity/geo/time/numeric).
+            v2: noun-overlap Jaccard check (POS-based content tokens) catches
+            hn where typed sub-goals match coincidentally.
     Tier 2: best candidate by cosine is accepted iff
               cos >= learner.threshold(entry_id, phi_attr, phi_pres)
             where the threshold is conditioned on the 3-signal feature vector.
@@ -70,7 +73,7 @@ def lookup_tier2_adaptive(
 
     candidates = [
         e for e in cache.entries.values()
-        if cache._passes_hard_gate(e, sub_goals)
+        if cache._passes_hard_gate(e, sub_goals, test_content_tokens=test_content_tokens)
     ]
     if not candidates:
         return Tier2Result(
