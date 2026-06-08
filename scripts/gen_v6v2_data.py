@@ -199,7 +199,7 @@ def main() -> None:
     p.add_argument("--n-warmup-hn", type=int, default=2)
     p.add_argument("--n-test-paraphrase", type=int, default=2)
     p.add_argument("--n-test-hn", type=int, default=2)
-    p.add_argument("--n-test-novel", type=int, default=1)
+    p.add_argument("--n-test-novel", type=int, default=200)
     args = p.parse_args()
 
     sleep_s = args.sleep_s
