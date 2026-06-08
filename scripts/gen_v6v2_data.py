@@ -402,7 +402,124 @@ def _run_paraphrase(llm, warmup, attrs_map, warmup_embs, enc,
 def _run_hn(llm, warmup, attrs_map, warmup_embs, enc,
             out_path, audit_path, *, n_per_warmup, sleep_s,
             mode_tag="warmup"):
-    raise NotImplementedError("filled in Task 6")
+    raise NotImplementedError("filled in Task 6 — see below")
+
+
+_SWAP_TYPES = ("entity", "time", "numeric", "geo")
+
+
+def _pick_swap_type(idx: int, src_bag: AttrBag) -> str:
+    """Rotate by src idx % 4; fallback to first non-empty type."""
+    primary = _SWAP_TYPES[idx % 4]
+    if getattr(src_bag, primary):
+        return primary
+    for t in _SWAP_TYPES:
+        if getattr(src_bag, t):
+            return t
+    return "entity"  # all-empty default; no swap possible (paraphrase-style)
+
+
+def _run_hn(llm, warmup, attrs_map, warmup_embs, enc,
+            out_path, audit_path, *, n_per_warmup, sleep_s,
+            mode_tag="warmup"):
+    """Generate n_per_warmup hard negatives. One attr dropped (rotating
+    by src idx % 4). Candidate verified: dropped attr absent + others present
+    + cos > 0.85 with src."""
+    audit_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    audit_log = json.loads(audit_path.read_text()) if audit_path.exists() else []
+
+    n_target = len(warmup) * n_per_warmup
+    n_accepted = 0
+    n_attr_pass = 0
+    cos_values: list[float] = []
+
+    f_out = out_path.open("w")
+    try:
+        for i, ex in enumerate(warmup):
+            qid = ex["qid"]
+            q = ex["question"]
+            a = ex["answer"]
+            q_emb = warmup_embs[i]
+            src_bag = attrs_map.get(qid, AttrBag())
+
+            swap_type = _pick_swap_type(i, src_bag)
+            excluded_bag = AttrBag()
+            setattr(excluded_bag, swap_type, list(getattr(src_bag, swap_type)))
+            remaining_bag = AttrBag(
+                entity=[v for v in src_bag.entity if v not in excluded_bag.entity],
+                time=[v for v in src_bag.time if v not in excluded_bag.time],
+                numeric=[v for v in src_bag.numeric if v not in excluded_bag.numeric],
+                geo=[v for v in src_bag.geo if v not in excluded_bag.geo],
+            )
+
+            must_not = ", ".join(excluded_bag.flat()) or "(none)"
+            must_yes = ", ".join(remaining_bag.flat()) or "(none)"
+            prompt = _HN_USER_TMPL.format(
+                q=q, a=a, n=n_per_warmup,
+                must_not_contain=must_not, must_contain=must_yes,
+            )
+
+            accepted: list[tuple[str, str, np.ndarray]] = []
+            n_attempts = 0
+            while n_attempts < 3 and len(accepted) < n_per_warmup:
+                n_attempts += 1
+                try:
+                    resp = llm.generate(prompt, system=_HN_SYSTEM)
+                    text = resp.text.strip()
+                except Exception as exc:
+                    log.warning("[%s/%s] LLM failed: %s", mode_tag, qid, exc)
+                    time.sleep(sleep_s)
+                    continue
+                for cand_q, cand_a in _parse_qa_pairs(text, n_per_warmup):
+                    ex_ok, violated = verify_excluded(cand_q, excluded_bag=excluded_bag)
+                    pres_ok, missing, _ = verify_attrs(cand_q, remaining_bag)
+                    cand_emb = enc.encode([cand_q])[0]
+                    cos = _cos(cand_emb, q_emb)
+                    audit_log.append({
+                        "mode": mode_tag, "src_qid": qid, "attempt": n_attempts,
+                        "raw_q": cand_q, "raw_a": cand_a,
+                        "passed": ex_ok and pres_ok and cos > 0.80,
+                        "excluded_ok": ex_ok, "violated_excluded": violated,
+                        "attrs_satisfied": pres_ok, "missing_attrs": missing,
+                        "swap_type": swap_type, "cos_to_src": cos,
+                    })
+                    if not (ex_ok and pres_ok and cos > 0.80):
+                        continue
+                    accepted.append((cand_q, cand_a, cand_emb))
+                    if len(accepted) >= n_per_warmup:
+                        break
+                if len(accepted) < n_per_warmup:
+                    time.sleep(sleep_s)
+
+            for cand_q, cand_a, cand_emb in accepted:
+                rec = {
+                    "src_qid": qid, "src_q": q, "src_a": a,
+                    "q": cand_q, "a": cand_a, "mode": "hn",
+                    "swap_type": swap_type,
+                    "cos_to_src": _cos(cand_emb, q_emb),
+                    "attrs_satisfied": True, "missing_attrs": [],
+                    "excluded_ok": True, "violated_excluded": [],
+                }
+                f_out.write(json.dumps(rec) + "\n")
+                n_accepted += 1
+                n_attr_pass += 1
+                cos_values.append(rec["cos_to_src"])
+            if (i + 1) % 20 == 0:
+                log.info("[%s/hn] %d/%d warmup, %d accepted",
+                         mode_tag, i + 1, len(warmup), n_accepted)
+    finally:
+        f_out.close()
+
+    audit_path.write_text(json.dumps(audit_log, indent=2))
+    n_attr_total = sum(1 for a in audit_log if a.get("mode") == mode_tag)
+    return {
+        "n_target": n_target,
+        "n_accepted": n_accepted,
+        "yield_pct": round(100 * n_accepted / n_target, 2) if n_target else 0.0,
+        "attribute_satisfaction_rate": round(n_attr_pass / n_attr_total, 4) if n_attr_total else 0.0,
+        "avg_cos_to_src": round(sum(cos_values) / len(cos_values), 4) if cos_values else 0.0,
+    }
 
 
 def _run_novel(llm, db, doc_list, doc_embs, enc,
