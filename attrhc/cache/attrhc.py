@@ -638,6 +638,40 @@ class AttrHC:
             if not self._covers_subgoal(entry, g, goal_emb=None):
                 return False
 
+        # ── v4: warmup → test type coverage (catch missing-typed hn) ─────
+        # The loop above only checks "test has typed sub_goal ⇒ warmup must
+        # have matching bucket".  It misses the inverse: warmup stored a
+        # typed profile (e.g. NumericSubGoal(1) from "first" via the
+        # _WORD_NUMS map) but the test query has NO corresponding typed
+        # sub_goal of that type (e.g. "last" wasn't tagged as ORDINAL by
+        # spaCy in this context).  In that case the test query "removed"
+        # a typed constraint the warmup profile required, so the cached
+        # answer is structurally for a different question.
+        #
+        # Catches: warmup "date of the FIRST dividend" → warmup stored
+        # Numeric(1); hn "date of the LAST dividend" → hn has no Numeric
+        # because spaCy missed "last" → REJECT (without this check, gate
+        # would PASS and cache serves the wrong "first" answer for the
+        # "last" question).
+        #
+        # Skipped for Entity/CATEGORY: warmup entity bucket is for matching
+        # against test entity goals; missing a test entity goal means the
+        # test is entity-less (e.g. "what does TCBI stand for?"), which is
+        # a legitimate paraphrase — defer to Tier 2 cosine in that case.
+        # Only Time/Numeric/GEO are strict structural requirements.
+        warmup_typed_buckets = {
+            t for t, b in entry.buckets.items()
+            if t in (AttrType.TIME, AttrType.NUMERIC, AttrType.GEO) and b.payloads
+        }
+        if warmup_typed_buckets:
+            test_typed_types = {
+                g.type for g in sub_goals
+                if isinstance(g, (TimeSubGoal, NumericSubGoal, GeoSubGoal))
+            }
+            missing_types = warmup_typed_buckets - test_typed_types
+            if missing_types:
+                return False
+
         # NOTE: the v4 design relies on the bucket-based hard gate above
         # (Entity/Geo OR-check with fuzzy WRatio ≥ 90 match against the
         # entry's typed buckets, plus Time/Numeric AND-checks via

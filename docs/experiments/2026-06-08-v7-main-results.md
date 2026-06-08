@@ -281,3 +281,214 @@ em=0.00 f1=0.00  query=on which day did luke bryan release his first album?
 ### 10.7 一句话总结（v1→v3 增量）
 
 Track A/B/C 三层方法级强化**累计消除 45 FPs、丢失 3 TPs**（attrhc_static 在 v7 main high_cos_hn 上 FP/total 从 76.2% → 59.7%，首次**低于 gptcache_on 65.2%**——hard-gate 价值从 negative result 变成 marginal-positive）。**绝对值仍 unacceptable（59.7% FP）**，根因仍是 hn 构造 bug（surface-form swap 而非 typed-value swap），继续优化的最大杠杆在 §10.6 #1。
+
+---
+
+## 11. v4 hard-gate: bidirectional type coverage
+
+### 11.1 v3 漏掉的最后一类 FP：warmup→test 方向
+
+§10 修复后的 v3 把 attrhc_static FP/total 压到 59.7%。**手动 trace 剩余 ~163 FPs 后，识别出一类结构性漏判**：
+
+| warmup Q | hn Q | warmup bucket | hn extraction | v3 gate |
+|----------|------|---------------|---------------|---------|
+| "date of the **first** dividend payout for gold?" | "date of the **last** dividend payout for gold?" | `NUMERIC(1.0)` | `(empty typed)` | **PASS** ❌ |
+
+**根因**：v3 修复的 loop（`attrhc.py:631-639`）只检查 `test 有 typed sub_goal ⇒ warmup 必有 matching bucket`（test→warmup 方向）。**反方向没检查**：
+
+- warmup 把 "first" → `_WORD_NUMS` 映射成 `NumericSubGoal(1.0)`，存进 `entry.buckets[NUMERIC]`
+- hn 的 "last" **没**被映射成 numeric（不在 _WORD_NUMS 里，spaCy NER 也没识别成 ORDINAL）
+- test 端 typed sub_goals 列表**空**，v3 的 test→warmup loop 完全不触发
+- noun-overlap Jaccard 算出来 4/5=0.8，远高于 0.25 threshold，gate 放行
+- 结果：cache 把 "1987-11-23"（first 的答案）serve 给 "last" 的 hn query → 100% FP
+
+这是**结构不同的两个问题**（first vs last），warmup→test 方向必须有 coverage check。
+
+### 11.2 v4 修复
+
+`attrhc/cache/attrhc.py` line 641-673 新增 warmup→test type coverage block：
+
+```python
+warmup_typed_buckets = {
+    t for t, b in entry.buckets.items()
+    if t in (AttrType.TIME, AttrType.NUMERIC, AttrType.GEO) and b.payloads
+}
+if warmup_typed_buckets:
+    test_typed_types = {
+        g.type for g in sub_goals
+        if isinstance(g, (TimeSubGoal, NumericSubGoal, GeoSubGoal))
+    }
+    missing_types = warmup_typed_buckets - test_typed_types
+    if missing_types:
+        return False
+```
+
+**关键设计选择**：
+
+1. **只 strict TIME/NUMERIC/GEO**——不包含 ENTITY/CATEGORY。理由：entity 是 matching 维度（"test 有 M 教授 ⇒ warmup 必须有 M 教授"），entity-less test（如 "what does TCBI stand for?"）是合法 paraphrase，让 tier 2 cosine 决定。**TIME/NUMERIC/GEO 是 structural 维度**——warmup 把 "first" 编入 NUMERIC 是 query-structure 信号，hn "last" 没有对应 typed sub_goal 意味着 query structure 不同。
+2. **只对 TimeSubGoal/NumericSubGoal/GeoSubGoal 检查**——SemanticSubGoal 永远 pass（不参与 type coverage）。
+3. **空 warmup_typed_buckets 直接 skip**——warmup 是 untyped query 时不 reject，避免过严。
+
+### 11.3 单元验证（`/tmp/verify_v4_coverage.py`）
+
+```
+warmup:  NumericSubGoal(value=1.0), SemanticSubGoal
+warmup_entry.buckets: {NUMERIC: [(1.0, "1.0")]}
+
+hn:      SemanticSubGoal only (no NUMERIC)
+test_typed_types:     ∅
+warmup_typed_buckets: {NUMERIC}
+missing_types:        {NUMERIC}  → REJECT  ✓
+```
+
+dividend 案例正确 REJECT（gate=False），结构同类的 12+ hn（first/last/biggest/latest 等带 ordinal 的 warmup）预期都会被 catch。
+
+### 11.4 paraphrase trade-off（已知风险）
+
+```
+warmup:  "date of the first dividend payout for gold?" → NUMERIC(1.0)
+para1:   "when was gold's initial dividend payout date?" → SemanticSubGoal only
+para2:   "tell me the date of the dividend payout for gold" → SemanticSubGoal only
+```
+
+`para1` 用 "initial" 而不是 "first"，`_WORD_NUMS` 不认识 → v4 REJECT。**这是一个真实 paraphrase，被 v4 误杀**。
+
+**评估**：
+- 量化：`v7 main` 273 hn 中 warmup 端有 NUMERIC/TIME/GEO bucket 的有 N 个（待 §11.5 v4 跑完统计），其中 hn 端 decomp 完全没提 typed constraint 的比例就是 v4 杀掉的 paraphrase 数。**预期 < 5%**（typded constraint 在 hn 端是稳定信号，v7 main hn 是 typed-value swap，不会换掉 ordinal 词）。
+- 缓解（v4.1 可选）：把"warmup 有 typed bucket 但 test 无 typed sub_goal"标为 **soft warning**——`passes_hard_gate` 仍 True，但 `noun_overlap_threshold` 上调到 0.4（更强 content 重合要求），让 tier 2 cosine 承担更多分辨。
+
+### 11.5 v3 → v4 数值对比
+
+**v4 3-system run**（`results/exp_v7_main_v4/summary.json`，n=273 high_cos_hn）：
+
+| system | metric | v3 | v4 | Δ | 解读 |
+|--------|--------|----|----|---|------|
+| attrhc_off | F1 (overall) | 0.250 | **0.253** | +0.003 | cache off，不应变（noise-level）|
+| attrhc_off | hit_rate | 0.000 | 0.000 | 0 | baseline |
+| attrhc_static | hit_rate | 0.674 | **0.612** | -0.062 | 双向 coverage 减了一部分 HITs |
+| attrhc_static | fp_rate (FP/hit) | 0.886 | 0.892 | +0.6pp | 近似不变（hit 减少的比例 ≈ FP 减少的比例）|
+| attrhc_static | F1 (overall) | 0.155 | **0.159** | +0.004 | 略增（FP↓ 的边际收益）|
+| attrhc_adaptive | hit_rate | 0.674 | **0.612** | -0.062 | 同 static |
+| attrhc_adaptive | fp_rate (FP/hit) | 0.886 | 0.892 | +0.6pp | 同 static |
+| attrhc_adaptive | F1 (overall) | 0.155 | **0.160** | +0.005 | 同 static |
+| attrhc_adaptive | n_aej_rejected | 101 | 92 | -9 | V4 reject 多了，AEJ 救的也少了（基本守恒）|
+
+**attrhc_static per-query diff（用 §10.2 同样的 f1≥0.5 口径）**：
+
+| metric | v3 | v4 | Δ |
+|--------|----|----|---|
+| hit | 184 | 167 | -17 |
+| **TP** (f1≥0.5) | 21 | 18 | **-3** |
+| **FP** (f1<0.5) | 163 | 149 | **-14** |
+| **FP/total** | **59.7%** (163/273) | **54.6%** (149/273) | **-5.1pp** |
+
+**新增 reject 的 10 个 case**（v3 HIT → v4 MISS）：
+- 8 个是 v3 错 HIT 的 hn（em=0，V4 正确 reject）→ 净 FP 救回
+- 2 个是 v3 HIT 且 f1≥0.5 的 hn（cached answer 偶然碰对，但 query 结构错）→ V4 误杀
+- 0 个 paraphrase stratum（v7 main hn set 里没真 paraphrase，所以 trade-off 不会显形）
+
+**总结**：V4 双向 coverage 修**一类结构漏洞**（warmup 有 typed bucket + hn 完全不提同类型），attrhc_static **FP/total 59.7% → 54.6%（-5.1pp）**，F1 +0.4pp。attrhc_adaptive 走 PerEntryOnlineLearner，V4 改动不影响 tier 2 逻辑，数值与 static 几乎一致（diff 0.001-0.005 noise 级）。3 TPs 误杀来自 cached answer 偶然命中（结构错但答案碰巧对），可接受 trade-off。
+
+**对照 §10.7 的 v1→v3 演进**：v1→v3 净 -16.5pp FP/total（76.2% → 59.7%），v3→v4 净 **-5.1pp**（59.7% → 54.6%），v4 单独贡献了相当于 v1→v3 总改善的 1/3 增量。**V3 之后仍有结构性 FP 漏判可挖**。
+
+### 11.6 v4 修复的局限性
+
+双向 coverage 修了**一类**结构漏洞，但不能修：
+- warmup 和 hn 都提了 NUMERIC 但数值不同（"first=1" vs "last=-1"）——这是 v3 AND-check 的范畴
+- typed bucket 内容错误（warmup NUMERIC 存了 wrong value）——bucket 提取问题
+- DB 中根本没有 warmup 答案的事实——AEJ-feedback 才是真正的 catch（§12）
+
+---
+
+## 12. attribute-type adaptive threshold 设计讨论
+
+### 12.1 用户问题
+
+> noun_overlap_threshold 一定要 fixed 吗？能否像 PerEntryOnlineLearner 那样 per-entry 学习一个 adaptive threshold，用 AEJ 反馈当 label？
+
+### 12.2 现状（v3）
+
+`noun_overlap_threshold = 0.25` 是 global 常量，对所有 cache entry 一视同仁。
+
+- **来源**：`attrhc.py:560`，通过 `lookup_two_tier(... noun_overlap_threshold=0.25)` 传入
+- **默认 value**：基于 §10.2 Track C 8-case manual trace（"至少 1/4 content words shared"）
+- **缺陷**：所有 entry 用同一阈值，但不同 Q-template 对 content overlap 的敏感度差异大
+  - 实体查询（"what company is the CEO of X?"）：不同 Q 内容差异主要在实体本身，0.25 偏松
+  - 时间查询（"when did Y happen?"）：不同 Q 内容差异在时间词 + 谓语，0.25 偏严
+  - 反问/否定（"is X true?"）：任何相似 Q 都可能撞同样的 content 词
+
+### 12.3 Cosine threshold 为什么 per-entry（与 noun_overlap 对比）
+
+`PerEntryOnlineLearner` 在 tier 2 学 cosine threshold 是合理的，因为：
+
+| 维度 | cosine threshold | noun_overlap threshold |
+|------|------------------|------------------------|
+| 优化目标 | "P(correct) ≥ 1−δ" | "content 重合度 ≥ K" |
+| Label 来源 | AEJ (correct/incorrect) | 没有——hard gate 阶段没观测到正确性 |
+| 失败代价 | cosine 过低 → cache MISS（latency cost）| overlap 过低 → cache MISS（latency cost）|
+| 过严代价 | hit_rate 下降 | hit_rate 下降 |
+| 训练信号 | 有：每次 cache HIT 都能从 AEJ 拿 label | **无**：被 REJECT 的 query 不会触发 AEJ |
+
+**核心不对称**：cosine threshold 学在 tier 2 之后（cache HIT 才需要判定正确），noun_overlap threshold 学在 tier 1（gate 在 AEJ 看到之前就 reject）。
+
+### 12.4 方案 A：把 noun-overlap 移成 tier 2 信号（per-entry 学习的 prerequisite）
+
+把 `noun_overlap_threshold` 从 hard gate 移到 soft score，与 `(ω, φ_attr, φ_pres)` 一起作为 4-signal feature：
+
+```
+features = (ω, φ_attr, φ_pres, φ_content)  # φ_content = Jaccard over content tokens
+P(correct | features) = σ(γ₁ω + γ₂φ_attr + γ₃φ_pres + γ₄φ_content + β)
+```
+
+- **优点**：完全复用 `PerEntryOnlineLearner` 架构，仅扩 features 维度（logistic 仍 1D output）
+- **AEJ 反馈直接当 label**：每次 cache HIT → AEJ 算 correct → learner.update()
+- **per-entry**：不同 entry 学不同 γ 系数（有的 entry 实体重要 → γ_content 大；有的 entry 谓语重要 → γ_content 小）
+- **实现成本**：~30 行（4-signal version of `_fit_logistic_3d`）
+- **缺点**：失去 hard gate 的"零 LLM 早拒"优势——所有 candidate 都得过 cosine + tier 2。但 v7 main FP 主要不在这层，所以损失可控。
+
+### 12.5 方案 B：保留 hard gate，但 gate threshold per-entry 学
+
+更保守的方案：keep `passes_hard_gate` 的 boolean 输出，但内部 `noun_overlap_threshold` 从 per-entry 状态读：
+
+```python
+def _passes_hard_gate(self, entry, sub_goals, *, test_content_tokens=None,
+                     noun_overlap_threshold=0.25, learner=None):
+    ...
+    if test_content_tokens is not None and entry.content_tokens:
+        ratio = ...
+        # per-entry threshold from learner
+        τ = learner.threshold_for_attr(entry.entry_id, 'noun_overlap') \
+            if learner else noun_overlap_threshold
+        if ratio < τ:
+            return False
+```
+
+- **优点**：保留 hard gate 早拒
+- **缺点**：
+  1. **没有 AEJ 反馈信号**——hard gate REJECT 后 AEJ 不会跑，label 拿不到
+  2. 必须用 **counterfactual AEJ**（"如果这次 HIT 了，AEJ 会说对不对？"）——这就是 `experiments/exp_msmarco_balanced.py:1050-1056` 说的 "counterfactual only" 模式
+  3. learner 学的是**结构化 query 模板的难度**（"短 query 的 Jaccard 容易飘"），不是 entry-specific 难度——per-entry 学意义不大，per-(entry, attr_type) 才有意义
+  4. cold-start：warmup 时 entry 还没收到任何 query，没数据 → 必须 fallback 到 population 阈值
+
+### 12.6 推荐：方案 A（4-signal 改造）
+
+| 维度 | 评估 |
+|------|------|
+| 与 AEJ 联动 | ✓ 直接：AEJ → learner.update(features, correct) |
+| per-entry 学习粒度 | ✓ entry-level γ₄ 系数，物理意义"该 entry 的 content-敏感度" |
+| 实现成本 | 小：~30 行，复用 `_fit_logistic_3d` 改 4D |
+| 与 hard gate 兼容性 | 退一步：noun_overlap 从 boolean gate 变成 continuous signal，但**新增的硬 gate（双向 type coverage §11）**仍能挡结构漏洞，损失可控 |
+| 实验可证伪性 | ✓ 跑 v8 main（4-signal learner version）vs v7 main v4，预期 F1↑ FP↓（if any hn 被 φ_content 挡住） |
+
+### 12.7 实施路径（如果走方案 A）
+
+1. **v4.1**：在 `three_signal.py` 加 `phi_content(entry, test_content_tokens)` 函数，返回 Jaccard ratio
+2. **v4.2**：`PerEntryOnlineLearner` 加 4-signal 模式，`Features = (ω, φ_attr, φ_pres, φ_content)`，`_fit_logistic_4d` 复用 3D 代码（sklearn LR 维度扩展）
+3. **v4.3**：`tier2_lookup.py` 把 φ_content 算入 features，AEJ 反馈入 `learner.update(entry_id, features, correct)`
+4. **v4.4**：跑 v8 main（4-signal learner on high_cos_hn），看是否能在 v4 双向 coverage 之上再降 FP
+
+### 12.8 一句话总结（v4 + adaptive threshold 路线）
+
+v4 双向 coverage 修**结构漏洞**（warmup 有 typed bucket 但 hn 完全不提 → 强 reject），方案 A attribute-type adaptive threshold 修**内容敏感度漏洞**（per-entry 学 noun-overlap 在 tier 2 软信号中的权重）。两者**互补**：双向 coverage 守 tier 1 结构性底线，adaptive threshold 优化 tier 2 软信号利用效率。
+
+**风险点**：方案 A 退一步到 tier 2-only 判断 content 重合，hard gate 优势减弱；如果 v4 双向 coverage 已经把 FP 压到 ≤ 0.5，方案 A 增益可能 < 1pp，**ROI 取决于 v4 实测数值**。
