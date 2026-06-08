@@ -1,0 +1,528 @@
+"""v7 main — High-cos typed_hard_neg evaluation harness.
+
+Runs the v6 12-system comparison on the high-cosine hn set (produced by
+gen_v7_hn.py + filter_v7_hn.py). The new hn set is designed to have BGE
+cosine > 0.85 with the warmup query, so the cosine threshold (default
+0.85) ALONE cannot reject them. This isolates the hard gate's
+contribution: systems with typed-attribute hard gates should still
+reject (FP low), systems without should wrongly hit (FP high).
+
+CLI:
+    python -m experiments.exp_v7_main \\
+        --hn-set cache/crag_balanced/v7_test.jsonl \\
+        --crag-dir cache/crag_balanced \\
+        --db-cache cache/crag_enriched_local.pkl \\
+        --threshold 0.85 \\
+        --out results/exp_v7_main
+
+Output:
+    results/exp_v7_main/<system>_per_query.jsonl
+    results/exp_v7_main/summary.json
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+import time
+from pathlib import Path
+
+from attrhc.cache import AttrHC
+from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
+from attrhc.decompose.rule_based import RuleBasedDecomposer
+from attrhc.retrieval import ContentDB, DenseRetriever
+from attrhc.utils import ensure_dir, set_seed
+
+from data_pipeline.common import QAExample
+from experiments.common import build_pipeline
+from experiments.exp_crag_main import (
+    _aggregate_crag,
+    _print_summary_crag,
+    _run_with_checkpoint,
+)
+from experiments.exp_msmarco_balanced import (
+    AttrHCAdaptiveRunner,
+    AttrHCOffRunner,
+    AttrHCStaticRunner,
+    CategoryCacheRunner,
+    ContextCacheRunner,
+    CortexRunner,
+    GenCacheRunner,
+    GPTCacheRunner,
+    KritesRunner,
+    VCacheStaticRunner,
+    VCacheVerifiedRunner,
+    _inject_warmup_attrhc,
+    evaluate_attrhc,
+    evaluate_category_cache,
+    evaluate_context_cache,
+    evaluate_cortex,
+    evaluate_gencache,
+    evaluate_gptcache,
+    evaluate_krites,
+    evaluate_vcache,
+    evaluate_vcache_verified,
+)
+from experiments.gptcache_wrapper import GPTCacheWrapper
+from baselines.vcache import VCacheWrapper
+from baselines.gencache import GenCacheWrapper
+from baselines.category_cache import CategoryCacheWrapper
+from baselines.context_cache import ContextCacheWrapper
+from baselines.cortex import CortexWrapper
+from baselines.krites import KritesWrapper
+
+log = logging.getLogger("v7_main")
+
+
+# --------------------------------------------------------------------------- #
+# Test set loading                                                             #
+# --------------------------------------------------------------------------- #
+
+def load_hn_set(path: str) -> list[QAExample]:
+    """Load the high-cos hn JSONL into QAExample list."""
+    out: list[QAExample] = []
+    with open(path) as f:
+        for line in f:
+            if not line.strip():
+                continue
+            d = json.loads(line)
+            out.append(QAExample(
+                qid=d.get("qid", f"hn_{len(out)}"),
+                question=d["question"],
+                answers=d.get("answers", []),
+                meta={
+                    "type": "high_cos_hn",
+                    "src_qid": d.get("src_qid", ""),
+                    "cosine": d.get("cosine", 0.0),
+                    **d.get("meta", {}),
+                },
+            ))
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Main                                                                         #
+# --------------------------------------------------------------------------- #
+
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(description="v7 main high-cos hn evaluation")
+    p.add_argument("--hn-set", default="cache/crag_balanced/v7_test.jsonl",
+                   help="High-cos hn JSONL (from filter_v7_hn.py)")
+    p.add_argument("--crag-dir", default="cache/crag_balanced")
+    p.add_argument("--db-cache", default="cache/crag_enriched_local.pkl")
+    p.add_argument("--warmup-file", default="cache/crag_warmup_gold.jsonl",
+                   help="Gold warmup JSONL (used to populate caches)")
+    p.add_argument("--capacity", type=int, default=200)
+    p.add_argument("--top-k", type=int, default=8)
+    p.add_argument("--threshold", type=float, default=0.85)
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--backend", default="openai_compat")
+    p.add_argument("--model", default="gpt-4.1-mini")
+    p.add_argument("--base-url", default="https://api.openai.com/v1")
+    p.add_argument("--api-key-env", default="OPENAI_API_KEY")
+    p.add_argument("--text-model", default="BAAI/bge-base-en-v1.5")
+    p.add_argument("--out", default="results/exp_v7_main")
+    p.add_argument("--systems", nargs="*", default=None,
+                   help="Subset of systems to run. Choices: "
+                        "gptcache_off gptcache_on vcache_static vcache_verified "
+                        "gencache category_cache context_cache cortex krites "
+                        "attrhc_off attrhc_static attrhc_adaptive. "
+                        "Default: all 12.")
+    # Baseline-specific tunables (defaults from v6 main)
+    p.add_argument("--gencache-prompt-sim", type=float, default=0.8)
+    p.add_argument("--gencache-output-sim", type=float, default=0.75)
+    p.add_argument("--judge-model", default="gpt-4.1-mini",
+                   help="LLM model for Cortex/Krites judge (separate from answer LLM)")
+    p.add_argument("--cortex-sim", type=float, default=0.9)
+    p.add_argument("--krites-sigma-min", type=float, default=0.0)
+    return p.parse_args()
+
+
+def _load_warmup_pairs(path: str) -> list[tuple[str, str]]:
+    """Load (question, gold_answer) pairs from warmup JSONL.
+
+    Handles both schema variants:
+      - {"question", "answer"}      (crag_warmup_gold.jsonl)
+      - {"question", "answers": [...]} (crag_balanced/warmup.jsonl)
+    """
+    out: list[tuple[str, str]] = []
+    with open(path) as f:
+        for line in f:
+            if not line.strip():
+                continue
+            d = json.loads(line)
+            q = d.get("question", "")
+            a_list = d.get("answers")
+            if a_list:
+                a = a_list[0]
+            else:
+                a = d.get("answer", "")
+            if q and a:
+                out.append((q, a))
+    return out
+
+
+def main() -> None:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(name)s %(levelname)s %(message)s",
+    )
+    args = parse_args()
+    set_seed(args.seed)
+    out_dir = Path(args.out)
+    ensure_dir(out_dir)
+
+    # ── Load hn test set ───────────────────────────────────────────────────
+    test_examples = load_hn_set(args.hn_set)
+    log.info("Loaded %d high-cos hn test examples from %s",
+             len(test_examples), args.hn_set)
+    if test_examples:
+        cosines = [ex.meta.get("cosine", 0.0) for ex in test_examples]
+        log.info("  cosines: min=%.3f  median=%.3f  max=%.3f",
+                 min(cosines), sorted(cosines)[len(cosines)//2], max(cosines))
+
+    # ── Build pipeline + DB ────────────────────────────────────────────────
+    encoder_cfg = EncoderConfig(text_model=args.text_model)
+    llm_cfg = LLMConfig(
+        backend=args.backend, model_id=args.model,
+        base_url=args.base_url, api_key_env=args.api_key_env,
+        seed=args.seed,
+    )
+    cache_cfg = CacheConfig(max_capacity=args.capacity)
+    bundle = build_pipeline(
+        encoder_cfg=encoder_cfg, llm_cfg=llm_cfg, cache_cfg=cache_cfg,
+        decomp_llm_cfg=llm_cfg, enrich_docs=False,
+    )
+    bundle.pipeline.write_back = False
+
+    prebuilt = ContentDB.load(args.db_cache)
+    bundle.db.add_many(prebuilt._docs.values())
+    log.info("ContentDB: %d docs loaded", len(bundle.db))
+
+    dense_retriever = DenseRetriever(db=bundle.db, encoder=bundle.text_enc)
+    gen_llm = bundle.pipeline.gen_llm
+    attrhc_decomposer = RuleBasedDecomposer()
+
+    # ── Load warmup pairs (gold) ───────────────────────────────────────────
+    warmup_pairs = _load_warmup_pairs(args.warmup_file)
+    log.info("Loaded %d gold warmup pairs from %s", len(warmup_pairs), args.warmup_file)
+    warmup_with_gen = [
+        # Build minimal QAExample list for _inject_warmup_attrhc (needs qid/question/answers/meta)
+        # Use warmup_pairs in order
+    ]
+    # Need QAExample-like objects with qid for _inject_warmup_attrhc; re-read raw
+    with open(args.warmup_file) as f:
+        warmup_examples = [
+            QAExample(
+                qid=json.loads(l).get("qid", f"warmup_{i}"),
+                question=json.loads(l)["question"],
+                answers=json.loads(l).get("answers", [""]),
+                meta={},
+            )
+            for i, l in enumerate(f) if l.strip()
+        ]
+    warmup_with_gen = [
+        QAExample(qid=ex.qid, question=q, answers=[a], meta=ex.meta)
+        for (q, a), ex in zip(warmup_pairs, warmup_examples) if a
+    ]
+
+    # ── Build caches (warmup-injected) ─────────────────────────────────────
+    all_systems = [
+        "gptcache_off", "gptcache_on",
+        "vcache_static", "vcache_verified",
+        "gencache", "category_cache", "context_cache", "cortex", "krites",
+        "attrhc_off", "attrhc_static", "attrhc_adaptive",
+    ]
+    active = set(args.systems) if args.systems else set(all_systems)
+    log.info("Active systems: %s", sorted(active))
+
+    # Judge LLM for Cortex + Krites (shared, separate from answer LLM)
+    judge_llm = None
+    if any(c in active for c in ("cortex", "krites")):
+        from attrhc.llm.base import build_llm
+        judge_llm_cfg = LLMConfig(
+            backend=args.backend, model_id=args.judge_model,
+            base_url=args.base_url, api_key_env=args.api_key_env, seed=args.seed,
+        )
+        judge_llm = build_llm(judge_llm_cfg)
+        log.info("Judge LLM: %s (for Cortex/Krites)", args.judge_model)
+
+    gptcache_inst: GPTCacheWrapper | None = None
+    if "gptcache_on" in active or "gptcache_off" in active:
+        gptcache_inst = GPTCacheWrapper(capacity=args.capacity, threshold=args.threshold)
+    if "gptcache_on" in active:
+        for q, a in warmup_pairs:
+            if a:
+                gptcache_inst.insert(q, a)
+        log.info("GPTCache: %d warmup entries (threshold=%.2f)", gptcache_inst.size, args.threshold)
+
+    vcache_static_inst: VCacheWrapper | None = None
+    if "vcache_static" in active:
+        vcache_static_inst = VCacheWrapper(
+            capacity=args.capacity, policy="static",
+            threshold=args.threshold, model_name=args.text_model,
+        )
+        for q, a in warmup_pairs:
+            if a:
+                vcache_static_inst.insert(q, a)
+        log.info("vCache static: %d warmup entries", vcache_static_inst.size)
+
+    vcache_verified_inst: VCacheWrapper | None = None
+    if "vcache_verified" in active:
+        vcache_verified_inst = VCacheWrapper(
+            capacity=args.capacity, policy="verified",
+            delta=0.02, model_name=args.text_model,
+        )
+        for q, a in warmup_pairs:
+            if a:
+                vcache_verified_inst.insert(q, a)
+        log.info("vCache verified: %d warmup entries", vcache_verified_inst.size)
+
+    gencache_inst: GenCacheWrapper | None = None
+    if "gencache" in active:
+        log.info("Building GenCache (prompt_sim=%.2f, output_sim=%.2f) ...",
+                 args.gencache_prompt_sim, args.gencache_output_sim)
+        gencache_inst = GenCacheWrapper(
+            capacity=args.capacity,
+            prompt_sim=args.gencache_prompt_sim,
+            output_sim=args.gencache_output_sim,
+        )
+        for q, a in warmup_pairs:
+            if a:
+                gencache_inst.insert(q, a)
+        log.info("GenCache: %d entries in %d clusters",
+                 gencache_inst.size, gencache_inst._db.n_clusters)
+
+    category_cache_inst: CategoryCacheWrapper | None = None
+    if "category_cache" in active:
+        category_cache_inst = CategoryCacheWrapper(
+            capacity=args.capacity, threshold=args.threshold,
+        )
+        for (q, a), ex in zip(warmup_pairs, warmup_examples):
+            if a:
+                domain = ex.meta.get("domain", "default")
+                category_cache_inst.insert(q, a, category=domain)
+        log.info("CategoryCache: %d warmup entries", category_cache_inst.size)
+
+    context_cache_inst: ContextCacheWrapper | None = None
+    if "context_cache" in active:
+        context_cache_inst = ContextCacheWrapper(
+            capacity=args.capacity, threshold=args.threshold,
+        )
+        for q, a in warmup_pairs:
+            if a:
+                context_cache_inst.insert(q, a)
+        log.info("ContextCache: %d warmup entries (threshold=%.2f)",
+                 context_cache_inst.size, args.threshold)
+
+    cortex_inst: CortexWrapper | None = None
+    if "cortex" in active:
+        cortex_inst = CortexWrapper(
+            capacity=args.capacity,
+            sim_threshold=args.cortex_sim,
+            judge_llm=judge_llm,
+        )
+        for q, a in warmup_pairs:
+            if a:
+                cortex_inst.insert(q, a)
+        log.info("Cortex: %d warmup entries (sim_threshold=%.2f)",
+                 cortex_inst.size, args.cortex_sim)
+
+    krites_inst: KritesWrapper | None = None
+    if "krites" in active:
+        krites_inst = KritesWrapper(
+            capacity=args.capacity,
+            threshold=args.threshold,
+            sigma_min=args.krites_sigma_min,
+        )
+        for q, a in warmup_pairs:
+            if a:
+                krites_inst.insert_static(q, a)
+        log.info("Krites: %d static warmup entries (threshold=%.2f, σ_min=%.2f)",
+                 len(krites_inst._static), args.threshold, args.krites_sigma_min)
+
+    attrhc_cache: AttrHC | None = None
+    if "attrhc_static" in active or "attrhc_adaptive" in active:
+        attrhc_cache = AttrHC(max_capacity=args.capacity)
+        n_inj = _inject_warmup_attrhc(
+            attrhc_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
+        )
+        log.info("AttrHC shared cache: %d warmup entries injected", n_inj)
+
+    # ── Run systems ────────────────────────────────────────────────────────
+    summary: dict[str, dict] = {}
+
+    if "gptcache_off" in active:
+        log.info("=== gptcache_off (no cache baseline) ===")
+        runner = GPTCacheRunner(dense_retriever, gen_llm, cache=None, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_gptcache, runner, test_examples,
+                                          "gptcache_off", out_dir)
+        summary["gptcache_off"] = agg
+        _print_summary_crag("gptcache_off", agg)
+
+    if "gptcache_on" in active:
+        log.info("=== gptcache_on (cosine only, NO hard gate) ===")
+        runner = GPTCacheRunner(dense_retriever, gen_llm, cache=gptcache_inst, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_gptcache, runner, test_examples,
+                                          "gptcache_on", out_dir)
+        summary["gptcache_on"] = agg
+        _print_summary_crag("gptcache_on", agg)
+
+    if "vcache_static" in active:
+        log.info("=== vcache_static ===")
+        runner = VCacheStaticRunner(dense_retriever, gen_llm,
+                                    cache=vcache_static_inst, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_vcache, runner, test_examples,
+                                          "vcache_static", out_dir)
+        summary["vcache_static"] = agg
+        _print_summary_crag("vcache_static", agg)
+
+    if "vcache_verified" in active:
+        log.info("=== vcache_verified ===")
+        runner = VCacheVerifiedRunner(dense_retriever, gen_llm,
+                                      cache=vcache_verified_inst, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_vcache_verified, runner, test_examples,
+                                          "vcache_verified", out_dir)
+        summary["vcache_verified"] = agg
+        _print_summary_crag("vcache_verified", agg)
+
+    if "attrhc_off" in active:
+        log.info("=== attrhc_off (no cache, Skyline RAG only) ===")
+        runner = AttrHCOffRunner(
+            pipeline=bundle.pipeline, decomposer=attrhc_decomposer, top_k=args.top_k,
+        )
+        rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
+                                          "attrhc_off", out_dir)
+        summary["attrhc_off"] = agg
+        _print_summary_crag("attrhc_off", agg)
+
+    if "attrhc_static" in active:
+        log.info("=== attrhc_static (cosine + Pareto hard gate) ===")
+        runner = AttrHCStaticRunner(
+            bundle.retriever, gen_llm,
+            cache=attrhc_cache,
+            decomposer=attrhc_decomposer,
+            text_enc=bundle.text_enc,
+            cosine_threshold=args.threshold,
+            top_k=args.top_k,
+        )
+        rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
+                                          "attrhc_static", out_dir)
+        summary["attrhc_static"] = agg
+        _print_summary_crag("attrhc_static", agg)
+
+    if "attrhc_adaptive" in active:
+        log.info("=== attrhc_adaptive (cosine + Pareto + AEJ) ===")
+        adaptive_cache = AttrHC(max_capacity=args.capacity)
+        n_inj = _inject_warmup_attrhc(
+            adaptive_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
+        )
+        log.info("AttrHC-adaptive: %d warmup entries injected (fresh cache)", n_inj)
+        runner = AttrHCAdaptiveRunner(
+            bundle.retriever, gen_llm,
+            cache=adaptive_cache,
+            decomposer=attrhc_decomposer,
+            text_enc=bundle.text_enc,
+            fallback_threshold=args.threshold,
+            top_k=args.top_k,
+        )
+        rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
+                                          "attrhc_adaptive", out_dir)
+        summary["attrhc_adaptive"] = agg
+        _print_summary_crag("attrhc_adaptive", agg)
+
+    if "gencache" in active:
+        log.info("=== gencache (clustered generation cache) ===")
+        runner = GenCacheRunner(dense_retriever, gen_llm,
+                                cache=gencache_inst, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_gencache, runner, test_examples,
+                                          "gencache", out_dir)
+        summary["gencache"] = agg
+        _print_summary_crag("gencache", agg)
+
+    if "category_cache" in active:
+        log.info("=== category_cache (per-domain cosine cache) ===")
+        runner = CategoryCacheRunner(dense_retriever, gen_llm,
+                                     cache=category_cache_inst, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_category_cache, runner, test_examples,
+                                          "category_cache", out_dir)
+        summary["category_cache"] = agg
+        _print_summary_crag("category_cache", agg)
+
+    if "context_cache" in active:
+        log.info("=== context_cache (cosine + RAG-context overlap) ===")
+        runner = ContextCacheRunner(dense_retriever, gen_llm,
+                                    cache=context_cache_inst, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_context_cache, runner, test_examples,
+                                          "context_cache", out_dir)
+        summary["context_cache"] = agg
+        _print_summary_crag("context_cache", agg)
+
+    if "cortex" in active:
+        log.info("=== cortex (cosine + LLM judge) ===")
+        runner = CortexRunner(dense_retriever, gen_llm,
+                              cache=cortex_inst, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_cortex, runner, test_examples,
+                                          "cortex", out_dir)
+        summary["cortex"] = agg
+        _print_summary_crag("cortex", agg)
+
+    if "krites" in active:
+        log.info("=== krites (K-means + LLM judge) ===")
+        runner = KritesRunner(dense_retriever, gen_llm, cache=krites_inst,
+                              judge_llm=judge_llm, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(evaluate_krites, runner, test_examples,
+                                          "krites", out_dir)
+        summary["krites"] = agg
+        _print_summary_crag("krites", agg)
+
+    # ── Save summary ───────────────────────────────────────────────────────
+    # Compute cross-system comparison
+    summary["_meta"] = {
+        "n_hn_test": len(test_examples),
+        "capacity": args.capacity,
+        "threshold": args.threshold,
+        "hn_cosines": {
+            "min": min(ex.meta.get("cosine", 0.0) for ex in test_examples) if test_examples else 0,
+            "median": sorted(ex.meta.get("cosine", 0.0) for ex in test_examples)[len(test_examples)//2] if test_examples else 0,
+            "max": max(ex.meta.get("cosine", 0.0) for ex in test_examples) if test_examples else 0,
+        },
+    }
+
+    summary_path = out_dir / "summary.json"
+    summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+    log.info("Summary saved → %s", summary_path)
+
+    # Pretty-print comparison table (stratum-aware primary metric).
+    # For v7 main's high_cos_hn stratum: PRIMARY = FP rate (cache wrongly-HIT rate).
+    # F1 is shown for reference but is NOT a cache metric on this stratum
+    # (it's confounded with RAG/LLM/answer-construction quality).
+    log.info("\n=== Cross-system comparison on v7 main high_cos_hn (n=%d) ===",
+             len(test_examples))
+    log.info("(PRIMARY metric = FP rate: how often cache wrongly serves an hn)")
+    log.info("%-22s %5s %5s %5s %6s",
+             "system", "FP*", "hit", "F1", "llm")
+    log.info("-" * 55)
+    f1_nocache = summary.get("gptcache_off", {}).get("f1", 0.0)
+    f1_attrhc_off = summary.get("attrhc_off", {}).get("f1", 0.0)
+    fp_attrhc_static = summary.get("attrhc_static", {}).get("false_positive_rate", 0.0)
+    fp_attrhc_adaptive = summary.get("attrhc_adaptive", {}).get("false_positive_rate", 0.0)
+    for cfg in all_systems:
+        if cfg in summary:
+            agg = summary[cfg]
+            log.info("%-22s %5.3f %5.3f %6.3f %5d",
+                     cfg,
+                     agg["false_positive_rate"],
+                     agg["cache_hit_rate"],
+                     agg["f1"],
+                     agg.get("llm_calls", 0))
+    log.info("\n(no-cache F1 floor: gptcache_off=%.3f  attrhc_off=%.3f)",
+             f1_nocache, f1_attrhc_off)
+    log.info("(AttrHC systems: static FP=%.3f  adaptive FP=%.3f → diff=%.4f)",
+             fp_attrhc_static, fp_attrhc_adaptive,
+             fp_attrhc_adaptive - fp_attrhc_static)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
