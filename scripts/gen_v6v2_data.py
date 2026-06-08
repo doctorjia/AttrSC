@@ -524,7 +524,83 @@ def _run_hn(llm, warmup, attrs_map, warmup_embs, enc,
 
 def _run_novel(llm, db, doc_list, doc_embs, enc,
                out_path, audit_path, *, n_total, sleep_s):
-    raise NotImplementedError("filled in Task 7")
+    raise NotImplementedError("filled in Task 7 — see below")
+
+
+def _run_novel(llm, db, doc_list, doc_embs, enc,
+               out_path, audit_path, *, n_total, sleep_s):
+    """Generate n_total novel Q+A pairs from random ContentDB docs.
+
+    Verification: BGE cos(q_emb, doc_emb) > 0.5.
+    """
+    audit_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    audit_log: list[dict] = []
+
+    rng = np.random.default_rng(42)
+    n_accepted = 0
+    n_attr_pass = 0
+    cos_values: list[float] = []
+
+    f_out = out_path.open("w")
+    try:
+        attempts = 0
+        while n_accepted < n_total and attempts < n_total * 5:
+            attempts += 1
+            doc_idx = int(rng.integers(0, len(doc_list)))
+            doc = doc_list[doc_idx]
+            doc_emb = doc_embs[doc_idx]
+            prompt = _NOVEL_USER_TMPL.format(doc=doc.text[:3000], n=1)
+            try:
+                resp = llm.generate(prompt, system=_NOVEL_SYSTEM)
+                text = resp.text.strip()
+            except Exception as exc:
+                log.warning("[novel/att%d] LLM failed: %s", attempts, exc)
+                time.sleep(sleep_s)
+                continue
+            for cand_q, cand_a in _parse_qa_pairs(text, 1):
+                if not cand_a:
+                    audit_log.append({
+                        "mode": "novel", "doc_id": doc.doc_id, "attempt": attempts,
+                        "raw_q": cand_q, "passed": False,
+                        "reason": "no answer parsed",
+                    })
+                    continue
+                cand_emb = enc.encode([cand_q])[0]
+                cos = _cos(cand_emb, doc_emb)
+                audit_log.append({
+                    "mode": "novel", "doc_id": doc.doc_id, "attempt": attempts,
+                    "raw_q": cand_q, "raw_a": cand_a, "passed": cos > 0.5,
+                    "cos_to_doc": cos,
+                })
+                if cos <= 0.5:
+                    time.sleep(sleep_s)
+                    continue
+                rec = {
+                    "doc_id": doc.doc_id, "src_qid": doc.meta.get("src_qid", ""),
+                    "q": cand_q, "a": cand_a, "mode": "novel",
+                    "cos_to_doc": cos,
+                }
+                f_out.write(json.dumps(rec) + "\n")
+                n_accepted += 1
+                n_attr_pass += 1
+                cos_values.append(cos)
+                break
+            time.sleep(sleep_s)
+            if n_accepted and n_accepted % 20 == 0:
+                log.info("[novel] %d/%d accepted (attempts=%d)",
+                         n_accepted, n_total, attempts)
+    finally:
+        f_out.close()
+
+    audit_path.write_text(json.dumps(audit_log, indent=2))
+    return {
+        "n_target": n_total,
+        "n_accepted": n_accepted,
+        "yield_pct": round(100 * n_accepted / n_total, 2) if n_total else 0.0,
+        "attribute_satisfaction_rate": round(n_attr_pass / len(audit_log), 4) if audit_log else 0.0,
+        "avg_cos_to_doc": round(sum(cos_values) / len(cos_values), 4) if cos_values else 0.0,
+    }
 
 
 if __name__ == "__main__":
