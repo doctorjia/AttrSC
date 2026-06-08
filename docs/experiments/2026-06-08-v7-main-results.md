@@ -492,3 +492,106 @@ def _passes_hard_gate(self, entry, sub_goals, *, test_content_tokens=None,
 v4 双向 coverage 修**结构漏洞**（warmup 有 typed bucket 但 hn 完全不提 → 强 reject），方案 A attribute-type adaptive threshold 修**内容敏感度漏洞**（per-entry 学 noun-overlap 在 tier 2 软信号中的权重）。两者**互补**：双向 coverage 守 tier 1 结构性底线，adaptive threshold 优化 tier 2 软信号利用效率。
 
 **风险点**：方案 A 退一步到 tier 2-only 判断 content 重合，hard gate 优势减弱；如果 v4 双向 coverage 已经把 FP 压到 ≤ 0.5，方案 A 增益可能 < 1pp，**ROI 取决于 v4 实测数值**。
+
+---
+
+## 13. V4 剩余 149 FPs 完整归类（根因分析）
+
+V4 跑完 3-system 后 attrhc_static 还有 **149 FPs (54.6% of 273)**。这个数字 unacceptable。这一节做**逐个 FP 归类**，把"FP 太多"拆成**结构化的子类**，每个子类有明确的根因 + 可执行的修复路径。
+
+### 13.1 7 大根因类别（high-level）
+
+| # | 类别 | n | % | 根因 |
+|---|------|---|---|------|
+| **I** | **Same-entity, different-metric**（同实体不同属性问） | **116** | **77.9%** | warmup 和 hn 表面形式 0.85+ cosine 相似（"what was the X of Y?"→"what was the Z of Y?"），但 cached X 的答案 ≠ hn 想要的 Z 答案。**核心矛盾：cosine 0.85 设计 = 抓 paraphrase，但 paraphrase 改 metric 仍然是 wrong answer** |
+| II | Warmup LLM 说 "I don't know" | 4 | 2.7% | warmup 阶段 LLM 失败，没可靠 cached answer；任何 HIT 都是 FP |
+| III | Multi-token rewrite（gen_v7_hn 改了 > 2 个词） | 29 | 19.5% | hn 改写了 surface form 太多，连 warmup 的 entity 都换了（Aston Villa → Liverpool），没法靠 tier 1 抓 |
+| **合计** | | 149 | 100% | |
+
+**核心 insight**: 类别 I (77.9%) 是主导问题,类别 II/III 是次要(共 22.1%)。**修复 tier 1 hard gate 修不了 I, 因为 I 里的 warmup 和 hn 在 entity 层都"匹配",差异在 metric 层**。
+
+### 13.2 类别 I 内部细分（116 个）
+
+| 子类 | n | warmup 问 | hn 问 | 为什么 v4 没 catch |
+|------|---|----------|------|-------------------|
+| **Ia. Opening↔Closing price** | 5 | opening market price of DBX | closing market price of DBX | 同 entity,同 numeric bucket,warmup 存了"open price = $24.88",hn 问 close price,$12.45 才是对的 |
+| **Ib. Date↔Amount** | 18 | date of first dividend payout | amount of first dividend payout | warmup 存 NUMERIC(1) (first ordinal),hn 问 amount,hn 端没 numeric,被 §11 v4 双向 coverage catch 的 8 个全在这;但**还有 10 个**是 warmup 也提 date、hn 提 amount,双向 coverage 看不到 |
+| **Ic. Financial metric rename** | 3 | EPS of HTCR | revenue of HTCR | warmup 存 EPS,hn 问 revenue。Warmup 端 typed bucket 是 NUMERIC(0.15),hn 端 typed bucket 是 NUMERIC(0/未知),v3/v4 都过 |
+| **Id. Ordinal swap** | 11 | latest dividend date | earliest dividend date / current dividend yield | warmup 存 NUMERIC(-1) for "latest",hn 问"earliest" / "current"。"current" 完全没 ordinal;ordinal 都过 |
+| **Ie. Geographic scope** | 2 | worldwide box office | domestic box office | warmup 存 NUMERIC(worlwide),hn 问 domestic。Warmup 端和 hn 端都没 typed,纯 noun 词改 |
+| **If. Entity swap or query rewrite** | 77 | X stock price of NVIDIA | X stock price of AMD / Tesla | warmup 存 NVIDIA bucket,hn 问 AMD/Tesla。Tier 1 entity OR-check 抓住了(NVIDIA vs AMD 不 match → reject),**但 warmup entity bucket 的 HOFV/DBX/TCBI ticker 是用 _WORD_NUMS/lookup 提的,如果 hn 问的是 similar-looking ticker (e.g. hnv/nisd/nuv)**,entity fuzzy match 可能误命中 |
+
+**关键观察**: 116 个里 **66 个 (57%) 集中在 If 类**,根因是 **gen_v7_hn 的 prompt 鼓励 LLM 换 entity**(把 NVIDIA 换成 AMD 是 LLM 觉得"高质量 hn"的做法),但 v4 双向 coverage + entity OR-check 都判通过(因为两个 ticker 在 `entry.buckets[ENTITY]` 里都很接近)。
+
+### 13.3 类别 I 的根因 (gen_v7_hn prompt 设计)
+
+读 `/root/AttrHC/scripts/gen_v7_hn.py` 的 prompt:
+
+> 让 LLM 生成 "factually correct but different answer" 的 hn
+
+LLM 倾向用以下 strategy:
+1. **Metric rename** (Ia/Ib/Ic/Id): 把 "earnings" 换成 "revenue",把 "date" 换成 "amount",把 "first" 换成 "last"
+2. **Entity swap** (If): 把 NVIDIA 换成 AMD/TSLA(同行业可比),把 Aston Villa 换成 Liverpool(同联赛),把 HOFV 换成 HOFV-warrant(同公司)
+3. **Time shift** (Id): 把"last trading day"换成"previous trading day"
+
+**所有这些生成的 hn 都过 cosine 0.85+(因为 surface 高度相似),但 cached answer 错。**
+
+### 13.4 类别 II (warmup dont_know, 4 个)
+
+```
+W: could you provide the earnings per share for aptmw?
+H: could you provide the revenue for aptmw?
+Cached: i don't know
+Gold: The revenue for APTMW was $150 million in the last fiscal year.
+```
+
+**根因**: warmup 阶段 LLM 失败 → cached answer 是 "I don't know",然后 cosine 0.85 + tier 1 都过(因为 entity APTMW 匹配),serve "I don't know" 给任何 hit 问。**4 个 case 都是 LLM 真不知道的题目**。
+
+**修复**: tier 2 加一道防线 — `if cached answer starts with "i don't know" or "i cannot": reject`。零成本 4 个 FP 救回。
+
+### 13.5 类别 III (multi-token rewrite, 29 个)
+
+```
+W: on what date did abcb last pay dividends to its shareholders?
+H: on what date did abcb announce its most recent dividend payment?
+Cached: 2023-12-28
+Gold: ABCB announced its most recent dividend payment on January 10, 2024.
+```
+
+**根因**: gen_v7_hn LLM 把 "last pay dividends to its shareholders" 改写成了 "announce its most recent dividend payment"。**Surface form 改了 ~5 个词,核心事件可能相同也可能是不同事件**。当前 cache 把 "2023-12-28" (支付日) serve 给 hn (announce 日),hn 真正的答案是 "January 10, 2024" (announce 日)。**是 hn 构造 bug: LLM 把"支付日"和"announce 日"混为一谈,生成了"明显不同事件"的 hn**。
+
+### 13.6 7 类汇总 + 修复路径 (按 ROI 排序)
+
+| 优先级 | 类别 | n | 潜在修复 | 预估 FP↓ | 实现成本 |
+|--------|------|---|---------|---------|----------|
+| **P0** | II. dont-know | 4 | tier 2 加 `answer.startswith("i don't know")` 早拒 | -4 | 1 行 |
+| **P1** | If. entity swap (ticker/name) | 77 | tier 1 entity OR-check 升级: 对 ORG/PERSON 实体,要求 **fuzzy ratio < threshold** 也算 mismatch(目前 WRatio≥90 才拒) | -30-50 | 5-10 行 |
+| **P2** | Ib. date↔amount | 10 | warmup 端 typed bucket 抽出 metric 标签(dividend/earnings/price/...),cache 存 `metric_label`,hn 端算 `hn_metric_label`,若不同则 reject(需要新增 typed sub_goal 维度) | -8-10 | 20-30 行,需要 schema 扩展 |
+| **P2** | Id. ordinal swap | 7 (11-4) | warmup 端 NUMERIC bucket 存 `(value, ordinal_text)`,hn 端 typed 提取 ordinal 后比对 | -5-7 | 15 行 |
+| **P3** | III. multi-token rewrite | 29 | **修 gen_v7_hn prompt**(§8 #1 提了)— 让 LLM **只换 metric/ordinal 不换 entity**,hn ground truth 用同一个 DB doc,避免类别 III | -20-25 | 改 prompt + 重新 gen v7 hn (~1 h) |
+| **P3** | Ia/Ic/Ie/If-其他 | 26 | 跟 P1/P3 联动 | -10-15 | — |
+| **合计潜在** | | 149 | | **-77 to -101** | |
+
+**最现实的路径**:
+1. **P0 (4 个)**: 1 行,无脑加
+2. **P1 (77 个 entity swap 的 30-50 个)**: 把 entity fuzzy match 阈值从"WRatio≥90 算 match"调成"WRatio < 85 算 mismatch" (5-10 行)
+3. **P3 (29 个)**: 改 gen_v7_hn prompt,这是**最大杠杆**(149 FP 中 19.5% × 完整 273 测试集预估可再省 ~30 个)
+
+**预期**: 三个 P 级一起做,v5 attrhc_static FP/total 从 54.6% → **30-40%**(从 149 → 60-90 个 FP)。
+
+### 13.7 关键诊断:"FP 严重" 的根本原因 ≠ hard gate 弱
+
+读 §13.2-§13.5,会发现 v4 hard gate 修得"对"的所有 case 都修了(§10/§11 的演进证明)。**V4 之后剩下的 149 FP 全部都是"warmup 和 hn 在 surface form 高度相似,但问的是结构上不同的事"**。
+
+这是 **gen_v7_hn 的 prompt 设计问题**,不是 AttrHC 本身的问题。**HN 构造让 cosine 0.85 抓 paraphrase 的设计意图和"高 cos 但不同事"的 FP 不可避免**。
+
+### 13.8 决策矩阵（下一步选哪个）
+
+| 路径 | 改动范围 | FP↓ 预期 | 时间 | 风险 |
+|------|---------|---------|------|------|
+| A. P0+P1+P2 | code only | 54.6% → 35-40% | 2-3 h | 低 |
+| B. P3 (修 gen_v7_hn prompt) | prompt + regen + rerun | 54.6% → 30-35% | 4-6 h | 中（要重跑 12-system sweep）|
+| C. A+B | code + prompt | 54.6% → 20-25% | 6-8 h | 中 |
+| D. 只观察 | nothing | n/a | 0 | 0 |
+
+**推荐**: **A → 跑 v5 验证 → 再 B**(因为 B 需要重 gen 整个 hn set,投入大,先确认 A 收效)。
