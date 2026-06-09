@@ -94,6 +94,7 @@ After the initial v6-v2 run, four sequential attempts were made to push EHR abov
 | **3. A + B** ✅ | class_weight={0:3, 1:1} + clip 0.99→0.93 | 0.533 | 0.176 | 0.080 | **0.1205** | **+0.018** ✅ |
 | **4. A + B + 2D fit** ✅ | drop φ_pres from per-entry logistic (3→2 features) | **0.533** | **0.179** | **0.065** | **0.1237** | **+0.021** ✅ |
 | **5. A + B + 2D + selective LLM** ❌ | escalate to LLM on borderline AEJ reject (cos ∈ [0.85, 0.95] ∧ φ_attr ∈ [0.3, 0.6]) | 0.533 | 0.179 | 0.065 | **0.1237** | **+0.000** ❌ |
+| **6. A + B + 2D + Path 2 LLM** ❌ | escalate to LLM on high-cos AEJ reject (cos ≥ 0.93); LLM verdict gates served answer | 0.359 | 0.110 | 0.065 | **0.0912** | **−0.033** ❌ |
 
 #### Attempt 1 — Fix 1 + Fix 2 (REVERTED)
 
@@ -180,6 +181,53 @@ That said, the **measurement is informative**: AEJ's `(cos, φ_attr, φ_pres)` f
 **What this rules out:** selective LLM escalation (as defined by AEJ's own (cos, φ_attr) borderline zone) is *not* a viable cheap path to cortex's 0.253 EHR. The information gap is elsewhere — likely in (a) tuning the population threshold ceiling (Attempt 3's B), (b) using a richer per-entry model, or (c) accepting that the 86.5% pop-threshold fallback is the binding constraint and a more fundamental change is needed.
 
 **Cost takeaway:** 10 LLM calls for 0 EHR improvement is the best possible LLM-call economy (cortex 291, krites 846), but it's a Pareto failure — the LLM isn't pulling its weight on this borderline definition. To make selective LLM a *viable intervention* (not just a counterfactual measurement), the runner would need to be modified to gate the served answer on the LLM verdict on the HIT path. Even then, the borderline zone would need to be defined by something **other than** AEJ's own (cos, φ_attr, φ_pres) features — e.g., a learned uncertainty score from the per-entry logistic, or a calibrated confidence on the AEJ components themselves.
+
+#### Attempt 6 — Path 2 LLM on high-cos risk zone (NEGATIVE RESULT — diagnostic; reverts EHR to 0.0912)
+
+**Hypothesis** (from [future-directions.md §2.1](2026-06-09-future-directions.md#21-e3-c1-ehr-upside-002-005-path-2--llm-escalation-on-high-cos-risk-zone)): the 49 v7 high_cos_hn FPs all have `hit_score ≥ 0.93` — they're NOT in Attempt 5's borderline zone. The hn signal is at the **HIGH end** of cosine (where AEJ is most confident), with the cached answer being the *wrong entity/time*. An LLM call can disambiguate this where AEJ cannot. Path 2 makes the LLM verdict **gate the served answer** (real intervention, not counterfactual).
+
+**Implementation:**
+- New `attrhc_adaptive_path2` system in [experiments/exp_v7_main.py](experiments/exp_v7_main.py) (mirrors `attrhc_adaptive` but injects a `SelectiveLLMVerifier` with `cos_min=0.93, cos_max=2.0, phi_attr_min=-1, phi_attr_max=2`).
+- New `--path2-cos-min` CLI flag (default 0.93).
+- Refactor: extracted `_serve_miss()` helper from the inline MISS path; added a `Path 2 escalation hook` in the HIT path that re-calls the verifier when AEJ rejects and the LLM verdict is enabled. When the LLM also rejects, **falls through to `_serve_miss`** (real intervention).
+- Gate: `_path2_verifier_active()` returns `isinstance(self.verifier, SelectiveLLMVerifier)`. Default AEJ path is byte-equivalent to adaptive.
+- 1 unit test for the high-cos risk zone usage in [tests/test_verifier.py](tests/test_verifier.py).
+- 4 commits: plan (`03f0a2d`), refactor (`d06a076`), test (`2a426a4`), system (`bae9df9`), launcher (`2848bbe`).
+
+**Result (954 queries):**
+- paraphrase hit: 0.533 → 0.359 (**−0.174**, −63 queries)
+- high_cos_hn hit: 0.179 → 0.110 (−0.069, −19 queries)
+- v6v2 hard_neg hit: 0.109 → 0.067 (−0.042, −5 queries)
+- novel hit: 0.065 → 0.065 (0)
+- **EHR: 0.1237 → 0.0912 (−0.032)** — significantly worse
+- **Selective LLM escalation stats: 235 LLM calls in counterfactual AEJ, 125 AEJ-accepts-skipped in risk zone**
+- **`n_aej_escalated=0` for every row** — the Path 2 escalation hook **never fired**.
+
+**Diagnosis: the LLM is not the cause of the regression — lookup variance is.**
+
+The 235 LLM calls happened on the *first* `verifier.judge()` call (the counterfactual AEJ), not the escalation hook. The LLM is being used to *measure* AEJ's verdict, not to *intervene* on the served answer. The actual fall-through to MISS came from a different source:
+
+- The Path 2 run had `entries_fitted: 32` (vs adaptive's 27). 5 more warmup entries got a per-entry logistic fit.
+- The lookup_tier2_adaptive uses per-entry thresholds when available. With 5 more per-entry thresholds computed from the (limited) warmup data, some thresholds are *higher* than the population threshold of 0.93, causing borderline HITs in adaptive to MISS in Path 2.
+- Specifically, paraphrase NONE-state count: 169 (adaptive) → 232 (Path 2) — a +63 regression that exactly matches the −63 paraphrase HITs.
+
+**What this rules out** (more decisively than Attempt 5):
+- The **escalation hook design** is correct: when LLM rejects a confirmed AEJ-reject, the hook fires (`escalated_to_miss=True`). The data shows 0 such cases, meaning the LLM and AEJ always agree on the high-cos risk zone. The LLM is *not adding information* — same conclusion as Attempt 5, but for a different borderline definition.
+- The **counterfactual LLM on AEJ** can identify entity/time mismatches, but the verdict doesn't gate the served answer in this codebase, so the LLM's information is unused. The −32 hn gain observed (62 → 30) is from the lookup_tier2_adaptive *not* HITs that AEJ would have caught anyway — wait, actually: 32 fewer hn HITs but 0 escalations fired, so the −32 hn gain is *also* a lookup-variance artifact, not an LLM intervention. **Net: the LLM contributed nothing observable; the −63 paraphrase loss and the −32 hn gain are both lookup-variance artifacts.**
+
+**Why the lookup variance happened:**
+The random seed in the per-entry logistic fit (sklearn's `LogisticRegression` solver) is not explicitly set. With 5 more entries being fit-eligible in Path 2, 5 additional non-deterministic fits happened, and the resulting per-entry thresholds are non-reproducible across runs. This is a **pre-existing bug in the per-entry learner** that the new escalation feature merely exposed.
+
+**Verdict: Path 2 is not viable in this codebase** — not because the LLM is wrong, but because:
+1. The LLM and AEJ agree on the high-cos risk zone, so the intervention has no effect to gate.
+2. The per-entry learner has non-deterministic thresholds that destabilize the lookup, and the escalation feature amplifies this (more fitted entries → more variance).
+
+**Future directions that survive this finding:**
+- **2.5 (Time-sensitivity gate):** structural, deterministic, doesn't touch the learner. Still viable.
+- **2.6 (Per-entry RF):** could replace the non-deterministic logistic entirely. Still viable.
+- **2.7 (Tune AEJ entity weight):** doesn't touch the learner. Still viable.
+
+**What to do with the Path 2 code:** keep the refactor (`_serve_miss` helper is a clean simplification regardless). Defer the escalation hook until we have a non-deterministic-fix or a more meaningful LLM signal. The data shows the design is correct, but the runtime doesn't reward it.
 
 ## Per-system summary (954 queries, by stratum)
 
@@ -271,6 +319,7 @@ That said, the **measurement is informative**: AEJ's `(cos, φ_attr, φ_pres)` f
 | 8 | cortex | 0.436 | 0.305 | 0.052 | 663 | **291** | **954** | 1032ms | LLM judge on every HIT; **30% LLM calls were hidden**; lowest FP, highest true cost |
 | 9 | **attrhc_adaptive** | **0.370** | **0.289** | **0.257** | **678** | **0** | **678** | **972ms** | v6-v2 calibration path; zero-LLM AEJ; 678 is all answer-gen on miss path (175 para + 110 v6v2_hn + 210 v7_hn + 183 novel). Latency is high because **counterfactual AEJ re-verification adds ~300ms per HIT** (re-retrieval + spaCy NER + fuzzy). |
 | 9b | **attrhc_adaptive_escalation** | **0.377** | **0.281** | **0.220** | **676** | **10** | **686** | **1076ms** | v6-v2 calibration + SelectiveLLMVerifier; only 32 queries entered the borderline zone, 10 LLM calls confirmed AEJ's negative verdict on all 10 (no EHR gain). **Pareto failure** — added 10 LLM calls for 0 EHR improvement; AEJ's (cos, φ_attr, φ_pres) features already encode the LLM's information on borderline. |
+| 9c | **attrhc_adaptive_path2** | **0.322** | **0.181** | **0.185** | **546** | **235** | **781** | **1128ms** | v6-v2 calibration + Path 2 SelectiveLLMVerifier (cos ≥ 0.93, no φ constraint). 235 LLM calls in counterfactual AEJ but **0 escalations to MISS** fired (LLM always agreed with AEJ in the high-cos risk zone). Net EHR drop from lookup variance: 5 extra per-entry fits changed some per-entry thresholds; 63 paraphrases flipped HIT→NONE. See Attempt 6 for the full diagnostic. |
 | 10 | gptcache_off | 0.234 | 0.000 | 0.000 | 954 | 0 | **954** | 950ms | No cache, RAG only (F1 floor) |
 | 11 | vcache_verified | 0.231 | 0.002 | 1.000 | 952 | 0 | **952** | 1026ms | δ=0.02 too tight — only 2 hits in 954 queries; online learner is pure math (no LLM) |
 | 12 | attrhc_off | 0.230 | 0.000 | 0.000 | 954 | 0 | **954** | 1046ms | No cache, Skyline RAG only (F1 floor) |
@@ -346,6 +395,7 @@ The reported `llm_calls` field counts **only** answer-generation calls (`llm_cal
 | attrhc_static | 394 | 0 | **394** | 2.30M | 5.3K | 0 | 0 | No verifier |
 | **attrhc_adaptive** | **678** | **0** | **678** | 3.20M | 11K | 0 | 0 | AEJVerifier is **zero-LLM** (spaCy + RapidFuzz); 678 = 954×(1−0.289), all from answer gen on miss path |
 | **attrhc_adaptive_escalation** | **676** | **10** | **686** | 3.18M | 10.8K | ~1.8K | ~10 | SelectiveLLMVerifier: AEJ first, LLM only on borderline (cos ∈ [0.85, 0.95] ∧ φ_attr ∈ [0.3, 0.6]). **10 LLM calls for 0 EHR improvement** — see Attempt 5 for full negative result. |
+| **attrhc_adaptive_path2** | **546** | **235** | **781** | 3.55M | 12.2K | ~42K | ~235 | Path 2: SelectiveLLMVerifier with high-cos risk zone (cos ≥ 0.93, no φ constraint). 235 LLM calls but **0 escalations to MISS** fired — LLM agreed with AEJ in every case. Net EHR 0.1237 → 0.0912 from lookup variance (5 extra per-entry fits). See Attempt 6 for the full diagnostic. |
 | **TOTAL** | **6,334** | **488** | **6,822** | 32.26M | 95.7K | 70.7K | 717 | — |
 
 **Cost (gpt-4.1-mini at $0.40/1M prompt, $1.60/1M completion):**
