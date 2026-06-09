@@ -545,7 +545,7 @@ def main() -> None:
                 paraphrase_path=args.warmup_paraphrase_file,
                 hard_neg_path=args.warmup_hn_file,
             )
-            log.info("v6-v2 warmup set: %d entries (200 orig + para + hn)", len(v6v2_warmup))
+            log.info("v6-v2 warmup set: %d entries (200 orig + paraphrases + hn)", len(v6v2_warmup))
             v6v2_learner = PerEntryOnlineLearner(delta=0.05)
             v6v2_qid_to_eid = _inject_warmup_with_calibration(
                 adaptive_cache, attrhc_decomposer, bundle.text_enc,
