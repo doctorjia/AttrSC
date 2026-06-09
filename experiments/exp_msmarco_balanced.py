@@ -1165,10 +1165,12 @@ class AttrHCAdaptiveRunner:
         )
 
         if t2.state == LookupState.ALL:
-            # HIT: phi-gated pseudo-positive feedback (no retrieval cost)
-            # A8 pop-prior: skip per-entry update (only population model used)
-            if (t2.entry is not None and t2.phi >= self._PHI_POS and t2.phi_pres >= self._PHI_PRES_POS
-                    and self.learner_mode == "adaptive"):
+            # HIT: unconditional positive feedback (Fix 1 — drop phi-gate).
+            # The phi-gate was excluding borderline paraphrases (e.g., surface-
+            # form reworded questions with low φ_attr) from the training set,
+            # causing the per-entry logistic to over-reject them at test time.
+            # Every cache HIT in adaptive mode is now a positive observation.
+            if (t2.entry is not None and self.learner_mode == "adaptive"):
                 self.learner.update(t2.entry, t2.features, True)
 
             # B/EXP-N5: counterfactual AEJ verification on HIT.

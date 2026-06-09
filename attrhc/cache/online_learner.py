@@ -75,7 +75,13 @@ def _fit_logistic_3d(
 
     try:
         from sklearn.linear_model import LogisticRegression
-        lr = LogisticRegression(solver="lbfgs", max_iter=300, C=1e4)
+        # Fix 2: class_weight="balanced" — paraphrase:hn ≈ 14:1 in calibration
+        # data, so the rare hn class is upweighted 14× automatically. This
+        # prevents the per-entry model from being dominated by paraphrase
+        # positives and learning a near-uniform "accept" boundary.
+        lr = LogisticRegression(
+            solver="lbfgs", max_iter=300, C=1e4, class_weight="balanced",
+        )
         lr.fit(X, labels)
     except Exception as exc:
         log.debug("logistic fit failed: %s", exc)

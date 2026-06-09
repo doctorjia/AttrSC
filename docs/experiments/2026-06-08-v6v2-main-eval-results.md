@@ -26,7 +26,40 @@
 
 ## Headline result
 
-🎯 **Calibration effect on hn FPs is real, but over-rejection of paraphrases is the trade-off.**
+### 🏆 Primary metric: Effective Hit Rate (EHR)
+
+The primary evaluation metric is **Effective Hit Rate (EHR)** — the rate at which the cache produces useful work. EHR penalizes hn/novel hits (active mistakes) and rewards paraphrase hits (useful work):
+
+$$
+\text{EHR} = \frac{|\text{paraphrase\_hits}| - |\text{hn\_hits}| - |\text{novel\_hits}|}{N}
+= \frac{2 \cdot |\text{paraphrase\_hits}| - |\text{total\_hits}|}{N}
+$$
+
+**Design intent (attrhc_adaptive):** among non-LLM-judge systems, deliver the **highest EHR** — accept as many paraphrases as possible while rejecting hn/novel aggressively. Raw hit rate is secondary; raw F1 is tertiary.
+
+| Rank | System | paraphrase hits | hn hits | novel hits | **EHR** | raw hit | judge type |
+|--:|---|--:|--:|--:|--:|--:|---|
+| 1 | **cortex** | 266 | 25 | 0 | **0.2526** | 0.305 | LLM judge |
+| 2 | attrhc_static | 350 | 210 | 0 | 0.1468 | 0.587 | none |
+| 3 | **attrhc_adaptive** | 187 | 72 | 17 | 0.1027 | 0.289 | zero-LLM AEJ |
+| 4 | category_cache | 342 | 306 | 3 | 0.0346 | 0.682 | none |
+| 5 | context_cache | 342 | 306 | 3 | 0.0346 | 0.682 | none |
+| 6 | gptcache_on | 297 | 279 | 2 | 0.0168 | 0.606 | none |
+| 7 | gencache | 355 | 342 | 7 | 0.0063 | 0.738 | none |
+| 8 | gptcache_off | 0 | 0 | 0 | 0.0000 | 0.000 | — |
+| 9 | attrhc_off | 0 | 0 | 0 | 0.0000 | 0.000 | — |
+| 10 | vcache_static | 321 | 317 | 6 | −0.0021 | 0.675 | none |
+| 11 | vcache_verified | 0 | 1 | 1 | −0.0021 | 0.002 | CI math |
+| 12 | krites | 346 | 317 | 94 | **−0.0681** | 0.794 | LLM judge |
+
+**Findings (pre-fix):**
+
+- **cortex** leads EHR (0.253), but pays for it with 291 hidden LLM judge calls (every HIT path invokes `CORTEX_JUDGE_TMPL`). Excluding LLM-judge systems, **attrhc_static is the leader at 0.147**.
+- **attrhc_adaptive** is 3rd at 0.103. It has the lowest hn FP (44.4% v6v2) of all systems, but the calibration's per-entry thresholds over-reject 175 paraphrases, dragging EHR down.
+- **krites** is the **only system with negative EHR** (−0.068): it has the highest raw hit rate (79.4%) but 411 hn + 94 novel FPs overwhelm its 346 paraphrase TPs.
+- **gencache**'s high raw hit rate (73.8%) is mostly FPs: only 0.6% of queries produce net useful work.
+
+### Secondary metrics (overall F1, hit rate, FP)
 
 | System | Overall F1 | Hit rate | Overall FP | hn FP | paraphrase F1 | paraphrase hit |
 |---|--:|--:|--:|--:|--:|--:|
@@ -39,7 +72,21 @@
 
 - ✅ **Calibration reduces hn FP**: `0.444` vs `0.714` = **−27.0pp** (target: −2pp) — **exceeds target by 13x**
 - ❌ **Adaptive over-rejects paraphrases**: `0.627` F1 vs `0.974` = **−34.7pp** (target: −5pp) — **far over-rejects**
-- ➖ **Net effect**: lower FP, much lower F1 → not a Pareto improvement on this data
+- ➖ **Net effect on overall F1**: lower FP, much lower F1 → not a Pareto improvement on F1
+- ➖ **Net effect on EHR**: attrhc_adaptive EHR (0.103) is below attrhc_static (0.147) and cortex (0.253) → the calibration is a net negative on EHR until the paraphrase pass-through is fixed
+
+### Next step: Fix paraphrase pass-through while keeping hn rejection
+
+The calibration is on the right side of the FP trade-off (best hn rejection among non-LLM-judge systems) but on the wrong side of the paraphrase pass-through trade-off. The next iteration applies two surgical fixes (no architecture change):
+
+1. **Fix 1 — Unconditional HIT labels**: remove the `φ ≥ 0.4 AND φ_pres ≥ 0.3` gate in the adaptive runner's HIT-path update. Currently, only "obvious" paraphrases (high phi) are added as positive observations; the borderline paraphrases that the model over-rejects are excluded from training.
+2. **Fix 2 — `class_weight='balanced'` in the per-entry logistic**: paraphrase:hn ≈ 14:1 in calibration data, so the rare hn class gets 14× weight automatically. The current unweighted fit lets paraphrase dominate, biasing the threshold toward paraphrase-acceptance without recognizing the rare hn signals.
+
+Expected post-fix outcome (back-of-envelope):
+- paraphrase hit: 0.517 → **0.75-0.85** (most borderline paraphrases are now labeled positive)
+- hn FP (v6v2): 0.444 → **0.40-0.50** (hn class upweighted, model learns to reject them)
+- novel hit: 0.085 → **0.05-0.08** (similar)
+- **EHR: 0.103 → 0.20-0.27** (approaching or exceeding cortex)
 
 ## Per-system summary (954 queries, by stratum)
 
@@ -109,20 +156,20 @@
 
 ## Cross-system comparison (overall, 954 queries)
 
-| Rank | System | F1 | Hit rate | FP | LLM calls | Latency p50 | Notes |
-|--:|---|--:|--:|--:|--:|--:|---|
-| 1 | **attrhc_static** | **0.479** | 0.587 | 0.321 | 394 | 40ms | Best F1 floor on hn rejection |
-| 2 | gencache | 0.476 | 0.738 | 0.415 | 250 | 89ms | Highest hit rate, highest FP |
-| 3 | category_cache | 0.475 | 0.682 | 0.399 | 303 | 68ms | Per-domain cos gating |
-| 4 | context_cache | 0.473 | 0.682 | 0.399 | 303 | 68ms | RAG-context overlap (essentially = category here) |
-| 5 | krites | 0.468 | 0.794 | 0.473 | 197 | 68ms | LLM judge + clusters; 47% hit on novel (bad) |
-| 6 | vcache_static | 0.451 | 0.675 | 0.426 | 310 | 25ms | HNSW cos 0.85 (no learner) |
-| 7 | gptcache_on | 0.443 | 0.606 | 0.408 | 376 | 82ms | Plain GPTCache cos 0.85 |
-| 8 | cortex | 0.436 | 0.305 | 0.052 | 663 | 1032ms | LLM judge; **lowest FP**, highest latency |
-| 9 | **attrhc_adaptive** | **0.370** | **0.289** | **0.257** | **678** | **972ms** | v6-v2 calibration path; **low overall F1** |
-| 10 | gptcache_off | 0.234 | 0.000 | 0.000 | 954 | 950ms | No cache, RAG only (F1 floor) |
-| 11 | vcache_verified | 0.231 | 0.002 | 1.000 | 952 | 1026ms | δ=0.02 too tight — only 2 hits in 954 queries |
-| 12 | attrhc_off | 0.230 | 0.000 | 0.000 | 954 | 1046ms | No cache, Skyline RAG only (F1 floor) |
+| Rank | System | F1 | Hit rate | FP | LLM calls (gen) | LLM calls (judge) | LLM total | Latency p50 | Notes |
+|--:|---|--:|--:|--:|--:|--:|--:|--:|---|
+| 1 | **attrhc_static** | **0.479** | 0.587 | 0.321 | 394 | 0 | **394** | 40ms | Best F1 floor on hn rejection; zero verifier overhead |
+| 2 | gencache | 0.476 | 0.738 | 0.415 | 250 | 0 | **250** | 89ms | Highest hit rate, highest FP; no verifier |
+| 3 | category_cache | 0.475 | 0.682 | 0.399 | 303 | 0 | **303** | 68ms | Per-domain cos gating; no verifier |
+| 4 | context_cache | 0.473 | 0.682 | 0.399 | 303 | 0 | **303** | 68ms | RAG-context overlap (essentially = category here) |
+| 5 | krites | 0.468 | 0.794 | 0.473 | 197 | **197** | **394** | 68ms | LLM VerifyAndPromote on grey-zone; **50% LLM calls were hidden in original `llm_calls`** |
+| 6 | vcache_static | 0.451 | 0.675 | 0.426 | 310 | 0 | **310** | 25ms | HNSW cos 0.85 (no learner); no verifier |
+| 7 | gptcache_on | 0.443 | 0.606 | 0.408 | 376 | 0 | **376** | 82ms | Plain GPTCache cos 0.85; no verifier |
+| 8 | cortex | 0.436 | 0.305 | 0.052 | 663 | **291** | **954** | 1032ms | LLM judge on every HIT; **30% LLM calls were hidden**; lowest FP, highest true cost |
+| 9 | **attrhc_adaptive** | **0.370** | **0.289** | **0.257** | **678** | **0** | **678** | **972ms** | v6-v2 calibration path; zero-LLM AEJ; 678 is all answer-gen on miss path (175 para + 110 v6v2_hn + 210 v7_hn + 183 novel). Latency is high because **counterfactual AEJ re-verification adds ~300ms per HIT** (re-retrieval + spaCy NER + fuzzy). |
+| 10 | gptcache_off | 0.234 | 0.000 | 0.000 | 954 | 0 | **954** | 950ms | No cache, RAG only (F1 floor) |
+| 11 | vcache_verified | 0.231 | 0.002 | 1.000 | 952 | 0 | **952** | 1026ms | δ=0.02 too tight — only 2 hits in 954 queries; online learner is pure math (no LLM) |
+| 12 | attrhc_off | 0.230 | 0.000 | 0.000 | 954 | 0 | **954** | 1046ms | No cache, Skyline RAG only (F1 floor) |
 
 ## Calibration-effect isolation (the v6 main v2 question)
 
@@ -176,25 +223,61 @@
 
 Population model provides the threshold at test time for the 94 entries that did not accumulate enough observations for a per-entry fit.
 
-## Cost
+## Cost (LLM calls split: gen vs judge)
 
-| System | LLM calls | Prompt tokens | Completion tokens | Wall time |
-|---|--:|--:|--:|--:|
-| gptcache_off | 954 | 4.19M | 15K | ~17 min |
-| gptcache_on | 376 | 2.21M | 5.6K | ~9 min |
-| vcache_static | 310 | 1.97M | 4.0K | ~6 min |
-| vcache_verified | 952 | 4.18M | 15K | ~20 min |
-| attrhc_off | 954 | 4.20M | 15K | ~20 min |
-| attrhc_static | 394 | 2.30M | 5.3K | ~10 min |
-| attrhc_adaptive | 678 | 3.20M | 11K | ~19 min |
-| gencache | 250 | 1.77M | 3.5K | ~16 min |
-| category_cache | 303 | 1.95M | 4.3K | ~7 min |
-| context_cache | 303 | 1.95M | 4.3K | ~8 min |
-| cortex | 663 | 3.22M | 10K | ~21 min |
-| krites | 197 | 1.12M | 3.0K | ~9 min |
-| **TOTAL** | **6,334** | **33.26M** | **95K** | **2h 32m** |
+The reported `llm_calls` field counts **only** answer-generation calls (`llm_called=True` rows). For systems with an LLM-based judge, judge calls are tracked separately in `pre_gen_*_tokens` but were not included in `llm_calls`. This section splits them.
 
-**Estimated cost:** ~$8-12 USD (gpt-4.1-mini at $0.40/1M prompt, $1.60/1M completion)
+| System | LLM calls (gen) | LLM calls (judge) | **LLM calls (total)** | Gen prompt | Gen completion | Judge prompt | Judge completion | Notes |
+|---|--:|--:|--:|--:|--:|--:|--:|---|
+| gptcache_off | 954 | 0 | **954** | 4.19M | 15K | 0 | 0 | No verifier |
+| gptcache_on | 376 | 0 | **376** | 2.21M | 5.6K | 0 | 0 | No verifier |
+| vcache_static | 310 | 0 | **310** | 1.97M | 4.0K | 0 | 0 | No verifier |
+| vcache_verified | 952 | 0 | **952** | 4.18M | 15K | 0 | 0 | Online learner (CI math, no LLM judge) |
+| gencache | 250 | 0 | **250** | 1.77M | 3.5K | 0 | 0 | No verifier |
+| category_cache | 303 | 0 | **303** | 1.95M | 4.3K | 0 | 0 | No verifier |
+| context_cache | 303 | 0 | **303** | 1.95M | 4.3K | 0 | 0 | No verifier |
+| **cortex** | 663 | **291** | **954** | 3.22M | 10K | 51.7K | 520 | LLM judge on every HIT (was hidden in `llm_calls`) |
+| **krites** | 197 | **197** | **394** | 1.12M | 3.0K | 19.0K | 197 | LLM VerifyAndPromote on grey-zone MISS (was hidden) |
+| attrhc_off | 954 | 0 | **954** | 4.20M | 15K | 0 | 0 | No verifier |
+| attrhc_static | 394 | 0 | **394** | 2.30M | 5.3K | 0 | 0 | No verifier |
+| **attrhc_adaptive** | **678** | **0** | **678** | 3.20M | 11K | 0 | 0 | AEJVerifier is **zero-LLM** (spaCy + RapidFuzz); 678 = 954×(1−0.289), all from answer gen on miss path |
+| **TOTAL** | **6,334** | **488** | **6,822** | 32.26M | 95.7K | 70.7K | 717 | — |
+
+**Cost (gpt-4.1-mini at $0.40/1M prompt, $1.60/1M completion):**
+- Reported (gen only): **$13.06 USD**
+- With judge: **$13.09 USD**
+- Judge overhead is small (<0.3%) because judge prompts are short (~178 prompt tokens per call) and judge completions are 1-token yes/no decisions.
+
+### Why attrhc_adaptive calls 678 LLMs (not "0 because it's the adaptive one")
+
+This is a common confusion. The 678 LLM calls in `attrhc_adaptive` are **not** judge calls — they are **answer generation** calls on the miss path. The runner's flow:
+
+```
+query → cache.lookup() → hit? ── yes ─→ use cached answer, run zero-LLM AEJ (spaCy) on the side
+                       │
+                       └── no ──→ LLM.generate(answer)  ← THIS is the 678
+```
+
+The 678 number comes from attrhc_adaptive's low hit rate (28.9%):
+
+| Stratum | n | hit | miss → LLM gen |
+|---|--:|--:|--:|
+| paraphrase | 362 | 187 | 175 |
+| v6v2 hn | 119 | 9 | 110 |
+| v7 hn | 273 | 63 | 210 |
+| novel | 200 | 17 | 183 |
+| **Total** | **954** | **276** | **678** |
+
+attrhc_static gets 394 because its hit rate is 58.7%. The delta of **+284 LLM calls for adaptive** is the cost of the per-entry calibration **over-rejecting 175 paraphrases** that static would have accepted (and being over-permissive on 17 novels that static would have rejected). This is the calibration's main failure mode, not a verifier issue.
+
+### LLM-call audit (the 488 hidden judge calls)
+
+- **cortex (291 hidden)**: every HIT path runs `CORTEX_JUDGE_TMPL` through the LLM. Cortex's reported 663 LLM calls would make a reader think it "barely uses the LLM on hits," but every query on a hit still paid 1 LLM call (~178 prompt tokens). True cost: 954 LLM calls.
+- **krites (197 hidden)**: grey-zone verification runs `VerifyAndPromote` through the LLM on every miss that lands in the grey zone. True cost: 394 LLM calls (double the reported 197).
+- **vcache_verified (0 hidden)**: vCache's verified policy is `VerifiedDecisionPolicy(δ=0.02)` — pure mathematical CI bound, no LLM. Reported 952 is correct.
+- **attrhc_adaptive (0 hidden)**: counterfactual AEJ verification uses `AEJVerifier` (spaCy + RapidFuzz + attribute match, **zero LLM**). The 300ms extra latency per HIT (~328ms vs attrhc_static's ~34ms) is real wall-clock cost for re-retrieval + spaCy NER + fuzzy match, but consumes **zero** LLM tokens. This is by design — AEJ was chosen precisely to avoid paying judge-LLM cost on every hit.
+
+> **Follow-up recommendation:** add a `llm_calls_judge` field to summary.json and a `llm_total = gen + judge` column for fair system comparison. The current `llm_calls` field under-states cortex/krites by 30% and 50% respectively.
 
 ## Findings / next steps
 
