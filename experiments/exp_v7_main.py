@@ -171,8 +171,9 @@ def parse_args() -> argparse.Namespace:
                    help="Subset of systems to run. Choices: "
                         "gptcache_off gptcache_on vcache_static vcache_verified "
                         "gencache category_cache context_cache cortex krites "
-                        "attrhc_off attrhc_static attrhc_adaptive. "
-                        "Default: all 12.")
+                        "attrhc_off attrhc_static attrhc_adaptive "
+                        "attrhc_adaptive_escalation. "
+                        "Default: all 13.")
     # Baseline-specific tunables (defaults from v6 main)
     p.add_argument("--gencache-prompt-sim", type=float, default=0.8)
     p.add_argument("--gencache-output-sim", type=float, default=0.75)
@@ -356,6 +357,7 @@ def main() -> None:
         "vcache_static", "vcache_verified",
         "gencache", "category_cache", "context_cache", "cortex", "krites",
         "attrhc_off", "attrhc_static", "attrhc_adaptive",
+        "attrhc_adaptive_escalation",
     ]
     active = set(args.systems) if args.systems else set(all_systems)
     log.info("Active systems: %s", sorted(active))
@@ -584,6 +586,75 @@ def main() -> None:
                                           "attrhc_adaptive", out_dir)
         summary["attrhc_adaptive"] = agg
         _print_summary_crag("attrhc_adaptive", agg)
+
+    if "attrhc_adaptive_escalation" in active:
+        log.info("=== attrhc_adaptive_escalation "
+                 "(cosine + Pareto + AEJ + selective LLM) ===")
+        escalation_cache = AttrHC(max_capacity=args.capacity)
+        # v6-v2: if calibration files are provided, use the same warmup-loading
+        # helper as attrhc_adaptive (so learner statistics are comparable).
+        # Falls back to the original simple inject if files are missing.
+        v6v2_learner_esc = None
+        v6v2_qid_to_eid_esc = None
+        if args.warmup_paraphrase_file and args.warmup_hn_file \
+                and Path(args.warmup_paraphrase_file).exists() \
+                and Path(args.warmup_hn_file).exists():
+            log.info("v6-v2 calibration path (escalation): loading warmup set "
+                     "with paraphrases + hn")
+            v6v2_warmup_esc = _load_warmup_set(
+                args.warmup_file,
+                paraphrase_path=args.warmup_paraphrase_file,
+                hard_neg_path=args.warmup_hn_file,
+            )
+            log.info("v6-v2 warmup set (esc): %d entries "
+                     "(200 orig + paraphrases + hn)", len(v6v2_warmup_esc))
+            v6v2_learner_esc = PerEntryOnlineLearner(delta=0.05)
+            v6v2_qid_to_eid_esc = _inject_warmup_with_calibration(
+                escalation_cache, attrhc_decomposer, bundle.text_enc,
+                v6v2_warmup_esc, v6v2_learner_esc,
+            )
+        else:
+            n_inj_esc = _inject_warmup_attrhc(
+                escalation_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
+            )
+            log.info("AttrHC-escalation: %d warmup entries injected (fresh cache, "
+                     "no calibration)", n_inj_esc)
+        # Build SelectiveLLMVerifier: AEJVerifier first, escalate to LLM only
+        # when features sit in the configurable borderline zone. The judge_llm
+        # is the same shared LLM Cortex/Krites use (or fall back to gen_llm).
+        from attrhc.verifier import AEJVerifier, LLMJudgeVerifier, SelectiveLLMVerifier
+        aej_v = AEJVerifier()
+        llm_v = LLMJudgeVerifier(llm=judge_llm if judge_llm is not None else gen_llm)
+        selective_v = SelectiveLLMVerifier(
+            primary=aej_v,
+            secondary=llm_v,
+            cos_min=args.escalation_cos_min,
+            cos_max=args.escalation_cos_max,
+            phi_attr_min=args.escalation_phi_attr_min,
+            phi_attr_max=args.escalation_phi_attr_max,
+        )
+        log.info("Selective LLM escalation zone: cos∈[%.2f, %.2f], "
+                 "phi_attr∈[%.2f, %.2f]",
+                 args.escalation_cos_min, args.escalation_cos_max,
+                 args.escalation_phi_attr_min, args.escalation_phi_attr_max)
+        runner = AttrHCAdaptiveRunner(
+            bundle.retriever, gen_llm,
+            cache=escalation_cache,
+            decomposer=attrhc_decomposer,
+            text_enc=bundle.text_enc,
+            fallback_threshold=args.threshold,
+            top_k=args.top_k,
+            learner=v6v2_learner_esc,
+            qid_to_entry_id=v6v2_qid_to_eid_esc,
+            custom_verifier=selective_v,
+        )
+        rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
+                                          "attrhc_adaptive_escalation", out_dir)
+        summary["attrhc_adaptive_escalation"] = agg
+        _print_summary_crag("attrhc_adaptive_escalation", agg)
+        log.info("Selective LLM escalation stats: %d LLM calls, "
+                 "%d AEJ-accepts-skipped in borderline",
+                 selective_v.llm_call_count, selective_v.llm_skip_count)
 
     if "gencache" in active:
         log.info("=== gencache (clustered generation cache) ===")
