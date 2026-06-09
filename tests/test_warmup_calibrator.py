@@ -148,9 +148,11 @@ def test_no_retriever_gives_neutral_aej():
     queries = [CalibrationQuery(qid="q1", question="test", answers=[], type="paraphrase")]
     records = calibrator.run(queries)
     assert len(records) == 1
-    # AEJ without docs returns (True, 0.5)
-    assert records[0].correct is True
-    assert abs(records[0].aej_score - 0.5) < 1e-6
+    # AEJ without docs now returns (False, 0.0) — conservative default
+    # (the old "True, 0.5" neutral was removed because it silently accepted
+    # any cache hit when retrieval failed, inflating hit rate).
+    assert records[0].correct is False
+    assert abs(records[0].aej_score - 0.0) < 1e-6
 
 
 # ── no candidates ─────────────────────────────────────────────────────────────
@@ -205,9 +207,11 @@ def test_save_records(tmp_path):
     from attrhc.cache.warmup_calibrator import CalibrationRecord
     records = [
         CalibrationRecord(entry_id="e1", qid="q1", query_type="paraphrase",
-                          cos=0.9, correct=True, aej_score=0.8),
+                          cos=0.9, phi_attr=0.9, phi_pres=0.8,
+                          correct=True, aej_score=0.8),
         CalibrationRecord(entry_id="e1", qid="q2", query_type="hard_negative",
-                          cos=0.6, correct=False, aej_score=0.2),
+                          cos=0.6, phi_attr=0.3, phi_pres=0.4,
+                          correct=False, aej_score=0.2),
     ]
     path = tmp_path / "records.jsonl"
     WarmupCalibrator.save_records(records, path)
