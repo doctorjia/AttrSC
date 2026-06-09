@@ -101,6 +101,52 @@ def test_selective_skips_llm_outside_borderline():
     assert call_count["n"] == 0, "LLM was called outside borderline zone"
 
 
+@pytest.mark.parametrize("features,desc", [
+    ((0.85, 0.5, 0.5), "cos at lower boundary (inclusive)"),
+    ((0.95, 0.5, 0.5), "cos at upper boundary (inclusive)"),
+    ((0.90, 0.3, 0.5), "phi_attr at lower boundary (inclusive)"),
+    ((0.90, 0.6, 0.5), "phi_attr at upper boundary (inclusive)"),
+    ((0.8499, 0.5, 0.5), "cos just below lower boundary"),
+    ((0.9501, 0.5, 0.5), "cos just above upper boundary"),
+    ((0.90, 0.2999, 0.5), "phi_attr just below lower boundary"),
+    ((0.90, 0.6001, 0.5), "phi_attr just above upper boundary"),
+])
+def test_selective_borderline_inclusive_boundaries(features, desc):
+    """Pin down inclusive vs exclusive comparison semantics at the boundaries.
+
+    Default zone is cos ∈ [0.85, 0.95] AND phi_attr ∈ [0.3, 0.6].
+    """
+    call_count = {"n": 0}
+
+    class FakeLLMJudge:
+        def generate(self, *args, **kwargs):
+            call_count["n"] += 1
+            class R: text = "YES 0.9"; usage = {}
+            return R()
+
+    primary = AEJVerifier()
+    secondary = LLMJudgeVerifier(llm=FakeLLMJudge())
+
+    selective = SelectiveLLMVerifier(
+        primary=primary, secondary=secondary,
+        cos_min=0.85, cos_max=0.95,
+        phi_attr_min=0.3, phi_attr_max=0.6,
+    )
+    # Force AEJ to reject so we'd escalate if borderline
+    selective.judge(
+        cached_answer="Quantum mechanics is the study of subatomic particles.",
+        retrieved_docs=["Apple was founded in 1976 by Steve Jobs."],
+        sub_goals=[],
+        features=features,
+    )
+    # All in-borderline cases should escalate (LLM called once)
+    in_borderline = (0.85 <= features[0] <= 0.95) and (0.3 <= features[1] <= 0.6)
+    if in_borderline:
+        assert call_count["n"] == 1, f"{desc}: should escalate (in borderline)"
+    else:
+        assert call_count["n"] == 0, f"{desc}: should NOT escalate (out of borderline)"
+
+
 def test_selective_escalates_to_llm_on_borderline_aej_reject():
     """When AEJ rejects in borderline zone, escalate to LLM and trust LLM's verdict."""
     class FakeLLMJudge:
