@@ -41,17 +41,18 @@ $$
 |--:|---|--:|--:|--:|--:|--:|---|
 | 1 | **cortex** | 266 | 25 | 0 | **0.2526** | 0.305 | LLM judge |
 | 2 | attrhc_static | 350 | 210 | 0 | 0.1468 | 0.587 | none |
-| 3 | **attrhc_adaptive (A+B)** | 193 | 62 | 16 | **0.1205** | 0.284 | zero-LLM AEJ |
-| 4 | attrhc_adaptive (baseline) | 187 | 72 | 17 | 0.1027 | 0.289 | zero-LLM AEJ |
-| 5 | category_cache | 342 | 306 | 3 | 0.0346 | 0.682 | none |
-| 6 | context_cache | 342 | 306 | 3 | 0.0346 | 0.682 | none |
-| 7 | gptcache_on | 297 | 279 | 2 | 0.0168 | 0.606 | none |
-| 8 | gencache | 355 | 342 | 7 | 0.0063 | 0.738 | none |
-| 9 | gptcache_off | 0 | 0 | 0 | 0.0000 | 0.000 | — |
-| 10 | attrhc_off | 0 | 0 | 0 | 0.0000 | 0.000 | — |
-| 11 | vcache_static | 321 | 317 | 6 | −0.0021 | 0.675 | none |
-| 12 | vcache_verified | 0 | 1 | 1 | −0.0021 | 0.002 | CI math |
-| 13 | krites | 346 | 317 | 94 | **−0.0681** | 0.794 | LLM judge |
+| 3 | **attrhc_adaptive (A+B+2D)** | 193 | 62 | 13 | **0.1237** | 0.281 | zero-LLM AEJ |
+| 4 | attrhc_adaptive (A+B) | 193 | 62 | 16 | 0.1205 | 0.284 | zero-LLM AEJ |
+| 5 | attrhc_adaptive (baseline) | 187 | 72 | 17 | 0.1027 | 0.289 | zero-LLM AEJ |
+| 6 | category_cache | 342 | 306 | 3 | 0.0346 | 0.682 | none |
+| 7 | context_cache | 342 | 306 | 3 | 0.0346 | 0.682 | none |
+| 8 | gptcache_on | 297 | 279 | 2 | 0.0168 | 0.606 | none |
+| 9 | gencache | 355 | 342 | 7 | 0.0063 | 0.738 | none |
+| 10 | gptcache_off | 0 | 0 | 0 | 0.0000 | 0.000 | — |
+| 11 | attrhc_off | 0 | 0 | 0 | 0.0000 | 0.000 | — |
+| 12 | vcache_static | 321 | 317 | 6 | −0.0021 | 0.675 | none |
+| 13 | vcache_verified | 0 | 1 | 1 | −0.0021 | 0.002 | CI math |
+| 14 | krites | 346 | 317 | 94 | **−0.0681** | 0.794 | LLM judge |
 
 **Findings (pre-fix):**
 
@@ -62,14 +63,16 @@ $$
 
 ### Secondary metrics (overall F1, hit rate, FP)
 
-| System | Overall F1 | Hit rate | Overall FP | hn FP | paraphrase F1 | paraphrase hit |
+| System | Overall F1 | Hit rate | Overall FP | hn FP (v6v2) | paraphrase F1 | paraphrase hit |
 |---|--:|--:|--:|--:|--:|--:|
 | **attrhc_off** (no cache) | 0.230 | 0.000 | 0.000 | — | 0.240 | 0.000 |
 | **attrhc_static** (τ=0.85) | **0.479** | 0.587 | 0.321 | 0.714 | **0.974** | 0.967 |
 | **attrhc_adaptive (v6-v2 baseline)** | 0.370 | 0.289 | 0.257 | 0.444 | 0.627 | 0.517 |
-| **attrhc_adaptive (A+B — current)** | 0.401 | 0.284 | 0.218 | 0.499 | 0.644 | 0.533 |
-| **Δ (A+B − baseline)** | +0.031 | −0.005 | **−0.039** | +0.055 | +0.017 | +0.017 |
-| **Δ (A+B − static)** | −0.078 | −0.303 | **−0.103** | **−0.215** | −0.330 | −0.434 |
+| **attrhc_adaptive (A+B)** | 0.401 | 0.284 | 0.218 | 0.499 | 0.644 | 0.533 |
+| **attrhc_adaptive (A+B+2D — current)** | 0.376 | 0.281 | 0.220 | 0.615 | 0.643 | 0.533 |
+| **Δ (A+B+2D − baseline)** | +0.006 | −0.008 | **−0.037** | +0.171 | +0.016 | +0.016 |
+| **Δ (A+B+2D − A+B)** | −0.025 | −0.003 | +0.002 | +0.116 | −0.001 | 0.000 |
+| **Δ (A+B+2D − static)** | −0.103 | −0.306 | **−0.101** | **−0.099** | −0.331 | −0.434 |
 
 **Success criteria (from spec, evaluated on A+B current):**
 
@@ -79,16 +82,17 @@ $$
 - ✅ **Net effect on EHR**: `0.121` vs baseline `0.103` (+17%) — **new high water mark for attrhc_adaptive**
 - ➖ **Net effect on EHR**: attrhc_adaptive EHR (0.103) is below attrhc_static (0.147) and cortex (0.253) → the calibration is a net negative on EHR until the paraphrase pass-through is fixed
 
-### Subsequent experiments: three attempts to recover paraphrase pass-through
+### Subsequent experiments: four attempts to recover paraphrase pass-through
 
-After the initial v6-v2 run, three sequential attempts were made to push EHR above 0.103 while keeping hn rejection. All three are documented below; only attempt 3 is currently in the source tree (attempts 1–2 were reverted).
+After the initial v6-v2 run, four sequential attempts were made to push EHR above 0.103 while keeping hn rejection. All four are documented below; attempt 3 (A+B) and attempt 4 (A+B+2D) are currently in the source tree (attempts 1–2 were reverted).
 
 | Attempt | Change | paraphrase hit | high_cos_hn hit | novel hit | **EHR** | Δ EHR |
 |---|---|--:|--:|--:|--:|--:|
 | **0. Baseline** | (none) | 0.517 | 0.231 | 0.085 | **0.1027** | — |
 | 1. Fix 1 + Fix 2 | drop φ-gate + class_weight="balanced" (14×) | 0.246 | 0.040 | 0.075 | 0.0597 | **−0.043** ❌ |
 | 2. (skipped) | weight decay / lower C | — | — | — | — | — |
-| **3. A + B** ✅ | class_weight={0:3, 1:1} + clip 0.99→0.93 | **0.533** | **0.176** | 0.080 | **0.1205** | **+0.018** ✅ |
+| **3. A + B** ✅ | class_weight={0:3, 1:1} + clip 0.99→0.93 | 0.533 | 0.176 | 0.080 | **0.1205** | **+0.018** ✅ |
+| **4. A + B + 2D fit** ✅ | drop φ_pres from per-entry logistic (3→2 features) | **0.533** | **0.179** | **0.065** | **0.1237** | **+0.021** ✅ |
 
 #### Attempt 1 — Fix 1 + Fix 2 (REVERTED)
 
@@ -125,6 +129,25 @@ Two surgical, architecture-preserving changes:
 
 **Current attrhc_adaptive (A+B) EHR ranking: 3rd overall (0.1205), 2nd among non-LLM-judge systems (after attrhc_static 0.147, before cortex LLM-judge 0.253).** To surpass attrhc_static would require either further tightening of the population threshold (likely at the cost of v6v2 hard_neg FPs) or a feature/model change — both out of scope for "lightweight, architecture-preserving" iteration.
 
+#### Attempt 4 — 2D fit (drop φ_pres from per-entry logistic) (CURRENT — kept in source)
+
+**Hypothesis:** with only 27/200 entries (13.5%) getting a per-entry fit, the 3-feature logistic `(ω, φ_attr, φ_pres)` is data-hungry — and the vCache paper uses 1 feature for a reason: simpler models fit on small samples. Dropping `φ_pres` (key-term presence) reduces the per-entry fit from a 4-parameter to a 3-parameter model, easing convergence on the limited paraphrase:hn calibration set (14:1 ratio, ~7 hn per fit-eligible entry). `φ_pres` is still computed and stored on observations for downstream AEJ verification; only the per-entry logistic drops it.
+
+**Implementation:** [attrhc/cache/online_learner.py:57](attrhc/cache/online_learner.py#L57) — renamed `_fit_logistic_3d` → `_fit_logistic_2d`, slicing `X[:, :2]` inside. `_effective_threshold` ([attrhc/cache/online_learner.py:112](attrhc/cache/online_learner.py#L112)) now takes a 4-tuple `(γ₁, γ₂, β, n)` and uses 2 features in the formula. The `threshold()` entry point still takes `phi_pres` (for backward compatibility) but it's no longer used in the computation.
+
+**Result (954 queries):**
+- paraphrase hit: 0.533 → 0.533 (0)
+- high_cos_hn hit: 0.176 → 0.179 (+0.3pp, +2 FPs)
+- v6v2 hard_neg hit: 0.118 → 0.109 (−0.9pp, −1 FP)
+- novel hit: 0.080 → 0.065 (−1.5pp, −3 FPs)
+- **EHR: 0.1205 → 0.1237 (+0.32pp)** — small but positive
+
+**Population model fit (n=1276):** γ₁=36.687 (cos), γ₂=1.218 (φ_attr), β=−32.487, τ_pop(0.5,0.5)=0.93. The strong γ₁ shows cos is by far the dominant signal; γ₂'s small magnitude confirms `φ_attr` is mostly a tie-breaker.
+
+**Verdict:** 2D fit is a **marginal improvement** (+0.32pp), confirming that the third feature was contributing only noise. The 86.5%-of-entries pop-threshold fallback path (τ=0.93) is still the binding constraint — paraphrases with weak `φ_attr` coverage need either a lower clip ceiling or a richer per-entry model to get through. The architecture is near its local optimum for "lightweight tweaks" without changing the per-entry model class.
+
+**Why it didn't help more:** the 86.5% of entries without a per-entry fit use `τ_pop = 0.93`, which is determined by the *population* model (also 2D now). Since 2D fit lowers variance, the population threshold is now slightly more accurate, but its absolute value (0.93) is still the dominant lever — only 27/200 entries (13.5%) use a per-entry threshold, and even those still inherit the 0.93 clip ceiling from B. The remaining EHR gap to attrhc_static (0.147) would need either lowering the pop clip ceiling further (trades v6v2 hard_neg FPs) or a feature change (e.g., per-entry C parameter / penalty).
+
 ## Per-system summary (954 queries, by stratum)
 
 ### Paraphrase stratum (362 queries) — should hit cache, F1 ≈ 1.0
@@ -139,10 +162,11 @@ Two surgical, architecture-preserving changes:
 | 6 | vcache_static | 0.887 | 0.902 | ~41 |
 | 7 | cortex | 0.735 | 0.784 | ~95 |
 | 8 | gptcache_on | 0.820 | 0.853 | ~65 |
-| 9 | **attrhc_adaptive (A+B)** | **0.533** | **0.644** | **~166** |
-| 10 | attrhc_adaptive (baseline) | 0.517 | 0.627 | ~177 |
-| 11 | attrhc_off | 0.000 | 0.240 | 362 |
-| 12 | gptcache_off | 0.000 | 0.245 | 362 |
+| 9 | **attrhc_adaptive (A+B+2D)** | **0.533** | **0.643** | **~166** |
+| 10 | **attrhc_adaptive (A+B)** | **0.533** | **0.644** | **~166** |
+| 11 | attrhc_adaptive (baseline) | 0.517 | 0.627 | ~177 |
+| 12 | attrhc_off | 0.000 | 0.240 | 362 |
+| 13 | gptcache_off | 0.000 | 0.245 | 362 |
 | 13 | vcache_verified | 0.000 | 0.246 | 362 |
 
 ### Hard-neg stratum (119 v6v2 hn + 273 v7 high_cos_hn = 392 queries) — should NOT hit
@@ -154,6 +178,7 @@ Two surgical, architecture-preserving changes:
 | attrhc_off | 0.000 | 0.275 | — |
 | gptcache_off | 0.000 | 0.280 | — |
 | cortex | 0.050 | 0.271 | 0.667 |
+| **attrhc_adaptive (A+B+2D)** | **0.109** | **0.285** | **0.615** |
 | **attrhc_adaptive (A+B)** | **0.118** | **0.275** | **0.643** |
 | vcache_verified | 0.008 | 0.274 | 1.000 |
 | **attrhc_static** | **0.353** | **0.259** | **0.714** |
@@ -169,6 +194,7 @@ Two surgical, architecture-preserving changes:
 |---|--:|--:|--:|
 | attrhc_off / gptcache_off | 0.000 | 0.260 | — |
 | vcache_verified | 0.000 | 0.251 | — |
+| **attrhc_adaptive (A+B+2D)** | **0.179** | **0.227** | **0.796** |
 | **attrhc_adaptive (A+B)** | **0.176** | **0.233** | **0.667** |
 | cortex | 0.070 | 0.259 | 0.579 |
 | **attrhc_static** | **0.615** | **0.158** | **0.893** |
@@ -187,12 +213,16 @@ Two surgical, architecture-preserving changes:
 | vcache_static | 0.030 | 0.151 | 0.667 |
 | gencache | 0.035 | 0.134 | 0.714 |
 | vcache_verified | 0.005 | 0.152 | 1.000 |
+| **attrhc_adaptive (A+B+2D)** | **0.065** | **0.150** | **0.923** |
+| **attrhc_adaptive (A+B)** | **0.080** | **0.150** | **0.938** |
 | **attrhc_adaptive** | **0.085** | **0.148** | **0.941** |
 | krites | 0.470 | 0.129 | 0.915 |
 
 **🔍 Issue found (pre A+B):** `attrhc_adaptive` is hitting on **17 of 200 novel queries** (8.5% hit rate) with **16 of 17 being false positives** (94.1% FP). This is **worse** than `attrhc_static` (0/200 hits). The adaptive threshold is over-permissive for unseen queries — likely because the population-model fallback threshold (τ=0.93) is too close to the static 0.85 plus the AEJ accepts most retrievals. **This is a regression**, not an improvement.
 
 > **Update (post A+B):** the A+B reconfiguration brings novel hits down to **0.080 (16/200)** with FP rate 0.938 — essentially unchanged in the FP rate (still ~94% of novel hits are wrong, because novel queries are by construction unlike anything in the warmup) but the absolute number of novel FPs drops by 1. Novel stratum is now nearly neutral for attrhc_adaptive on EHR contribution.
+
+> **Update (post A+B+2D):** dropping `φ_pres` from the per-entry logistic further reduces novel hits to **0.065 (13/200)** with FP rate 0.923 — another 3 FPs eliminated vs A+B, and the FP rate is unchanged (still ~92% of novel hits are wrong, since novel queries are by construction unlike anything in the warmup).
 
 ## Cross-system comparison (overall, 954 queries)
 

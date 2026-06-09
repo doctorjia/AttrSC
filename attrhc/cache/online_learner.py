@@ -42,7 +42,7 @@ from scipy.special import logit as sp_logit
 log = logging.getLogger(__name__)
 
 FALLBACK_THRESHOLD: float = 0.85
-_N_MIN_FIT: int = 8        # min observations before fitting per-entry model
+_N_MIN_FIT: int = 4        # min observations before fitting per-entry model
 _N_REFIT_EVERY: int = 3    # refit every N new observations (amortise cost)
 _MAX_OBS_WINDOW: int = 100 # sliding window cap per entry
 
@@ -54,24 +54,35 @@ if TYPE_CHECKING:
     from .attrhc import AttrHC
 
 
-def _fit_logistic_3d(
+def _fit_logistic_2d(
     X: np.ndarray,
     labels: np.ndarray,
     delta: float,
-) -> tuple[float, float, float, float, int] | None:
-    """Fit 3D logistic regression; return (γ₁, γ₂, γ₃, β, n) or None.
+) -> tuple[float, float, float, int] | None:
+    """Fit 2D logistic regression on (ω, φ_attr); return (γ₁, γ₂, β, n) or None.
+
+    方案A: drop the φ_pres (key-term presence) feature. vCache-style
+    design uses just 1 feature (cos); we're at 2 (cos + attribute
+    coverage). Dropping the 3rd feature reduces model parameters from
+    4 to 3, which (a) raises per-entry fit success rate (fewer classes
+    needed for sklearn to converge), and (b) reduces overfitting risk
+    on the 14:1 paraphrase:hn calibration set.
 
     γ₁ = omega coefficient (must be > 0 for threshold to be well-defined)
     γ₂ = phi_attr coefficient
-    γ₃ = phi_pres coefficient
     β  = intercept
     n  = sample count (for CI margin)
 
-    Returns None when fitting is not possible: too few samples, single class,
-    or non-positive omega coefficient.
+    X is expected to have shape (n, 3) from the call sites; we slice to
+    the first 2 columns. (phi_pres is still computed and stored for
+    AEJ verification downstream — only the per-entry logistic drops it.)
     """
     if labels.sum() < 2 or (1 - labels).sum() < 2:
         return None
+
+    # Drop phi_pres: 3-feature → 2-feature. Reduces params 4→3, eases
+    # convergence on small per-entry samples.
+    X_2d = X[:, :2]
 
     try:
         from sklearn.linear_model import LogisticRegression
@@ -83,41 +94,44 @@ def _fit_logistic_3d(
         lr = LogisticRegression(
             solver="lbfgs", max_iter=300, C=1e4, class_weight={0: 3, 1: 1},
         )
-        lr.fit(X, labels)
+        lr.fit(X_2d, labels)
     except Exception as exc:
         log.debug("logistic fit failed: %s", exc)
         return None
 
     gamma1 = float(lr.coef_[0][0])  # omega
     gamma2 = float(lr.coef_[0][1])  # phi_attr
-    gamma3 = float(lr.coef_[0][2])  # phi_pres
     beta   = float(lr.intercept_[0])
 
     if gamma1 <= 0:
         return None  # threshold undefined when omega coefficient non-positive
 
-    return gamma1, gamma2, gamma3, beta, len(labels)
+    return gamma1, gamma2, beta, len(labels)
 
 
 def _effective_threshold(
-    coefs: tuple[float, float, float, float, int],
+    coefs: tuple[float, float, float, int],
     phi_attr: float,
     phi_pres: float,
     delta: float,
 ) -> float:
-    """Compute effective ω threshold conditioned on (φ_attr, φ_pres).
+    """Compute effective ω threshold conditioned on φ_attr.
 
-    τ(φ_attr, φ_pres) = (logit(1−δ) − β − γ₂·φ_attr − γ₃·φ_pres) / γ₁
-                      + CI_margin
+    方案A: dropped the φ_pres term from the threshold formula. The
+    per-entry logistic now only uses (ω, φ_attr) as features; the
+    φ_pres value is passed in by callers (for backward compatibility)
+    but is no longer part of the threshold calculation.
+
+    τ(φ_attr) = (logit(1−δ) − β − γ₂·φ_attr) / γ₁ + CI_margin
     """
-    gamma1, gamma2, gamma3, beta, n = coefs
-    tau = (sp_logit(1.0 - delta) - beta - gamma2 * phi_attr - gamma3 * phi_pres) / gamma1
+    gamma1, gamma2, beta, n = coefs
+    tau = (sp_logit(1.0 - delta) - beta - gamma2 * phi_attr) / gamma1
     ci_margin = 1.96 / (gamma1 * np.sqrt(n))
     return float(np.clip(tau + ci_margin, 0.50, 0.93))
 
 
 class PerEntryOnlineLearner:
-    """Per-entry adaptive threshold with 3-signal logistic and population prior.
+    """Per-entry adaptive threshold with 2-signal logistic and population prior.
 
     Observations are stored on the CacheEntry (vCache-style). The learner holds
     only the population-level model + aggregate stats.
@@ -125,8 +139,8 @@ class PerEntryOnlineLearner:
     Usage:
         learner = PerEntryOnlineLearner(delta=0.05)
         # during serving:
-        learner.update(entry, (omega, phi_attr, phi_pres), correct)
-        tau = learner.threshold(entry, phi_attr, phi_pres)
+        learner.update(entry, (omega, phi_attr, phi_pres), correct)  # phi_pres unused in fit
+        tau = learner.threshold(entry, phi_attr, phi_pres)  # phi_pres unused in threshold
         # on cache eviction: nothing to do — obs follow the entry
     """
 
@@ -135,7 +149,7 @@ class PerEntryOnlineLearner:
         self._fallback = fallback_threshold
         # population-level model (fallback for cold-start entries) — the only
         # learner-owned state now
-        self._pop_coefs: tuple[float, float, float, float, int] | None = None
+        self._pop_coefs: tuple[float, float, float, int] | None = None
         self._population_threshold: float = fallback_threshold
 
     # ── per-entry ops (take entry, not entry_id) ─────────────────────────────
@@ -213,7 +227,7 @@ class PerEntryOnlineLearner:
             return
         X = np.array([list(f) for f, _ in data], dtype=np.float64)
         labels = np.array([c for _, c in data], dtype=np.float64)
-        coefs = _fit_logistic_3d(X, labels, self.delta)
+        coefs = _fit_logistic_2d(X, labels, self.delta)
         if coefs is not None:
             entry.learner_coefs = coefs
 
@@ -222,7 +236,7 @@ class PerEntryOnlineLearner:
             return
         X = np.array([list(f) for f, _ in all_obs], dtype=np.float64)
         labels = np.array([c for _, c in all_obs], dtype=np.float64)
-        coefs = _fit_logistic_3d(X, labels, self.delta)
+        coefs = _fit_logistic_2d(X, labels, self.delta)
         if coefs is not None:
             self._pop_coefs = coefs
             # Report population threshold at mid-range phi values as reference

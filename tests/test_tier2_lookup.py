@@ -111,14 +111,16 @@ def test_per_entry_threshold_used_when_fitted():
     learner = _make_learner(fallback=0.95)  # population is very strict
     # But per-entry threshold is lenient.  Stash coefs directly on the entry
     # (vCache-style: per-entry model lives on the entry, not in a learner dict).
-    # Synthesize coefs that yield a threshold of ~0.5 at phi=(0.5, 0.5):
-    #   τ(0.5, 0.5) = (logit(0.95) - β - γ₂·0.5 - γ₃·0.5) / γ₁
-    #   with γ₁=1, γ₂=γ₃=0, β=-0.6 → τ = (logit(0.95) + 0.6) / 1 ≈ 3.25  (clipped to 0.99)
-    # The clip [0.50, 0.99] will produce 0.99 — high but DIFFERENT from 0.95
+    # Synthesize coefs that yield a threshold of ~0.5 at phi_attr=0.5:
+    #   τ(0.5) = (logit(0.95) - β - γ₂·0.5) / γ₁
+    #   with γ₁=1, γ₂=0, β=-0.6 → τ = (logit(0.95) + 0.6) / 1 ≈ 3.25  (clipped to 0.93)
+    # The clip [0.50, 0.93] will produce 0.93 — high but DIFFERENT from 0.95
     # fallback.  That alone proves per-entry coefs are consulted.
-    from attrhc.cache.online_learner import _fit_logistic_3d
+    from attrhc.cache.online_learner import _fit_logistic_2d
     import numpy as np
-    # Use lots of class-balanced data with a strong cos signal
+    # Use lots of class-balanced data with a strong cos signal.
+    # 方案A: 2D fit uses only (ω, φ_attr); φ_pres is still present in the
+    # 3-col call-site input shape but is sliced out inside _fit_logistic_2d.
     rng = np.random.default_rng(0)
     X = []
     y = []
@@ -131,7 +133,7 @@ def test_per_entry_threshold_used_when_fitted():
         y.append(0)
     X = np.array(X, dtype=np.float64)
     y = np.array(y, dtype=np.float64)
-    coefs = _fit_logistic_3d(X, y, 0.05)
+    coefs = _fit_logistic_2d(X, y, 0.05)
     assert coefs is not None, "fit should succeed on balanced data"
     entry.learner_coefs = coefs
 
