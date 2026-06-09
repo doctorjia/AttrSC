@@ -1193,6 +1193,7 @@ class AttrHCAdaptiveRunner:
                     correct_h, _ = self.verifier.judge(
                         t2.entry.answer if t2.entry is not None else (t2.answer or ""),
                         doc_texts_h, list(decomp.sub_goals),
+                        features=t2.features,
                     )
                     n_aej_rejected = 0 if correct_h else 1
             except Exception as exc:
