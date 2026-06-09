@@ -40,6 +40,8 @@ from attrhc.cache import AttrHC, AttrPayload, CacheEntry, LookupState
 from attrhc.cache.online_learner import PerEntryOnlineLearner
 from attrhc.cache.skyline.typed_skyline import _parse_iso_to_ts
 from attrhc.cache.tier2_lookup import Tier2Result, lookup_tier2_adaptive
+from attrhc.cache.online_learner_v8 import PerEntryOnlineLearnerV8
+from attrhc.cache.tier2_lookup_v8 import Tier2V8Result, lookup_tier2_v8
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose.rule_based import RuleBasedDecomposer
 from attrhc.decompose.schema import AttrType, EntitySubGoal, GeoSubGoal, NumericSubGoal, TimeSubGoal, SemanticSubGoal
@@ -756,6 +758,85 @@ def _inject_warmup_with_calibration(
     return qid_to_entry_id
 
 
+def _inject_warmup_with_calibration_v8(
+    cache,
+    decomposer,
+    text_enc,
+    warmup_set: list[dict],
+    learner: PerEntryOnlineLearnerV8,
+) -> dict:
+    """Inject warmup + calibration observations for v8 learner.
+
+    Same logic as _inject_warmup_with_calibration but calls
+    learner.warmup_update (PerEntryOnlineLearnerV8 API).
+    """
+    import numpy as np
+    qid_to_entry_id = {}
+    src_qid_to_entry_id = {}
+
+    confidence_by_type = {"original": 0.9, "paraphrase": 0.85, "hard_neg": 0.5}
+
+    # Pass 1: inject originals
+    for e in warmup_set:
+        if e.get("type") != "original":
+            continue
+        q, a = e.get("question", ""), e.get("answer", "")
+        if not q or not a:
+            continue
+        try:
+            decomp = decomposer(q)
+            q_emb = text_enc.encode([q])[0].astype("float32")
+            entry = _build_attrhc_entry(q, a, q_emb, decomp, text_enc,
+                                        confidence=confidence_by_type["original"])
+            entry.priority = "original"
+            cache.insert(entry)
+            qid_to_entry_id[e["qid"]] = entry.entry_id
+            src_qid_to_entry_id[e["qid"]] = entry.entry_id
+        except Exception as exc:
+            log.warning("v8 warmup inject (original) failed for %s: %s", e.get("qid"), exc)
+            qid_to_entry_id[e.get("qid", "")] = None
+
+    # Pass 2: inject paraphrases and hard negatives, record calibration observations
+    for e in warmup_set:
+        if e.get("type") not in ("paraphrase", "hard_neg"):
+            continue
+        q, a = e.get("question", ""), e.get("answer", "")
+        if not q or not a:
+            continue
+        src_qid = e.get("src_qid", "")
+        parent_id = src_qid_to_entry_id.get(src_qid)
+        if parent_id is None:
+            continue
+        parent_entry = cache.entries.get(parent_id)
+        if parent_entry is None:
+            continue
+        try:
+            decomp = decomposer(q)
+            q_emb = text_enc.encode([q])[0].astype("float32")
+            cos = float(np.dot(
+                q_emb / (np.linalg.norm(q_emb) + 1e-9),
+                parent_entry.query_embedding / (np.linalg.norm(parent_entry.query_embedding) + 1e-9),
+            ))
+            phi_a = cache._compute_phi_attr_score(parent_entry, list(decomp.sub_goals))
+            from attrhc.retrieval.skyline_retriever import _key_terms as _kt
+            from attrhc.cache.three_signal import phi_pres as _pp
+            phi_p = float(_pp(parent_entry, _kt(list(decomp.sub_goals))))
+            correct = (e["type"] == "paraphrase")
+            learner.warmup_update(parent_entry, (cos, phi_a, phi_p), correct=correct)
+            derived = _build_attrhc_entry(q, a, q_emb, decomp, text_enc,
+                                          confidence=confidence_by_type[e["type"]])
+            derived.priority = "derived"
+            cache.insert(derived)
+        except Exception as exc:
+            log.warning("v8 warmup inject (%s) failed for %s: %s",
+                        e.get("type"), e.get("qid"), exc)
+
+    learner.fit_all_after_warmup(cache)
+    log.info("v8 warmup done: cache.size=%d, learner_stats=%s",
+             len(cache.entries), learner.stats(cache))
+    return qid_to_entry_id
+
+
 # ── AttrHC runners ────────────────────────────────────────────────────────────
 
 class AttrHCOffRunner:
@@ -1435,6 +1516,147 @@ def evaluate_attrhc(
     return rows, _aggregate(rows)
 
 
+# ── AttrHC v8 runner ──────────────────────────────────────────────────────────
+
+class AttrHCAdaptiveV8Runner:
+    """AttrHC adaptive v8: per-signal stacking EXPLORE/EXPLOIT (vCache-verified style)."""
+
+    def __init__(
+        self,
+        retriever,
+        gen_llm,
+        *,
+        cache,
+        decomposer,
+        text_enc,
+        fallback_threshold: float = 0.85,
+        top_k: int = 8,
+        learner: PerEntryOnlineLearnerV8 | None = None,
+    ) -> None:
+        from attrhc.cache.aej import AttributeEnhancedJudge
+        self.retriever = retriever
+        self.gen_llm = gen_llm
+        self.cache = cache
+        self.decomposer = decomposer
+        self.text_enc = text_enc
+        self.fallback_threshold = fallback_threshold
+        self.top_k = top_k
+        self.learner = learner or PerEntryOnlineLearnerV8()
+        self.aej = AttributeEnhancedJudge()
+        self.n_exploit = 0
+        self.n_explore_accept = 0
+        self.n_explore_reject = 0
+        self.n_miss = 0
+
+    def lookup(self, query: str) -> dict:
+        import time
+        t0 = time.time()
+        decomp = self.decomposer(query)
+        q_emb = self.text_enc.encode([query])[0].astype("float32")
+        sub_goals = list(decomp.sub_goals)
+
+        t2 = lookup_tier2_v8(self.cache, sub_goals, q_emb, self.learner)
+
+        if t2.entry is None:
+            # No Tier-1 candidates → RAG + LLM
+            self.n_miss += 1
+            return self._serve_miss(query, t2, t0=t0)
+
+        if t2.action == "EXPLOIT":
+            self.n_exploit += 1
+            self._background_aej(t2, sub_goals)
+            return {
+                "answer": t2.answer,
+                "hit": True,
+                "hit_score": t2.cos,
+                "action": "exploit",
+                "p_correct": t2.p_correct,
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": False,
+            }
+
+        # EXPLORE: run AEJ inline
+        doc_texts = self._retrieve_docs(query)
+        aej_correct, _ = self.aej.judge(
+            t2.entry.answer, doc_texts, sub_goals,
+        )
+        self.learner.update(t2.entry, t2.features, aej_correct)
+
+        if aej_correct:
+            self.n_explore_accept += 1
+            t2.entry.touch()
+            return {
+                "answer": t2.entry.answer,
+                "hit": True,
+                "hit_score": t2.cos,
+                "action": "explore_accept",
+                "p_correct": t2.p_correct,
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": False,
+            }
+
+        self.n_explore_reject += 1
+        return self._serve_miss(query, t2, t0=t0, doc_texts=doc_texts)
+
+    def _retrieve_docs(self, query: str) -> list[str]:
+        try:
+            results = self.retriever.retrieve(query, top_k=self.top_k)
+            return [r.text for r in results]
+        except Exception:
+            return []
+
+    def _serve_miss(self, query, t2, *, t0, doc_texts=None):
+        import time
+        if doc_texts is None:
+            doc_texts = self._retrieve_docs(query)
+        context = "\n".join(doc_texts)
+        answer = self.gen_llm.generate(
+            f"Answer the question based on the context.\nContext: {context}\nQuestion: {query}\nAnswer:"
+        ).text
+        return {
+            "answer": answer,
+            "hit": False,
+            "hit_score": t2.cos,
+            "action": "miss",
+            "p_correct": t2.p_correct,
+            "latency_ms": (time.time() - t0) * 1000.0,
+            "llm_called": True,
+        }
+
+    def _background_aej(self, t2: Tier2V8Result, sub_goals) -> None:
+        import threading
+        def _run():
+            try:
+                doc_texts = self._retrieve_docs(t2.entry.query if t2.entry else "")
+                aej_correct, _ = self.aej.judge(
+                    t2.entry.answer if t2.entry else "", doc_texts, sub_goals,
+                )
+                if t2.entry is not None:
+                    self.learner.update(t2.entry, t2.features, aej_correct)
+            except Exception as exc:
+                log.debug("background AEJ error: %s", exc)
+        threading.Thread(target=_run, daemon=True).start()
+
+
+def evaluate_attrhc_v8(runner: AttrHCAdaptiveV8Runner, example) -> dict:
+    """Evaluate one example with AttrHCAdaptiveV8Runner."""
+    result = runner.lookup(example.question)
+    from experiments.exp_crag_main import _score_answer
+    em, f1 = _score_answer(result["answer"], example.answers)
+    return {
+        "qid": example.qid,
+        "type": example.meta.get("type", "unknown"),
+        "hit": result["hit"],
+        "hit_score": result.get("hit_score", 0.0),
+        "em": em,
+        "f1": f1,
+        "latency_ms": result.get("latency_ms", 0.0),
+        "llm_called": result.get("llm_called", False),
+        "action": result.get("action", ""),
+        "p_correct": result.get("p_correct", 0.0),
+    }
+
+
 # ── CategoryCache runner ──────────────────────────────────────────────────────
 
 class CategoryCacheRunner:
@@ -2021,7 +2243,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--db-cache", default=None)
     p.add_argument("--out", default="results/exp_msmarco_balanced_v1")
     p.add_argument("--configs", nargs="*", default=None,
-                   help="Configs to run: gptcache_off gptcache_on vcache_static vcache_verified attrhc_static attrhc_adaptive attrhc_adaptive_nowarmup")
+                   help="Configs to run: gptcache_off gptcache_on vcache_static vcache_verified attrhc_static attrhc_adaptive attrhc_adaptive_nowarmup attrhc_adaptive_v8")
     p.add_argument("--phi-easy", type=float, default=0.85,
                    help="(deprecated, ignored) was phi_attr threshold for old adaptive mode")
     p.add_argument("--t-low", type=float, default=0.60,
@@ -2044,7 +2266,8 @@ def main() -> None:
     warmup_examples, test_examples = load_balanced_dataset(args.balanced_dir)
 
     all_configs = ["gptcache_off", "gptcache_on", "vcache_static", "vcache_verified",
-                   "attrhc_off", "attrhc_static", "attrhc_adaptive", "attrhc_adaptive_nowarmup"]
+                   "attrhc_off", "attrhc_static", "attrhc_adaptive", "attrhc_adaptive_nowarmup",
+                   "attrhc_adaptive_v8"]
     active = set(args.configs) if args.configs else set(all_configs)
     log.info("Active configs: %s", sorted(active))
 
@@ -2251,6 +2474,32 @@ def main() -> None:
         )
         summary["attrhc_adaptive_nowarmup"] = agg
         _print_summary("attrhc_adaptive_nowarmup", agg)
+
+    if "attrhc_adaptive_v8" in active:
+        log.info("=== attrhc_adaptive_v8 ===")
+        if attrhc_decomposer is None:
+            attrhc_decomposer = RuleBasedDecomposer()
+        v8_cache = AttrHC(max_capacity=args.capacity)
+        v8_learner = PerEntryOnlineLearnerV8()
+        _inject_warmup_with_calibration_v8(
+            v8_cache, attrhc_decomposer, bundle.text_enc,
+            warmup_examples, v8_learner,
+        )
+        log.info("AttrHC-adaptive-v8: %d warmup entries injected", len(v8_cache.entries))
+        runner = AttrHCAdaptiveV8Runner(
+            dense_retriever, gen_llm,
+            cache=v8_cache,
+            decomposer=attrhc_decomposer,
+            text_enc=bundle.text_enc,
+            fallback_threshold=args.gptcache_threshold,
+            top_k=args.top_k,
+            learner=v8_learner,
+        )
+        rows, agg = _run_with_checkpoint(
+            evaluate_attrhc_v8, runner, test_examples, "attrhc_adaptive_v8", out_dir,
+        )
+        summary["attrhc_adaptive_v8"] = agg
+        _print_summary("attrhc_adaptive_v8", agg)
 
     # ── Save summary ──────────────────────────────────────────────────────────
     (out_dir / "summary.json").write_text(
