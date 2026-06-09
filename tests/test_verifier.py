@@ -244,3 +244,59 @@ def test_selective_skips_llm_when_features_none():
     assert call_count["n"] == 0, "LLM called despite features=None"
     assert selective.llm_call_count == 0
     assert selective.llm_skip_count == 0  # not "skipped" — wasn't borderline
+
+
+def test_selective_high_cos_risk_zone():
+    """Path 2 risk zone: escalate when cos >= 0.93, no phi_attr constraint.
+
+    Used by attrhc_adaptive_path2. The "risk zone" is the high-cos region
+    where the v6v2 hn FPs cluster (49/49 have hit_score >= 0.93 — see
+    future-directions.md §1). Constructed with cos_min=0.93, cos_max=2.0
+    (no upper bound), phi_attr_min=-1, phi_attr_max=2 (no constraint).
+    """
+    call_count = {"n": 0}
+
+    class FakeLLMJudge:
+        def generate(self, *args, **kwargs):
+            call_count["n"] += 1
+            class R: text = "NO 0.1"; usage = {}
+            return R()
+
+    primary = AEJVerifier()
+    secondary = LLMJudgeVerifier(llm=FakeLLMJudge())
+    selective = SelectiveLLMVerifier(
+        primary=primary, secondary=secondary,
+        cos_min=0.93, cos_max=2.0,        # no upper bound on cos
+        phi_attr_min=-1.0, phi_attr_max=2.0,  # no phi_attr constraint
+    )
+
+    # cos = 0.99 (above 0.93) AND AEJ rejects → LLM called
+    selective.judge(
+        cached_answer="Apple's closing price was $150.",
+        retrieved_docs=["Microsoft makes software for enterprises."],
+        sub_goals=[],
+        features=(0.99, 0.8, 0.5),  # high cos, high phi_attr (not "borderline")
+    )
+    assert call_count["n"] == 1, "LLM should be called in high-cos risk zone"
+    assert selective.llm_call_count == 1
+
+    # cos = 0.85 (below 0.93) AND AEJ rejects → NO LLM call
+    selective.judge(
+        cached_answer="Apple's closing price was $150.",
+        retrieved_docs=["Microsoft makes software for enterprises."],
+        sub_goals=[],
+        features=(0.85, 0.8, 0.5),  # low cos, outside risk zone
+    )
+    assert call_count["n"] == 1, "LLM should NOT be called below cos threshold"
+    assert selective.llm_call_count == 1  # unchanged
+
+    # cos = 0.97 AND AEJ ACCEPTS → LLM not called (no escalation needed)
+    selective.judge(
+        cached_answer="Apple's closing price was $150.",
+        retrieved_docs=["Apple's closing price on March 1 was $150."],
+        sub_goals=[],
+        features=(0.97, 0.8, 0.5),
+    )
+    assert call_count["n"] == 1, "LLM should not be called when AEJ accepts"
+    assert selective.llm_call_count == 1  # unchanged
+    assert selective.llm_skip_count == 1  # AEJ-accept-in-risk-zone counted
