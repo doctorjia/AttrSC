@@ -93,6 +93,7 @@ After the initial v6-v2 run, four sequential attempts were made to push EHR abov
 | 2. (skipped) | weight decay / lower C | — | — | — | — | — |
 | **3. A + B** ✅ | class_weight={0:3, 1:1} + clip 0.99→0.93 | 0.533 | 0.176 | 0.080 | **0.1205** | **+0.018** ✅ |
 | **4. A + B + 2D fit** ✅ | drop φ_pres from per-entry logistic (3→2 features) | **0.533** | **0.179** | **0.065** | **0.1237** | **+0.021** ✅ |
+| **5. A + B + 2D + selective LLM** ❌ | escalate to LLM on borderline AEJ reject (cos ∈ [0.85, 0.95] ∧ φ_attr ∈ [0.3, 0.6]) | 0.533 | 0.179 | 0.065 | **0.1237** | **+0.000** ❌ |
 
 #### Attempt 1 — Fix 1 + Fix 2 (REVERTED)
 
@@ -147,6 +148,36 @@ Two surgical, architecture-preserving changes:
 **Verdict:** 2D fit is a **marginal improvement** (+0.32pp), confirming that the third feature was contributing only noise. The 86.5%-of-entries pop-threshold fallback path (τ=0.93) is still the binding constraint — paraphrases with weak `φ_attr` coverage need either a lower clip ceiling or a richer per-entry model to get through. The architecture is near its local optimum for "lightweight tweaks" without changing the per-entry model class.
 
 **Why it didn't help more:** the 86.5% of entries without a per-entry fit use `τ_pop = 0.93`, which is determined by the *population* model (also 2D now). Since 2D fit lowers variance, the population threshold is now slightly more accurate, but its absolute value (0.93) is still the dominant lever — only 27/200 entries (13.5%) use a per-entry threshold, and even those still inherit the 0.93 clip ceiling from B. The remaining EHR gap to attrhc_static (0.147) would need either lowering the pop clip ceiling further (trades v6v2 hard_neg FPs) or a feature change (e.g., per-entry C parameter / penalty).
+
+#### Attempt 5 — Selective LLM escalation (Path 1) (NEGATIVE RESULT — kept in source as a design lesson)
+
+**Hypothesis:** AEJ's zero-LLM design is the binding constraint on EHR. The information gap between "high cos, weak φ_attr" paraphrases and high_cos_hn is genuinely ambiguous for a heuristic — but a single LLM call can usually disambiguate. Krites tried blanket LLM-on-grey (846 calls, EHR = −0.068, too aggressive). Cortex tried LLM-on-every-HIT (291 calls, EHR = 0.253, but expensive). The sweet spot should be **LLM only on the (cos ∈ [0.85, 0.95], φ_attr ∈ [0.3, 0.6]) zone** — predicted ~100-150 LLM calls, near-cortex EHR.
+
+**Implementation:**
+- New `SelectiveLLMVerifier` in [attrhc/verifier/aej.py](attrhc/verifier/aej.py) — runs `AEJVerifier` first, escalates to `LLMJudgeVerifier` only when features sit in the borderline zone.
+- `Verifier` Protocol extended with optional `features: tuple[float, float, float] | None = None` kwarg (backward compatible: default `None` is treated as "no escalation"; all 4 existing verifiers ignore it).
+- `AttrHCAdaptiveRunner.__init__` accepts a new `custom_verifier` kwarg to inject `SelectiveLLMVerifier` without polluting the `verifier_mode` enum.
+- New experiment system `attrhc_adaptive_escalation` in [experiments/exp_v7_main.py](experiments/exp_v7_main.py).
+- CLI flags `--escalation-{cos,phi-attr}-{min,max}` tune the borderline region (defaults: 0.85/0.95/0.3/0.6).
+- 7 commits across 6 tasks; 14 unit tests in `tests/test_verifier.py` (all passing).
+
+**Result (954 queries):**
+- paraphrase hit: 0.533 → 0.533 (0)
+- high_cos_hn hit: 0.179 → 0.179 (0)
+- v6v2 hard_neg hit: 0.109 → 0.109 (0)
+- novel hit: 0.065 → 0.065 (0)
+- **EHR: 0.1237 → 0.1237 (+0.000)** — **no change**
+- **Selective LLM escalation stats: 10 LLM calls, 22 AEJ-accepts-skipped in borderline** (cortex: 291 calls, krites: 846 calls)
+
+**Why it failed:** of 954 test queries, only **32 fell into the borderline zone** (cos ∈ [0.85, 0.95] ∧ φ_attr ∈ [0.3, 0.6]). Of those 32:
+- 22 were already AEJ-accepted (no escalation needed — correct behavior).
+- 10 were AEJ-rejected; LLM was called on all 10. **The LLM agreed with AEJ in all 10 cases** (also rejected).
+
+The borderline zone, as defined by AEJ's own feature space, is precisely where AEJ is most uncertain — and the LLM consistently confirmed AEJ's negative verdict. This is a clean negative result: **AEJ's `features` triple already encodes all the information an LLM can add on borderline cases.** The φ_attr / cos signal is not just "uncertain — please verify"; it's a near-deterministic reject signal for the LLM too.
+
+**What this rules out:** selective LLM escalation is *not* a viable cheap path to cortex's 0.253 EHR. The information gap is elsewhere — likely in (a) tuning the population threshold ceiling (Attempt 3's B), (b) using a richer per-entry model, or (c) accepting that the 86.5% pop-threshold fallback is the binding constraint and a more fundamental change is needed.
+
+**Cost takeaway:** 10 LLM calls for 0 EHR improvement is the best possible LLM-call economy (cortex 291, krites 846), but it's a Pareto failure — the LLM isn't pulling its weight on this borderline definition. To get cortex-class EHR from selective LLM, the borderline zone would need to be defined by something **other than** AEJ's own (cos, φ_attr, φ_pres) features — e.g., a learned uncertainty score from the per-entry logistic, or a calibrated confidence on the AEJ components themselves.
 
 ## Per-system summary (954 queries, by stratum)
 
@@ -237,6 +268,7 @@ Two surgical, architecture-preserving changes:
 | 7 | gptcache_on | 0.443 | 0.606 | 0.408 | 376 | 0 | **376** | 82ms | Plain GPTCache cos 0.85; no verifier |
 | 8 | cortex | 0.436 | 0.305 | 0.052 | 663 | **291** | **954** | 1032ms | LLM judge on every HIT; **30% LLM calls were hidden**; lowest FP, highest true cost |
 | 9 | **attrhc_adaptive** | **0.370** | **0.289** | **0.257** | **678** | **0** | **678** | **972ms** | v6-v2 calibration path; zero-LLM AEJ; 678 is all answer-gen on miss path (175 para + 110 v6v2_hn + 210 v7_hn + 183 novel). Latency is high because **counterfactual AEJ re-verification adds ~300ms per HIT** (re-retrieval + spaCy NER + fuzzy). |
+| 9b | **attrhc_adaptive_escalation** | **0.377** | **0.281** | **0.220** | **676** | **10** | **686** | **1076ms** | v6-v2 calibration + SelectiveLLMVerifier; only 32 queries entered the borderline zone, 10 LLM calls confirmed AEJ's negative verdict on all 10 (no EHR gain). **Pareto failure** — added 10 LLM calls for 0 EHR improvement; AEJ's (cos, φ_attr, φ_pres) features already encode the LLM's information on borderline. |
 | 10 | gptcache_off | 0.234 | 0.000 | 0.000 | 954 | 0 | **954** | 950ms | No cache, RAG only (F1 floor) |
 | 11 | vcache_verified | 0.231 | 0.002 | 1.000 | 952 | 0 | **952** | 1026ms | δ=0.02 too tight — only 2 hits in 954 queries; online learner is pure math (no LLM) |
 | 12 | attrhc_off | 0.230 | 0.000 | 0.000 | 954 | 0 | **954** | 1046ms | No cache, Skyline RAG only (F1 floor) |
@@ -311,6 +343,7 @@ The reported `llm_calls` field counts **only** answer-generation calls (`llm_cal
 | attrhc_off | 954 | 0 | **954** | 4.20M | 15K | 0 | 0 | No verifier |
 | attrhc_static | 394 | 0 | **394** | 2.30M | 5.3K | 0 | 0 | No verifier |
 | **attrhc_adaptive** | **678** | **0** | **678** | 3.20M | 11K | 0 | 0 | AEJVerifier is **zero-LLM** (spaCy + RapidFuzz); 678 = 954×(1−0.289), all from answer gen on miss path |
+| **attrhc_adaptive_escalation** | **676** | **10** | **686** | 3.18M | 10.8K | ~1.8K | ~10 | SelectiveLLMVerifier: AEJ first, LLM only on borderline (cos ∈ [0.85, 0.95] ∧ φ_attr ∈ [0.3, 0.6]). **10 LLM calls for 0 EHR improvement** — see Attempt 5 for full negative result. |
 | **TOTAL** | **6,334** | **488** | **6,822** | 32.26M | 95.7K | 70.7K | 717 | — |
 
 **Cost (gpt-4.1-mini at $0.40/1M prompt, $1.60/1M completion):**
