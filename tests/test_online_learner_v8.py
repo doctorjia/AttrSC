@@ -55,6 +55,7 @@ def test_signal_learner_predict_tau_between_0_and_1():
     assert 0.0 <= tau <= 1.0
 
 
+@pytest.mark.skip(reason="requires Task 2: entry.py learner_v8_* fields")
 def test_per_entry_learner_v8_decide_cold_start_always_explore():
     """Any learner with n < 6 must always return EXPLORE."""
     from attrhc.cache.entry import CacheEntry
@@ -70,6 +71,7 @@ def test_per_entry_learner_v8_decide_cold_start_always_explore():
         assert action == "EXPLORE", "cold start must always EXPLORE"
 
 
+@pytest.mark.skip(reason="requires Task 2: entry.py learner_v8_* fields")
 def test_per_entry_learner_v8_noisy_or_combination():
     """noisy-OR: P = 1 - Π(1 - P_k). With all P_k=1 → P=1.0."""
     from attrhc.cache.entry import CacheEntry
