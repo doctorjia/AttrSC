@@ -55,7 +55,26 @@ def test_signal_learner_predict_tau_between_0_and_1():
     assert 0.0 <= tau <= 1.0
 
 
-@pytest.mark.skip(reason="requires Task 2: entry.py learner_v8_* fields")
+def test_cache_entry_has_v8_signal_learners():
+    """CacheEntry should have learner_v8_cos/attr/pres as _SignalLearner instances."""
+    from attrhc.cache.entry import CacheEntry
+    from attrhc.cache.online_learner_v8 import _SignalLearner
+    import numpy as np
+    entry = CacheEntry(
+        query="test", answer="ans",
+        query_embedding=np.zeros(16, dtype=np.float32),
+    )
+    assert isinstance(entry.learner_v8_cos, _SignalLearner)
+    assert isinstance(entry.learner_v8_attr, _SignalLearner)
+    assert isinstance(entry.learner_v8_pres, _SignalLearner)
+    assert entry.learner_v8_cos.signal_name == "cos"
+    assert entry.learner_v8_attr.signal_name == "attr"
+    assert entry.learner_v8_pres.signal_name == "pres"
+    # Each starts empty
+    assert entry.learner_v8_cos.observations == []
+    assert entry.learner_v8_cos.t_hat is None
+
+
 def test_per_entry_learner_v8_decide_cold_start_always_explore():
     """Any learner with n < 6 must always return EXPLORE."""
     from attrhc.cache.entry import CacheEntry
@@ -71,7 +90,6 @@ def test_per_entry_learner_v8_decide_cold_start_always_explore():
         assert action == "EXPLORE", "cold start must always EXPLORE"
 
 
-@pytest.mark.skip(reason="requires Task 2: entry.py learner_v8_* fields")
 def test_per_entry_learner_v8_noisy_or_combination():
     """noisy-OR: P = 1 - Π(1 - P_k). With all P_k=1 → P=1.0."""
     from attrhc.cache.entry import CacheEntry

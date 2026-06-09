@@ -23,6 +23,7 @@ from typing import Any, Optional
 import numpy as np
 
 from ..decompose.schema import AttrType
+from .online_learner_v8 import _SignalLearner
 
 
 @dataclass
@@ -91,6 +92,10 @@ class CacheEntry:
     learner_coefs: tuple[float, float, float, float, int] | None = None
     # monotonic counter for refit scheduling (replaces learner._pending[entry_id])
     learner_pending: int = 0
+    # v8 per-signal stacking learners (backward-compatible; old fields kept above)
+    learner_v8_cos: _SignalLearner = field(default_factory=lambda: _SignalLearner("cos"))
+    learner_v8_attr: _SignalLearner = field(default_factory=lambda: _SignalLearner("attr"))
+    learner_v8_pres: _SignalLearner = field(default_factory=lambda: _SignalLearner("pres"))
 
     def __post_init__(self) -> None:
         self.query_embedding = np.asarray(self.query_embedding, dtype=np.float32)
