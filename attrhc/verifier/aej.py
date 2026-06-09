@@ -18,9 +18,19 @@ log = logging.getLogger(__name__)
 
 
 class Verifier(Protocol):
-    def judge(self, cached_answer: str, retrieved_docs: list[str],
-              sub_goals: list) -> tuple[bool, float]:
-        """Return (correct, score) where correct=True if cache hit should be served."""
+    def judge(
+        self,
+        cached_answer: str,
+        retrieved_docs: list[str],
+        sub_goals: list,
+        features: tuple[float, float, float] | None = None,
+    ) -> tuple[bool, float]:
+        """Return (correct, score) where correct=True if cache hit should be served.
+
+        features: (omega, phi_attr, phi_pres) for the query-vs-entry match.
+        Optional — only used by verifiers that make borderline decisions
+        (e.g. SelectiveLLMVerifier). All other verifiers ignore it.
+        """
         ...
 
 
@@ -46,7 +56,7 @@ class AEJVerifier:
             kwargs["attr_weight"] = attr_weight
         self._impl = AttributeEnhancedJudge(**kwargs)
 
-    def judge(self, cached_answer, retrieved_docs, sub_goals):
+    def judge(self, cached_answer, retrieved_docs, sub_goals, features=None):
         return self._impl.judge(cached_answer, retrieved_docs, sub_goals)
 
 
@@ -63,7 +73,7 @@ class EntityOnlyVerifier:
             grounding_threshold=grounding_threshold,
         )
 
-    def judge(self, cached_answer, retrieved_docs, sub_goals):
+    def judge(self, cached_answer, retrieved_docs, sub_goals, features=None):
         return self._impl.judge(cached_answer, retrieved_docs, sub_goals)
 
 
@@ -73,7 +83,7 @@ class NoVerifier:
     def __init__(self, **kwargs):
         pass
 
-    def judge(self, cached_answer, retrieved_docs, sub_goals):
+    def judge(self, cached_answer, retrieved_docs, sub_goals, features=None):
         # Always accept, no score
         return True, 1.0
 
@@ -113,7 +123,7 @@ Reply format: "<YES|NO> <score>" (e.g., "YES 0.85" or "NO 0.20")"""
             "__RETRIEVED_DOCS__", doc_text
         )
 
-    def judge(self, cached_answer, retrieved_docs, sub_goals):
+    def judge(self, cached_answer, retrieved_docs, sub_goals, features=None):
         cached_answer = str(cached_answer or "")
         retrieved_docs = [str(d) for d in retrieved_docs]
         if not retrieved_docs:
