@@ -1188,6 +1188,8 @@ class AttrHCAdaptiveRunner:
             # must re-retrieve. Adds ~50-100ms to HIT latency.
             n_aej_rejected = 0
             retrieve_ms = 0.0
+            aej_accepted = True
+            doc_texts_h: list[str] = []
             try:
                 t_ret_h = time.time()
                 sg_emb_h = self._encode_sub_goals(decomp.sub_goals)
@@ -1204,8 +1206,66 @@ class AttrHCAdaptiveRunner:
                         features=t2.features,
                     )
                     n_aej_rejected = 0 if correct_h else 1
+                    aej_accepted = bool(correct_h)
             except Exception as exc:
                 log.warning("HIT-path AEJ verification error: %s", exc)
+
+            # Path 2 (high-cos LLM escalation) — gated on SelectiveLLMVerifier.
+            # When AEJ rejects in the configured risk zone (e.g. cos >= 0.93
+            # for the v7 high_cos_hn FPs), re-call the verifier: the
+            # SelectiveLLMVerifier will only invoke the LLM when features
+            # actually fall in its risk zone. If the LLM also rejects, the
+            # cached answer is a confirmed FP — fall through to MISS so the
+            # LLM-generated answer is served. Backward-compat: when
+            # self.verifier is the default AEJ (or any non-Selective
+            # verifier), the second call returns the same verdict and the
+            # gate is a no-op, preserving counterfactual behavior.
+            n_aej_escalated = 0
+            escalated_to_miss = False
+            llm_judge_ms = 0.0
+            llm_judge_prompt_tokens = 0
+            llm_judge_completion_tokens = 0
+            if not aej_accepted and self._path2_verifier_active():
+                try:
+                    t_judge = time.time()
+                    correct_final, _ = self.verifier.judge(
+                        t2.entry.answer if t2.entry is not None else (t2.answer or ""),
+                        doc_texts_h, list(decomp.sub_goals),
+                        features=t2.features,
+                    )
+                    llm_judge_ms = (time.time() - t_judge) * 1000.0
+                    if not correct_final:
+                        escalated_to_miss = True
+                        n_aej_escalated = 1
+                except Exception as exc:
+                    log.warning("HIT-path LLM escalation error: %s", exc)
+                    # Conservative fall-through on error
+                    escalated_to_miss = True
+                    n_aej_escalated = 1
+                # Token accounting: the LLM judge LLM is the same instance
+                # the runner holds only if it was injected via custom_verifier
+                # and exposes the underlying LLM as .llm. Best-effort.
+                llm_obj = getattr(self.verifier, "llm", None)
+                last_usage = getattr(llm_obj, "last_usage", None) if llm_obj is not None else None
+                if isinstance(last_usage, dict):
+                    llm_judge_prompt_tokens = int(last_usage.get("prompt_tokens", 0) or 0)
+                    llm_judge_completion_tokens = int(last_usage.get("completion_tokens", 0) or 0)
+
+            if escalated_to_miss:
+                # Fall through to MISS path. _serve_miss handles retrieval,
+                # answer gen, AEJ feedback loop, and write_back. We do not
+                # surface the HIT-path retrieval/verifier state — the served
+                # answer is the LLM-generated one, so all cost/counter
+                # fields reflect the MISS path. We do, however, surface the
+                # Path 2 escalation markers so we can measure how often the
+                # hook fires.
+                miss_result = self._serve_miss(query, query_emb, decomp, t2, t0=t0)
+                miss_result["n_aej_rejected"] = n_aej_rejected
+                miss_result["n_aej_escalated"] = n_aej_escalated
+                miss_result["escalation_judge_ms"] = round(llm_judge_ms, 1)
+                miss_result["escalation_prompt_tokens"] = llm_judge_prompt_tokens
+                miss_result["escalation_completion_tokens"] = llm_judge_completion_tokens
+                return miss_result
 
             return {
                 "answer": t2.answer or "",
@@ -1220,8 +1280,51 @@ class AttrHCAdaptiveRunner:
                 "pre_gen_prompt_tokens": 0,
                 "pre_gen_completion_tokens": 0,
                 "n_aej_rejected": n_aej_rejected,
+                "n_aej_escalated": 0,
             }
 
+        return self._serve_miss(query, query_emb, decomp, t2, t0=t0)
+
+    def _path2_verifier_active(self) -> bool:
+        """Whether the Path 2 escalation hook should fire.
+
+        Gated on SelectiveLLMVerifier so that the default AEJ path (and any
+        other verifier that ignores the `features` kwarg in a meaningful
+        way) keeps its original counterfactual behavior.
+        """
+        # Local import: SelectiveLLMVerifier lives in attrhc.verifier.aej.
+        from attrhc.verifier.aej import SelectiveLLMVerifier
+        return isinstance(self.verifier, SelectiveLLMVerifier)
+
+    def _serve_miss(
+        self,
+        query: str,
+        query_emb,
+        decomp,
+        t2: Tier2Result,
+        *,
+        t0: float | None = None,
+    ) -> dict:
+        """MISS path: re-retrieve, generate answer via LLM, run AEJ feedback.
+
+        Extracted from the inline MISS path so Path 2 escalation can
+        re-use the same code on the HIT path. Returns a result dict with
+        the same shape as the inline MISS path:
+
+            {
+                "answer": str, "hit": False, "hit_score": 0.0,
+                "latency_ms": float, "llm_called": True,
+                "retrieve_ms": float, "generate_ms": float,
+                "prompt_tokens": int, "completion_tokens": int,
+                "pre_gen_prompt_tokens": 0, "pre_gen_completion_tokens": 0,
+            }
+
+        `t0` (optional) is the wall-clock start of the enclosing `run()`
+        call. When provided, `latency_ms` reflects end-to-end latency
+        (i.e. what the user actually waited for); when omitted, latency
+        is measured from the start of `_serve_miss` itself (useful for
+        callers that want to isolate MISS-path cost).
+        """
         # MISS: low-phi → instant negative (skip retrieval + AEJ)
         if (t2.entry is not None and (t2.phi < self._PHI_NEG or t2.phi_pres < self._PHI_PRES_NEG)
                 and self.learner_mode == "adaptive"):
@@ -1271,11 +1374,12 @@ class AttrHCAdaptiveRunner:
                 log.warning("write_back insert failed: %s", exc)
 
         usage = resp.usage or {}
+        latency_t0 = t0 if t0 is not None else time.time()
         return {
             "answer": answer,
             "hit": False,
             "hit_score": 0.0,
-            "latency_ms": (time.time() - t0) * 1000.0,
+            "latency_ms": (time.time() - latency_t0) * 1000.0,
             "llm_called": True,
             "retrieve_ms": round(retrieve_ms, 1),
             "generate_ms": round(generate_ms, 1),
