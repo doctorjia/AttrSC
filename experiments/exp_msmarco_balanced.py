@@ -1048,6 +1048,12 @@ class AttrHCAdaptiveRunner:
         # the warmup phase; otherwise it builds a fresh learner from scratch.
         learner: "PerEntryOnlineLearner | None" = None,
         qid_to_entry_id: "dict[str, str | None] | None" = None,
+        # Path 1 (selective LLM escalation): if provided, use this verifier
+        # directly instead of building one from verifier_mode. Lets the
+        # caller inject a custom verifier (e.g. SelectiveLLMVerifier) without
+        # polluting the verifier_mode enum. When None (the default), the
+        # existing if/elif chain below is used — backward compatible.
+        custom_verifier: "object | None" = None,
     ) -> None:
         self.retriever = retriever
         self.llm = llm
@@ -1075,7 +1081,9 @@ class AttrHCAdaptiveRunner:
         from attrhc.verifier import (
             AEJVerifier, EntityOnlyVerifier, LLMJudgeVerifier, NoVerifier,
         )
-        if verifier_mode == "aej":
+        if custom_verifier is not None:
+            self.verifier = custom_verifier
+        elif verifier_mode == "aej":
             self.verifier = AEJVerifier(
                 grounding_threshold=grounding_threshold,
                 entity_weight=aej_entity_weight,
