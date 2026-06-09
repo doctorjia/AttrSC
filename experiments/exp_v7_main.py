@@ -45,6 +45,7 @@ from experiments.exp_crag_main import (
 )
 from experiments.exp_msmarco_balanced import (
     AttrHCAdaptiveRunner,
+    AttrHCAdaptiveV8Runner,
     AttrHCOffRunner,
     AttrHCStaticRunner,
     CategoryCacheRunner,
@@ -57,7 +58,9 @@ from experiments.exp_msmarco_balanced import (
     VCacheVerifiedRunner,
     _inject_warmup_attrhc,
     _inject_warmup_with_calibration,
+    _inject_warmup_with_calibration_v8,
     evaluate_attrhc,
+    evaluate_attrhc_v8,
     evaluate_category_cache,
     evaluate_context_cache,
     evaluate_cortex,
@@ -67,6 +70,7 @@ from experiments.exp_msmarco_balanced import (
     evaluate_vcache,
     evaluate_vcache_verified,
 )
+from attrhc.cache.online_learner_v8 import PerEntryOnlineLearnerV8
 from experiments.gptcache_wrapper import GPTCacheWrapper
 from baselines.vcache import VCacheWrapper
 from baselines.gencache import GenCacheWrapper
@@ -172,8 +176,9 @@ def parse_args() -> argparse.Namespace:
                         "gptcache_off gptcache_on vcache_static vcache_verified "
                         "gencache category_cache context_cache cortex krites "
                         "attrhc_off attrhc_static attrhc_adaptive "
-                        "attrhc_adaptive_escalation attrhc_adaptive_path2. "
-                        "Default: all 14.")
+                        "attrhc_adaptive_escalation attrhc_adaptive_path2 "
+                        "attrhc_adaptive_v8. "
+                        "Default: all 15.")
     # Baseline-specific tunables (defaults from v6 main)
     p.add_argument("--gencache-prompt-sim", type=float, default=0.8)
     p.add_argument("--gencache-output-sim", type=float, default=0.75)
@@ -364,6 +369,7 @@ def main() -> None:
         "attrhc_off", "attrhc_static", "attrhc_adaptive",
         "attrhc_adaptive_escalation",
         "attrhc_adaptive_path2",
+        "attrhc_adaptive_v8",
     ]
     active = set(args.systems) if args.systems else set(all_systems)
     log.info("Active systems: %s", sorted(active))
@@ -727,6 +733,50 @@ def main() -> None:
         log.info("Path 2 LLM escalation stats: %d LLM calls, "
                  "%d AEJ-accepts-skipped in risk zone",
                  path2_v.llm_call_count, path2_v.llm_skip_count)
+
+    if "attrhc_adaptive_v8" in active:
+        log.info("=== attrhc_adaptive_v8 (per-signal stacking EXPLORE/EXPLOIT) ===")
+        v8_cache = AttrHC(max_capacity=args.capacity)
+        v8_learner = PerEntryOnlineLearnerV8(delta=0.05)
+        if (args.warmup_paraphrase_file and args.warmup_hn_file
+                and Path(args.warmup_paraphrase_file).exists()
+                and Path(args.warmup_hn_file).exists()):
+            log.info("v8: loading warmup set with paraphrases + hn")
+            v8_warmup_set = _load_warmup_set(
+                args.warmup_file,
+                paraphrase_path=args.warmup_paraphrase_file,
+                hard_neg_path=args.warmup_hn_file,
+            )
+            log.info("v8 warmup set: %d entries", len(v8_warmup_set))
+            _inject_warmup_with_calibration_v8(
+                v8_cache, attrhc_decomposer, bundle.text_enc,
+                v8_warmup_set, v8_learner,
+            )
+            st = v8_learner.stats(v8_cache)
+            log.info("v8 learner after warmup: entries_with_data=%d, entries_fitted=%d",
+                     st["entries_with_data"], st["entries_fitted"])
+        else:
+            n_inj = _inject_warmup_attrhc(
+                v8_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
+            )
+            log.info("v8: %d warmup entries injected (no calibration)", n_inj)
+        runner_v8 = AttrHCAdaptiveV8Runner(
+            bundle.retriever, gen_llm,
+            cache=v8_cache,
+            decomposer=attrhc_decomposer,
+            text_enc=bundle.text_enc,
+            fallback_threshold=args.threshold,
+            top_k=args.top_k,
+            learner=v8_learner,
+        )
+        rows_v8, agg_v8 = _run_with_checkpoint(
+            evaluate_attrhc_v8, runner_v8, test_examples, "attrhc_adaptive_v8", out_dir,
+        )
+        summary["attrhc_adaptive_v8"] = agg_v8
+        _print_summary_crag("attrhc_adaptive_v8", agg_v8)
+        log.info("v8 action stats: exploit=%d, explore_accept=%d, explore_reject=%d, miss=%d",
+                 runner_v8.n_exploit, runner_v8.n_explore_accept,
+                 runner_v8.n_explore_reject, runner_v8.n_miss)
 
     if "gencache" in active:
         log.info("=== gencache (clustered generation cache) ===")
