@@ -1043,6 +1043,11 @@ class AttrHCAdaptiveRunner:
         # as the answer generator (backward compat). Pass a distinct model
         # for a meaningful LLM-as-judge baseline (avoid self-consistency bias).
         judge_llm: "LLMBackend | None" = None,
+        # v6 main v2: pre-built learner (already fit on warmup) + qid→entry_id
+        # map.  When provided, the runner reuses the calibrated thresholds from
+        # the warmup phase; otherwise it builds a fresh learner from scratch.
+        learner: "PerEntryOnlineLearner | None" = None,
+        qid_to_entry_id: "dict[str, str | None] | None" = None,
     ) -> None:
         self.retriever = retriever
         self.llm = llm
@@ -1057,10 +1062,15 @@ class AttrHCAdaptiveRunner:
         self.top_k = top_k
         self.write_back = write_back
         self.learner_mode = learner_mode
-        self.learner = PerEntryOnlineLearner(
+        # v6 main v2: pre-fit learner (already calibrated on warmup) takes
+        # precedence; otherwise build a fresh one.  Reusing the calibrated
+        # learner means the test phase starts with data-driven per-entry
+        # thresholds from the first query.
+        self.learner = learner if learner is not None else PerEntryOnlineLearner(
             delta=learner_delta,        # P6
             fallback_threshold=fallback_threshold,
         )
+        self.qid_to_entry_id: dict[str, str | None] = qid_to_entry_id or {}
         # A7: verifier abstraction
         from attrhc.verifier import (
             AEJVerifier, EntityOnlyVerifier, LLMJudgeVerifier, NoVerifier,
