@@ -1638,23 +1638,39 @@ class AttrHCAdaptiveV8Runner:
         threading.Thread(target=_run, daemon=True).start()
 
 
-def evaluate_attrhc_v8(runner: AttrHCAdaptiveV8Runner, example) -> dict:
-    """Evaluate one example with AttrHCAdaptiveV8Runner."""
-    result = runner.lookup(example.question)
-    from experiments.exp_crag_main import _score_answer
-    em, f1 = _score_answer(result["answer"], example.answers)
-    return {
-        "qid": example.qid,
-        "type": example.meta.get("type", "unknown"),
-        "hit": result["hit"],
-        "hit_score": result.get("hit_score", 0.0),
-        "em": em,
-        "f1": f1,
-        "latency_ms": result.get("latency_ms", 0.0),
-        "llm_called": result.get("llm_called", False),
-        "action": result.get("action", ""),
-        "p_correct": result.get("p_correct", 0.0),
-    }
+def evaluate_attrhc_v8(
+    runner: AttrHCAdaptiveV8Runner,
+    examples: list,
+    config_name: str,
+) -> tuple[list[dict], dict]:
+    """Evaluate AttrHCAdaptiveV8Runner on a list of examples."""
+    rows: list[dict] = []
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        try:
+            result = runner.lookup(ex.question)
+            em = exact_match(result["answer"], [gold])
+            f1 = f1_score(result["answer"], [gold])
+            rows.append({
+                "qid": ex.qid,
+                "original_qid": ex.meta.get("original_qid", ex.qid),
+                "type": ex.meta.get("type", "unknown"),
+                "query": ex.question,
+                "gold": gold,
+                "answer": result["answer"],
+                "hit": result["hit"],
+                "hit_score": result.get("hit_score", 0.0),
+                "em": em,
+                "f1": f1,
+                "latency_ms": round(result.get("latency_ms", 0.0), 1),
+                "llm_called": result.get("llm_called", False),
+                "action": result.get("action", ""),
+                "p_correct": result.get("p_correct", 0.0),
+            })
+        except Exception as exc:
+            log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
+            rows.append({"qid": ex.qid, "error": str(exc)})
+    return rows, _aggregate(rows)
 
 
 # ── CategoryCache runner ──────────────────────────────────────────────────────
