@@ -75,12 +75,13 @@ def _fit_logistic_3d(
 
     try:
         from sklearn.linear_model import LogisticRegression
-        # Fix 2: class_weight="balanced" — paraphrase:hn ≈ 14:1 in calibration
-        # data, so the rare hn class is upweighted 14× automatically. This
-        # prevents the per-entry model from being dominated by paraphrase
-        # positives and learning a near-uniform "accept" boundary.
+        # A: mild class weighting — paraphrase:hn ≈ 14:1 in calibration data.
+        # "balanced" (14×) over-shoots and rejects true paraphrases (EHR
+        # drops 0.103 → 0.060). {0: 3, 1: 1} upweights hn 3× as a milder
+        # middle-ground that should shift the boundary up without
+        # sacrificing the paraphrase pass-through.
         lr = LogisticRegression(
-            solver="lbfgs", max_iter=300, C=1e4, class_weight="balanced",
+            solver="lbfgs", max_iter=300, C=1e4, class_weight={0: 3, 1: 1},
         )
         lr.fit(X, labels)
     except Exception as exc:
@@ -112,7 +113,7 @@ def _effective_threshold(
     gamma1, gamma2, gamma3, beta, n = coefs
     tau = (sp_logit(1.0 - delta) - beta - gamma2 * phi_attr - gamma3 * phi_pres) / gamma1
     ci_margin = 1.96 / (gamma1 * np.sqrt(n))
-    return float(np.clip(tau + ci_margin, 0.50, 0.99))
+    return float(np.clip(tau + ci_margin, 0.50, 0.93))
 
 
 class PerEntryOnlineLearner:

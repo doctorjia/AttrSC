@@ -17,13 +17,13 @@ PID_FILE="$LOG_DIR/attrhc_adaptive_rerun.pid"
 echo "Output: $OUT_DIR/attrhc_adaptive_per_query.jsonl"
 echo "Log:    $LOG"
 
-# Pre-flight: confirm Fix 1+2 are applied (cheap grep)
-if ! grep -q 'class_weight="balanced"' attrhc/cache/online_learner.py; then
-  echo "ERROR: Fix 2 (class_weight=balanced) not found in online_learner.py" >&2
+# Pre-flight: confirm A+B are applied (cheap grep)
+if ! grep -q 'class_weight={0: 3, 1: 1}' attrhc/cache/online_learner.py; then
+  echo "ERROR: A (mild class_weight={0:3,1:1}) not found in online_learner.py" >&2
   exit 1
 fi
-if ! grep -q 'unconditional positive feedback' experiments/exp_msmarco_balanced.py; then
-  echo "ERROR: Fix 1 (unconditional HIT feedback) not found in exp_msmarco_balanced.py" >&2
+if ! grep -q '0.50, 0.93' attrhc/cache/online_learner.py; then
+  echo "ERROR: B (clip ceiling 0.93) not found in online_learner.py" >&2
   exit 1
 fi
 
