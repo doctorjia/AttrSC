@@ -26,9 +26,11 @@ import json
 import logging
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 from attrhc.cache import AttrHC
+from attrhc.cache.online_learner import PerEntryOnlineLearner
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose.rule_based import RuleBasedDecomposer
 from attrhc.retrieval import ContentDB, DenseRetriever
@@ -54,6 +56,7 @@ from experiments.exp_msmarco_balanced import (
     VCacheStaticRunner,
     VCacheVerifiedRunner,
     _inject_warmup_attrhc,
+    _inject_warmup_with_calibration,
     evaluate_attrhc,
     evaluate_category_cache,
     evaluate_context_cache,
@@ -101,6 +104,36 @@ def load_hn_set(path: str) -> list[QAExample]:
     return out
 
 
+def load_v6v2_stratum(path: str, type_label: str) -> list[QAExample]:
+    """Load a v6-v2 test stratum (paraphrase | hn | novel) into QAExample list.
+
+    Schema: each row has {qid, question, answer} (schema-tolerant via _load_one).
+    """
+    out: list[QAExample] = []
+    with open(path) as f:
+        for i, line in enumerate(f):
+            if not line.strip():
+                continue
+            d = json.loads(line)
+            q = d.get("question") or d.get("q") or ""
+            a = d.get("answer") or d.get("a") or ""
+            if not q:
+                continue
+            answers = d.get("answers") or ([a] if a else [])
+            out.append(QAExample(
+                qid=d.get("qid", f"{type_label}_{i}"),
+                question=q,
+                answers=answers,
+                meta={
+                    "type": type_label,
+                    "src_qid": d.get("src_qid") or d.get("original_qid") or "",
+                    "cosine": d.get("cosine", 0.0),
+                    **d.get("meta", {}),
+                },
+            ))
+    return out
+
+
 # --------------------------------------------------------------------------- #
 # Main                                                                         #
 # --------------------------------------------------------------------------- #
@@ -109,6 +142,17 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="v7 main high-cos hn evaluation")
     p.add_argument("--hn-set", default="cache/crag_balanced/v7_test.jsonl",
                    help="High-cos hn JSONL (from filter_v7_hn.py)")
+    # v6-v2 calibration data (optional; only used for attrhc_adaptive when set)
+    p.add_argument("--warmup-paraphrase-file", default=None,
+                   help="v6-v2 warmup paraphrase JSONL (calibration positives)")
+    p.add_argument("--warmup-hn-file", default=None,
+                   help="v6-v2 warmup hard_neg JSONL (calibration negatives)")
+    p.add_argument("--test-paraphrase", default=None,
+                   help="v6-v2 test paraphrase JSONL")
+    p.add_argument("--test-hn", default=None,
+                   help="v6-v2 test hard_neg JSONL")
+    p.add_argument("--test-novel", default=None,
+                   help="v6-v2 test novel JSONL (no warmup overlap)")
     p.add_argument("--crag-dir", default="cache/crag_balanced")
     p.add_argument("--db-cache", default="cache/crag_enriched_local.pkl")
     p.add_argument("--warmup-file", default="cache/crag_warmup_gold.jsonl",
@@ -236,6 +280,22 @@ def main() -> None:
         cosines = [ex.meta.get("cosine", 0.0) for ex in test_examples]
         log.info("  cosines: min=%.3f  median=%.3f  max=%.3f",
                  min(cosines), sorted(cosines)[len(cosines)//2], max(cosines))
+
+    # ── v6-v2: extend test set with 3 strata (paraphrase + hn + novel) ──────
+    v6v2_extra: list[QAExample] = []
+    if args.test_paraphrase and Path(args.test_paraphrase).exists():
+        v6v2_extra += load_v6v2_stratum(args.test_paraphrase, "paraphrase")
+    if args.test_hn and Path(args.test_hn).exists():
+        v6v2_extra += load_v6v2_stratum(args.test_hn, "hard_neg")
+    if args.test_novel and Path(args.test_novel).exists():
+        v6v2_extra += load_v6v2_stratum(args.test_novel, "novel")
+    if v6v2_extra:
+        # Concatenate and re-tag type in meta (the per-stratum evaluation
+        # already keys on meta['type'])
+        test_examples = test_examples + v6v2_extra
+        log.info("v6-v2 strata: +%d (total=%d, by type=%s)",
+                 len(v6v2_extra), len(test_examples),
+                 dict(Counter(ex.meta.get("type", "?") for ex in test_examples)))
 
     # ── Build pipeline + DB ────────────────────────────────────────────────
     encoder_cfg = EncoderConfig(text_model=args.text_model)
@@ -470,10 +530,38 @@ def main() -> None:
     if "attrhc_adaptive" in active:
         log.info("=== attrhc_adaptive (cosine + Pareto + AEJ) ===")
         adaptive_cache = AttrHC(max_capacity=args.capacity)
-        n_inj = _inject_warmup_attrhc(
-            adaptive_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
-        )
-        log.info("AttrHC-adaptive: %d warmup entries injected (fresh cache)", n_inj)
+        # v6-v2: if calibration files are provided, use the new helper that
+        # injects 1983 warmup entries AND feeds per-entry observations to the
+        # learner.  Falls back to the original simple inject if files are
+        # missing.
+        v6v2_learner = None
+        v6v2_qid_to_eid = None
+        if args.warmup_paraphrase_file and args.warmup_hn_file \
+                and Path(args.warmup_paraphrase_file).exists() \
+                and Path(args.warmup_hn_file).exists():
+            log.info("v6-v2 calibration path: loading warmup set with paraphrases + hn")
+            v6v2_warmup = _load_warmup_set(
+                args.warmup_file,
+                paraphrase_path=args.warmup_paraphrase_file,
+                hard_neg_path=args.warmup_hn_file,
+            )
+            log.info("v6-v2 warmup set: %d entries (200 orig + para + hn)", len(v6v2_warmup))
+            v6v2_learner = PerEntryOnlineLearner(delta=0.05)
+            v6v2_qid_to_eid = _inject_warmup_with_calibration(
+                adaptive_cache, attrhc_decomposer, bundle.text_enc,
+                v6v2_warmup, v6v2_learner,
+            )
+            stats = v6v2_learner.stats(adaptive_cache)
+            log.info("v6-v2 learner: entries_with_data=%d, entries_fitted=%d, "
+                     "pop_threshold=%.3f, has_pop_model=%s",
+                     stats["entries_with_data"], stats["entries_fitted"],
+                     stats["population_threshold"], stats["has_pop_model"])
+        else:
+            n_inj = _inject_warmup_attrhc(
+                adaptive_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
+            )
+            log.info("AttrHC-adaptive: %d warmup entries injected (fresh cache, "
+                     "no calibration)", n_inj)
         runner = AttrHCAdaptiveRunner(
             bundle.retriever, gen_llm,
             cache=adaptive_cache,
@@ -481,6 +569,8 @@ def main() -> None:
             text_enc=bundle.text_enc,
             fallback_threshold=args.threshold,
             top_k=args.top_k,
+            learner=v6v2_learner,
+            qid_to_entry_id=v6v2_qid_to_eid,
         )
         rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
                                           "attrhc_adaptive", out_dir)
