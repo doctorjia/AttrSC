@@ -641,6 +641,115 @@ def _inject_warmup_attrhc(
     return injected
 
 
+def _inject_warmup_with_calibration(
+    cache: "AttrHC",
+    decomposer: RuleBasedDecomposer,
+    text_enc,
+    warmup_set: list[dict],
+    learner: PerEntryOnlineLearner,
+) -> dict[str, str | None]:
+    """Inject 1983 warmup entries into cache + feed per-entry calibration observations.
+
+    Per v6 main v2 spec: each warmup entry is decomposed, encoded, built into a
+    CacheEntry (priority='original' for originals, 'derived' for paraphrase/hn),
+    and inserted. For each paraphrase and hn, features (cos, phi_attr, phi_pres)
+    are computed against the *parent original* entry (looked up by src_qid),
+    and a (features, correct) observation is fed to the learner keyed by the
+    original entry's entry_id.
+
+    After all insertions, calls learner.fit_all_after_warmup() to fit per-entry
+    and population logistic models. This pre-fits the learner so test-time
+    lookups use calibrated per-entry thresholds from the first query.
+
+    Args:
+        cache: AttrHC cache (cap=200) — receives all warmup insertions.
+        decomposer: RuleBasedDecomposer (spaCy NER + regex).
+        text_enc: BGE text encoder (BAAI/bge-base-en-v1.5).
+        warmup_set: list of dicts with keys {qid, question, answer, type, src_qid,
+            priority}. MUST be ordered originals-first (as produced by
+            exp_v7_main._load_warmup_set).
+        learner: PerEntryOnlineLearner — receives (cos, phi_attr, phi_pres,
+            correct) observations keyed by parent original entry_id.
+
+    Returns:
+        qid_to_entry_id: dict mapping each original qid → its cache entry_id
+            (None if the entry was evicted during warmup).
+    """
+    qid_to_entry_id: dict[str, str | None] = {}
+    src_qid_to_entry_id: dict[str, str] = {}
+
+    confidence_by_type = {
+        "original": 0.9,
+        "paraphrase": 0.85,
+        "hard_neg": 0.5,
+    }
+
+    # First pass: originals. Build qid_to_entry_id + src_qid_to_entry_id.
+    for e in warmup_set:
+        if e.get("type") != "original":
+            continue
+        q, a = e.get("question", ""), e.get("answer", "")
+        if not q or not a:
+            continue
+        try:
+            decomp = decomposer(q)
+            q_emb = text_enc.encode([q])[0].astype("float32")
+            entry = _build_attrhc_entry(q, a, q_emb, decomp, text_enc,
+                                        confidence=confidence_by_type["original"])
+            entry.priority = "original"
+            cache.insert(entry)
+            qid_to_entry_id[e["qid"]] = entry.entry_id
+            src_qid_to_entry_id[e["qid"]] = entry.entry_id
+        except Exception as exc:
+            log.warning("calibration inject (original) failed for %s: %s", e.get("qid"), exc)
+            qid_to_entry_id[e["qid"]] = None
+
+    # Second pass: paraphrase + hn. Inject derived entries; for each, compute
+    # features against parent original and feed learner.warmup_update().
+    for e in warmup_set:
+        if e.get("type") not in ("paraphrase", "hard_neg"):
+            continue
+        q, a = e.get("question", ""), e.get("answer", "")
+        if not q or not a:
+            continue
+        src_qid = e.get("src_qid", "")
+        parent_id = src_qid_to_entry_id.get(src_qid)
+        if parent_id is None:
+            continue
+        parent_entry = cache.entries.get(parent_id)
+        if parent_entry is None:
+            continue
+        try:
+            decomp = decomposer(q)
+            q_emb = text_enc.encode([q])[0].astype("float32")
+            # Compute features BEFORE inserting derived (so parent is still cached).
+            cos = float(np.dot(
+                q_emb / (np.linalg.norm(q_emb) + 1e-9),
+                parent_entry.query_embedding / (np.linalg.norm(parent_entry.query_embedding) + 1e-9),
+            ))
+            phi_a = cache._compute_phi_attr_score(parent_entry, list(decomp.sub_goals))
+            from attrhc.retrieval.skyline_retriever import _key_terms as _kt
+            from attrhc.cache.three_signal import phi_pres as _pp
+            terms = _kt(list(decomp.sub_goals))
+            phi_p = float(_pp(parent_entry, terms))
+            correct = (e["type"] == "paraphrase")
+            learner.warmup_update(parent_id, (cos, phi_a, phi_p), correct=correct)
+            derived_entry = _build_attrhc_entry(
+                q, a, q_emb, decomp, text_enc,
+                confidence=confidence_by_type[e["type"]],
+            )
+            derived_entry.priority = "derived"
+            cache.insert(derived_entry)
+        except Exception as exc:
+            log.warning("calibration inject (%s) failed for %s: %s",
+                        e.get("type"), e.get("qid"), exc)
+
+    learner.fit_all_after_warmup()
+    log.info("Calibration injection done: cache.size=%d, learner stats=%s",
+             len(cache.entries), learner.stats())
+    return qid_to_entry_id
+
+
 # ── AttrHC runners ────────────────────────────────────────────────────────────
 
 class AttrHCOffRunner:
