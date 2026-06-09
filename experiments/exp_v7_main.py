@@ -172,8 +172,8 @@ def parse_args() -> argparse.Namespace:
                         "gptcache_off gptcache_on vcache_static vcache_verified "
                         "gencache category_cache context_cache cortex krites "
                         "attrhc_off attrhc_static attrhc_adaptive "
-                        "attrhc_adaptive_escalation. "
-                        "Default: all 13.")
+                        "attrhc_adaptive_escalation attrhc_adaptive_path2. "
+                        "Default: all 14.")
     # Baseline-specific tunables (defaults from v6 main)
     p.add_argument("--gencache-prompt-sim", type=float, default=0.8)
     p.add_argument("--gencache-output-sim", type=float, default=0.75)
@@ -189,6 +189,11 @@ def parse_args() -> argparse.Namespace:
                    help="Lower bound of phi_attr for selective LLM escalation (default 0.3)")
     p.add_argument("--escalation-phi-attr-max", type=float, default=0.6,
                    help="Upper bound of phi_attr for selective LLM escalation (default 0.6)")
+    # Path 2: high-cos risk zone (cos >= path2-cos-min) — used by
+    # attrhc_adaptive_path2. Different design from --escalation-* (no
+    # phi_attr constraint, no upper bound on cos).
+    p.add_argument("--path2-cos-min", type=float, default=0.93,
+                   help="Lower bound of cos for Path 2 LLM escalation (default 0.93)")
     return p.parse_args()
 
 
@@ -358,6 +363,7 @@ def main() -> None:
         "gencache", "category_cache", "context_cache", "cortex", "krites",
         "attrhc_off", "attrhc_static", "attrhc_adaptive",
         "attrhc_adaptive_escalation",
+        "attrhc_adaptive_path2",
     ]
     active = set(args.systems) if args.systems else set(all_systems)
     log.info("Active systems: %s", sorted(active))
@@ -655,6 +661,72 @@ def main() -> None:
         log.info("Selective LLM escalation stats: %d LLM calls, "
                  "%d AEJ-accepts-skipped in borderline",
                  selective_v.llm_call_count, selective_v.llm_skip_count)
+
+    if "attrhc_adaptive_path2" in active:
+        log.info("=== attrhc_adaptive_path2 "
+                 "(cosine + Pareto + AEJ + Path 2 LLM on high-cos risk) ===")
+        path2_cache = AttrHC(max_capacity=args.capacity)
+        v6v2_learner_path2 = None
+        v6v2_qid_to_eid_path2 = None
+        if args.warmup_paraphrase_file and args.warmup_hn_file \
+                and Path(args.warmup_paraphrase_file).exists() \
+                and Path(args.warmup_hn_file).exists():
+            log.info("v6-v2 calibration path (path2): loading warmup set "
+                     "with paraphrases + hn")
+            v6v2_warmup_path2 = _load_warmup_set(
+                args.warmup_file,
+                paraphrase_path=args.warmup_paraphrase_file,
+                hard_neg_path=args.warmup_hn_file,
+            )
+            log.info("v6-v2 warmup set (path2): %d entries",
+                     len(v6v2_warmup_path2))
+            v6v2_learner_path2 = PerEntryOnlineLearner(delta=0.05)
+            v6v2_qid_to_eid_path2 = _inject_warmup_with_calibration(
+                path2_cache, attrhc_decomposer, bundle.text_enc,
+                v6v2_warmup_path2, v6v2_learner_path2,
+            )
+        else:
+            n_inj_p2 = _inject_warmup_attrhc(
+                path2_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
+            )
+            log.info("AttrHC-path2: %d warmup entries injected (fresh cache, "
+                     "no calibration)", n_inj_p2)
+        # Build Path 2 SelectiveLLMVerifier: AEJ first, escalate to LLM only
+        # on cos >= path2-cos-min. No phi_attr constraint, no upper bound
+        # on cos. The LLM verdict GATES the served answer (real intervention,
+        # not counterfactual): if the LLM also rejects, fall through to
+        # the MISS path via _serve_miss.
+        from attrhc.verifier import AEJVerifier, LLMJudgeVerifier, SelectiveLLMVerifier
+        aej_v2 = AEJVerifier()
+        llm_v2 = LLMJudgeVerifier(llm=judge_llm if judge_llm is not None else gen_llm)
+        path2_v = SelectiveLLMVerifier(
+            primary=aej_v2,
+            secondary=llm_v2,
+            cos_min=args.path2_cos_min,
+            cos_max=2.0,                # no upper bound
+            phi_attr_min=-1.0,          # no phi_attr constraint
+            phi_attr_max=2.0,
+        )
+        log.info("Path 2 LLM risk zone: cos >= %.2f (no phi_attr constraint)",
+                 args.path2_cos_min)
+        runner = AttrHCAdaptiveRunner(
+            bundle.retriever, gen_llm,
+            cache=path2_cache,
+            decomposer=attrhc_decomposer,
+            text_enc=bundle.text_enc,
+            fallback_threshold=args.threshold,
+            top_k=args.top_k,
+            learner=v6v2_learner_path2,
+            qid_to_entry_id=v6v2_qid_to_eid_path2,
+            custom_verifier=path2_v,
+        )
+        rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
+                                          "attrhc_adaptive_path2", out_dir)
+        summary["attrhc_adaptive_path2"] = agg
+        _print_summary_crag("attrhc_adaptive_path2", agg)
+        log.info("Path 2 LLM escalation stats: %d LLM calls, "
+                 "%d AEJ-accepts-skipped in risk zone",
+                 path2_v.llm_call_count, path2_v.llm_skip_count)
 
     if "gencache" in active:
         log.info("=== gencache (clustered generation cache) ===")
