@@ -35,11 +35,23 @@ class OpenAICompat(LLMBackend):
         if system:
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
+        max_tok = kw.get("max_new_tokens", self.max_new_tokens)
+        # Newer OpenAI models (gpt-5.x, o1, o3) require 'max_completion_tokens'
+        # instead of the legacy 'max_tokens' parameter.
+        is_new_family = (
+            self.model_id.startswith(("gpt-5", "o1", "o3"))
+            or "gpt-5" in self.model_id
+        )
+        max_param_key = "max_completion_tokens" if is_new_family else "max_tokens"
+        # gpt-5.x and o1/o3 don't support custom temperature (only default=1).
+        temp = kw.get("temperature", self.temperature)
+        if is_new_family and temp != 1:
+            temp = 1
         params: dict = {
             "model": self.model_id,
             "messages": messages,
-            "temperature": kw.get("temperature", self.temperature),
-            "max_tokens": kw.get("max_new_tokens", self.max_new_tokens),
+            "temperature": temp,
+            max_param_key: max_tok,
         }
         seed = kw.get("seed", self.seed)
         if seed is not None:

@@ -120,6 +120,7 @@ _CRAG_STRATA = ["paraphrase", "typed_hard_neg", "novel"]
 CACHE_PRIMARY_METRICS: dict[str, str] = {
     "paraphrase": "F1",          # F1 of served answer vs gold
     "typed_hard_neg": "FP",      # false-positive rate (wrong HIT)
+    "hard_neg": "FP",            # v6-v2 unified hard_neg label
     "novel": "FP",
     "high_cos_hn": "FP",         # v7 main's single stratum
 }
