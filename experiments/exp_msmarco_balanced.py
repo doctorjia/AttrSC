@@ -1255,6 +1255,7 @@ class AttrHCAdaptiveRunner:
                     str(t2.entry.answer) if not isinstance(t2.entry.answer, str)
                     else t2.entry.answer,
                     doc_texts, list(decomp.sub_goals),
+                    features=t2.features,
                 )
                 self.learner.update(t2.entry, t2.features, correct)
             except Exception as exc:

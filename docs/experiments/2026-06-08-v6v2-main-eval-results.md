@@ -170,14 +170,16 @@ Two surgical, architecture-preserving changes:
 - **Selective LLM escalation stats: 10 LLM calls, 22 AEJ-accepts-skipped in borderline** (cortex: 291 calls, krites: 846 calls)
 
 **Why it failed:** of 954 test queries, only **32 fell into the borderline zone** (cos ∈ [0.85, 0.95] ∧ φ_attr ∈ [0.3, 0.6]). Of those 32:
-- 22 were already AEJ-accepted (no escalation needed — correct behavior).
-- 10 were AEJ-rejected; LLM was called on all 10. **The LLM agreed with AEJ in all 10 cases** (also rejected).
+- 22 were already AEJ-accepted on the HIT path (no escalation needed — correct behavior).
+- 10 were AEJ-rejected on the HIT path; LLM was called on all 10. **The LLM agreed with AEJ in all 10 cases** (also rejected).
 
-The borderline zone, as defined by AEJ's own feature space, is precisely where AEJ is most uncertain — and the LLM consistently confirmed AEJ's negative verdict. This is a clean negative result: **AEJ's `features` triple already encodes all the information an LLM can add on borderline cases.** The φ_attr / cos signal is not just "uncertain — please verify"; it's a near-deterministic reject signal for the LLM too.
+**Important framing:** the HIT-path AEJ is **counterfactual only** — the LLM verdict is *not* used to gate the served answer (see `exp_msmarco_balanced.py:1182-1188`: "Verdict does NOT gate the served answer (counterfactual only)"). So the 10 LLM calls cannot move EHR in either direction; they are a pure measurement experiment, not a viable intervention in this codebase. EHR is structurally 0 here.
 
-**What this rules out:** selective LLM escalation is *not* a viable cheap path to cortex's 0.253 EHR. The information gap is elsewhere — likely in (a) tuning the population threshold ceiling (Attempt 3's B), (b) using a richer per-entry model, or (c) accepting that the 86.5% pop-threshold fallback is the binding constraint and a more fundamental change is needed.
+That said, the **measurement is informative**: AEJ's `(cos, φ_attr, φ_pres)` features — which were the borderline definition — are precisely where AEJ is most uncertain, and the LLM consistently confirmed AEJ's negative verdict. **AEJ's feature triple already encodes all the information an LLM can add on borderline cases.** The φ_attr / cos signal is not just "uncertain — please verify"; it's a near-deterministic reject signal for the LLM too.
 
-**Cost takeaway:** 10 LLM calls for 0 EHR improvement is the best possible LLM-call economy (cortex 291, krites 846), but it's a Pareto failure — the LLM isn't pulling its weight on this borderline definition. To get cortex-class EHR from selective LLM, the borderline zone would need to be defined by something **other than** AEJ's own (cos, φ_attr, φ_pres) features — e.g., a learned uncertainty score from the per-entry logistic, or a calibrated confidence on the AEJ components themselves.
+**What this rules out:** selective LLM escalation (as defined by AEJ's own (cos, φ_attr) borderline zone) is *not* a viable cheap path to cortex's 0.253 EHR. The information gap is elsewhere — likely in (a) tuning the population threshold ceiling (Attempt 3's B), (b) using a richer per-entry model, or (c) accepting that the 86.5% pop-threshold fallback is the binding constraint and a more fundamental change is needed.
+
+**Cost takeaway:** 10 LLM calls for 0 EHR improvement is the best possible LLM-call economy (cortex 291, krites 846), but it's a Pareto failure — the LLM isn't pulling its weight on this borderline definition. To make selective LLM a *viable intervention* (not just a counterfactual measurement), the runner would need to be modified to gate the served answer on the LLM verdict on the HIT path. Even then, the borderline zone would need to be defined by something **other than** AEJ's own (cos, φ_attr, φ_pres) features — e.g., a learned uncertainty score from the per-entry logistic, or a calibrated confidence on the AEJ components themselves.
 
 ## Per-system summary (954 queries, by stratum)
 

@@ -205,3 +205,42 @@ def test_selective_tracks_skip_count_when_aej_accepts_in_borderline():
     assert selective.llm_call_count == 0
     assert selective.llm_skip_count == 1, "Should track AEJ-accepts-in-borderline"
     assert call_count["n"] == 0
+
+
+def test_selective_skips_llm_when_features_none():
+    """When features=None (e.g. some caller paths), treat as outside borderline.
+
+    Pins down the documented behavior: a None features tuple is never
+    considered borderline, so the LLM is never called. This matters because
+    in exp_msmarco_balanced.py the MISS-path verifier.judge() call may
+    historically have been called without features=; with the fix it now
+    passes features=t2.features, but the fallback behavior is part of the
+    contract.
+    """
+    call_count = {"n": 0}
+
+    class FakeLLMJudge:
+        def generate(self, *args, **kwargs):
+            call_count["n"] += 1
+            class R: text = "YES 0.9"; usage = {}
+            return R()
+
+    primary = AEJVerifier()
+    secondary = LLMJudgeVerifier(llm=FakeLLMJudge())
+
+    selective = SelectiveLLMVerifier(
+        primary=primary, secondary=secondary,
+        cos_min=0.85, cos_max=0.95,
+        phi_attr_min=0.3, phi_attr_max=0.6,
+    )
+    # Force AEJ to reject with unrelated answer/docs
+    selective.judge(
+        cached_answer="Quantum mechanics is the study of subatomic particles.",
+        retrieved_docs=["Apple was founded in 1976 by Steve Jobs."],
+        sub_goals=[],
+        features=None,
+    )
+    # No LLM call even though AEJ rejected
+    assert call_count["n"] == 0, "LLM called despite features=None"
+    assert selective.llm_call_count == 0
+    assert selective.llm_skip_count == 0  # not "skipped" — wasn't borderline
