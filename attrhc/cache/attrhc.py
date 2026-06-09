@@ -22,10 +22,6 @@ import re
 import threading
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from .online_learner import PerEntryOnlineLearner
 
 import numpy as np
 from rapidfuzz import fuzz as _rfuzz
@@ -166,8 +162,6 @@ class AttrHC:
         self._attr_dist_count: int = 0
         # Thread lock for concurrent write-back.
         self._lock = threading.Lock()
-        # Optional PerEntryOnlineLearner — notified on eviction.
-        self._learner = None
         # EXP-N4: insert-path wall-clock timing buffer. Populated only when
         # `_measure_insert_timing` is set via `enable_insert_timing()`. The
         # buffer is appended to inside `insert()`; call `clear_insert_timing()`
@@ -184,10 +178,6 @@ class AttrHC:
 
     def get_insert_timings(self) -> list[float]:
         return list(self._insert_timings_ms)
-
-    def register_learner(self, learner: "PerEntryOnlineLearner") -> None:
-        """Attach a PerEntryOnlineLearner so evicted entries are cleaned up."""
-        self._learner = learner
 
     # --------------- mutators -----------------------------------------------
 
@@ -298,7 +288,8 @@ class AttrHC:
             if eid not in kept_ids:
                 self.index.remove(self.entries[eid])
                 del self.entries[eid]
-                # No more _learner.evict() — obs follow the entry, which is gone.
+                # Learner observations follow the entry, so eviction is a no-op
+                # for the learner (entry.learner_observations dies with the entry).
         # Rebuild tracker after dropout — evicted entries may have been boundary extremes.
         if self.skyline_mode == "linear" and isinstance(self.maintainer, LinearSkylineMaintainer):
             surviving = list(self.entries.values())

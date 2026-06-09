@@ -1089,7 +1089,7 @@ class AttrHCAdaptiveRunner:
             self.aej = self.verifier._impl
         else:
             self.aej = self.verifier  # for LLMJudge/NoVerifier, .judge() is on the wrapper
-        cache.register_learner(self.learner)
+        # No cache.register_learner() — observations follow the entry.
 
     def _encode_sub_goals(self, sub_goals):
         """Encode sub-goals with type-specific encoders for Skyline retrieval.

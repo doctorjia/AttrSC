@@ -208,8 +208,8 @@ class AttrHCPipeline:
         self.omega_threshold = omega_threshold
         self.learner = learner
         self.aej = aej
-        if learner is not None:
-            cache.register_learner(learner)
+        # Note: no cache.register_learner() — observations follow the entry
+        # (entry.learner_observations), so cache eviction is a no-op for the learner.
         # Ablation flags
         self.semantic_only = semantic_only  # collapse all sub-goals to SemanticSubGoal
         self.no_partial = no_partial        # downgrade PARTIAL cache hits to NONE

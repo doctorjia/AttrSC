@@ -57,14 +57,18 @@ def test_phi_attr_score_no_typed_goals():
     assert score == 0.5  # neutral
 
 
-# ── register_learner + eviction notification ──────────────────────────────────
+# ── eviction drops entry (obs follow entry) ──────────────────────────────────
 
-def test_eviction_notifies_learner():
+def test_eviction_drops_entry_observations():
+    """Obs follow the entry; when the cache evicts an entry, its learner data dies too.
+
+    No cache.register_learner() is needed — the learner is a pure consumer of
+    cache.entries, and obs live on the entry object itself.
+    """
     from attrhc.cache.online_learner import PerEntryOnlineLearner
 
     cache = AttrHC(max_capacity=2)
     learner = PerEntryOnlineLearner()
-    cache.register_learner(learner)
 
     e1 = _make_entry(entity_name="A")
     e2 = _make_entry(entity_name="B")
@@ -78,6 +82,6 @@ def test_eviction_notifies_learner():
     # Inserting a third entry triggers dropout (capacity=2)
     e3 = _make_entry(entity_name="C")
     cache.insert(e3)
-    # One of the entries was evicted; if it was e1, learner data is cleaned up
+    # One of the entries was evicted; if it was e1, its obs are gone with the entry
     if e1.entry_id not in cache.entries:
         assert learner.n_observations(e1) == 0

@@ -15,9 +15,9 @@ Calibration flow per query:
   2. Tier 1 hard gate → find best_entry + raw cosine  (no threshold applied)
   3. retrieve docs
   4. AEJ(cached_answer, docs, sub_goals) → (correct, score)
-  5. learner.warmup_update(entry_id, cos, correct)
+  5. learner.warmup_update(entry, (cos, phi_attr, phi_pres), correct)
 After all queries:
-  6. learner.fit_all_after_warmup()  → per-entry τ_i + population prior τ_pop
+  6. learner.fit_all_after_warmup(cache)  → per-entry τ_i + population prior τ_pop
 """
 from __future__ import annotations
 

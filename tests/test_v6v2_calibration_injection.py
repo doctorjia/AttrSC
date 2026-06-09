@@ -99,13 +99,12 @@ def test_learner_has_data_for_many_entries(decomposer, text_enc, warmup_set):
       1. Data: only 174/200 originals have at least 1 derived (167 with
          paraphrases + 63 with hn; 26 originals have neither).
       2. Maintainer bug: the cache's Pareto-skyline _dropout evicts ~57
-         originals before their deriveds can be processed.  The helper
-         does not call cache.register_learner(), so the learner is not
-         notified of evictions.  This is an architectural issue, not a
-         helper bug — see attrhc/cache/skyline/maintainer.py
-         maybe_dropout() step 1: when skyline (sky_orig ∪ sky_deriv)
-         overflows max_size, the quota is filled with deriveds, dropping
-         non-skyline originals.
+         originals before their deriveds can be processed.  Since
+         obs-follow-entry (v6-v2 architecture), eviction drops the obs
+         naturally — but if the original is gone, no obs can be added.
+         See attrhc/cache/skyline/maintainer.py maybe_dropout() step 1:
+         when skyline (sky_orig ∪ sky_deriv) overflows max_size, the
+         quota is filled with deriveds, dropping non-skyline originals.
 
     Floor: 100 catches gross regressions (helper broken → 0 entries with
     data) while remaining achievable.

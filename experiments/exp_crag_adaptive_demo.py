@@ -79,7 +79,7 @@ class AttrHCStaticRunner070:
         self.threshold = threshold
         self.top_k = top_k
         self._learner = PerEntryOnlineLearner(fallback_threshold=threshold)
-        cache.register_learner(self._learner)
+        # No cache.register_learner() — observations follow the entry.
 
     def run(self, query: str, gold_answer: str = "") -> dict:
         t0 = time.time()
@@ -121,9 +121,9 @@ class AttrHCAdaptiveOracleRunner:
 
     Feedback protocol:
       HIT  → f1(cached_answer, gold_answer) ≥ 0.5 = correct
-             learner.update(entry_id, (omega, phi_attr, phi_pres), correct)
+             learner.update(entry, (omega, phi_attr, phi_pres), correct)
       MISS → AEJ judges entry.answer vs retrieved docs (zero-oracle fallback)
-             learner.update(entry_id, (omega, phi_attr, phi_pres), aej_correct)
+             learner.update(entry, (omega, phi_attr, phi_pres), aej_correct)
 
     This gives both positive (high-cos HIT paraphrases) and negative
     (moderate-cos HIT hn queries) observations, enabling logistic refit.
@@ -139,7 +139,7 @@ class AttrHCAdaptiveOracleRunner:
         self.llm = llm
         self.top_k = top_k
         self.learner = PerEntryOnlineLearner(fallback_threshold=fallback_threshold)
-        cache.register_learner(self.learner)
+        # No cache.register_learner() — observations follow the entry.
 
     def run(self, query: str, gold_answer: str = "") -> dict:
         t0 = time.time()

@@ -3,8 +3,9 @@ online-learned threshold from PerEntryOnlineLearner (3-signal version).
 
 This module is a thin coordination layer:
   - Tier 1 hard gate lives in AttrHC._passes_hard_gate (entity/geo/time/numeric)
-  - Tier 2 threshold comes from PerEntryOnlineLearner.threshold(entry_id, phi_attr, phi_pres)
-    conditioned on the three signals (ω, φ_attr, φ_pres) for the current query
+  - Tier 2 threshold comes from PerEntryOnlineLearner.threshold(entry, phi_attr, phi_pres)
+    conditioned on the three signals (ω, φ_attr, φ_pres) for the current query;
+    the per-entry model lives on entry.learner_coefs (set during fit)
   - Tier2Result carries (entry, omega, phi_attr, phi_pres, threshold) for AEJ + learner
 """
 from __future__ import annotations
@@ -60,8 +61,9 @@ def lookup_tier2_adaptive(
             v2: noun-overlap Jaccard check (POS-based content tokens) catches
             hn where typed sub-goals match coincidentally.
     Tier 2: best candidate by cosine is accepted iff
-              cos >= learner.threshold(entry_id, phi_attr, phi_pres)
-            where the threshold is conditioned on the 3-signal feature vector.
+              cos >= learner.threshold(entry, phi_attr, phi_pres)
+            where the threshold is conditioned on the 3-signal feature vector
+            and the per-entry model lives on entry.learner_coefs.
 
     Always returns the best entry even on MISS so that the caller can submit
     a (features, correct) observation for online learning.
