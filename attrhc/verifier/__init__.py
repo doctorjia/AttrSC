@@ -4,6 +4,7 @@ from .aej import (
     EntityOnlyVerifier,
     LLMJudgeVerifier,
     NoVerifier,
+    SelectiveLLMVerifier,
     Verifier,
 )
 
@@ -12,5 +13,6 @@ __all__ = [
     "EntityOnlyVerifier",
     "LLMJudgeVerifier",
     "NoVerifier",
+    "SelectiveLLMVerifier",
     "Verifier",
 ]

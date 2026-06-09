@@ -4,6 +4,7 @@ Different verifiers trade off cost vs accuracy:
   - AEJVerifier:    zero-LLM spaCy + fuzzy + attribute match (default v6)
   - EntityOnlyVerifier: AEJ with weights forced to entity-only (ablation)
   - LLMJudgeVerifier: GPT-4o-mini as oracle (1 LLM call per decision)
+  - SelectiveLLMVerifier: AEJ first, escalate to LLM only on borderline rejects
   - NoVerifier:    skip verification (maximize FPR, accept all hits)
 
 All implement `judge(cached_answer, retrieved_docs, sub_goals) -> (correct, score)`.
@@ -152,3 +153,70 @@ Reply format: "<YES|NO> <score>" (e.g., "YES 0.85" or "NO 0.20")"""
         except Exception as e:
             log.warning("LLMJudgeVerifier failed: %s — fallback to reject", e)
             return False, 0.0
+
+
+class SelectiveLLMVerifier:
+    """Two-stage verifier: AEJ first, escalate to LLM only on borderline AEJ rejects.
+
+    Used by attrhc_adaptive_escalation. The idea is to keep AEJ's zero-LLM
+    cost for the easy cases (AEJ accepts or features are clearly outside the
+    borderline zone) and only spend an LLM call on queries where AEJ is
+    most likely to be wrong — those with cos in [cos_min, cos_max] and
+    phi_attr in [phi_attr_min, phi_attr_max].
+
+    The runner passes features=(omega, phi_attr, phi_pres) to judge().
+    When features is None (e.g. some test paths), we treat it as outside
+    the borderline zone and never call the LLM.
+    """
+
+    def __init__(
+        self,
+        primary: "AEJVerifier | EntityOnlyVerifier",
+        secondary: "LLMJudgeVerifier",
+        cos_min: float = 0.85,
+        cos_max: float = 0.95,
+        phi_attr_min: float = 0.3,
+        phi_attr_max: float = 0.6,
+    ):
+        self.primary = primary
+        self.secondary = secondary
+        self.cos_min = cos_min
+        self.cos_max = cos_max
+        self.phi_attr_min = phi_attr_min
+        self.phi_attr_max = phi_attr_max
+        self.llm_call_count: int = 0
+        self.llm_skip_count: int = 0  # times we were in borderline but AEJ accepted
+
+    def _is_borderline(self, features: tuple[float, float, float] | None) -> bool:
+        if features is None:
+            return False
+        omega, phi_attr, _phi_pres = features
+        return (self.cos_min <= omega <= self.cos_max
+                and self.phi_attr_min <= phi_attr <= self.phi_attr_max)
+
+    def judge(
+        self,
+        cached_answer,
+        retrieved_docs,
+        sub_goals,
+        features: tuple[float, float, float] | None = None,
+    ):
+        # Stage 1: AEJ (zero-LLM)
+        correct, score = self.primary.judge(
+            cached_answer, retrieved_docs, sub_goals, features=features,
+        )
+        if correct:
+            # AEJ accepted — no need to escalate
+            if self._is_borderline(features):
+                self.llm_skip_count += 1
+            return correct, score
+
+        # AEJ rejected. Only escalate to LLM if features are in borderline zone.
+        if not self._is_borderline(features):
+            return correct, score  # stay rejected
+
+        # Stage 2: LLM judge
+        self.llm_call_count += 1
+        return self.secondary.judge(
+            cached_answer, retrieved_docs, sub_goals, features=features,
+        )
