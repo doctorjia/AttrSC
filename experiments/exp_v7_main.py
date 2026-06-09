@@ -180,6 +180,14 @@ def parse_args() -> argparse.Namespace:
                    help="LLM model for Cortex/Krites judge (separate from answer LLM)")
     p.add_argument("--cortex-sim", type=float, default=0.9)
     p.add_argument("--krites-sigma-min", type=float, default=0.0)
+    p.add_argument("--escalation-cos-min", type=float, default=0.85,
+                   help="Lower bound of cos for selective LLM escalation (default 0.85)")
+    p.add_argument("--escalation-cos-max", type=float, default=0.95,
+                   help="Upper bound of cos for selective LLM escalation (default 0.95)")
+    p.add_argument("--escalation-phi-attr-min", type=float, default=0.3,
+                   help="Lower bound of phi_attr for selective LLM escalation (default 0.3)")
+    p.add_argument("--escalation-phi-attr-max", type=float, default=0.6,
+                   help="Upper bound of phi_attr for selective LLM escalation (default 0.6)")
     return p.parse_args()
 
 
