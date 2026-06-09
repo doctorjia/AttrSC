@@ -1,18 +1,19 @@
-"""Per-signal stacking vCache-verified learner (v8).
+"""Per-signal stacking verified learner (v8).
 
-Three independent 1-feature vCache-style verified learners — one each for
-cosine (ω), attribute coverage (φ_attr), and key-term presence (φ_pres).
-Combined via noisy-OR: P_correct = 1 - Π(1 - P_k).
-Decision: random() <= (1 - P_correct)  → EXPLORE (call AEJ)
-          else                          → EXPLOIT (serve cached answer)
+Three independent 1-feature logistic learners — one each for cosine (ω),
+attribute coverage (φ_attr), and key-term presence (φ_pres).
 
-Replicates vCache's _Algorithm exactly:
-  - 1-feature logistic, LogisticRegression(penalty=None, fit_intercept=False)
-  - sm.add_constant for intercept column
-  - Delta-method var_t with hardcoded variance_map[6..48] fallback for
-    perfectly-separable data
-  - 50-point ε-grid tau computation (most-conservative EXPLORE probability)
-  - n < 6 → always EXPLORE (cold-start safety net)
+Decision rule (noisy-OR, per spec §2.1):
+    P_correct = 1 - Π_k (1 - σ(γ_k·s_k + β_k))
+    tau = 1 - P_correct
+    random() <= tau → EXPLORE (call AEJ), else EXPLOIT (serve cached answer)
+
+Cold-start: any per-entry learner with n < 6 observations → always EXPLORE.
+Population fallback: if per-entry not fitted but population model is → use pop.
+
+Each _SignalLearner also exposes predict_tau() (vCache epsilon-grid UCB-corrected
+tau) and var_t (Fisher-info delta-method variance) for potential future use —
+these are NOT used by the current decide() path, which uses predict_p_correct().
 """
 from __future__ import annotations
 
@@ -141,7 +142,9 @@ class _SignalLearner:
             )
             lr.fit(X, labels)
             beta_, gamma_ = float(lr.coef_[0][0]), float(lr.coef_[0][1])
-            gamma_ = max(gamma_, 1e-6)
+            if gamma_ <= 0:
+                log.debug("_SignalLearner(%s) gamma=%.4f non-positive; refit skipped", self.signal_name, gamma_)
+                return
             t_hat_ = float(np.clip(-beta_ / gamma_, 0.0, 1.0))
             var_t_ = _compute_var_t(X, labels, gamma_, beta_, lr)
             self.beta, self.gamma = beta_, gamma_
@@ -172,7 +175,8 @@ class PerEntryOnlineLearnerV8:
     def decide(self, entry: "CacheEntry", features: tuple[float, float, float]) -> tuple[str, float]:
         """Return ('EXPLORE'|'EXPLOIT', p_correct_combined).
 
-        Cold start (any per-entry learner n < 6): always EXPLORE.
+        Cold start (any per-entry learner n < 6 AND no population model): always EXPLORE.
+        If per-entry n < 6 but population model is fitted, use population model.
         Fitted: noisy-OR combination + random threshold.
         """
         cos, phi_attr, phi_pres = features
