@@ -71,13 +71,13 @@ def test_eviction_notifies_learner():
     cache.insert(e1)
     cache.insert(e2)
     # Seed some observations for e1
-    learner.update(e1.entry_id, 0.9, True)
-    learner.update(e1.entry_id, 0.8, True)
-    assert learner.n_observations(e1.entry_id) == 2
+    learner.update(e1, (0.9, 0.5, 0.5), True)
+    learner.update(e1, (0.8, 0.5, 0.5), True)
+    assert learner.n_observations(e1) == 2
 
     # Inserting a third entry triggers dropout (capacity=2)
     e3 = _make_entry(entity_name="C")
     cache.insert(e3)
     # One of the entries was evicted; if it was e1, learner data is cleaned up
     if e1.entry_id not in cache.entries:
-        assert learner.n_observations(e1.entry_id) == 0
+        assert learner.n_observations(e1) == 0

@@ -95,7 +95,7 @@ def lookup_tier2_adaptive(
     terms = _key_terms(sub_goals)
     phi_p = compute_phi_pres(best_entry, terms)
 
-    threshold = learner.threshold(best_entry.entry_id, phi_attr=phi_a, phi_pres=phi_p)
+    threshold = learner.threshold(best_entry, phi_attr=phi_a, phi_pres=phi_p)
 
     if best_cos >= threshold:
         best_entry.touch()

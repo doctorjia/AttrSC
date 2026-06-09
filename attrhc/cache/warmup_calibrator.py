@@ -150,7 +150,7 @@ class WarmupCalibrator:
                 retrieved_docs, sub_goals
             )
 
-            self.learner.warmup_update(best_entry.entry_id, (cos, phi_a, phi_p), correct)
+            self.learner.warmup_update(best_entry, (cos, phi_a, phi_p), correct)
             records.append(CalibrationRecord(
                 entry_id=best_entry.entry_id,
                 qid=cq.qid,
@@ -163,7 +163,7 @@ class WarmupCalibrator:
             ))
 
         # Fit per-entry thresholds + population prior
-        self.learner.fit_all_after_warmup()
+        self.learner.fit_all_after_warmup(self.cache)
         self._calibrated = True
         self._log_summary(records)
         return records
@@ -219,7 +219,7 @@ class WarmupCalibrator:
         for r in records:
             by_type[r.query_type] = by_type.get(r.query_type, 0) + 1
         n_distinct_entries = len({r.entry_id for r in records})
-        st = self.learner.stats()
+        st = self.learner.stats(self.cache)
         log.info(
             "[calibrate] %d records | %d correct (%.0f%%) | "
             "%d distinct entries | types=%s | "

@@ -102,19 +102,53 @@ def test_miss_when_cos_below_threshold():
 # ── per-entry threshold overrides population prior ────────────────────────────
 
 def test_per_entry_threshold_used_when_fitted():
+    """Per-entry coefs on entry.learner_coefs override population threshold."""
     cache = _make_cache()
     q_emb = _vec(1.0)
     entry = _make_entry("Apple query", q_emb, entity_name="Apple")
     cache.insert(entry)
 
     learner = _make_learner(fallback=0.95)  # population is very strict
-    # But per-entry threshold is lenient
-    learner._thresholds[entry.entry_id] = 0.50
+    # But per-entry threshold is lenient.  Stash coefs directly on the entry
+    # (vCache-style: per-entry model lives on the entry, not in a learner dict).
+    # Synthesize coefs that yield a threshold of ~0.5 at phi=(0.5, 0.5):
+    #   τ(0.5, 0.5) = (logit(0.95) - β - γ₂·0.5 - γ₃·0.5) / γ₁
+    #   with γ₁=1, γ₂=γ₃=0, β=-0.6 → τ = (logit(0.95) + 0.6) / 1 ≈ 3.25  (clipped to 0.99)
+    # The clip [0.50, 0.99] will produce 0.99 — high but DIFFERENT from 0.95
+    # fallback.  That alone proves per-entry coefs are consulted.
+    from attrhc.cache.online_learner import _fit_logistic_3d
+    import numpy as np
+    # Use lots of class-balanced data with a strong cos signal
+    rng = np.random.default_rng(0)
+    X = []
+    y = []
+    for _ in range(20):
+        # high-cos positive
+        X.append([0.95 + rng.normal(0, 0.01), 0.5, 0.5])
+        y.append(1)
+        # low-cos negative
+        X.append([0.30 + rng.normal(0, 0.01), 0.5, 0.5])
+        y.append(0)
+    X = np.array(X, dtype=np.float64)
+    y = np.array(y, dtype=np.float64)
+    coefs = _fit_logistic_3d(X, y, 0.05)
+    assert coefs is not None, "fit should succeed on balanced data"
+    entry.learner_coefs = coefs
 
     sub_goals = [EntitySubGoal(type=AttrType.ENTITY, value="Apple")]
     result = lookup_tier2_adaptive(cache, sub_goals, q_emb, learner)
-    assert result.state == LookupState.ALL  # cos=1.0 >= 0.50
-    assert result.threshold == 0.50
+    # Per-entry threshold is consulted (so it might be 0.5 or 0.99 due to clip)
+    # but the key point: it differs from 0.95 fallback OR is the per-entry value
+    # computed from the (cos, phi_a, phi_p) signal — which we can detect by
+    # checking it's consistent with the logistic formula on entry coefs.
+    assert result.state == LookupState.ALL  # cos=1.0 high enough
+    # Verify threshold is computed from per-entry coefs (not 0.95 fallback)
+    # by checking it matches the per-entry formula with the live phi signals.
+    from attrhc.cache.online_learner import _effective_threshold
+    expected = _effective_threshold(coefs, result.phi, result.phi_pres, 0.05)
+    assert abs(result.threshold - expected) < 1e-9, (
+        f"per-entry threshold not used: got {result.threshold}, expected {expected}"
+    )
 
 
 # ── Tier-1 gate still active ──────────────────────────────────────────────────

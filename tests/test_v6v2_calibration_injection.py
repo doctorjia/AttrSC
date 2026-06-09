@@ -48,14 +48,18 @@ def _dump_inject_diagnostics(warmup_set, cache, learner, qid_to_entry_id):
     n_orig = sum(1 for e in warmup_set if e["type"] == "original")
     n_para = sum(1 for e in warmup_set if e["type"] == "paraphrase")
     n_hn = sum(1 for e in warmup_set if e["type"] == "hard_neg")
-    st = learner.stats()
+    st = learner.stats(cache)
     # Count originals whose map value is a real entry_id (i.e., wasn't evicted)
     orig_qids = [e["qid"] for e in warmup_set if e["type"] == "original"]
     orig_in_map = sum(1 for q in orig_qids if qid_to_entry_id.get(q) is not None)
-    # Coverage: for each original that has observations in the learner, how many
-    # deriveds contributed?
-    n_obs_per_orig = {eid: learner.n_observations(eid) for eid in learner._data}
-    n_with_8plus = sum(1 for n in n_obs_per_orig.values() if n >= 8)
+    # Coverage: for each entry currently in the cache, how many observations
+    # (observations live on the entry, not in a learner dict)
+    n_obs_per_entry = {
+        e.entry_id: len(e.learner_observations)
+        for e in cache.entries.values()
+        if e.learner_observations
+    }
+    n_with_8plus = sum(1 for n in n_obs_per_entry.values() if n >= 8)
     diag = {
         "n_orig": n_orig,
         "n_para": n_para,
@@ -67,8 +71,8 @@ def _dump_inject_diagnostics(warmup_set, cache, learner, qid_to_entry_id):
         "learner_has_pop_model": st["has_pop_model"],
         "learner_pop_threshold": st["population_threshold"],
         "origs_with_map_entry": orig_in_map,
-        "origs_with_learner_data": len(n_obs_per_orig),
-        "origs_with_8plus_obs": n_with_8plus,
+        "entries_with_learner_data": len(n_obs_per_entry),
+        "entries_with_8plus_obs": n_with_8plus,
     }
     log.info("[v6v2 inject diag] %s", json.dumps(diag, default=str))
     print(f"\n[v6v2 inject diag] {json.dumps(diag, default=str)}")
@@ -112,7 +116,7 @@ def test_learner_has_data_for_many_entries(decomposer, text_enc, warmup_set):
         cache, decomposer, text_enc, warmup_set, learner,
     )
     _dump_inject_diagnostics(warmup_set, cache, learner, qid_to_entry_id)
-    st = learner.stats()
+    st = learner.stats(cache)
     assert st["entries_with_data"] >= 100, st
 
 
@@ -139,7 +143,7 @@ def test_fit_produces_per_entry_and_population_models(decomposer, text_enc, warm
         cache, decomposer, text_enc, warmup_set, learner,
     )
     _dump_inject_diagnostics(warmup_set, cache, learner, qid_to_entry_id)
-    st = learner.stats()
+    st = learner.stats(cache)
     assert st["entries_fitted"] >= 20, st
     assert st["has_pop_model"] is True, st
 
@@ -152,7 +156,7 @@ def test_per_entry_thresholds_differ_from_fallback(decomposer, text_enc, warmup_
         cache, decomposer, text_enc, warmup_set, learner,
     )
     _dump_inject_diagnostics(warmup_set, cache, learner, qid_to_entry_id)
-    st = learner.stats()
+    st = learner.stats(cache)
     pop_thr = st["population_threshold"]
     assert pop_thr != 0.85, f"pop threshold = {pop_thr} == fallback; calibration is no-op"
 

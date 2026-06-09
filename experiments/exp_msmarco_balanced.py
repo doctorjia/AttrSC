@@ -733,7 +733,13 @@ def _inject_warmup_with_calibration(
             terms = _kt(list(decomp.sub_goals))
             phi_p = float(_pp(parent_entry, terms))
             correct = (e["type"] == "paraphrase")
-            learner.warmup_update(parent_id, (cos, phi_a, phi_p), correct=correct)
+            # CRITICAL ordering: warmup_update on parent_entry BEFORE
+            # cache.insert(derived_entry) — inserting the derived may
+            # evict the parent, and we must attach obs to a still-live
+            # entry. With vCache-style obs storage, the entry object is
+            # the obs storage location, so the helper must take the
+            # entry, not a bare id.
+            learner.warmup_update(parent_entry, (cos, phi_a, phi_p), correct=correct)
             derived_entry = _build_attrhc_entry(
                 q, a, q_emb, decomp, text_enc,
                 confidence=confidence_by_type[e["type"]],
@@ -744,9 +750,9 @@ def _inject_warmup_with_calibration(
             log.warning("calibration inject (%s) failed for %s: %s",
                         e.get("type"), e.get("qid"), exc)
 
-    learner.fit_all_after_warmup()
+    learner.fit_all_after_warmup(cache)
     log.info("Calibration injection done: cache.size=%d, learner stats=%s",
-             len(cache.entries), learner.stats())
+             len(cache.entries), learner.stats(cache))
     return qid_to_entry_id
 
 
@@ -1153,7 +1159,7 @@ class AttrHCAdaptiveRunner:
             # A8 pop-prior: skip per-entry update (only population model used)
             if (t2.entry is not None and t2.phi >= self._PHI_POS and t2.phi_pres >= self._PHI_PRES_POS
                     and self.learner_mode == "adaptive"):
-                self.learner.update(t2.entry.entry_id, t2.features, True)
+                self.learner.update(t2.entry, t2.features, True)
 
             # B/EXP-N5: counterfactual AEJ verification on HIT.
             # Cache HIT serves the cached answer; we additionally retrieve
@@ -1200,7 +1206,7 @@ class AttrHCAdaptiveRunner:
         # MISS: low-phi → instant negative (skip retrieval + AEJ)
         if (t2.entry is not None and (t2.phi < self._PHI_NEG or t2.phi_pres < self._PHI_PRES_NEG)
                 and self.learner_mode == "adaptive"):
-            self.learner.update(t2.entry.entry_id, t2.features, False)
+            self.learner.update(t2.entry, t2.features, False)
 
         t_ret = time.time()
         # Cache miss → SkylineRetriever with 3-D phi (ω, φ_attr, φ_pres)
@@ -1231,7 +1237,7 @@ class AttrHCAdaptiveRunner:
                     else t2.entry.answer,
                     doc_texts, list(decomp.sub_goals),
                 )
-                self.learner.update(t2.entry.entry_id, t2.features, correct)
+                self.learner.update(t2.entry, t2.features, correct)
             except Exception as exc:
                 log.warning("AEJ feedback error: %s", exc)
 

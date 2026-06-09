@@ -106,7 +106,7 @@ def test_calibrator_updates_learner():
     ]
     calibrator.run(queries)
     # Learner should have data for the entry
-    assert learner.n_observations(entry.entry_id) == 10
+    assert learner.n_observations(entry) == 10
 
 
 # ── cold start elimination ────────────────────────────────────────────────────

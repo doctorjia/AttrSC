@@ -153,7 +153,7 @@ class AttrHCAdaptiveOracleRunner:
             # Oracle feedback: is cached answer correct for this query?
             if gold_answer and t2.entry is not None:
                 correct = f1_score(cached_answer, [gold_answer]) >= 0.5
-                self.learner.update(t2.entry.entry_id, t2.features, correct)
+                self.learner.update(t2.entry, t2.features, correct)
             return {
                 "answer": cached_answer,
                 "hit": True, "hit_score": round(t2.cos, 4),
@@ -188,7 +188,7 @@ class AttrHCAdaptiveOracleRunner:
                     correct, _ = aej.judge(
                         str(t2.entry.answer), doc_texts, list(decomp.sub_goals)
                     )
-                self.learner.update(t2.entry.entry_id, t2.features, correct)
+                self.learner.update(t2.entry, t2.features, correct)
             except Exception as exc:
                 log.debug("feedback error: %s", exc)
 
@@ -260,7 +260,7 @@ def _calibrate_adaptive(
             self_sub_goals = []
         phi_a_self = compute_phi_attr(entry, self_sub_goals) if self_sub_goals else 1.0
         phi_p_self = compute_phi_pres(entry, _key_terms(self_sub_goals)) if self_sub_goals else 1.0
-        learner.warmup_update(entry.entry_id, (1.0, phi_a_self, phi_p_self), True)
+        learner.warmup_update(entry, (1.0, phi_a_self, phi_p_self), True)
         n_obs += 1
 
         # Cross-entry observations
@@ -272,11 +272,11 @@ def _calibrate_adaptive(
             # Compute phi signals for this (entry, warmup_query) pair
             phi_a = compute_phi_attr(entry, sub_goals) if sub_goals else 0.0
             phi_p = compute_phi_pres(entry, _key_terms(sub_goals)) if sub_goals else 0.0
-            learner.warmup_update(entry.entry_id, (cos, phi_a, phi_p), correct)
+            learner.warmup_update(entry, (cos, phi_a, phi_p), correct)
             n_obs += 1
 
-    learner.fit_all_after_warmup()
-    st = learner.stats()
+    learner.fit_all_after_warmup(cache)
+    st = learner.stats(cache)
     log.info("Calibration done: %d observations, %d entries fitted, τ_pop=%.4f",
              n_obs, st["entries_fitted"], st["population_threshold"])
 

@@ -68,6 +68,12 @@ class CacheEntry:
     hit_count: int = 0
     confidence: float = 0.7  # EWMA-updated; seed value
     answer_embedding: np.ndarray | None = None  # encoded answer text; set at write-back
+    # v7-main redesign: priority hint for eviction.
+    # 'original' = a user-injected warmup query (high priority, evict last)
+    # 'derived' = paraphrase / hard_neg / LLM-generated (low priority, evict first)
+    # Default 'derived' is conservative — a derivation that *wasn't* explicitly
+    # marked gets no eviction privilege.
+    priority: str = "derived"
     # v2 fields for per-type φ computation
     time_ranges: list[tuple[float, float]] = field(default_factory=list)  # Unix ts pairs
     numeric_vals: list[float] = field(default_factory=list)  # raw numeric values
@@ -78,6 +84,13 @@ class CacheEntry:
     # of sub_goals — kept here as a flat set for O(1) lookup.
     content_tokens: set[str] = field(default_factory=set)
     entry_id: str = field(default_factory=lambda: uuid.uuid4().hex[:16])
+    # vCache-style: observations stored on the entry itself
+    # list of ((omega, phi_attr, phi_pres), label) tuples
+    learner_observations: list[tuple[tuple[float, float, float], int]] = field(default_factory=list)
+    # per-entry fitted model coefficients: (gamma1, gamma2, gamma3, beta, n) or None
+    learner_coefs: tuple[float, float, float, float, int] | None = None
+    # monotonic counter for refit scheduling (replaces learner._pending[entry_id])
+    learner_pending: int = 0
 
     def __post_init__(self) -> None:
         self.query_embedding = np.asarray(self.query_embedding, dtype=np.float32)

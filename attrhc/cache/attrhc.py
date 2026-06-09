@@ -298,8 +298,7 @@ class AttrHC:
             if eid not in kept_ids:
                 self.index.remove(self.entries[eid])
                 del self.entries[eid]
-                if self._learner is not None:
-                    self._learner.evict(eid)
+                # No more _learner.evict() — obs follow the entry, which is gone.
         # Rebuild tracker after dropout — evicted entries may have been boundary extremes.
         if self.skyline_mode == "linear" and isinstance(self.maintainer, LinearSkylineMaintainer):
             surviving = list(self.entries.values())

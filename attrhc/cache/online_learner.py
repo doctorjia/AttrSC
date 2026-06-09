@@ -19,6 +19,12 @@ Effective ω threshold conditioned on current (φ_attr, φ_pres):
 This means the required cosine lowers when attribute/term signals confirm the
 query is a true match, and rises when they indicate a likely false positive.
 
+Storage model (v4-migrated):
+  Observations are stored ON the CacheEntry itself (entry.learner_observations
+  and entry.learner_coefs), not in the learner.  This makes eviction naturally
+  consistent: when the cache drops an entry, its observations drop with it.
+  The learner keeps only the population-level model + threshold.
+
 Cold-start elimination:
   During warmup, WarmupCalibrator calls warmup_update() for all calibration
   observations, then fit_all_after_warmup() to compute per-entry and population
@@ -28,6 +34,7 @@ Cold-start elimination:
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.special import logit as sp_logit
@@ -41,6 +48,10 @@ _MAX_OBS_WINDOW: int = 100 # sliding window cap per entry
 
 # Type alias for 3-signal feature tuple
 Features = tuple[float, float, float]  # (omega, phi_attr, phi_pres)
+
+if TYPE_CHECKING:
+    from .entry import CacheEntry
+    from .attrhc import AttrHC
 
 
 def _fit_logistic_3d(
@@ -101,91 +112,74 @@ def _effective_threshold(
 class PerEntryOnlineLearner:
     """Per-entry adaptive threshold with 3-signal logistic and population prior.
 
+    Observations are stored on the CacheEntry (vCache-style). The learner holds
+    only the population-level model + aggregate stats.
+
     Usage:
         learner = PerEntryOnlineLearner(delta=0.05)
         # during serving:
-        learner.update(entry_id, (omega, phi_attr, phi_pres), correct)
-        tau = learner.threshold(entry_id, phi_attr, phi_pres)
-        # on eviction:
-        learner.evict(entry_id)
+        learner.update(entry, (omega, phi_attr, phi_pres), correct)
+        tau = learner.threshold(entry, phi_attr, phi_pres)
+        # on cache eviction: nothing to do — obs follow the entry
     """
 
     def __init__(self, delta: float = 0.05, fallback_threshold: float = FALLBACK_THRESHOLD) -> None:
         self.delta = delta
         self._fallback = fallback_threshold
-        # observations: entry_id → list of ((omega, phi_attr, phi_pres), label)
-        self._data: dict[str, list[tuple[Features, int]]] = {}
-        # fitted model coefficients: entry_id → (γ₁, γ₂, γ₃, β, n)
-        self._coefs: dict[str, tuple[float, float, float, float, int]] = {}
-        # population-level model (fallback for cold-start entries)
+        # population-level model (fallback for cold-start entries) — the only
+        # learner-owned state now
         self._pop_coefs: tuple[float, float, float, float, int] | None = None
         self._population_threshold: float = fallback_threshold
-        self._pending: dict[str, int] = {}  # new obs since last refit
 
-    # ── public API ───────────────────────────────────────────────────────────
+    # ── per-entry ops (take entry, not entry_id) ─────────────────────────────
 
-    def threshold(self, entry_id: str, phi_attr: float = 0.5, phi_pres: float = 0.5) -> float:
-        """Return effective ω threshold for entry conditioned on (φ_attr, φ_pres).
+    def update(self, entry: "CacheEntry", features: Features, correct: bool) -> None:
+        """Add (features, correct) observation to entry's observations list; refit if needed."""
+        entry.learner_observations.append((features, int(correct)))
+        if len(entry.learner_observations) > _MAX_OBS_WINDOW:
+            # Keep only the last _MAX_OBS_WINDOW observations
+            entry.learner_observations[:] = entry.learner_observations[-_MAX_OBS_WINDOW:]
+        entry.learner_pending += 1
+        n = len(entry.learner_observations)
+        if n >= _N_MIN_FIT and entry.learner_pending >= _N_REFIT_EVERY:
+            self._refit_entry(entry)
+            entry.learner_pending = 0
 
-        Uses per-entry model if fitted; else population model; else fallback.
-        """
-        coefs = self._coefs.get(entry_id) or self._pop_coefs
+    def warmup_update(self, entry: "CacheEntry", features: Features, correct: bool) -> None:
+        """Add observation during warmup; does NOT trigger refit (batch later)."""
+        entry.learner_observations.append((features, int(correct)))
+        # No refit scheduling — fit_all_after_warmup handles it
+
+    def threshold(
+        self,
+        entry: "CacheEntry",
+        phi_attr: float = 0.5,
+        phi_pres: float = 0.5,
+    ) -> float:
+        """Return effective ω threshold conditioned on (phi_attr, phi_pres)."""
+        coefs = entry.learner_coefs or self._pop_coefs
         if coefs is not None:
             return _effective_threshold(coefs, phi_attr, phi_pres, self.delta)
         return self._population_threshold
 
-    def update(self, entry_id: str, features: Features, correct: bool) -> None:
-        """Add (features, correct) observation; refit if enough data accumulated."""
-        buf = self._data.setdefault(entry_id, [])
-        buf.append((features, int(correct)))
-        if len(buf) > _MAX_OBS_WINDOW:
-            self._data[entry_id] = buf[-_MAX_OBS_WINDOW:]
-        self._pending[entry_id] = self._pending.get(entry_id, 0) + 1
+    def n_observations(self, entry: "CacheEntry") -> int:
+        return len(entry.learner_observations)
 
-        n = len(self._data[entry_id])
-        if n >= _N_MIN_FIT and self._pending.get(entry_id, 0) >= _N_REFIT_EVERY:
-            self._refit(entry_id)
-            self._pending[entry_id] = 0
+    # ── bulk ops (iterate the cache) ──────────────────────────────────────────
 
-    def evict(self, entry_id: str) -> None:
-        """Release per-entry data when cache entry is evicted."""
-        for d in (self._data, self._coefs, self._pending):
-            d.pop(entry_id, None)
-
-    def n_observations(self, entry_id: str) -> int:
-        return len(self._data.get(entry_id, []))
-
-    def stats(self) -> dict:
-        """Diagnostic summary."""
-        fitted = len(self._coefs)
-        total = len(self._data)
-        return {
-            "entries_with_data": total,
-            "entries_fitted": fitted,
-            "population_threshold": self._population_threshold,
-            "has_pop_model": self._pop_coefs is not None,
-        }
-
-    # ── warmup API (called by WarmupCalibrator) ───────────────────────────────
-
-    def warmup_update(self, entry_id: str, features: Features, correct: bool) -> None:
-        """Add observation during warmup; does NOT trigger refit (batch later)."""
-        buf = self._data.setdefault(entry_id, [])
-        buf.append((features, int(correct)))
-
-    def fit_all_after_warmup(self) -> None:
+    def fit_all_after_warmup(self, cache: "AttrHC") -> None:
         """Fit per-entry models for entries with >= N_MIN obs, then fit population.
 
-        Called once after WarmupCalibrator.run() completes.
+        Iterates cache.entries.values() — caller passes the cache.
         """
-        for entry_id in list(self._data.keys()):
-            if len(self._data[entry_id]) >= _N_MIN_FIT:
-                self._refit(entry_id)
+        for entry in list(cache.entries.values()):
+            if len(entry.learner_observations) >= _N_MIN_FIT:
+                self._refit_entry(entry)
 
-        all_obs = [obs for buf in self._data.values() for obs in buf]
+        all_obs = [obs for entry in cache.entries.values() for obs in entry.learner_observations]
         self._fit_population(all_obs)
 
-        st = self.stats()
+        st = self.stats(cache)
         log.info(
             "Warmup fit: %d entries with data, %d fitted per-entry, "
             "τ_pop(0.5,0.5)=%.4f, pop_model=%s",
@@ -193,17 +187,28 @@ class PerEntryOnlineLearner:
             st["population_threshold"], st["has_pop_model"],
         )
 
+    def stats(self, cache: "AttrHC") -> dict:
+        """Diagnostic summary — iterates cache.entries."""
+        fitted = sum(1 for e in cache.entries.values() if e.learner_coefs is not None)
+        with_data = sum(1 for e in cache.entries.values() if e.learner_observations)
+        return {
+            "entries_with_data": with_data,
+            "entries_fitted": fitted,
+            "population_threshold": self._population_threshold,
+            "has_pop_model": self._pop_coefs is not None,
+        }
+
     # ── internals ─────────────────────────────────────────────────────────────
 
-    def _refit(self, entry_id: str) -> None:
-        data = self._data.get(entry_id, [])
+    def _refit_entry(self, entry: "CacheEntry") -> None:
+        data = entry.learner_observations
         if not data:
             return
         X = np.array([list(f) for f, _ in data], dtype=np.float64)
         labels = np.array([c for _, c in data], dtype=np.float64)
         coefs = _fit_logistic_3d(X, labels, self.delta)
         if coefs is not None:
-            self._coefs[entry_id] = coefs
+            entry.learner_coefs = coefs
 
     def _fit_population(self, all_obs: list[tuple[Features, int]]) -> None:
         if len(all_obs) < 20:

@@ -410,7 +410,7 @@ class AttrHCPipeline:
                 evidence_snips,
                 list(decomp.sub_goals),
             )
-            self.learner.update(_tier2_result.entry.entry_id, _tier2_result.cos, correct)
+            self.learner.update(_tier2_result.entry, _tier2_result.cos, correct)
 
         # ── 5. Write-back ──────────────────────────────────────────────────────
         if self.write_back and not self._is_non_answer(answer):

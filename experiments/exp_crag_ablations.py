@@ -329,7 +329,7 @@ def _warmup_calibrate_for_pop_prior(
             phi_p_self = compute_phi_pres(entry, _key_terms(self_sub_goals))
         else:
             phi_a_self, phi_p_self = 1.0, 1.0
-        learner.warmup_update(entry.entry_id, (1.0, phi_a_self, phi_p_self), True)
+        learner.warmup_update(entry, (1.0, phi_a_self, phi_p_self), True)
         n_obs += 1
 
         # cross-entry
@@ -343,11 +343,11 @@ def _warmup_calibrate_for_pop_prior(
                 phi_p = compute_phi_pres(entry, _key_terms(sub_goals))
             else:
                 phi_a, phi_p = 0.0, 0.0
-            learner.warmup_update(entry.entry_id, (cos, phi_a, phi_p), correct)
+            learner.warmup_update(entry, (cos, phi_a, phi_p), correct)
             n_obs += 1
 
-    learner.fit_all_after_warmup()
-    st = learner.stats()
+    learner.fit_all_after_warmup(cache)
+    st = learner.stats(cache)
     log.info(
         "A8 pop-prior: %d obs → %d entries fitted, τ_pop=%.4f, pop_model=%s",
         n_obs, st["entries_fitted"], st["population_threshold"], st["has_pop_model"],
