@@ -39,6 +39,26 @@ log = logging.getLogger(__name__)
 
 _YEAR_RANGE_RE = re.compile(r"\b(\d{4})\s*(?:[-–]|to|and)\s*(\d{4})\b")
 _YEAR_RE = re.compile(r"\b(1[0-9]{3}|2[0-9]{3})\b")
+
+# Deictic (relative-to-utterance-time) temporal expressions.
+# Queries containing these are time-sensitive by definition: the same query
+# asked on a different day has a different correct answer.  Such entries
+# must never be served from cache (Check 7 in _passes_hard_gate).
+_DEICTIC_RE = re.compile(
+    r"\b("
+    r"current|currently|latest|recent|recently|now|today|yesterday|tomorrow|"
+    r"this (?:week|month|year|quarter|season|decade)|"
+    r"last (?:week|month|year|quarter|season|decade|trading day|trading week)|"
+    r"previous (?:week|month|year|quarter|season|decade|trading day|trading week)|"
+    r"next (?:week|month|year|quarter|season|decade)|"
+    r"(?:end|beginning|start) of (?:the )?(?:week|month|year|quarter|season)|"
+    r"as of (?:now|today|this (?:week|month|year))|"
+    r"at the moment|at present|"
+    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
+    r"this (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+    r")\b",
+    re.IGNORECASE,
+)
 _WH_WORDS = frozenset({"what", "when", "where", "who", "which", "how", "why", "whom"})
 
 # v2 extension: word-numeral mapping for ORDINAL/CARDINAL spaCy entities.
@@ -426,6 +446,31 @@ _AGGREGATION_RE = re.compile(
 )
 
 
+def has_deictic_time(text: str) -> bool:
+    """Return True if *text* contains a deictic (utterance-time-relative) temporal expression.
+
+    Deictic time expressions ("last week", "current", "yesterday", "monday",
+    etc.) anchor to the moment the query is issued, so the correct answer
+    changes with time.  A cache entry whose warmup query contained a deictic
+    expression should never be served to a different query (its answer is
+    already stale), and a test query with a deictic expression cannot safely
+    be answered from any cache entry (the entry was stored at a different
+    point in time).
+
+    Strötgen & Gertz (2010) classify these as PRESENT_REF / PAST_REF anchored
+    TIMEX3 expressions; we use a compact regex as a lightweight proxy for the
+    full normalization pipeline.
+
+    Examples
+    --------
+    has_deictic_time("what was the closing price of DBCR last week?")   → True
+    has_deictic_time("what is the current dividend yield of AAPL?")     → True
+    has_deictic_time("who directed The Matrix in 1999?")                → False
+    has_deictic_time("what was Apple revenue in Q3 2023?")              → False
+    """
+    return bool(_DEICTIC_RE.search(text))
+
+
 def extract_predicate(query: str) -> str:
     """Extract the main content-verb lemma from a query via spaCy dep parse.
 
@@ -458,6 +503,178 @@ def extract_predicate(query: str) -> str:
         if t.dep_ in ("acl", "relcl", "ccomp", "xcomp") and t.pos_ == "VERB":
             if t.lemma_ not in _COPULAS:
                 return t.lemma_
+    return ""
+
+
+# ── Polar-conflict pairs for Category B/D gate ───────────────────────────────
+# Format: list of (side_A, side_B) frozenset tuples.
+# If the warmup query matches ANY token from side_A and the test query matches
+# ANY token from side_B (or vice versa), the cached answer is categorically
+# wrong (polar conflict).  Same-side matches are NOT a conflict.
+#
+# References: Miller et al. (1990) WordNet antonymy; Cruse (1986) gradable
+# opposites and complementaries; Manning & Schütze (1999) §7 semantic fields.
+_POLAR_CONFLICT_PAIRS: tuple[tuple[frozenset[str], frozenset[str]], ...] = (
+    # ── temporal order (first / last) ────────────────────────────────────
+    (frozenset({"first", "earliest", "oldest", "beginning", "initial", "start", "debut"}),
+     frozenset({"last", "latest", "newest", "most recent", "final", "end", "recent"})),
+    # ── birth / death ────────────────────────────────────────────────────
+    (frozenset({"birth", "born", "birthday", "birthdate"}),
+     frozenset({"death", "died", "death date", "passing", "pass away"})),
+    # ── release / discontinuation ────────────────────────────────────────
+    (frozenset({"release", "launch", "found", "establish", "introduce", "create"}),
+     frozenset({"discontinue", "retire", "disband", "dissolve", "end"})),
+    # ── win / nominate ───────────────────────────────────────────────────
+    (frozenset({"win", "won", "winner", "winning"}),
+     frozenset({"nominate", "nominated", "nomination"})),
+    # ── geographic scope ─────────────────────────────────────────────────
+    (frozenset({"worldwide", "global", "international"}),
+     frozenset({"domestic", "national", "local"})),
+    # ── high / low extremes ──────────────────────────────────────────────
+    (frozenset({"highest", "maximum", "peak", "top"}),
+     frozenset({"lowest", "minimum", "bottom"})),
+    # ── large / small ────────────────────────────────────────────────────
+    (frozenset({"largest", "biggest", "greatest", "most"}),
+     frozenset({"smallest", "tiniest", "least"})),
+    # ── long / short ─────────────────────────────────────────────────────
+    (frozenset({"longest"}),
+     frozenset({"shortest"})),
+    # ── home / away ──────────────────────────────────────────────────────
+    (frozenset({"home"}),
+     frozenset({"away", "visiting"})),
+    # ── scored / conceded ────────────────────────────────────────────────
+    (frozenset({"score", "scored"}),
+     frozenset({"concede", "conceded", "allow", "allowed"})),
+    # ── album / single / song ────────────────────────────────────────────
+    (frozenset({"album"}),
+     frozenset({"single", "song"})),
+    # ── before / after (Travis Kelce pattern) ───────────────────────────
+    (frozenset({"before"}),
+     frozenset({"after"})),
+    # ── open / close (stock price) ───────────────────────────────────────
+    (frozenset({"open", "opening"}),
+     frozenset({"close", "closing"})),
+)
+
+# Finance-metric conflict groups for Category B gate.
+# Each GROUP is mutually exclusive: if entry has a token from group i and the
+# test query has a token from group j (i ≠ j), reject.
+# Only token-level granularity; "net income" vs "earnings" is the same group
+# because they are semantically overlapping in CRAG's financial context.
+_FINANCE_METRIC_GROUPS: tuple[frozenset[str], ...] = (
+    frozenset({"revenue", "sales", "turnover"}),
+    frozenset({"income", "profit", "earnings", "eps"}),
+    frozenset({"dividend"}),
+    frozenset({"volume"}),
+    frozenset({"price"}),
+    frozenset({"cap", "capitalization"}),
+    frozenset({"rebounds", "rebound"}),   # sports stats
+    frozenset({"assists", "assist"}),
+    frozenset({"points", "point"}),
+    frozenset({"hat-trick", "hat trick"}),
+    frozenset({"rushing"}),
+    frozenset({"passing"}),
+    frozenset({"home run", "home runs"}),
+)
+
+# All tokens that are part of a polar pair or finance group — used for fast
+# membership check before invoking the full conflict test.
+_ALL_POLAR_TOKENS: frozenset[str] = frozenset(
+    w
+    for side_a, side_b in _POLAR_CONFLICT_PAIRS
+    for w in (side_a | side_b)
+) | frozenset(w for grp in _FINANCE_METRIC_GROUPS for w in grp)
+
+
+def extract_polar_tokens(text: str) -> frozenset[str]:
+    """Return the polar-vocabulary tokens committed by *text*.
+
+    Uses prefix-anchored word-boundary match so plurals/inflections are caught:
+    "nominations" matches "nomination", "assists" matches "assist", etc.
+    Multi-word tokens (e.g. "home run") are matched literally by substring.
+    """
+    text_lower = text.lower()
+    tokens: set[str] = set()
+    for w in _ALL_POLAR_TOKENS:
+        # Prefix match: \bTOKEN (no trailing \b) catches "nominations" → "nomination"
+        if re.search(r"\b" + re.escape(w), text_lower):
+            tokens.add(w)
+    return frozenset(tokens)
+
+
+def _polar_tokens_conflict(entry_toks: frozenset[str], query_toks: frozenset[str]) -> bool:
+    """Return True if entry and query tokens have a committed polar conflict.
+
+    A conflict exists when:
+    (a) Entry has a token from side_A of a conflict pair AND query has a
+        token from side_B (or vice versa), OR
+    (b) Entry has a token from finance group i AND query has a token from
+        finance group j ≠ i.
+
+    Same-side / same-group matches are not conflicts.
+    Empty token sets never conflict (no polarity commitment → defer to cosine).
+    """
+    if not entry_toks or not query_toks:
+        return False
+
+    # (a) Polar-pair directional conflicts
+    for side_a, side_b in _POLAR_CONFLICT_PAIRS:
+        entry_a = bool(entry_toks & side_a)
+        entry_b = bool(entry_toks & side_b)
+        query_a = bool(query_toks & side_a)
+        query_b = bool(query_toks & side_b)
+        # conflict: entry on A, query on B or entry on B, query on A
+        if (entry_a and query_b) or (entry_b and query_a):
+            return True
+
+    # (b) Finance-metric cross-group conflicts
+    entry_groups = [i for i, grp in enumerate(_FINANCE_METRIC_GROUPS) if entry_toks & grp]
+    query_groups = [i for i, grp in enumerate(_FINANCE_METRIC_GROUPS) if query_toks & grp]
+    if entry_groups and query_groups and set(entry_groups) != set(query_groups):
+        return True
+
+    return False
+
+
+def extract_answer_head(query: str) -> str:
+    """Extract the answer-type head noun from a query for Category A gate.
+
+    For nominal queries like "what is the [date of birth] of X?" where the
+    ROOT is a copula, the discriminating token is inside the NP object of
+    the question — the head noun of the answer-target NP.
+
+    Returns the lemma of:
+    - The head noun of the direct-object NP (dobj of ROOT), or
+    - The head noun of the attr/nsubj NP when ROOT is copula, or
+    - "" when no discriminating head noun is found.
+
+    Examples
+    --------
+    "what is the date of birth of X?"   → "date"
+    "what is the date of death of X?"   → "date"  (same head, different prep)
+    "when was Edward Hopper born?"      → ""  (content verb → predicate covers it)
+    "what was the amount of dividend?"  → "amount"
+    "what was the date of the dividend?" → "date"
+    """
+    nlp = _get_nlp()
+    if nlp is None:
+        return ""
+    doc = nlp(query)
+    _COPULAS = {"be", "have", "do"}
+    root = next((t for t in doc if t.dep_ == "ROOT"), None)
+    if root is None:
+        return ""
+    # Only active for copula-ROOT queries; content-verb queries use extract_predicate
+    if root.pos_ == "VERB" and root.lemma_ not in _COPULAS:
+        return ""
+    # Find the head noun of dobj / attr / nsubj of ROOT
+    candidates = [t for t in root.children if t.dep_ in ("dobj", "attr", "nsubj")]
+    if not candidates:
+        # also try the subject of a passive or pobj of a prep
+        candidates = [t for t in doc if t.dep_ in ("pobj",) and t.head.dep_ == "prep" and t.head.head == root]
+    for cand in candidates:
+        if cand.pos_ in ("NOUN", "PROPN"):
+            return cand.lemma_.lower()
     return ""
 
 

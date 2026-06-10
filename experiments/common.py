@@ -187,7 +187,11 @@ def direct_inject_warmup(
                 if store_evidence_ids else []
             )
 
-            from attrhc.decompose.rule_based import detect_query_op as _dqop, extract_predicate as _epred
+            from attrhc.decompose.rule_based import (
+                detect_query_op as _dqop, extract_predicate as _epred,
+                has_deictic_time as _hdt, extract_polar_tokens as _ept,
+                extract_answer_head as _eah,
+            )
             entry = CacheEntry(
                 query=ex.question,
                 answer=gold,
@@ -197,6 +201,9 @@ def direct_inject_warmup(
                 content_tokens=set(decomp.content_tokens),  # v2 noun-overlap gate
                 query_op=_dqop(ex.question),
                 predicate=_epred(ex.question),
+                has_deictic=_hdt(ex.question),
+                polar_tokens=_ept(ex.question),
+                answer_head=_eah(ex.question),
             )
             for i, g in enumerate(decomp.sub_goals):
                 emb = sg_emb.get(i)
@@ -311,7 +318,11 @@ def inject_llm_warmup(
             decomp = pipeline.decomposer(ex.question)
             sg_emb = pipeline._encode_sub_goals(decomp.sub_goals)
             q_emb = pipeline.text_enc.encode([ex.question])[0]
-            from attrhc.decompose.rule_based import detect_query_op as _dqop, extract_predicate as _epred
+            from attrhc.decompose.rule_based import (
+                detect_query_op as _dqop, extract_predicate as _epred,
+                has_deictic_time as _hdt, extract_polar_tokens as _ept,
+                extract_answer_head as _eah,
+            )
             entry = CacheEntry(
                 query=ex.question,
                 answer=answer,
@@ -320,6 +331,9 @@ def inject_llm_warmup(
                 content_tokens=set(decomp.content_tokens),  # v2 noun-overlap gate
                 query_op=_dqop(ex.question),
                 predicate=_epred(ex.question),
+                has_deictic=_hdt(ex.question),
+                polar_tokens=_ept(ex.question),
+                answer_head=_eah(ex.question),
             )
             for i, g in enumerate(decomp.sub_goals):
                 emb = sg_emb.get(i)
@@ -392,7 +406,11 @@ def direct_inject_warmup_with_retrieval(
             hits = pipeline.retriever.db.search(q_emb.astype("float32"), top_k=retrieve_k)
             evidence_ids = [d.doc_id for d, _ in hits]
 
-            from attrhc.decompose.rule_based import detect_query_op as _dqop, extract_predicate as _epred
+            from attrhc.decompose.rule_based import (
+                detect_query_op as _dqop, extract_predicate as _epred,
+                has_deictic_time as _hdt, extract_polar_tokens as _ept,
+                extract_answer_head as _eah,
+            )
             entry = CacheEntry(
                 query=ex.question,
                 answer=gold,
@@ -402,6 +420,9 @@ def direct_inject_warmup_with_retrieval(
                 content_tokens=set(decomp.content_tokens),  # v2 noun-overlap gate
                 query_op=_dqop(ex.question),
                 predicate=_epred(ex.question),
+                has_deictic=_hdt(ex.question),
+                polar_tokens=_ept(ex.question),
+                answer_head=_eah(ex.question),
             )
             for i, g in enumerate(decomp.sub_goals):
                 emb = sg_emb.get(i)

@@ -781,7 +781,10 @@ class AttrHCPipeline:
         q_emb = embeddings[0]
         a_emb = embeddings[1]
 
-        from ..decompose.rule_based import detect_query_op, extract_predicate
+        from ..decompose.rule_based import (
+            detect_query_op, extract_predicate, has_deictic_time,
+            extract_polar_tokens, extract_answer_head,
+        )
         entry = CacheEntry(
             query=query,
             answer=answer,
@@ -791,6 +794,9 @@ class AttrHCPipeline:
             confidence=float(confidence),
             query_op=detect_query_op(query),
             predicate=extract_predicate(query),
+            has_deictic=has_deictic_time(query),
+            polar_tokens=extract_polar_tokens(query),
+            answer_head=extract_answer_head(query),
         )
         for g in decomp.sub_goals:
             if isinstance(g, EntitySubGoal):

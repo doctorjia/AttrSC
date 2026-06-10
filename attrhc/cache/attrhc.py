@@ -547,7 +547,7 @@ class AttrHC:
         sub_goals: list[SubGoal],
         *,
         test_content_tokens: set[str] | None = None,
-        noun_overlap_threshold: float = 0.25,
+        noun_overlap_threshold: float = 0.40,
     ) -> bool:
         """Return True iff entry passes the attribute hard gate.
 
@@ -682,18 +682,69 @@ class AttrHC:
         # "born" vs "died").  Reject regardless of cosine.
         # Skip if either side has no predicate (nominal queries like "what is
         # the revenue of X?" have no content verb — defer to Tier 2 cosine).
+        query_desc: str = ""
         if sub_goals:
-            from ..decompose.rule_based import extract_predicate
-            query_pred = None
+            from ..decompose.rule_based import (
+                extract_predicate,
+                extract_answer_head,
+                extract_polar_tokens,
+                _polar_tokens_conflict,
+            )
             for g in sub_goals:
                 if isinstance(g, SemanticSubGoal):
-                    query_pred = extract_predicate(g.description)
+                    query_desc = g.description
                     break
-            if query_pred is None:
-                query_pred = ""
+            query_pred = extract_predicate(query_desc) if query_desc else ""
             entry_pred = getattr(entry, "predicate", "")
             if entry_pred and query_pred and entry_pred != query_pred:
                 return False
+
+        # ── Answer-head gate (Category A: nominal predicate) ─────────────
+        # For copula-ROOT queries ("what is the [answer_type] of X?"), the
+        # discriminating token is the answer-type head noun.  If entry and
+        # test query both have a non-empty answer_head and they differ, the
+        # query is asking for a different answer type (e.g. "date" vs
+        # "amount", "location" vs "year").
+        if query_desc:
+            query_ah = extract_answer_head(query_desc)
+            entry_ah = getattr(entry, "answer_head", "")
+            if entry_ah and query_ah and entry_ah != query_ah:
+                return False
+
+        # ── Polar-token gate (Category B: finance-metric swap + D: modifier) ──
+        # Extract polar-vocabulary tokens from both sides (first/last, born/died,
+        # revenue/income, home/away, worldwide/domestic, etc.).  If the entry
+        # committed to one polarity and the test query commits to the OPPOSITE,
+        # the cached answer is categorically wrong.
+        if query_desc:
+            query_pt = extract_polar_tokens(query_desc)
+            entry_pt = getattr(entry, "polar_tokens", frozenset())
+            if _polar_tokens_conflict(entry_pt, query_pt):
+                return False
+
+        # ── Deictic time gate (Check 7) ──────────────────────────────────
+        # Queries containing deictic (utterance-time-relative) temporal
+        # expressions ("last week", "current", "yesterday", "monday", …)
+        # anchor to the moment of utterance; the correct answer changes
+        # with time.  Two scenarios warrant rejection:
+        #   (a) entry.has_deictic: the warmup answer is already stale —
+        #       serving it to ANY query is unsafe.
+        #   (b) test query is deictic: the test demands a present-relative
+        #       answer that no cache entry (stored at an earlier time) can
+        #       correctly provide.
+        # Implemented as a hard reject (not a τ adjustment) because the
+        # information-theoretic mismatch is categorical, not graded.
+        # Reference: Strötgen & Gertz (2010) PRESENT_REF / PAST_REF
+        # TIMEX3 anchor classification.
+        if getattr(entry, "has_deictic", False):
+            return False
+        if sub_goals:
+            from ..decompose.rule_based import has_deictic_time
+            for g in sub_goals:
+                if isinstance(g, SemanticSubGoal):
+                    if has_deictic_time(g.description):
+                        return False
+                    break
 
         # ── v2: noun-overlap Jaccard gate (POS-based content tokens) ──────
         # Catches hn where typed sub-goal matching is coincidental (e.g.
@@ -703,7 +754,7 @@ class AttrHC:
         # on top of bucket matching, not a replacement.  Skipped when
         # either side has no content tokens (e.g. spaCy unavailable on
         # either warmup or test) so we don't over-reject in degenerate
-        # cases.  Threshold 0.25 ≈ "at least 1 of 4 content words shared";
+        # cases.  Threshold 0.40 ≈ "at least 2 of 5 content words shared";
         # tunable via constructor arg for ablation.
         if test_content_tokens is not None and entry.content_tokens:
             inter = entry.content_tokens & test_content_tokens
@@ -721,7 +772,7 @@ class AttrHC:
         *,
         cosine_threshold: float = 0.85,
         test_content_tokens: set[str] | None = None,
-        noun_overlap_threshold: float = 0.25,
+        noun_overlap_threshold: float = 0.40,
     ) -> "LookupResult":
         """Two-tier cache lookup: attribute hard gate then cosine soft match.
 
@@ -742,7 +793,7 @@ class AttrHC:
             decomposer (POS-based NOUN/PROPN/VERB/ADJ minus stopwords).
             When provided, enables the v2 noun-overlap Jaccard check.
         noun_overlap_threshold: Jaccard floor for noun-overlap gate
-            (default 0.25 = "at least 1 of 4 content words shared").
+            (default 0.40 = "at least 2 of 5 content words shared").
         """
         if not self.entries:
             return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))

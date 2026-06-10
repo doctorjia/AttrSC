@@ -97,6 +97,23 @@ class CacheEntry:
     # Used by hard gate predicate check: if both entry and query have a
     # non-empty predicate and they differ, the entry is rejected.
     predicate: str = ""
+    # True when the warmup query contained a deictic (utterance-time-relative)
+    # temporal expression ("last week", "current", "yesterday", etc.).
+    # Such entries are time-sensitive and must never be served from cache;
+    # Check 7 in _passes_hard_gate rejects any lookup against them.
+    has_deictic: bool = False
+    # Polar-vocabulary tokens committed by the warmup query (first/last,
+    # born/died, revenue/income, home/away, etc.).  If the test query commits
+    # to a DIFFERENT member of the same polar pair, the cached answer is
+    # categorically wrong — Category D + B gate in _passes_hard_gate.
+    # See rule_based.extract_polar_tokens / _polar_tokens_conflict.
+    polar_tokens: frozenset = field(default_factory=frozenset)
+    # Answer-type head noun extracted from the object NP for copula-ROOT queries
+    # (e.g. "date of birth" → "date", "amount of dividend" → "amount").
+    # Used by Category A gate: if both entry and query have a non-empty
+    # answer_head and they differ, the query is asking for a different answer
+    # type about the same entity.
+    answer_head: str = ""
     entry_id: str = field(default_factory=lambda: uuid.uuid4().hex[:16])
     # vCache-style: observations stored on the entry itself
     # list of ((omega, phi_attr, phi_pres), label) tuples

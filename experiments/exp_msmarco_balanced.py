@@ -572,11 +572,24 @@ def _build_attrhc_entry(
     confidence: float = 0.9,
 ) -> CacheEntry:
     """Build a CacheEntry with typed attribute buckets from a decomposition."""
+    from attrhc.decompose.rule_based import (
+        detect_query_op as _dqop,
+        extract_predicate as _epred,
+        has_deictic_time as _hdt,
+        extract_polar_tokens as _ept,
+        extract_answer_head as _eah,
+    )
     entry = CacheEntry(
         query=query,
         answer=answer,
         query_embedding=q_emb,
         confidence=confidence,
+        content_tokens=set(decomp.content_tokens),
+        query_op=_dqop(query),
+        predicate=_epred(query),
+        has_deictic=_hdt(query),
+        polar_tokens=_ept(query),
+        answer_head=_eah(query),
     )
     for g in decomp.sub_goals:
         if isinstance(g, EntitySubGoal):
