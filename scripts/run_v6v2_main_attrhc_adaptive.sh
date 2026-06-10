@@ -22,8 +22,8 @@ if ! grep -q 'class_weight={0: 3, 1: 1}' attrhc/cache/online_learner.py; then
   echo "ERROR: A (mild class_weight={0:3,1:1}) not found in online_learner.py" >&2
   exit 1
 fi
-if ! grep -q '0.50, 0.93' attrhc/cache/online_learner.py; then
-  echo "ERROR: B (clip ceiling 0.93) not found in online_learner.py" >&2
+if ! grep -q 'clip_hi' attrhc/cache/online_learner.py; then
+  echo "ERROR: B (phi-conditional clip) not found in online_learner.py" >&2
   exit 1
 fi
 

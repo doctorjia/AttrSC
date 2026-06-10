@@ -84,12 +84,25 @@ class CacheEntry:
     # test query when typed-attribute extraction is sparse.  Independent
     # of sub_goals — kept here as a flat set for O(1) lookup.
     content_tokens: set[str] = field(default_factory=set)
+    # Structural op class detected at insert time (matches Op enum values).
+    # "lookup" = default fact retrieval; "ranking" = superlative/ordinal
+    # ("first", "most recent", etc.); "comparison" = explicit comparison
+    # ("more than", "A or B"); "aggregation" = counting ("how many").
+    # Used by tau_v5 Ψ_struct to detect structural mismatch between entry and query.
+    query_op: str = "lookup"
+    # Predicate lemma extracted from the warmup query via spaCy dep parse.
+    # ROOT verb lemma for active/passive constructions (e.g. "direct", "star",
+    # "write", "bear", "release"); empty string when the ROOT is a copula
+    # ("be"/"have") and no content verb is present.
+    # Used by hard gate predicate check: if both entry and query have a
+    # non-empty predicate and they differ, the entry is rejected.
+    predicate: str = ""
     entry_id: str = field(default_factory=lambda: uuid.uuid4().hex[:16])
     # vCache-style: observations stored on the entry itself
     # list of ((omega, phi_attr, phi_pres), label) tuples
     learner_observations: list[tuple[tuple[float, float, float], int]] = field(default_factory=list)
     # per-entry fitted model coefficients: (gamma1, gamma2, gamma3, beta, n) or None
-    learner_coefs: tuple[float, float, float, float, int] | None = None
+    learner_coefs: tuple[float, float, float, int] | None = None
     # monotonic counter for refit scheduling (replaces learner._pending[entry_id])
     learner_pending: int = 0
     # v8 per-signal stacking learners (backward-compatible; old fields kept above)

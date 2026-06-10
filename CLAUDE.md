@@ -4,7 +4,7 @@ This is the official implementation of paper: AttrSC — Attribute-aware Semanti
 
 ## AttrSC Core design (in `attrhc/`)
 - Refer to the v4 design doc `/root/AttrHC/docs/AttrHC_design_v4.md` (in `attrhc/docs`) for specified information for each part.
-- While update in methods has been confirmed by user, the design doc should be updated correspondingly. A tracker for versions can be set here.
+- While update in methods has been confirmed by user, the design doc should be updated correspondingly. A tracker for versions can be set here. Every time the codebase has been updated, the design doc needs to be updated accordingly.
 - Current Version: 4 (revised 2026-06-05; lookup_three_signal removed)
 
 ## Sub-goal schema (`attrhc/decompose/schema.py`)

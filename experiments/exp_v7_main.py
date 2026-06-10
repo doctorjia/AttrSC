@@ -46,6 +46,7 @@ from experiments.exp_crag_main import (
 from experiments.exp_msmarco_balanced import (
     AttrHCAdaptiveRunner,
     AttrHCAdaptiveV8Runner,
+    AttrHCAdaptiveV5Runner,
     AttrHCOffRunner,
     AttrHCStaticRunner,
     CategoryCacheRunner,
@@ -61,6 +62,7 @@ from experiments.exp_msmarco_balanced import (
     _inject_warmup_with_calibration_v8,
     evaluate_attrhc,
     evaluate_attrhc_v8,
+    evaluate_attrhc_v5,
     evaluate_category_cache,
     evaluate_context_cache,
     evaluate_cortex,
@@ -177,8 +179,8 @@ def parse_args() -> argparse.Namespace:
                         "gencache category_cache context_cache cortex krites "
                         "attrhc_off attrhc_static attrhc_adaptive "
                         "attrhc_adaptive_escalation attrhc_adaptive_path2 "
-                        "attrhc_adaptive_v8. "
-                        "Default: all 15.")
+                        "attrhc_adaptive_v8 attrhc_adaptive_v5. "
+                        "Default: all 16.")
     # Baseline-specific tunables (defaults from v6 main)
     p.add_argument("--gencache-prompt-sim", type=float, default=0.8)
     p.add_argument("--gencache-output-sim", type=float, default=0.75)
@@ -370,6 +372,7 @@ def main() -> None:
         "attrhc_adaptive_escalation",
         "attrhc_adaptive_path2",
         "attrhc_adaptive_v8",
+        "attrhc_adaptive_v5",
     ]
     active = set(args.systems) if args.systems else set(all_systems)
     log.info("Active systems: %s", sorted(active))
@@ -777,6 +780,26 @@ def main() -> None:
         log.info("v8 action stats: exploit=%d, explore_accept=%d, explore_reject=%d, miss=%d",
                  runner_v8.n_exploit, runner_v8.n_explore_accept,
                  runner_v8.n_explore_reject, runner_v8.n_miss)
+
+    if "attrhc_adaptive_v5" in active:
+        log.info("=== attrhc_adaptive_v5 (closed-form τ(e,q) threshold) ===")
+        v5_cache = AttrHC(max_capacity=args.capacity)
+        n_inj = _inject_warmup_attrhc(
+            v5_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
+        )
+        log.info("v5: %d warmup entries injected", n_inj)
+        runner_v5 = AttrHCAdaptiveV5Runner(
+            bundle.retriever, gen_llm,
+            cache=v5_cache,
+            decomposer=attrhc_decomposer,
+            text_enc=bundle.text_enc,
+            top_k=args.top_k,
+        )
+        rows_v5, agg_v5 = _run_with_checkpoint(
+            evaluate_attrhc_v5, runner_v5, test_examples, "attrhc_adaptive_v5", out_dir,
+        )
+        summary["attrhc_adaptive_v5"] = agg_v5
+        _print_summary_crag("attrhc_adaptive_v5", agg_v5)
 
     if "gencache" in active:
         log.info("=== gencache (clustered generation cache) ===")

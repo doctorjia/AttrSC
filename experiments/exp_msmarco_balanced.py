@@ -42,6 +42,7 @@ from attrhc.cache.skyline.typed_skyline import _parse_iso_to_ts
 from attrhc.cache.tier2_lookup import Tier2Result, lookup_tier2_adaptive
 from attrhc.cache.online_learner_v8 import PerEntryOnlineLearnerV8
 from attrhc.cache.tier2_lookup_v8 import Tier2V8Result, lookup_tier2_v8
+from attrhc.cache.tier2_lookup_v5 import Tier2V5Result, lookup_tier2_v5
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose.rule_based import RuleBasedDecomposer
 from attrhc.decompose.schema import AttrType, EntitySubGoal, GeoSubGoal, NumericSubGoal, TimeSubGoal, SemanticSubGoal
@@ -1601,7 +1602,7 @@ class AttrHCAdaptiveV8Runner:
     def _retrieve_docs(self, query: str) -> list[str]:
         try:
             results = self.retriever.retrieve(query, top_k=self.top_k)
-            return [r.text for r in results]
+            return [d.text for d, _ in results]
         except Exception:
             return []
 
@@ -1666,6 +1667,140 @@ def evaluate_attrhc_v8(
                 "llm_called": result.get("llm_called", False),
                 "action": result.get("action", ""),
                 "p_correct": result.get("p_correct", 0.0),
+            })
+        except Exception as exc:
+            log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
+            rows.append({"qid": ex.qid, "error": str(exc)})
+    return rows, _aggregate(rows)
+
+
+# ── AttrHC adaptive v5 runner (τ(e,q) closed-form threshold) ─────────────────
+
+class AttrHCAdaptiveV5Runner:
+    """AttrHC adaptive v5: closed-form τ(e,q) Tier 2 threshold.
+
+    No online learning — threshold is computed analytically from:
+      τ(e, q) = τ_base + α·Ψ_exp(e,q) + β·V(e)·(1−A_exp(q))
+
+    Ψ_exp: explicit attribute conflict (entity/year/numeric/geo mismatch)
+    V(e):  domain volatility of the entry (financial=0.8, encyclopedic=0.1)
+    A_exp: explicit anchoring of the query (absolute date/entity/geo present)
+
+    This directly targets the 84/104 implicit-time-sensitive FPs in CRAG
+    without requiring per-entry training data.
+    """
+
+    def __init__(
+        self,
+        retriever,
+        llm,
+        *,
+        cache: AttrHC,
+        decomposer: RuleBasedDecomposer,
+        text_enc,
+        tau_base: float = 0.85,
+        alpha: float = 0.07,
+        beta: float = 0.07,
+        tau_min: float = 0.75,
+        tau_max: float = 0.97,
+        top_k: int = 8,
+    ) -> None:
+        self.retriever = retriever
+        self.llm = llm
+        self.cache = cache
+        self.decomposer = decomposer
+        self.text_enc = text_enc
+        self.tau_base = tau_base
+        self.alpha = alpha
+        self.beta = beta
+        self.tau_min = tau_min
+        self.tau_max = tau_max
+        self.top_k = top_k
+
+    def run(self, query: str) -> dict:
+        t0 = time.time()
+        decomp = self.decomposer(query)
+        q_emb = self.text_enc.encode([query])[0].astype("float32")
+        sub_goals = list(decomp.sub_goals)
+
+        t2 = lookup_tier2_v5(
+            self.cache, sub_goals, q_emb, query,
+            tau_base=self.tau_base,
+            alpha=self.alpha,
+            beta=self.beta,
+            tau_min=self.tau_min,
+            tau_max=self.tau_max,
+        )
+
+        if t2.state == LookupState.ALL:
+            return {
+                "answer": t2.answer,
+                "hit": True,
+                "hit_score": t2.cos,
+                "tau": t2.tau,
+                "psi_exp": t2.psi_exp,
+                "v_e": t2.v_e,
+                "a_exp": t2.a_exp,
+                "psi_struct": t2.psi_struct,
+                "latency_ms": (time.time() - t0) * 1000.0,
+                "llm_called": False,
+            }
+
+        # MISS: RAG + LLM
+        try:
+            results = self.retriever.retrieve(query, top_k=self.top_k)
+            doc_texts = [d.text for d, _ in results]
+        except Exception:
+            doc_texts = []
+        context = "\n".join(doc_texts)
+        answer = self.llm.generate(
+            f"Answer the question based on the context.\nContext: {context}\nQuestion: {query}\nAnswer:"
+        ).text
+        return {
+            "answer": answer,
+            "hit": False,
+            "hit_score": t2.cos,
+            "tau": t2.tau,
+            "psi_exp": t2.psi_exp,
+            "v_e": t2.v_e,
+            "a_exp": t2.a_exp,
+            "psi_struct": t2.psi_struct,
+            "latency_ms": (time.time() - t0) * 1000.0,
+            "llm_called": True,
+        }
+
+
+def evaluate_attrhc_v5(
+    runner: AttrHCAdaptiveV5Runner,
+    examples: list,
+    config_name: str,
+) -> tuple[list[dict], dict]:
+    """Evaluate AttrHCAdaptiveV5Runner."""
+    rows: list[dict] = []
+    for ex in examples:
+        gold = ex.answers[0] if ex.answers else ""
+        try:
+            result = runner.run(ex.question)
+            em = exact_match(result["answer"], [gold])
+            f1 = f1_score(result["answer"], [gold])
+            rows.append({
+                "qid": ex.qid,
+                "original_qid": ex.meta.get("original_qid", ex.qid),
+                "type": ex.meta.get("type", "unknown"),
+                "query": ex.question,
+                "gold": gold,
+                "answer": result["answer"],
+                "hit": result["hit"],
+                "hit_score": result.get("hit_score", 0.0),
+                "em": em,
+                "f1": f1,
+                "latency_ms": round(result.get("latency_ms", 0.0), 1),
+                "llm_called": result.get("llm_called", False),
+                "tau": round(result.get("tau", 0.0), 4),
+                "psi_exp": round(result.get("psi_exp", 0.0), 4),
+                "v_e": round(result.get("v_e", 0.0), 4),
+                "a_exp": round(result.get("a_exp", 0.0), 4),
+                "psi_struct": round(result.get("psi_struct", 0.0), 4),
             })
         except Exception as exc:
             log.warning("[%s] %s failed: %s", config_name, ex.qid, exc)
@@ -2283,7 +2418,7 @@ def main() -> None:
 
     all_configs = ["gptcache_off", "gptcache_on", "vcache_static", "vcache_verified",
                    "attrhc_off", "attrhc_static", "attrhc_adaptive", "attrhc_adaptive_nowarmup",
-                   "attrhc_adaptive_v8"]
+                   "attrhc_adaptive_v8", "attrhc_adaptive_v5"]
     active = set(args.configs) if args.configs else set(all_configs)
     log.info("Active configs: %s", sorted(active))
 
@@ -2516,6 +2651,28 @@ def main() -> None:
         )
         summary["attrhc_adaptive_v8"] = agg
         _print_summary("attrhc_adaptive_v8", agg)
+
+    if "attrhc_adaptive_v5" in active:
+        log.info("=== attrhc_adaptive_v5 (closed-form τ(e,q)) ===")
+        if attrhc_decomposer is None:
+            attrhc_decomposer = RuleBasedDecomposer()
+        v5_cache = AttrHC(max_capacity=args.capacity)
+        n_inj = _inject_warmup_attrhc(
+            v5_cache, attrhc_decomposer, bundle.text_enc, warmup_examples,
+        )
+        log.info("AttrHC-adaptive-v5: %d warmup entries injected", n_inj)
+        runner_v5 = AttrHCAdaptiveV5Runner(
+            dense_retriever, gen_llm,
+            cache=v5_cache,
+            decomposer=attrhc_decomposer,
+            text_enc=bundle.text_enc,
+            top_k=args.top_k,
+        )
+        rows, agg = _run_with_checkpoint(
+            evaluate_attrhc_v5, runner_v5, test_examples, "attrhc_adaptive_v5", out_dir,
+        )
+        summary["attrhc_adaptive_v5"] = agg
+        _print_summary("attrhc_adaptive_v5", agg)
 
     # ── Save summary ──────────────────────────────────────────────────────────
     (out_dir / "summary.json").write_text(

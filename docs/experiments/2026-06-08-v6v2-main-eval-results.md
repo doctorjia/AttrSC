@@ -40,24 +40,26 @@ $$
 | Rank | System | paraphrase hits | hn hits | novel hits | **EHR** | raw hit | judge type |
 |--:|---|--:|--:|--:|--:|--:|---|
 | 1 | **cortex** | 266 | 25 | 0 | **0.2526** | 0.305 | LLM judge |
-| 2 | attrhc_static | 350 | 210 | 0 | 0.1468 | 0.587 | none |
-| 3 | **attrhc_adaptive (A+B+2D)** | 193 | 62 | 13 | **0.1237** | 0.281 | zero-LLM AEJ |
-| 4 | attrhc_adaptive (A+B) | 193 | 62 | 16 | 0.1205 | 0.284 | zero-LLM AEJ |
-| 5 | attrhc_adaptive (baseline) | 187 | 72 | 17 | 0.1027 | 0.289 | zero-LLM AEJ |
-| 6 | category_cache | 342 | 306 | 3 | 0.0346 | 0.682 | none |
-| 7 | context_cache | 342 | 306 | 3 | 0.0346 | 0.682 | none |
-| 8 | gptcache_on | 297 | 279 | 2 | 0.0168 | 0.606 | none |
-| 9 | gencache | 355 | 342 | 7 | 0.0063 | 0.738 | none |
-| 10 | gptcache_off | 0 | 0 | 0 | 0.0000 | 0.000 | — |
-| 11 | attrhc_off | 0 | 0 | 0 | 0.0000 | 0.000 | — |
-| 12 | vcache_static | 321 | 317 | 6 | −0.0021 | 0.675 | none |
-| 13 | vcache_verified | 0 | 1 | 1 | −0.0021 | 0.002 | CI math |
-| 14 | krites | 346 | 317 | 94 | **−0.0681** | 0.794 | LLM judge |
+| 2 | **attrhc_adaptive_v5** | **345** | **192** | **0** | **0.1604** | 0.563 | none (closed-form τ) |
+| 3 | attrhc_static | 350 | 210 | 0 | 0.1468 | 0.587 | none |
+| 4 | **attrhc_adaptive (A+B+2D)** | 193 | 62 | 13 | **0.1237** | 0.281 | zero-LLM AEJ |
+| 5 | attrhc_adaptive (A+B) | 193 | 62 | 16 | 0.1205 | 0.284 | zero-LLM AEJ |
+| 6 | attrhc_adaptive (baseline) | 187 | 72 | 17 | 0.1027 | 0.289 | zero-LLM AEJ |
+| 7 | category_cache | 342 | 306 | 3 | 0.0346 | 0.682 | none |
+| 8 | context_cache | 342 | 306 | 3 | 0.0346 | 0.682 | none |
+| 9 | gptcache_on | 297 | 279 | 2 | 0.0168 | 0.606 | none |
+| 10 | gencache | 355 | 342 | 7 | 0.0063 | 0.738 | none |
+| 11 | gptcache_off | 0 | 0 | 0 | 0.0000 | 0.000 | — |
+| 12 | attrhc_off | 0 | 0 | 0 | 0.0000 | 0.000 | — |
+| 13 | vcache_static | 321 | 317 | 6 | −0.0021 | 0.675 | none |
+| 14 | vcache_verified | 0 | 1 | 1 | −0.0021 | 0.002 | CI math |
+| 15 | krites | 346 | 317 | 94 | **−0.0681** | 0.794 | LLM judge |
 
-**Findings (pre-fix):**
+**Findings:**
 
-- **cortex** leads EHR (0.253), but pays for it with 291 hidden LLM judge calls (every HIT path invokes `CORTEX_JUDGE_TMPL`). Excluding LLM-judge systems, **attrhc_static is the leader at 0.147**.
-- **attrhc_adaptive** is 3rd at 0.103. It has the lowest hn FP (44.4% v6v2) of all systems, but the calibration's per-entry thresholds over-reject 175 paraphrases, dragging EHR down.
+- **cortex** leads EHR (0.253), but pays for it with 291 hidden LLM judge calls (every HIT path invokes `CORTEX_JUDGE_TMPL`). Excluding LLM-judge systems, **attrhc_adaptive_v5 is now the leader at 0.1604**.
+- **attrhc_adaptive_v5** (closed-form τ, no online learning) is 2nd overall at 0.1604, surpassing attrhc_static (0.1468) by +1.36pp with **zero judge calls and 417 LLM gen calls** (vs attrhc_static's 394). paraphrase hit=0.953 (nearly matching static's 0.967) and novel hit=0.000 (perfect). The high_cos_hn FP (0.883) is still the binding constraint.
+- **attrhc_adaptive (A+B+2D)** is 4th at 0.1237. It has the lowest hn FP (44.4% v6v2) of all systems, but the calibration's per-entry thresholds over-reject paraphrases, dragging EHR below v5.
 - **krites** is the **only system with negative EHR** (−0.068): it has the highest raw hit rate (79.4%) but 411 hn + 94 novel FPs overwhelm its 346 paraphrase TPs.
 - **gencache**'s high raw hit rate (73.8%) is mostly FPs: only 0.6% of queries produce net useful work.
 
@@ -67,6 +69,7 @@ $$
 |---|--:|--:|--:|--:|--:|--:|
 | **attrhc_off** (no cache) | 0.230 | 0.000 | 0.000 | — | 0.240 | 0.000 |
 | **attrhc_static** (τ=0.85) | **0.479** | 0.587 | 0.321 | 0.714 | **0.974** | 0.967 |
+| **attrhc_adaptive_v5** (closed-form τ) | 0.462 | 0.563 | 0.304 | 0.711 | **0.960** | **0.953** |
 | **attrhc_adaptive (v6-v2 baseline)** | 0.370 | 0.289 | 0.257 | 0.444 | 0.627 | 0.517 |
 | **attrhc_adaptive (A+B)** | 0.401 | 0.284 | 0.218 | 0.499 | 0.644 | 0.533 |
 | **attrhc_adaptive (A+B+2D — current)** | 0.376 | 0.281 | 0.220 | 0.615 | 0.643 | 0.533 |
@@ -237,6 +240,7 @@ The random seed in the per-entry logistic fit (sklearn's `LogisticRegression` so
 |--:|---|--:|--:|--:|
 | 1 | gencache | 0.981 | 0.982 | ~14 |
 | 2 | attrhc_static | 0.967 | 0.974 | ~12 |
+| 2b | **attrhc_adaptive_v5** | **0.953** | **0.960** | **~17** |
 | 3 | krites | 0.956 | 0.949 | ~16 |
 | 4 | category_cache | 0.945 | 0.952 | ~20 |
 | 5 | context_cache | 0.945 | 0.952 | ~20 |
@@ -276,6 +280,7 @@ The random seed in the per-entry logistic fit (sklearn's `LogisticRegression` so
 | attrhc_off / gptcache_off | 0.000 | 0.260 | — |
 | vcache_verified | 0.000 | 0.251 | — |
 | **attrhc_adaptive (A+B+2D)** | **0.179** | **0.227** | **0.796** |
+| **attrhc_adaptive_v5** | **0.564** | **0.170** | **0.883** |
 | **attrhc_adaptive (A+B)** | **0.176** | **0.233** | **0.667** |
 | cortex | 0.070 | 0.259 | 0.579 |
 | **attrhc_static** | **0.615** | **0.158** | **0.893** |
@@ -310,6 +315,7 @@ The random seed in the per-entry logistic fit (sklearn's `LogisticRegression` so
 | Rank | System | F1 | Hit rate | FP | LLM calls (gen) | LLM calls (judge) | LLM total | Latency p50 | Notes |
 |--:|---|--:|--:|--:|--:|--:|--:|--:|---|
 | 1 | **attrhc_static** | **0.479** | 0.587 | 0.321 | 394 | 0 | **394** | 40ms | Best F1 floor on hn rejection; zero verifier overhead |
+| 1b | **attrhc_adaptive_v5** | **0.462** | **0.563** | **0.304** | **417** | **0** | **417** | **42ms** | Closed-form τ(e,q); no online learner; **EHR=0.1604 (best non-LLM-judge)**; paraphrase hit=0.953, novel hit=0.000; high_cos_hn FP=0.883 still the binding constraint |
 | 2 | gencache | 0.476 | 0.738 | 0.415 | 250 | 0 | **250** | 89ms | Highest hit rate, highest FP; no verifier |
 | 3 | category_cache | 0.475 | 0.682 | 0.399 | 303 | 0 | **303** | 68ms | Per-domain cos gating; no verifier |
 | 4 | context_cache | 0.473 | 0.682 | 0.399 | 303 | 0 | **303** | 68ms | RAG-context overlap (essentially = category here) |

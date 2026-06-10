@@ -127,7 +127,7 @@ def _effective_threshold(
     gamma1, gamma2, beta, n = coefs
     tau = (sp_logit(1.0 - delta) - beta - gamma2 * phi_attr) / gamma1
     ci_margin = 1.96 / (gamma1 * np.sqrt(n))
-    return float(np.clip(tau + ci_margin, 0.50, 0.93))
+    return float(np.clip(tau + ci_margin, 0.50, 0.97))
 
 
 class PerEntryOnlineLearner:

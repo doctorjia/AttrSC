@@ -674,6 +674,27 @@ class AttrHC:
         # vs cached "taylor swift" bucket); answer-content match was
         # redundant and over-strict.
 
+        # ── Predicate gate ────────────────────────────────────────────────
+        # If both entry and query have a non-empty content-verb predicate
+        # (ROOT lemma extracted at warmup/query time via spaCy dep parse)
+        # and they differ, the entry is answering a structurally different
+        # question about the same entity (e.g. "directed" vs "starred in",
+        # "born" vs "died").  Reject regardless of cosine.
+        # Skip if either side has no predicate (nominal queries like "what is
+        # the revenue of X?" have no content verb — defer to Tier 2 cosine).
+        if sub_goals:
+            from ..decompose.rule_based import extract_predicate
+            query_pred = None
+            for g in sub_goals:
+                if isinstance(g, SemanticSubGoal):
+                    query_pred = extract_predicate(g.description)
+                    break
+            if query_pred is None:
+                query_pred = ""
+            entry_pred = getattr(entry, "predicate", "")
+            if entry_pred and query_pred and entry_pred != query_pred:
+                return False
+
         # ── v2: noun-overlap Jaccard gate (POS-based content tokens) ──────
         # Catches hn where typed sub-goal matching is coincidental (e.g.
         # both warmup and test contain HOFV as a NER entity, but the rest

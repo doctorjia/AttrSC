@@ -380,3 +380,102 @@ class RuleBasedDecomposer:
             raw_query=query,
             content_tokens=content_tokens,
         )
+
+
+# ── Structural op detection ───────────────────────────────────────────────────
+
+# Ranking: superlative / ordinal focus words that imply a sorted-list answer.
+# "first" / "last" on their own are too ambiguous (e.g. "first name"), so
+# we require them to appear before a noun or after a verb.  The _RANKING_RE
+# captures unambiguous superlatives and deictic temporal ordinals.
+_RANKING_RE = re.compile(
+    r"\b("
+    r"first\s+(?:ever|time|person|team|country|company|film|movie|album|song|player|athlete|iphone|product|version)|"
+    r"first\s+(?:full[- ]length|major|official|known|recorded)|"
+    r"when\s+did\s+the\s+first\b|"
+    r"last\s+(?:time|person|team|game|match|season|year|month|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|quarter|trading\s+day)|"
+    r"most\s+recent(?:ly)?|"
+    r"latest|earliest|oldest|youngest|"
+    r"highest|lowest|largest|smallest|biggest|"
+    r"best|worst|greatest|least|"
+    r"top[\s-]\d|number[\s-]one|#\s*1"
+    r")\b",
+    re.IGNORECASE,
+)
+
+# Comparison: explicit two-item comparison or more/less/greater/fewer with
+# a reference value.  "which is X, A or B" and "A vs B" patterns.
+_COMPARISON_RE = re.compile(
+    r"\b("
+    r"more\s+than|less\s+than|greater\s+than|fewer\s+than|higher\s+than|lower\s+than|"
+    r"compared\s+to|compared\s+with|versus|vs\.?|"
+    r"differ(?:ence|ent)?\s+between|"
+    r"(?:which|what)\s+(?:is|was|were)\s+(?:more|less|larger|smaller|higher|lower|better|worse)|"
+    r"(?:higher|lower|more|less|greater|fewer)\s+(?:revenue|sales|profit|price|cost|score|rate)"
+    r")\b",
+    re.IGNORECASE,
+)
+
+# Aggregation: counting / summation questions.
+_AGGREGATION_RE = re.compile(
+    r"\b("
+    r"how\s+many|how\s+much|total\s+number|count\s+of|number\s+of|"
+    r"sum\s+of|aggregate|in\s+total|altogether"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def extract_predicate(query: str) -> str:
+    """Extract the main content-verb lemma from a query via spaCy dep parse.
+
+    Returns the ROOT verb lemma for active/passive constructions.  When the
+    ROOT is a copula ("be"/"have") with no content-verb, tries acl/relcl
+    subordinate clauses (e.g. "the date it *premiered*").  Returns "" when
+    no content verb is found (e.g. pure nominal queries like "what is the
+    revenue of X?" where ROOT=be and no content verb exists).
+
+    Examples
+    --------
+    "who directed Jurassic Park?"        → "direct"
+    "who starred in The Italian Job?"    → "star"
+    "where was Michael Sporn born?"      → "bear"   (passive of "bear")
+    "what was the date it premiered?"    → "premier"
+    "what is the revenue of Apple?"      → ""        (copula-only)
+    "what was the closing price of X?"   → ""        (no content verb)
+    """
+    nlp = _get_nlp()
+    if nlp is None:
+        return ""
+    doc = nlp(query)
+    _COPULAS = {"be", "have", "do"}
+    # 1. ROOT verb that is not a copula
+    root = next((t for t in doc if t.dep_ == "ROOT" and t.pos_ == "VERB"), None)
+    if root and root.lemma_ not in _COPULAS:
+        return root.lemma_
+    # 2. Fallback: acl / relcl subordinate content verb
+    for t in doc:
+        if t.dep_ in ("acl", "relcl", "ccomp", "xcomp") and t.pos_ == "VERB":
+            if t.lemma_ not in _COPULAS:
+                return t.lemma_
+    return ""
+
+
+def detect_query_op(query: str) -> str:
+    """Return the structural operation class for a query string.
+
+    Returns one of: "ranking", "comparison", "aggregation", "lookup".
+    Priority: ranking > comparison > aggregation > lookup.
+
+    This is a lightweight regex classifier (~1µs) used to populate
+    CacheEntry.query_op at warmup time and to classify test queries
+    in Ψ_struct (tau_v5.py).
+    """
+    q = query.strip()
+    if _RANKING_RE.search(q):
+        return "ranking"
+    if _COMPARISON_RE.search(q):
+        return "comparison"
+    if _AGGREGATION_RE.search(q):
+        return "aggregation"
+    return "lookup"

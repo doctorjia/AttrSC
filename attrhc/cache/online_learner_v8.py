@@ -138,7 +138,7 @@ class _SignalLearner:
             X = sm.add_constant(sims)
             lr = LogisticRegression(
                 penalty=None, solver="lbfgs", fit_intercept=False,
-                tol=1e-8, max_iter=1000,
+                tol=1e-8, max_iter=1000, class_weight="balanced",
             )
             lr.fit(X, labels)
             beta_, gamma_ = float(lr.coef_[0][0]), float(lr.coef_[0][1])

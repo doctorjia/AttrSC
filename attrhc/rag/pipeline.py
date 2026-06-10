@@ -31,6 +31,7 @@ from ..cache.aej import AttributeEnhancedJudge
 from ..cache.online_learner import PerEntryOnlineLearner
 from ..cache.skyline.typed_skyline import _parse_iso_to_ts
 from ..cache.tier2_lookup import Tier2Result, lookup_tier2_adaptive, tier2_to_lookup_result
+from ..cache.tier2_lookup_v5 import Tier2V5Result, lookup_tier2_v5
 from ..decompose import Decomposer, Decomposition
 from ..decompose.schema import (
     AttrType,
@@ -166,11 +167,14 @@ class AttrHCPipeline:
         use_skyline_retrieval: bool = True,
         hit_threshold: float | None = None,  # deprecated, use omega_threshold
         use_two_tier_lookup: bool = False,   # deprecated, use lookup_mode="two_tier"
-        lookup_mode: str = "two_tier",       # "two_tier" | "adaptive" (require learner for adaptive)
+        lookup_mode: str = "two_tier",       # "two_tier" | "adaptive" | "adaptive_v5"
         omega_threshold: float = 0.85,
-        # Tier-2 adaptive mode (lookup_mode="adaptive")
+        # Tier-2 adaptive mode (lookup_mode="adaptive" — online logistic learner)
         learner: PerEntryOnlineLearner | None = None,
         aej: AttributeEnhancedJudge | None = None,
+        # Tier-2 v5 mode (lookup_mode="adaptive_v5" — closed-form τ(e,q), no learner needed)
+        tau_v5_alpha: float = 0.07,
+        tau_v5_beta: float = 0.07,
     ) -> None:
         self.decomposer = decomposer
         self.cache = cache
@@ -199,15 +203,17 @@ class AttrHCPipeline:
                 "lookup_mode='adaptive' requires a PerEntryOnlineLearner. "
                 "Pass learner=... or use lookup_mode='two_tier'."
             )
-        if lookup_mode not in ("two_tier", "adaptive"):
+        if lookup_mode not in ("two_tier", "adaptive", "adaptive_v5"):
             raise ValueError(
-                f"lookup_mode must be 'two_tier' or 'adaptive', got {lookup_mode!r}"
+                f"lookup_mode must be 'two_tier', 'adaptive', or 'adaptive_v5', got {lookup_mode!r}"
             )
         self.lookup_mode = lookup_mode
         self.use_two_tier_lookup = (lookup_mode == "two_tier")  # keep in sync
         self.omega_threshold = omega_threshold
         self.learner = learner
         self.aej = aej
+        self.tau_v5_alpha = tau_v5_alpha
+        self.tau_v5_beta = tau_v5_beta
         # Note: no cache.register_learner() — observations follow the entry
         # (entry.learner_observations), so cache eviction is a no-op for the learner.
         # Ablation flags
@@ -357,6 +363,26 @@ class AttrHCPipeline:
                     test_content_tokens=_test_ct,
                 )
                 lookup = tier2_to_lookup_result(_tier2_result, len(decomp.sub_goals))
+            elif self.lookup_mode == "adaptive_v5":
+                _tier2_v5 = lookup_tier2_v5(
+                    self.cache, list(decomp.sub_goals), query_emb, query,
+                    alpha=self.tau_v5_alpha,
+                    beta=self.tau_v5_beta,
+                    test_content_tokens=_test_ct,
+                )
+                lookup = tier2_to_lookup_result(
+                    Tier2Result(
+                        state=_tier2_v5.state,
+                        entry=_tier2_v5.entry,
+                        cos=_tier2_v5.cos,
+                        phi=_tier2_v5.phi,
+                        phi_pres=_tier2_v5.phi_pres,
+                        threshold=_tier2_v5.tau,
+                        evidence_ids=_tier2_v5.evidence_ids,
+                        answer=_tier2_v5.answer,
+                    ),
+                    len(decomp.sub_goals),
+                )
             else:  # "two_tier" — static cosine threshold
                 lookup = self.cache.lookup_two_tier(
                     list(decomp.sub_goals), query_emb,
@@ -755,6 +781,7 @@ class AttrHCPipeline:
         q_emb = embeddings[0]
         a_emb = embeddings[1]
 
+        from ..decompose.rule_based import detect_query_op, extract_predicate
         entry = CacheEntry(
             query=query,
             answer=answer,
@@ -762,6 +789,8 @@ class AttrHCPipeline:
             answer_embedding=a_emb,
             evidence_ids=list(evidence_ids),
             confidence=float(confidence),
+            query_op=detect_query_op(query),
+            predicate=extract_predicate(query),
         )
         for g in decomp.sub_goals:
             if isinstance(g, EntitySubGoal):

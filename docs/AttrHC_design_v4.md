@@ -1,12 +1,11 @@
-# AttrHC System Design — v4 (revised)
+# AttrHC System Design — v5
 
-> **Version:** 2026-06-05 (revised)  
-> **Previous version:** 2026-06-01  
-> **Status:** Current implementation (post-`492e268`).
-> All descriptions are derived directly from the source code; formulas correspond
-> to the running implementation. Diff vs. the 2026-06-01 version is concentrated
-> in §2.2 (hard-gate semantics, adaptive model form) and §2.3 (skyline retrieval
-> 3-D phi redesign). See "Changelog" at the end of this file.
+> **Version:** 2026-06-10  
+> **Previous version:** v4-revised (2026-06-05)  
+> **Status:** Current implementation. `attrhc_adaptive_v5` is added alongside the
+> existing `attrhc_adaptive` (which retains the `PerEntryOnlineLearner` path).
+> Diff vs. v4-revised is concentrated in §2.2 Strategy B (new `adaptive_v5`
+> mode with closed-form τ(e, q) formula) and the changelog at the end of this file.
 
 ---
 
@@ -318,76 +317,100 @@ and declares HIT if:
 Lowering/raising `cosine_threshold` changes recall, never precision on
 entity-typed queries.
 
-#### Strategy B — Two-Tier Lookup, Adaptive Threshold (`lookup_tier2_adaptive`)
+#### Strategy B — Two-Tier Lookup, Attribute-Theoretic Threshold (`lookup_tier2_v5`)
 
-**Used for:** `lookup_mode = "adaptive"` (with a registered
-`PerEntryOnlineLearner`).
+**Used for:** `lookup_mode = "adaptive_v5"`.
 
-##### 2.2.1 Three live signals
+This strategy replaces the online-learned per-entry threshold with a
+**closed-form, theoretically-grounded τ(e, q)** derived from the explicit/
+implicit subgoal taxonomy. The key insight is that cosine similarity alone
+is insufficient when two queries are semantically close but differ in
+**temporal or domain-sensitivity** — i.e., one asks about a fact that
+changes frequently while the other does not. τ(e, q) raises the cosine bar
+precisely when entry `e`'s domain is volatile and query `q` lacks explicit
+anchoring.
 
-For each Tier-1 survivor, compute three live signals given query `q`:
+**Implementation:** `attrhc/cache/tau_v5.py` (`compute_tau_v5`),
+`attrhc/cache/tier2_lookup_v5.py` (`lookup_tier2_v5`).
 
-| Signal | Formula | Range |
+##### 2.2.1 Explicit / Implicit Subgoal Taxonomy (complete binary partition)
+
+Every subgoal is classified into exactly one class — this partition is
+**complete** (no subgoal falls outside either class):
+
+| Class | Definition | AttrHC SubGoal types |
+|-------|-----------|----------------------|
+| **Explicit** | Attribute is directly verifiable from query surface form | `TimeSubGoal` (absolute date), `EntitySubGoal`, `NumericSubGoal` (with concrete value), `GeoSubGoal` |
+| **Implicit** | Attribute stability depends on domain knowledge, not surface form | `TimeSubGoal` (relative/deictic), `NumericSubGoal` (no concrete value), `SemanticSubGoal`, `RawSubGoal` |
+
+This classification is grounded in the NLP temporal expression literature
+(TempEval-3 / ISO-TimeML): explicit expressions are calendar-anchored;
+implicit (deictic) expressions require resolving against a reference time.
+
+##### 2.2.2 τ(e, q) Formula
+
+```
+τ(e, q) = τ_base + α · Ψ_exp(e, q) + β · V(e) · (1 − A_exp(q))
+```
+
+clipped to `[τ_min, τ_max] = [0.75, 0.97]`, with defaults
+`τ_base = 0.85`, `α = β = 0.07`.
+
+**Ψ_exp(e, q) — explicit conflict score** ∈ [0, 1]:
+
+```
+Ψ_exp(e, q) = (1 / |T_exp|) · Σ_{t ∈ T_exp}  𝟙[conflict_t(q, e)]
+```
+
+where `T_exp = {Time_abs, Entity, Numeric_val, Geo}` and
+`conflict_t(q, e) = 1` iff both `q` and `e` carry a subgoal of type `t`
+and their attribute values are incompatible (different absolute year,
+different entity name, different geo name, numeric value mismatch > 10%).
+This signal is 0 when no typed conflict exists; the cosine alone decides.
+
+**V(e) — domain volatility** of entry `e` ∈ [0, 1]:
+
+Computed as `max over entry's subgoals` of a per-type volatility score:
+
+| Subgoal type (entry) | v(s) | Rationale |
 |---|---|---|
-| **ω** (Semantics) | `cosine(entry.query_emb, q_emb)` (raw, not binned — used for both threshold and decision) | [0, 1] |
-| **φ_attr** (Coverage) | `covered_typed_goals / |sub_goals|` — fraction of sub-goal types the entry has non-empty buckets for. The denominator is fixed at decomposition time and constant across the dataset. | [0, 1] |
-| **φ_pres** (Presence) | `matching_key_terms / |key_terms|` — fraction of entity names / years / numeric values appearing in `entry.query` text | [0, 1] |
+| `NumericSubGoal` in financial/market domain | 0.8 | Stock price, market cap — daily updates |
+| `TimeSubGoal` (deictic / relative) | 0.6 | "Latest", "current" — answer tracks time |
+| `EntitySubGoal` (person/role) | 0.5 | CEO, official roles — change over months |
+| `EntitySubGoal` (org/product) | 0.3 | Organizations change slowly |
+| `GeoSubGoal` | 0.1 | Geographic facts are near-permanent |
+| `SemanticSubGoal` / encyclopedic | 0.1 | Definitions and stable facts |
+| `RawSubGoal` | 0.2 | Unknown domain, conservative default |
 
-Key terms are extracted from typed sub-goals: entity values, time years,
-numeric values (integer-formatted when integral, raw float otherwise).
+Domain detection for `NumericSubGoal`: the entry's query text is checked for
+financial keywords (see `_FINANCIAL_KEYWORDS` in `tau_v5.py`).
 
-##### 2.2.2 Per-entry logistic regression model
-
-For each cache entry with at least `_N_MIN_FIT = 8` observations, the
-learner fits a 3-feature logistic regression via
-`sklearn.LogisticRegression(C=1e4, solver='lbfgs', max_iter=300)`:
-
-```
-P(correct | x) = σ(γ₁·ω + γ₂·φ_attr + γ₃·φ_pres + β)
-```
-
-The per-entry threshold is the smallest ω such that `P(correct) ≥ 1 − δ`
-(default `δ = 0.05`, i.e. 95% confidence), shifted up by a 95% CI margin:
+**A_exp(q) — explicit anchoring of query q** ∈ [0, 1]:
 
 ```
-τ(φ_attr, φ_pres) = [logit(1 − δ) − β − γ₂·φ_attr − γ₃·φ_pres] / γ₁
-                  + 1.96 / (γ₁ × √n)
+A_exp(q) = |{t ∈ T_exp : bucket_t(q) ≠ ∅}| / |T_exp|
 ```
 
-τ is clipped to `[0.50, 0.99]`. The fit is rejected (γ₁ is constrained to
-be positive; otherwise the threshold is undefined).
+Measures the fraction of explicit subgoal types that query `q` carries.
+High A_exp means the query has explicit date/entity/numeric/geo constraints
+that self-anchor the answer (e.g., "What was Apple's stock price on Jan 3,
+2023?" has A_exp ≈ 0.75). Low A_exp means the query is implicitly
+time-sensitive (e.g., "What is Apple's current stock price?" has A_exp ≈ 0).
 
-##### 2.2.3 Fallback hierarchy (cold start)
+##### 2.2.3 Interpretation and Behaviour
 
-When a per-entry model is not yet fitted, the threshold falls back through
-three levels:
+| Query pattern | τ effect |
+|---|---|
+| Paraphrase (same entities, no date conflict) | `Ψ_exp ≈ 0`, `V(e) low` for encyclopedic entries → `τ ≈ 0.85`; no regression |
+| Implicit time-sensitive ("current stock price") | `A_exp(q) ≈ 0`, `V(e) = 0.8` (financial Numeric) → `τ ≈ 0.91`; FP blocked |
+| Explicit anchor ("Apple stock Jan 3 2023") vs cached "Jan 5 2023" | `Ψ_exp = 0.25` (Time conflict) → `τ ≈ 0.87`; raises bar |
+| Explicit anchor, no conflict | `Ψ_exp ≈ 0`, `A_exp(q) = 0.5` → implicit term halved → `τ ≈ 0.86`; near-static |
 
-| Level | Condition | Threshold source |
-|-------|-----------|------------------|
-| Per-entry model | `n_obs ≥ 8` for this entry | Fitted γ₁,γ₂,γ₃,β |
-| Population model | Any entry has data, pop model fitted (≥ 20 total obs) | γ fitted on all entries' observations combined |
-| Hard fallback | Nothing fitted yet | `fallback_threshold` (default 0.85) |
+This design addresses the 84/104 high-cos HN false positives in the CRAG
+benchmark that lack explicit time keywords but are implicitly time-sensitive
+(financial domain, no explicit date → A_exp ≈ 0, V(e) ≈ 0.8 → τ ≈ 0.91).
 
-**Warmup phase:** the 200 warmup entries are injected via
-`warmup_update()` (no refit triggered). After injection,
-`fit_all_after_warmup()` batch-fits per-entry models for entries with
-≥ 8 obs, then fits the population model.
-
-##### 2.2.4 Online observation loop
-
-After each Tier 2 decision, `learner.update()` is called with one
-observation: a 3-D feature vector `(ω, φ_attr, φ_pres)` plus a binary
-correctness label. Observation buffer is capped at `_MAX_OBS_WINDOW = 100`
-per entry. Refit triggers when `n ≥ 8` and `pending ≥ 3` (every 3 new
-observations), amortising sklearn fit cost.
-
-Labels are produced by the **zero-LLM Attribute-Enhanced Judge** (see
-§2.2.5). On a HIT, if `φ_attr ≥ 0.4` and `φ_pres ≥ 0.3`, a pseudo-positive
-is emitted (no RAG call). On a MISS, if `φ_attr < 0.2` or `φ_pres < 0.2`,
-an instant negative is emitted. In the ambiguous φ range, RAG is invoked
-and AEJ judges grounding.
-
-##### 2.2.5 AEJ — Attribute-Enhanced Judge (zero-LLM oracle)
+##### 2.2.4 AEJ — Attribute-Enhanced Judge (zero-LLM oracle)
 
 `AttributeEnhancedJudge` (`attrhc/cache/aej.py`) is a **zero-LLM**
 correctness oracle that replaces LLM-as-judge (used in vCache) to generate
@@ -530,7 +553,7 @@ space rather than collapsing to a narrow cluster of similar entries.
 | Strategy | API | Tier 1 Gate | Tier 2 Threshold | FP protection |
 |---|---|---|---|---|
 | **AttrHC-static** | `lookup_two_tier(sub_goals, q_emb)` | Entity/Geo/Time/Numeric hard gate; "skip if no bucket" + year-granularity containment | ω ≥ `cosine_threshold` (default 0.85) | Strong on entity-typed queries |
-| **AttrHC-adaptive** | `lookup_tier2_adaptive(cache, sub_goals, q_emb, learner)` | Same hard gate | 3-D logistic threshold τ(φ_attr, φ_pres) with 95% CI margin, per-entry refit every 3 obs (≥ 8 to start); fallback hierarchy: per-entry → population → `fallback_threshold` (0.85) | Strong; higher recall on entity paraphrases; uses AEJ for label generation (zero-LLM) |
+| **AttrHC-adaptive-v5** | `lookup_tier2_v5(cache, sub_goals, q_emb)` | Same hard gate | Closed-form `τ(e, q) = 0.85 + 0.07·Ψ_exp(e,q) + 0.07·V(e)·(1−A_exp(q))`, clipped to [0.75, 0.97]; no online learning | Strong on implicit time-sensitive FPs (financial/current-state queries); no data sparsity issue; requires no warmup calibration |
 
 **Removed modes:** the earlier `lookup_three_signal` (Pareto-filtered cosine
 with `omega_threshold = 0.70` and no structural gate) and its corresponding
@@ -563,6 +586,15 @@ warmup):**
 
 ---
 
+## Changelog (v4-revised → v5)
+
+| Section | Change | Rationale |
+|---|---|---|
+| §2.2 Strategy B | Added `adaptive_v5` mode: closed-form `τ(e,q) = τ_base + α·Ψ_exp + β·V(e)·(1−A_exp(q))` (no online learning). `adaptive` mode with `PerEntryOnlineLearner` is retained for comparison. | Online learning infeasible at CRAG data density (median 3.8 queries/entry); population threshold frozen at τ_pop=0.925 (8.5pp above static), causing 161 paraphrase regressions |
+| §2.2 Strategy B | Added Explicit/Implicit subgoal taxonomy (§2.2.1) | Provides theoretically complete, literature-grounded partition of subgoal types by surface-form verifiability |
+| §2.2.2 | τ(e,q) formula with three components: τ_base, Ψ_exp (explicit conflict), V(e)·(1−A_exp(q)) (implicit volatility) | Targets the 84/104 static FPs that lack explicit time keywords but are implicitly time-sensitive; encyclopedic paraphrases unaffected |
+| Key file index | Added `attrhc/cache/tau_v5.py`, `attrhc/cache/tier2_lookup_v5.py` | New implementation files |
+
 ## Changelog (v4 → v4-revised)
 
 | Section | Change | Rationale |
@@ -591,6 +623,8 @@ warmup):**
 | WarmupCalibrator (population-level model) | `attrhc/cache/warmup_calibrator.py` |
 | PlanIndex (per-stratum plan lookup) | `attrhc/cache/plan_index.py` |
 | Tier-2 adaptive lookup (uses learner) | `attrhc/cache/tier2_lookup.py` |
+| Tier-2 v5 lookup (τ(e,q) formula, no learner) | `attrhc/cache/tier2_lookup_v5.py` |
+| τ(e,q) computation (explicit conflict + volatility) | `attrhc/cache/tau_v5.py` |
 | Per-type φ_τ, ω (typed skyline) | `attrhc/cache/skyline/typed_skyline.py` |
 | Pareto HV dropout | `attrhc/cache/skyline/maintainer.py`, `greedy_hv.py` |
 | Eviction policy | `attrhc/cache/eviction.py` |
