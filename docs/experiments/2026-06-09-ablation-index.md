@@ -1,6 +1,7 @@
 # AttrSC 全量消融实验索引（Full Ablation Index）
 
 **创建日期：** 2026-06-09
+**最近更新：** 2026-06-10（v5 设计同步：PerEntryOnlineLearner → 闭式 τ(e,q)；7-类 SubGoal taxonomy；Tier-1 六重检查；AEJ 降级为 ablation-only）
 **维护者：** paper/polish-method-fig1 branch 工作流
 **目的：** 单一入口索引——为 ICDE 2027 论文 *AttrSC: An Attribute-Aware Semantic Cache for Efficient Retrieval-Augmented Generation* 列出**全文所需的所有消融 / 灵敏度 / baseline / 验证实验**，每个实验给出 (1) 实验设定、(2) 输入/输出、(3) 优先级、(4) 源数据路径（如已完成）。
 **上一级文档：**
@@ -8,10 +9,53 @@
 - [reports/ablations_summary.md](../reports/ablations_summary.md) — 综合报告（人读版）
 - [REVISION_PROGRESS.md](../../../AttrHC_Draft/REVISION_PROGRESS.md) — 论文修订 checklist
 - [review_0609.md](../../../AttrHC_Draft/review_0609.md) — 2026-06-08 Stanford Agentic Reviewer 报告
+- **[AttrHC_design_v5.md](../AttrHC_design_v5.md)** — 当前 (2026-06-10) 主设计；本索引以 v5 为准
+- **[superpowers/specs/2026-06-10-tier2-tau-v5-design.md](../superpowers/specs/2026-06-10-tier2-tau-v5-design.md)** — τ(e,q) 闭式公式与默认参数
 
 **Legend (状态 / 优先级)：**
 - ✅ = 数据已存在并验证 | 🟡 = 数据已落盘但论文未填 | ⚠️ = 部分完成 | ⏳ = 待跑
 - 🔴 P0 = 必解决，否则拒稿 | 🟡 P1 = 强烈建议 | 🟢 P2 = 提升质量 | 🟣 P3 = 低 ROI / nice-to-have
+- 🆕 = v5 设计新增（2026-06-10）| ⬇️ = v5 设计降级为 ablation-only
+
+---
+
+## v5 设计变更对 ablation 矩阵的影响（2026-06-10 新增，先于 §0 阅读）
+
+### v5.1 五处主设计变更与影响范围
+
+| # | 设计变更 | 受影响 ablation | 措施 |
+|---|---------|-----------------|------|
+| 1 | `Strategy B` 从 PerEntryOnlineLearner 改为闭式 `τ(e,q)`（**新主路径**）| A8/A9/P6/EXP-N8 主张失效 | A8 升级为 v5 三方对比的核心 ablation；A9/P6/EXP-N8 降级到 legacy adaptive 路径 |
+| 2 | SubGoal 类别从 5 → 7（新增 `StructuralSubGoal`）| 影响 decomposer / Tier-1 | 新增 A14（C1.6 incompat matrix）+ EXP-N11（Struct regex coverage）|
+| 3 | Tier-1 形式化为六重检查（C1.1–C1.6）| 直接对应论文 §III.C | 新增 A15（C1.5 predicate）+ A16（六检查增量）|
+| 4 | Tier-2 引入闭式 `τ(e,q) = τ_base + α·Ψ_exp + β·V(e)·(1−A_exp)` | 三个新加性项 | 新增 A12（策略三方对比）+ A13（α/β 组件消融）+ P11（α）+ P12（β）+ P13（τ_base）+ P14（τ_min/τ_max）+ A17（V(e) 分类扰动）|
+| 5 | AEJ 从在线 verifier 降级为离线 diagnostic | A7/P5/P9/EXP-N6/EXP-N7 叙事变 | 不删除，全部加 ⬇️ 标记并改 target = `attrhc_adaptive` (legacy)；A7 重新作为"v5 主路径不需要 verifier"的证据 |
+
+### v5.2 计数变化（v4-revised → v5）
+
+| 类别 | v4-revised | v5 | 变化 |
+|------|----------:|---:|------|
+| A 系列（架构/组件） | 11 | **17** | +A12, A13, A14, A15, A16, A17（**6 个新增**）|
+| P 系列（参数灵敏度） | 10 | **14** | +P11 (α), P12 (β), P13 (τ_base), P14 (clip)（**4 个新增**）|
+| EXP-N 系列 | 10 | **11** | +EXP-N-Completeness（**1 个新增**）|
+| review_0609 触发 | 7 | 7 | 不变 |
+| MS-MARCO | 3 | 3 | 不变 |
+| 4 属性感知 baseline | 1 | 1 | 不变 |
+| **总计** | **42 类** | **53 类** | **+11 类** |
+
+### v5.3 优先级重排（v5 视角）
+
+新增 P0 任务（必须做才能证明 v5 主张）：
+- **A12** 三方阈值策略对比（adaptive_v5 vs static vs legacy adaptive）
+- **A13** τ(e,q) 三组件消融（α=0 / β=0 / 双零）
+- **A14** StructuralSubGoal 消融
+- **P11** α 权重扫描
+- **P12** β 权重扫描
+
+降级到 ablation-only（不再阻塞投稿）：
+- A7 (verifier mode)、A9 (WarmupCalibrator)、P5 (AEJ θ)、P6 (PerEntry δ)、P9 (AEJ fuzzy)、EXP-N6 (AEJ 权重)、EXP-N7 (AEJ 空证据)、EXP-N8 (n=8 bootstrap)
+
+> ⚠️ **A7/A8 在 v5 中的语义变化**：A7 原本结论"AEJ ≈ LLM-judge ≈ no-verifier 全部在 0.06pp 内"在 v5 下变成更强的主张——"adaptive_v5 闭式 τ 已经自带结构性安全保证，AEJ 完全可以离线化"；A8 原本结论"adaptive ≈ fixed-0.85 (差 0.07pp)"在 v5 下变成"legacy adaptive 显著弱于 adaptive_v5 (CRAG EHR 0.1237 vs 0.1604)"。两个 ablation 的数据不变，但叙事方向反转——必须重写论文对应段落。
 
 ---
 
@@ -22,8 +66,11 @@
 | 类别 | 数量 | 状态 | 论文章节 | 源数据根目录 |
 |------|------|------|---------|-------------|
 | **A 系列** (架构/组件消融 A1–A11) | 11 类 / 27 变体 | ✅ 全跑 | §IV.D.1 Ablation | [AttrHC/results/exp_crag_ablation_A*](../results/) |
-| **P 系列** (参数灵敏度 P1–P10) | 10 类 / 58 变体 | ✅ 全跑（仅 P1/P2/P4/P5/P6/P7/P10 共 7 类 / 40 变体，缺 P3/P8/P9） | §IV.D.2 Sensitivity | [AttrHC/results/exp_crag_ablation_P*](../results/) |
+| **A 系列 v5 新增** (A12–A17, 🆕 2026-06-10) | 6 类 / 23 变体 | ⏳ 全部待跑 | §III.D.1-D.2 + §IV.D.1 | n/a |
+| **P 系列** (参数灵敏度 P1–P10) | 10 类 / 58 变体 | ✅ 全跑（7 类 / 40 变体，缺 P3/P8/P9） | §IV.D.2 Sensitivity | [AttrHC/results/exp_crag_ablation_P*](../results/) |
+| **P 系列 v5 新增** (P11–P14, 🆕 2026-06-10) | 4 类 / 20 变体 | ⏳ 全部待跑 | §III.D.2 + §IV.D.2 | n/a |
 | **EXP-N 系列** (REVIEW 触发的额外实验 N1–N10) | 10 类 | 4 类 ✅ / 1 类 🟡 / 5 类 ⏳ | §IV + §V | 详见 §3 |
+| **EXP-N 系列 v5 新增** (Completeness/Struct, 🆕 2026-06-10) | 2 类 | ⏳ 全部待跑 | §III.B Theorem 实证 | n/a |
 | **review_0609 新增** (W1/W2/W3/W4/W5/W6/W7) | 7 类 | ⏳ 全 P0/P1 | §V + Related Work | n/a |
 | **4 个新属性感知 baseline** (W5) | 4 类 | ⏳ P0 | §IV Main table | n/a |
 | **MS-MARCO balanced split** | 1 类 | ⏳ P0 | §IV.C | 仅有 v1 repeat split 数据 |
@@ -145,49 +192,53 @@
 | **估时** | ~2 h |
 | **关联 A/P** | P8 (richness floor) / A5 (DocSkylineCache 提供 Phase 1 输入文档) |
 
-### 1.7 A7 — Verifier Mode（AEJ / LLM-judge / entity-only / no-aej）🟡
+### 1.7 A7 — Verifier Mode（AEJ / LLM-judge / entity-only / no-aej）🟡 ⬇️
 
 | 字段 | 内容 |
 |------|------|
-| **目标** | 比较 4 种 verifier 模式在 gold warmup setting 下的 F1，验证 AEJ zero-LLM 设计选择 |
-| **跑在哪个 config** | `attrhc_adaptive` |
+| **目标** | **(v5 重新框定)** 验证 v5 主路径 `adaptive_v5` 不需要任何在线 verifier 也能维持 F1；原结论"AEJ ≈ LLM-judge ≈ no-verifier (0.06pp 内)"在 v5 下变成更强的主张——AEJ 完全可以离线化为 diagnostic |
+| **跑在哪个 config** | `attrhc_adaptive` (legacy) — 仅作为 verifier 设计选择的对照；**v5 主表使用 `attrhc_adaptive_v5`，不调用 verifier** |
 | **变体数** | 4 (aej / llm-judge / entity-only / no-aej) |
-| **优先级** | 🔴 P0（REVIEW 显式要求；4 跑 ~12 min，已完成但源数据未落本地） |
+| **优先级** | 🟢 P2（v5 下降级；原 P0 的"AEJ design choice"主张已被 v5 闭式 τ 取代）|
 | **输入** | 700 test × 4 变体 = 2800 query；变体：verifier_mode ∈ {`aej`, `llm_judge`, `entity_only`, `no_aej`} |
 | **输出** | F1 / cache_hit / FP / para F1 / hn F1 / novel F1 / LLM calls |
 | **代码位置** | [attrhc/verifier/aej.py](../attrhc/verifier/aej.py) + [attrhc/verifier/__init__.py](../attrhc/verifier/__init__.py)；exp_crag_ablations.py 加 A7 分支 |
 | **声称源数据** | [results/exp_crag_ablation_A7-aej/](../results/exp_crag_ablation_A7-aej/) · [A7-llm-judge](../results/exp_crag_ablation_A7-llm-judge/) · [A7-entity-only](../results/exp_crag_ablation_A7-entity-only/) · [A7-no-aej](../results/exp_crag_ablation_A7-no-aej/) |
 | **实际状态** | ⚠️ **A7 result 目录在 `AttrHC/results/` 未发现**；ablation-progress.md §10.1 报告 4 变体 F1 ∈ [0.6854, 0.6860]，差 0.06pp（噪声内），llm-judge 因 +1 LLM call 慢 ~30s/run |
-| **关键发现（声称）** | 4 变体 F1 全部在 0.6854-0.6860 范围（差 0.06pp）—— verifier 模式不影响 gold warmup 的 F1；与 P5 一起确认 AEJ 是 zero-LLM substitute for LLM-as-judge |
-| **需复跑的紧急度** | 🟡 中：论文 claim 是 "AEJ ≈ LLM-judge"；如果复跑结果不变，论文可以写；但落盘后才能进 xlsx / plot |
-| **关联 REVIEW** | review_0609 W4（"A7 完整消融（AEJ / LLM-judge / entity-only / no-aej 四变体）"） |
+| **v5 下的关键发现** | 4 变体全部在 0.06pp 内 → "verifier mode 不影响 gold warmup 的 F1" 印证 v5 把 AEJ 移出主路径是无损操作；论文 §III.D 将此作为 AEJ 降级到 ablation-only 的实证支持 |
+| **需复跑的紧急度** | 🟢 低：v5 下论文 §III.D 仅需引用结论一句，不再依赖具体数字 |
+| **关联 v5 ablation** | A12 (策略对比，包含 no-verifier) — 替代 A7 在主表中的角色 |
 
-### 1.8 A8 — PerEntryOnlineLearner（adaptive / fixed-0.85 / fixed-0.90 / pop-prior）✅
-
-| 字段 | 内容 |
-|------|------|
-| **目标** | 比较 per-entry 独立学习 vs 固定全局阈值 vs 群体先验 |
-| **跑在哪个 config** | `attrhc_adaptive`（adaptive / pop-prior）+ `attrhc_static`（fixed-*） |
-| **变体数** | 4 (adaptive / fixed-0.85 / fixed-0.90 / pop-prior) |
-| **优先级** | 🟢 P3（已跑完，结论清晰） |
-| **输入** | 700 test × 4 变体 = 2800 query；变体：learner_mode ∈ {`adaptive`, `fixed-0.85`, `fixed-0.90`, `pop_prior`} |
-| **输出** | F1 / para F1 / hn F1 / novel F1 / hit / FP |
-| **代码位置** | [attrhc/cache/online_learner.py](../attrhc/cache/online_learner.py) + AttrHCAdaptiveRunner 加 `learner_mode` 参数 |
-| **源数据** | [results/exp_crag_ablation_A8-adaptive](../results/exp_crag_ablation_A8-adaptive/) · [A8-fixed-0.85](../results/exp_crag_ablation_A8-fixed-0.85/) · [A8-fixed-0.90](../results/exp_crag_ablation_A8-fixed-0.90/) · [A8-pop-prior](../results/exp_crag_ablation_A8-pop-prior/) |
-| **关键发现** | adaptive ≈ fixed-0.85（差 0.07pp）—— gold warmup 下 per-entry learning 无明显优势；fixed-0.90 跌 0.027pp（阈值太严）；pop-prior 跌 0.109pp（τ_pop=0.95 过保守）；**adaptive 真正价值在 noisy LLM warmup** |
-
-### 1.9 A9 — Warmup 校准（AEJ 在线反馈）✅
+### 1.8 A8 — Threshold Strategy Comparison（v5 主张的核心证据）✅ + ⏳ adaptive_v5
 
 | 字段 | 内容 |
 |------|------|
-| **目标** | 验证 WarmupCalibrator 走通后 per-entry learner 能否拟合出数据驱动的阈值 |
-| **跑在哪个 config** | `attrhc_adaptive` |
+| **目标** | **(v5 重新框定)** 比较 5 种 Tier-2 阈值策略 — **核心论文主张**：v5 闭式 `τ(e,q)` (Strategy B) 在 EHR 上同时超越静态阈值与 legacy 在线学习 |
+| **跑在哪个 config** | `attrhc_adaptive_v5` (🆕 v5 primary) / `attrhc_static` (Strategy A) / `attrhc_adaptive` (legacy, 现降级为对照) |
+| **变体数** | **5** (adaptive_v5 🆕 / adaptive (legacy) / fixed-0.85 / fixed-0.90 / pop-prior) |
+| **优先级** | 🔴 **P0**（v5 下从 P3 升 P0；论文 §III.D.1 + §IV.D 主表的关键行）|
+| **输入** | 700 test × 5 变体 = 3500 query；变体：`lookup_mode ∈ {adaptive_v5, adaptive, static}` × `learner_mode ∈ {n/a, adaptive, fixed-0.85, fixed-0.90, pop_prior}` |
+| **输出** | F1 / para F1 / hn F1 / novel F1 / hit / FP / **EHR** (paraphrase hit − HN FP，v5 新增 headline 指标) |
+| **代码位置** | [attrhc/cache/tier2_lookup_v5.py](../attrhc/cache/tier2_lookup_v5.py) + [attrhc/cache/tau_v5.py](../attrhc/cache/tau_v5.py)（🆕 v5）；[attrhc/cache/online_learner.py](../attrhc/cache/online_learner.py)（legacy）|
+| **源数据** | **legacy 4 变体已有：** [A8-adaptive](../results/exp_crag_ablation_A8-adaptive/) · [A8-fixed-0.85](../results/exp_crag_ablation_A8-fixed-0.85/) · [A8-fixed-0.90](../results/exp_crag_ablation_A8-fixed-0.90/) · [A8-pop-prior](../results/exp_crag_ablation_A8-pop-prior/)；**adaptive_v5 待跑：** `results/exp_crag_ablation_A8-adaptive_v5/` |
+| **v5 关键发现（已知 + 待补）** | **adaptive_v5 EHR 0.1604 (待复跑确认) > static 0.1468 > legacy adaptive 0.1237**；adaptive_v5 是首个在 EHR 上严格超越 static 的 AttrHC 配置；legacy adaptive 在 CRAG 数据密度下回退 161 paraphrase（pop-prior τ_pop=0.925 过保守）|
+| **v5 复跑工作量** | 🟡 1 cell × 700 query ≈ 30 min；新建 `--variant adaptive_v5` 分支 + 引用 v5 设计的 EHR 数字 |
+| **关联 v5 ablation** | A13 (τ 组件消融) — 解构 adaptive_v5 的内部；P11/P12/P13 — 验证默认 (α, β, τ_base) 是局部最优 |
+| **论文位置** | §III.D.1 (v5 闭式 τ 主张) / §IV.D.1 ablation table 第一行 / Table V summary 比较 |
+
+### 1.9 A9 — WarmupCalibrator（legacy adaptive 链路）✅ ⬇️
+
+| 字段 | 内容 |
+|------|------|
+| **目标** | **(v5 重新框定)** 验证 legacy `PerEntryOnlineLearner` 的 calibration flow 走通；v5 主路径 `adaptive_v5` 不需要 calibration，本 ablation 仅在论文 §IV.D ablation 链路保留用于解释 legacy adaptive 为什么失败 |
+| **跑在哪个 config** | `attrhc_adaptive` (legacy) — **v5 主路径 `adaptive_v5` 无对应步骤** |
 | **变体数** | 1 (calibrated) |
-| **优先级** | 🟢 P3（已跑完） |
+| **优先级** | 🟢 P3（v5 下降级；原 P3 保持）|
 | **输入** | 700 test × 1 = 700 query；变体：learner_mode=`pop-prior` + `_warmup_calibrate_for_pop_prior()` + `learner.fit_all_after_warmup()` |
 | **输出** | F1 / para F1 / hn F1 / novel F1 / hit / FP |
 | **源数据** | [results/exp_crag_ablation_A9-calibrated](../results/exp_crag_ablation_A9-calibrated/) |
-| **关键发现** | 与 A8-pop-prior (F1=0.5780) 几乎完全一致（差 0.06pp）—— 实质 alias，主要价值是验证 calibration flow 没被破坏；τ_pop=0.95 仍然过保守 |
+| **v5 下的关键发现** | 与 A8-pop-prior (F1=0.5780) 几乎完全一致（差 0.06pp）—— calibration flow 实质为 alias；**v5 设计正是基于此观察**：calibration 在 CRAG 数据密度下无法挽救 pop-prior，因此 v5 完全跳过 calibration，改用闭式公式 |
+| **论文位置** | §III.D.1 仅引用结论一句作为 v5 不需要 calibration 的支撑 |
 
 ### 1.10 A10 — Eviction Policy（pareto / lru / fifo / linear）🟡
 
@@ -218,6 +269,108 @@
 | **代码位置** | [attrhc/decompose/](../attrhc/decompose/) 子包；exp_crag_ablations.py 加 A11 分支 |
 | **源数据** | [results/exp_crag_ablation_A11-rule](../results/exp_crag_ablation_A11-rule/) · [A11-llm](../results/exp_crag_ablation_A11-llm/) |
 | **关键发现** | **LLM 反而跌 0.7pp**（novel 跌 1.3pp）—— 反直觉负面发现；原因：LLM 给更多 sub_goals（m_max=6 vs rule 1-3），多余 sub_goals 带来 noise；**设计含义：不推荐部署 LLM decomposer**（2x 成本 + 0.7pp 损失）|
+| **v5 注意** | A11 数据基于 5-类 schema；v5 添加 `StructuralSubGoal` 后 LLM/rule 两边都要重跑以包含 7-类输出。可放在 supplementary，或与 A14 (Struct ablation) 合并复跑 |
+
+### 1.12 A12 — Threshold Strategy 三方对比（v5 闭式 τ 主张）🆕 🔴 P0 ⏳
+
+| 字段 | 内容 |
+|------|------|
+| **目标** | **v5 论文核心 ablation**：直接对比 v5 闭式 `τ(e,q)` (Strategy B) / 静态 τ_0 (Strategy A) / legacy 在线学习器三种 Tier-2 策略 |
+| **跑在哪个 config** | `attrhc_adaptive_v5` (v5) / `attrhc_static` (Strategy A) / `attrhc_adaptive` (legacy) |
+| **变体数** | 3 (adaptive_v5 / static / adaptive-legacy) |
+| **优先级** | 🔴 **P0**（v5 主张的最关键 ablation；论文 §III.D 主表 + §IV.D.1 Table III 头行）|
+| **输入** | 700 test × 3 变体 = 2100 query；变体：`lookup_mode ∈ {adaptive_v5, two_tier, adaptive}` |
+| **输出** | F1 / para F1 / hn F1 / novel F1 / hit / FP / **EHR** / Δτ histogram |
+| **代码位置** | [attrhc/cache/tier2_lookup_v5.py](../attrhc/cache/tier2_lookup_v5.py) + [attrhc/rag/pipeline.py](../attrhc/rag/pipeline.py) 加 `--lookup-mode adaptive_v5` |
+| **入口** | `python -m experiments.exp_crag_ablations --ablation A12 --variant <adaptive_v5\|static\|adaptive-legacy>` |
+| **估时** | ~1.5 h（3 × 30 min） |
+| **预期结果** | adaptive_v5 EHR ≥ static EHR + 1pp ≫ adaptive-legacy（CRAG balanced n=954 设计文档预测 0.1604 vs 0.1468 vs 0.1237） |
+| **关联 v5 ablation** | A8 (subset，5 变体含同一 3 行) / A13 (component) / P11-P12 (α/β) |
+| **关联 REVIEW** | 取代 review_0609 W4 中"AEJ-driven adaptive convergence"段——v5 改用 closed-form 不需要 AEJ feedback |
+
+### 1.13 A13 — τ(e,q) 三组件消融（α / β 单独 kill）🆕 🔴 P0 ⏳
+
+| 字段 | 内容 |
+|------|------|
+| **目标** | 解构 `τ(e,q) = τ_base + α·Ψ_exp + β·V(e)·(1−A_exp)` 中两个加性项各自的贡献；隔离 Explicit Conflict (Ψ_exp) 与 Implicit Volatility (V·(1−A_exp)) 的影响 |
+| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **变体数** | 4 (full / α=0 / β=0 / α=β=0) |
+| **优先级** | 🔴 **P0**（直接验证 method.tex Eq.(8) 两个加性项的必要性）|
+| **输入** | 700 test × 4 变体 = 2800 query；变体：`(α, β) ∈ {(0.07, 0.07), (0, 0.07), (0.07, 0), (0, 0)}` |
+| **输出** | F1 / para F1 / hn F1 / novel F1 / hit / FP / 每变体的 τ(e,q) 经验分布 |
+| **代码位置** | [attrhc/cache/tau_v5.py](../attrhc/cache/tau_v5.py) 已有 `alpha` / `beta` 参数 |
+| **入口** | `python -m experiments.exp_crag_ablations --ablation A13 --variant <full\|no-alpha\|no-beta\|no-both>` |
+| **估时** | ~2 h（4 × 30 min） |
+| **预期结果** | (0,0) 退化为 static；no-alpha → 失去 explicit conflict 防护（entity mismatch FP 上升）；no-beta → 失去 volatility 防护（financial FP 上升）；full > both single-zero > both-zero |
+| **关联 v5 ablation** | A12 (策略对比) / A14 (Struct, 影响 Ψ_exp 4 维之一) / P11/P12 (单独 sweep)|
+| **论文位置** | §III.D.2 (τ 组件消融) / §IV.D.1 ablation A13 |
+
+### 1.14 A14 — StructuralSubGoal (v5.1) 消融 🆕 🔴 P0 ⏳
+
+| 字段 | 内容 |
+|------|------|
+| **目标** | 验证 v5.1 新增的 `StructuralSubGoal` + Tier-1 C1.6 incompatibility matrix 对结构性硬负例（RANKING 查询误命中 LOOKUP entry）的安全性贡献 |
+| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **变体数** | 3 (full / no-struct-subgoal / no-incompat-matrix) |
+| **优先级** | 🔴 **P0**（直接验证 v5.1 新增的 SubGoal 类别 + 论文 Theorem III.1 case 5）|
+| **输入** | 700 test × 3 变体 = 2100 query；变体：`decomposer.enable_struct ∈ {True, False}` × `tier1.enable_c16_incompat ∈ {True, False}` |
+| **输出** | F1 / FP / 按 op (RANKING/COMPARISON/AGGREGATION/LOOKUP) 切分的 hit rate / 结构性 mismatch reject 数 |
+| **代码位置** | [attrhc/decompose/rule_based.py](../attrhc/decompose/rule_based.py) `detect_query_op()` + [attrhc/cache/attrhc.py](../attrhc/cache/attrhc.py) `_passes_hard_gate` C1.6 分支 |
+| **入口** | `python -m experiments.exp_crag_ablations --ablation A14 --variant <full\|no-struct\|no-incompat>` |
+| **估时** | ~1.5 h |
+| **预期结果** | 在 CRAG balanced 中识别 op≠LOOKUP 的查询占比（设计文档估 ~15-25%）；no-struct 在此子集 FP 上升；full 应等价或微优于 no-struct |
+| **关联 v5 ablation** | A13 (Ψ_exp 含 Struct 维度) / EXP-N-Struct (regex coverage) |
+| **关联论文** | §III.B (7-class taxonomy) / Theorem III.1 case 5 / §III.C C1.6 |
+
+### 1.15 A15 — Predicate Check (C1.5) 消融 🆕 🟡 P1 ⏳
+
+| 字段 | 内容 |
+|------|------|
+| **目标** | 验证 Tier-1 C1.5 predicate check（"directed" vs "starred" 类硬负例）的边际贡献；对应论文 Theorem III.1 case 6 的可执行 gate |
+| **跑在哪个 config** | `attrhc_adaptive_v5` (v5) + `attrhc_static` (cross-strategy 验证) |
+| **变体数** | 2 (with-C1.5 / without-C1.5) × 2 strategies = **4 cells** |
+| **优先级** | 🟡 **P1**（论文 §III.C 必须证明 C1.5 不是冗余）|
+| **输入** | 700 test × 4 = 2800 query；变体：`tier1.enable_c15_predicate ∈ {True, False}` × `lookup_mode ∈ {adaptive_v5, two_tier}` |
+| **输出** | F1 / FP / predicate-swap 子集（warmup 与 test predicate 不同）上的 reject 率 |
+| **代码位置** | [attrhc/decompose/rule_based.py](../attrhc/decompose/rule_based.py) `extract_predicate()` + Tier-1 第 5 检查 |
+| **入口** | `python -m experiments.exp_crag_ablations --ablation A15 --variant <with-c15-static\|with-c15-v5\|without-c15-static\|without-c15-v5>` |
+| **估时** | ~2 h |
+| **预期结果** | with-C1.5 在 predicate-swap 子集 FP 显著降；overall F1 由于子集占比小预计 0.3-0.8pp 提升 |
+| **关联 v5 ablation** | A16 (整六检查增量) |
+
+### 1.16 A16 — Tier-1 六重检查增量消融 🆕 🟡 P1 ⏳
+
+| 字段 | 内容 |
+|------|------|
+| **目标** | 增量打开 Tier-1 六检查，测每条 (C1.1, C1.2, C1.3, C1.4, C1.5, C1.6) 的边际 F1/FP 贡献 |
+| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **变体数** | 6 (累积) (C1+C2 baseline → +C3 → +C4 → +C5 → +C6) |
+| **优先级** | 🟡 **P1**（论文 §III.C Table 增量贡献说明）|
+| **输入** | 700 test × 6 变体 = 4200 query；变体：`tier1.enabled_checks ⊂ {C1.1, …, C1.6}` |
+| **输出** | F1 / hit / FP / 每变体的 reject 数按 check 来源拆分 |
+| **代码位置** | [attrhc/cache/attrhc.py](../attrhc/cache/attrhc.py) `_passes_hard_gate` 加 `enabled_checks: set[str]` 参数 |
+| **入口** | `python -m experiments.exp_crag_ablations --ablation A16 --variant <c12\|c123\|c1234\|c12345\|c123456>` |
+| **估时** | ~3 h |
+| **预期结果** | C1.1/C1.2 (entity/geo OR) 是最强信号；C1.3 (Time/Num STRICT) 是 v2 的 strict-AND 修复关键；C1.4 (warmup coverage) 抓 first/last 反例；C1.5/C1.6 在小子集上贡献 |
+| **关联 v5 ablation** | A14 (C1.6 specific) / A15 (C1.5 specific) |
+| **论文位置** | §III.C Tier-1 hard gate / §IV.D.1 ablation A16 表 |
+
+### 1.17 A17 — Domain Volatility V(e) 分类扰动 🆕 🟡 P1 ⏳
+
+| 字段 | 内容 |
+|------|------|
+| **目标** | 验证 v5 设计文档 §2.2.3 中给出的 V(e) 类别先验（financial 0.8 / deictic 0.6 / person 0.5 / org 0.3 / geo 0.1 / sem 0.1 / raw 0.2）是否对结果敏感 |
+| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **变体数** | 4 (default-prior / uniform-0.5 / binary-financial-vs-rest / inverse-prior) |
+| **优先级** | 🟡 **P1**（论文 §III.D.2 V(e) 设计需 robustness 证据）|
+| **输入** | 700 test × 4 变体 = 2800 query；变体：`tau_v5.volatility_prior ∈ {DEFAULT, UNIFORM, BINARY, INVERSE}` |
+| **输出** | F1 / hit / FP / 按 domain 拆分的 τ 经验均值 |
+| **代码位置** | [attrhc/cache/tau_v5.py](../attrhc/cache/tau_v5.py) `_VOLATILITY_PRIOR` 改 dict-injectable |
+| **入口** | `python -m experiments.exp_crag_ablations --ablation A17 --variant <default\|uniform\|binary\|inverse>` |
+| **估时** | ~2 h |
+| **预期结果** | uniform-0.5 仍优于 static（β 项仍激活但无 domain 区分）；inverse-prior 应显著退化（验证 financial→volatile 方向正确）；binary 与 default 接近（financial keyword 抓住 84/104 high-cos HN 的主因） |
+| **关联 v5 ablation** | A13 (β=0 是极端 case) |
+| **关联论文** | §III.D.2 V(e) 表 / Table III per-pattern τ |
 
 ---
 
@@ -279,34 +432,34 @@
 | **源数据** | [P4-50](../results/exp_crag_ablation_P4-50/) · [P4-100](../results/exp_crag_ablation_P4-100/) · [P4-200](../results/exp_crag_ablation_P4-200/) · [P4-400](../results/exp_crag_ablation_P4-400/) · [P4-800](../results/exp_crag_ablation_P4-800/) |
 | **关键发现** | 50→100→200 飞跃 (0.36→0.47→0.69)；**200 是关键门槛**：≥200 时 F1 几乎饱和 (0.687-0.689)；400/800 与 200 完全等效（因为只有 200 warmup entries 可填） |
 
-### 2.5 P5 — AEJ Grounding Threshold 扫描 ✅
+### 2.5 P5 — AEJ Grounding Threshold 扫描 ✅ ⬇️
 
 | 字段 | 内容 |
 |------|------|
-| **目标** | AEJ 的 grounding threshold 是不是需要仔细调；AEJ 设计动机是替代 vCache LLM-as-judge |
-| **跑在哪个 config** | `attrhc_adaptive` |
+| **目标** | **(v5 重新框定)** AEJ grounding threshold 的 robustness；**v5 主路径不调用 AEJ**，本扫描仅在 legacy `attrhc_adaptive` 路径有意义 |
+| **跑在哪个 config** | `attrhc_adaptive` (legacy) |
 | **变体数** | 7 (0.20 / 0.30 / 0.40 / 0.50 / 0.60 / 0.70 / 0.80) |
-| **优先级** | 🟢 P3（已跑完，结论强） |
+| **优先级** | 🟢 P3（v5 下降级；原 P3 保持）|
 | **输入** | 700 test × 7 变体 = 4900 query；变体：grounding_threshold ∈ {0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80} |
 | **输出** | F1 / para F1 / hn F1 / novel F1 / hit |
 | **代码位置** | [attrhc/verifier/aej.py](../attrhc/verifier/aej.py) + AttrHCAdaptiveRunner 加 `grounding_threshold: float = 0.50` 参数 |
 | **源数据** | [P5-0.20](../results/exp_crag_ablation_P5-0.20/) · [P5-0.30](../results/exp_crag_ablation_P5-0.30/) · [P5-0.40](../results/exp_crag_ablation_P5-0.40/) · [P5-0.50](../results/exp_crag_ablation_P5-0.50/) · [P5-0.60](../results/exp_crag_ablation_P5-0.60/) · [P5-0.70](../results/exp_crag_ablation_P5-0.70/) · [P5-0.80](../results/exp_crag_ablation_P5-0.80/) |
-| **关键发现** | 7 个 threshold 全部 F1 ∈ [0.685, 0.688]（差 0.3pp）—— **AEJ threshold 完全 robust**；对比 vCache-verified (F1=0.2505)：AEJ 让 AttrHC 跑到 0.687，vCache 永远 0.25 |
-| **设计含义** | AEJ 是 zero-LLM substitute for LLM-as-judge，部署不需要调 threshold |
+| **关键发现** | 7 个 threshold 全部 F1 ∈ [0.685, 0.688]（差 0.3pp）—— AEJ threshold 完全 robust |
+| **v5 下的论文位置** | §III.D AEJ 段落仅引用此结论"AEJ θ 在 [0.20, 0.80] 内 F1 swing ≤ 0.3pp" 作为 AEJ 可降级为 offline diagnostic 的支持 |
 
-### 2.6 P6 — PerEntryOnlineLearner δ（CI 显著性水平）扫描 ✅
+### 2.6 P6 — PerEntryOnlineLearner δ（CI 显著性水平）扫描 ✅ ⬇️
 
 | 字段 | 内容 |
 |------|------|
-| **目标** | per-entry logistic 的 CI 显著性水平 δ 对最终 F1 的影响 |
-| **跑在哪个 config** | `attrhc_adaptive` |
+| **目标** | **(v5 重新框定)** legacy 在线学习器的 δ robustness；**v5 主路径不使用 learner**，本扫描仅在 legacy `attrhc_adaptive` 路径有意义 |
+| **跑在哪个 config** | `attrhc_adaptive` (legacy) |
 | **变体数** | 5 (0.01 / 0.05 / 0.10 / 0.15 / 0.20) |
-| **优先级** | 🟢 P3（已跑完） |
+| **优先级** | 🟢 P3（v5 下降级；原 P3 保持）|
 | **输入** | 700 test × 5 变体 = 3500 query；变体：δ ∈ {0.01, 0.05, 0.10, 0.15, 0.20} |
 | **输出** | F1 / para F1 / hn F1 / novel F1 / hit |
 | **代码位置** | [attrhc/cache/online_learner.py](../attrhc/cache/online_learner.py) 已有 `delta: float = 0.05` 参数 |
 | **源数据** | [P6-0.01](../results/exp_crag_ablation_P6-0.01/) · [P6-0.05](../results/exp_crag_ablation_P6-0.05/) · [P6-0.10](../results/exp_crag_ablation_P6-0.10/) · [P6-0.15](../results/exp_crag_ablation_P6-0.15/) · [P6-0.20](../results/exp_crag_ablation_P6-0.20/) |
-| **关键发现** | δ 0.01-0.20 全部 F1 ∈ [0.686, 0.688]（差 0.2pp 噪声内）—— **δ 完全不影响结果**；根因：gold warmup 下 per-entry learner 没有 noisy feedback 可学 |
+| **关键发现** | δ 0.01-0.20 全部 F1 ∈ [0.686, 0.688]（差 0.2pp 噪声内）—— δ 完全不影响 legacy adaptive；**v5 设计正是因为 learner δ 无信号→改用闭式公式** |
 
 ### 2.7 P7 — Recency Decay λ 扫描 ✅
 
@@ -337,21 +490,21 @@
 | **估时** | ~1 h |
 | **关联 A/P** | A6 (DocSkylineCache seeding) — P8 找最优 floor |
 
-### 2.9 P9 — AEJ fuzzy thresholds (entity × keyword) sweep ⏳
+### 2.9 P9 — AEJ fuzzy thresholds (entity × keyword) sweep ⏳ ⬇️
 
 | 字段 | 内容 |
 |------|------|
-| **目标** | 验证 AEJ 的 entity / keyword 模糊匹配阈值组合的影响；填实 method.tex:174 "selected by a small grid search" 声明 |
-| **跑在哪个 config** | `attrhc_adaptive` |
+| **目标** | **(v5 重新框定)** AEJ entity/keyword fuzzy 阈值 robustness；**v5 主路径不调用 AEJ**，本扫描仅在 legacy 路径有意义 |
+| **跑在哪个 config** | `attrhc_adaptive` (legacy) |
 | **变体数** | 12 (entity ∈ {70, 75, 80, 85, 90, 95} × kw ∈ {65, 70, 75, 80, 85, 90}) = 36 减重复取 12 unique |
-| **优先级** | 🟢 P2（未跑，但 P5 已证明 AEJ 任意 threshold 都 work，可能 ROI 低） |
+| **优先级** | 🟢 P3（v5 下从 P2 降到 P3）|
 | **输入** | 700 test × 12 变体 = 8400 query；变体：entity_fuzzy ∈ {70, 75, 80, 85, 90, 95} × kw_fuzzy ∈ {65, 70, 75, 80, 85, 90} |
 | **输出** | F1 / para F1 / hn F1 / novel F1 / FP |
 | **代码改动** | exp_crag_ablations.py 加 P9 分支 + `_resolve_p9_fuzzy` |
 | **入口** | `python -m experiments.exp_crag_ablations --ablation P9 --variant <e,k>` |
 | **估时** | ~1.5 h |
-| **关联 A/P** | A7 (verifier mode) / P5 (AEJ θ) / EXP-N6 (AEJ weight) — 固定一个变量调其他 |
-| **关联 REVIEW** | review_0609 W4 |
+| **关联 A/P** | A7 (verifier mode, legacy) / P5 (AEJ θ, legacy) / EXP-N6 (AEJ weight, legacy)|
+| **关联 REVIEW** | review_0609 W4（在 v5 下 W4 由 A12/A13 替代）|
 
 ### 2.10 P10 — Warmup Size 扫描（cold-start）✅
 
@@ -365,6 +518,70 @@
 | **输出** | F1 / para F1 / hn F1 / novel F1 / hit / FP |
 | **源数据** | [P10-50](../results/exp_crag_ablation_P10-50/) · [P10-100](../results/exp_crag_ablation_P10-100/) · [P10-200](../results/exp_crag_ablation_P10-200/) · [P10-400](../results/exp_crag_ablation_P10-400/) |
 | **关键发现** | 50/100/200 曲线与 P4 一致；**P10-400 (F1=0.63) 比 P10-200 (F1=0.69) 跌 5.5pp 意外！** 400 中 200 是新加的（来自 CRAG dev split=0），新 entries 抢占了 cache 容量；**设计含义：warmup 数据质量 > 数量** |
+
+### 2.11 P11 — τ(e,q) α 权重扫描（explicit conflict term）🆕 🔴 P0 ⏳
+
+| 字段 | 内容 |
+|------|------|
+| **目标** | 验证 v5 默认 α=0.07 是否最优；测 explicit conflict 项的 sensitivity 曲线 |
+| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **变体数** | 6 (0 / 0.03 / 0.05 / 0.07 / 0.10 / 0.15) |
+| **优先级** | 🔴 **P0**（论文 §III.D.2 必须给出 α robustness 曲线）|
+| **输入** | 700 test × 6 变体 = 4200 query；变体：α ∈ {0, 0.03, 0.05, 0.07, 0.10, 0.15}，固定 β=0.07 |
+| **输出** | F1 / para F1 / hn F1 / novel F1 / hit / FP / 每变体的 τ 分布 |
+| **代码位置** | [attrhc/cache/tau_v5.py](../attrhc/cache/tau_v5.py) `alpha` 参数已暴露 |
+| **入口** | `python -m experiments.exp_crag_ablations --ablation P11 --variant <alpha>` |
+| **估时** | ~2 h |
+| **预期结果** | α=0 退化为只有 implicit term（与 A13 no-alpha 一致）；α 太大→clip 触发率上升→FP 反弹；预期 α=0.07 附近平台 |
+| **关联 v5 ablation** | A13 (α=0 极端 case) / P12 (β 配对扫描) / P13 (τ_base 配对扫描) |
+| **论文位置** | §III.D.2 sensitivity / §IV.D.2 figure |
+
+### 2.12 P12 — τ(e,q) β 权重扫描（implicit volatility term）🆕 🔴 P0 ⏳
+
+| 字段 | 内容 |
+|------|------|
+| **目标** | 验证 v5 默认 β=0.07 是否最优；测 implicit volatility 项的 sensitivity 曲线 |
+| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **变体数** | 6 (0 / 0.03 / 0.05 / 0.07 / 0.10 / 0.15) |
+| **优先级** | 🔴 **P0**（论文 §III.D.2 必须给出 β robustness 曲线）|
+| **输入** | 700 test × 6 变体 = 4200 query；变体：β ∈ {0, 0.03, 0.05, 0.07, 0.10, 0.15}，固定 α=0.07 |
+| **输出** | F1 / para F1 / hn F1 / novel F1 / hit / FP / 每变体的 financial-domain HN FP 率 |
+| **代码位置** | [attrhc/cache/tau_v5.py](../attrhc/cache/tau_v5.py) `beta` 参数已暴露 |
+| **入口** | `python -m experiments.exp_crag_ablations --ablation P12 --variant <beta>` |
+| **估时** | ~2 h |
+| **预期结果** | β=0 → 失去 financial / time-sensitive FP 防护（CRAG 84/104 high-cos HN）；β 太大→para hit 跌；预期 β=0.07 附近平台 |
+| **关联 v5 ablation** | A13 (β=0 极端 case) / A17 (V(e) 分类扰动) / P11 (α 配对) |
+
+### 2.13 P13 — τ_base 扫描（v5 闭式 prior threshold）🆕 🟡 P1 ⏳
+
+| 字段 | 内容 |
+|------|------|
+| **目标** | v5 默认 τ_base=0.85 对应 Strategy A 的 τ_0；验证 v5 在不同 prior 下的稳定性；与 P1 (θ_ω) 形成 cross-strategy 对照 |
+| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **变体数** | 4 (0.75 / 0.80 / 0.85 / 0.90) |
+| **优先级** | 🟡 **P1**（论文 §III.D.2 推荐 default 的合理性）|
+| **输入** | 700 test × 4 变体 = 2800 query；变体：τ_base ∈ {0.75, 0.80, 0.85, 0.90}，固定 (α, β)=(0.07, 0.07) |
+| **输出** | F1 / para F1 / hn F1 / novel F1 / hit / FP |
+| **代码位置** | [attrhc/cache/tau_v5.py](../attrhc/cache/tau_v5.py) `tau_base` 参数已暴露 |
+| **入口** | `python -m experiments.exp_crag_ablations --ablation P13 --variant <tau_base>` |
+| **估时** | ~1.5 h |
+| **预期结果** | τ_base=0.85 与 P1 (Strategy A θ_ω=0.85) 在 zero-conflict / low-volatility 段几乎重合；高 τ_base 下 v5 的 α/β 添加项被 clip 至 τ_max 失效 |
+| **关联 v5 ablation** | P1 (θ_ω, cross-strategy) / P11/P12 (α/β) |
+
+### 2.14 P14 — τ(e,q) clip bounds (τ_min, τ_max) 扫描 🆕 🟢 P2 ⏳
+
+| 字段 | 内容 |
+|------|------|
+| **目标** | 测 clip 触发率；找 τ_min/τ_max 默认 (0.75, 0.97) 是否过宽 / 过窄 |
+| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **变体数** | 4 ((τ_min, τ_max) ∈ {(0.70, 1.00), (0.75, 0.97), (0.80, 0.95), (0.85, 0.92)}) |
+| **优先级** | 🟢 **P2**（敏感度低；论文 supplementary）|
+| **输入** | 700 test × 4 变体 = 2800 query；变体：(τ_min, τ_max) ∈ {(0.70, 1.00), (0.75, 0.97), (0.80, 0.95), (0.85, 0.92)} |
+| **输出** | F1 / hit / FP / per-variant clip-fired ratio |
+| **代码位置** | [attrhc/cache/tau_v5.py](../attrhc/cache/tau_v5.py) `tau_min` / `tau_max` 参数已暴露 |
+| **入口** | `python -m experiments.exp_crag_ablations --ablation P14 --variant <min,max>` |
+| **估时** | ~1.5 h |
+| **预期结果** | 默认 (0.75, 0.97) 下 clip 触发率 < 5%（验证 design choice）；narrow bound 退化为 static-like |
 
 ---
 
@@ -437,45 +654,45 @@
 | **优先级** | 🟢 P2（未跑，与 A11 高度重叠） |
 | **建议** | **不跑**——A11 已回答；如需要可在论文写 "A11 给出结论" 即可 |
 
-### 3.6 EXP-N6 — AEJ 权重 (0.45, 0.30, 0.25) 网格 ⏳
+### 3.6 EXP-N6 — AEJ 权重 (0.45, 0.30, 0.25) 网格 ⏳ ⬇️
 
 | 字段 | 内容 |
 |------|------|
-| **目标** | 填实 method.tex:174 "selected by a small grid search" 声明；找 AEJ 权重最优组合 |
+| **目标** | **(v5 重新框定)** 填实 method.tex AEJ 权重 "selected by a small grid search" 声明；**v5 主路径不调用 AEJ**，本扫描仅在 legacy 路径有意义 |
 | **矩阵** | 5×5 (w_ent × w_kw, w_attr=1-w_ent-w_kw, sum=1) = 25 unique configs + 2 corner (entity-only, attr-only) = **27 cells** |
 | **变体** | w_ent ∈ {0.3, 0.4, 0.45, 0.5, 0.6} × w_kw ∈ {0.2, 0.25, 0.3, 0.35, 0.4} |
 | **跑量** | 700 test × 27 = 18900 query，@3 h |
-| **跑在哪个 config** | `attrhc_adaptive` |
-| **优先级** | 🟡 P1（REVIEW 显式要求 m5） |
+| **跑在哪个 config** | `attrhc_adaptive` (legacy) |
+| **优先级** | 🟢 P2（v5 下从 P1 降到 P2；论文中改为引用 P5 结论即可）|
 | **代码位置** | [experiments/exp_aej_weight_grid.py](../experiments/exp_aej_weight_grid.py)（已写好但未跑）|
 | **入口** | `python -m experiments.exp_aej_weight_grid --w_ent 0.3,0.4,0.45,0.5,0.6 --w_kw 0.2,0.25,0.3,0.35,0.4` |
 | **计划文档** | [docs/experiments/2026-06-07-exp-n6-plan.md](./2026-06-07-exp-n6-plan.md) |
-| **关联 A/P** | A7 (AEJ variants) / P5 (AEJ θ) / P9 (AEJ fuzzy) |
-| **关联 REVIEW** | m5 + review_0609 W4 |
+| **关联 A/P** | A7 (AEJ variants, legacy) / P5 (AEJ θ, legacy) / P9 (AEJ fuzzy, legacy) |
+| **关联 REVIEW** | m5 + review_0609 W4（v5 下 W4 由 A12/A13 替代）|
 
-### 3.7 EXP-N7 — AEJ 空证据 (1,0.5)→(0.5,0.5) 修正 ⏳
+### 3.7 EXP-N7 — AEJ 空证据 (1,0.5)→(0.5,0.5) 修正 ⏳ ⬇️
 
 | 字段 | 内容 |
 |------|------|
-| **目标** | 当前 method.tex:180 "AEJ returns the neutral pair (1, 0.5)" 给 free pass；改成 (0.5, 0.5) 后重跑 A7 看影响 |
+| **目标** | **(v5 重新框定)** AEJ 空证据处理；**v5 主路径不调用 AEJ**，本实验仅在 legacy 路径有意义 |
 | **变体** | 1 line code change + 重跑 A7 4 个变体 = **4 cells** |
 | **跑量** | 700 test × 4 = 2800 query，@~15 min |
-| **优先级** | 🟢 P2（未跑） |
+| **优先级** | 🟢 P3（v5 下从 P2 降到 P3）|
 | **代码改动** | [attrhc/verifier/aej.py](../attrhc/verifier/aej.py) 1 行（return (0.5, 0.5)） |
-| **关联 A/P** | A7 (AEJ variants) — A7-aej 用 (0.5, 0.5) 后行为变；P5 (AEJ θ) — (0.5, 0.5) 接近 θ=0.5 边界 |
+| **关联 A/P** | A7 (AEJ variants, legacy) — A7-aej 用 (0.5, 0.5) 后行为变；P5 (AEJ θ, legacy) — (0.5, 0.5) 接近 θ=0.5 边界 |
 | **关联 REVIEW** | P2-3 |
 
-### 3.8 EXP-N8 — n=8 per-entry bootstrap 偏差/方差 ⏳
+### 3.8 EXP-N8 — n=8 per-entry bootstrap 偏差/方差 ⏳ ⬇️
 
 | 字段 | 内容 |
 |------|------|
-| **目标** | 测 PerEntryOnlineLearner 在 n=8 (N_min) 时的 bootstrap CI width；支撑 method.tex:159 caveat "asymptotic, unregularized, not finite-sample validated" 的实证 |
+| **目标** | **(v5 重新框定)** 测 legacy `PerEntryOnlineLearner` 在 n=8 时的 bootstrap CI width；**v5 主路径无 per-entry 学习**，本实验仅在 legacy 路径有意义；在 v5 下作为"为什么我们没用 per-entry learning"的实证支撑 |
 | **变体** | 1000 bootstrap resamples × A8-adaptive 8 entries = **1 cell** |
 | **跑量** | 纯 stats，无 LLM，@~1 h |
-| **优先级** | 🟢 P2（未跑） |
+| **优先级** | 🟢 P3（v5 下从 P2 降到 P3）|
 | **代码** | 新建 [experiments/exp_bootstrap_gamma.py](../experiments/exp_bootstrap_gamma.py) |
-| **关联 A/P** | A8 (per-entry adaptive) / P6 (δ sweep) |
-| **关联 REVIEW** | m4 |
+| **关联 A/P** | A8 (策略对比) / A13 (τ 组件) / P6 (legacy δ sweep) |
+| **关联 REVIEW** | m4（v5 下该 caveat 由 A12 数据替代）|
 
 ### 3.9 EXP-N9 — RAG-Sketch 同 ContentDB 对比 ⏳
 
@@ -499,6 +716,41 @@
 | **代码** | 新建 [experiments/exp_time_edges.py](../experiments/exp_time_edges.py) |
 | **关联 A/P** | m3 (time sub-goal) |
 | **关联 REVIEW** | m3 |
+
+### 3.11 EXP-N-Completeness — Sub-Goal Taxonomy 完成性定理压力测试 🆕 🟡 P1 ⏳
+
+| 字段 | 内容 |
+|------|------|
+| **目标** | 实证验证论文 Theorem III.1（完成性定理）：人工合成 8 case 各 N 个查询（每 case 在一种 SubGoal 维度上发生 mismatch），确认 v5 在每个 case 都正确拒绝 |
+| **矩阵** | 8 case × 30 query = **240 synth query** |
+| **变体** | case ∈ {entity_mismatch, geo_mismatch, time_outside, numeric_outside, struct_op_conflict, predicate_swap, semantic_diff_only, raw_fallback_novel} |
+| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **优先级** | 🟡 **P1**（论文 §III.B Theorem 必须有实证支持；ICDE 审稿人会问"如何验证 completeness？"）|
+| **输入** | 30 warmup × 8 case = 240 配对 (warmup, hard-neg-test)；每个 hard-neg 在对应 case 维度与 warmup 不同，其它维度对齐 |
+| **输出** | 每 case 的 reject rate / hit-but-wrong (FP) rate / 由哪一检查 (C1.1-C1.6 / Tier-2 cosine) 触发 |
+| **代码改动** | 新建 [experiments/exp_completeness_synth.py](../experiments/exp_completeness_synth.py)；脚本生成 8 类合成 query + reject-source telemetry |
+| **入口** | `python -m experiments.exp_completeness_synth --n_per_case 30 --seed 42` |
+| **估时** | ~1 h（无 LLM，纯 cache lookup） |
+| **预期结果** | 8 case 全部 reject rate ≥ 95%；case 1-6 由 Tier-1 拒绝，case 7-8 由 Tier-2 cosine + τ(e,q) 拒绝；若某 case reject rate < 90% → 暴露完成性定理覆盖漏洞，需要修订 |
+| **关联论文** | §III.B Theorem 1 / §III.B 完成性证明的 8 个 case |
+| **关联 v5 ablation** | A14 (Struct) / A15 (Predicate) / A16 (六检查增量) |
+
+### 3.12 EXP-N-Struct — StructuralSubGoal Op 检测覆盖率 🆕 🟡 P1 ⏳
+
+| 字段 | 内容 |
+|------|------|
+| **目标** | 量化 `detect_query_op()` regex 分类器在 CRAG balanced 700 test 上的 precision / recall：RANKING / COMPARISON / AGGREGATION / LOOKUP 四类的混淆矩阵 |
+| **矩阵** | 700 test × 4 class = **700 query 人工标注** |
+| **跑量** | 人工 ground-truth ~3 h + 自动评估 < 5 min |
+| **优先级** | 🟡 **P1**（论文 §III.B Struct subgoal 需 extraction quality 数据）|
+| **输入** | 700 test query；人工标 4 类 ground-truth；运行 `detect_query_op` 自动产出预测 |
+| **输出** | 4×4 混淆矩阵 / per-class precision/recall/F1 / 误分类 case 列表 |
+| **代码** | 新建 [experiments/exp_struct_coverage.py](../experiments/exp_struct_coverage.py)；ground-truth 文件 `data/crag_test_struct_labels.jsonl` |
+| **入口** | `python -m experiments.exp_struct_coverage --labels data/crag_test_struct_labels.jsonl` |
+| **估时** | 人工标注 ~3 h + 评估 < 5 min |
+| **预期结果** | LOOKUP precision/recall ≥ 0.95（多数类）；RANKING/COMPARISON/AGGREGATION 各 ≥ 0.80；如某类 recall < 0.6，需要补 regex 模式 |
+| **关联论文** | §III.B Step 5 (Structural Op Detection) / Table I (op-class 表) |
+| **关联 v5 ablation** | A14 (Struct ablation 的可靠性前提) |
 
 ---
 
@@ -639,46 +891,67 @@
 
 ---
 
-## 6. 总优先级矩阵（按 ROI 排序）
+## 6. 总优先级矩阵（按 ROI 排序，v5 视角）
 
-### 6.1 🔴 P0（必解决，否则拒稿） — 11 项 / ~50 h
+> ⚠️ **v5 重排说明**：A12/A13/A14/P11/P12 是 v5 主张的核心证据，从无到有升 P0；A7/A9/EXP-N6/EXP-N7/EXP-N8 因 AEJ 与在线学习器降级，全部从 P0/P1 降到 P2/P3。
 
-| 优先级 | 任务 ID | 状态 | 估时 | 关联 REVIEW |
+### 6.1 🔴 P0（必解决，否则拒稿）— 16 项 / ~65 h
+
+| 优先级 | 任务 ID | 状态 | 估时 | 关联 REVIEW / v5 设计 |
 |--------|--------|------|------|-------------|
-| 1 | **EXP-N-FPR-Decouple** | ⏳ | 0.5 h | W7 |
-| 2 | **GPTCache + entity_gate / entity_gate+time_jaccard** (2 baseline) | ⏳ | 4 h | W5/Q3 |
-| 3 | **EXP-N-Scale** | ⏳ | 4 h | W1/Q1/Q7 |
-| 4 | **EXP-N-NoBucket + A-strict-gate** | ⏳ | 2 h | W2/Q4 |
-| 5 | **MS-MARCO balanced split** | ⏳ | 6 h | W4 |
-| 6 | **Schema-Ablation** | ⏳ | 2 h | Q6 |
-| 7 | **EXP-N-AEJ-Shift** | ⏳ | 4 h | W3/Q2 |
-| 8 | **vCache-dev-tune** | ⏳ | 4 h | W6/Q5 |
-| 9 | **A7 / A10 源数据复跑** | 🟡 | 1 h | W4 |
-| 10 | **EXP-N1 / EXP-N2 源数据复跑** | 🟡 | 3 h | M4/M5 |
-| 11 | **EXP-N3 / EXP-N4 源数据复跑** | 🟡 | 3 h | M6/m6 |
+| 1 | 🆕 **A12** 阈值策略三方对比（adaptive_v5 / static / legacy adaptive） | ⏳ | 1.5 h | v5 §III.D.1 主张 |
+| 2 | 🆕 **A13** τ(e,q) 三组件消融（α/β kill） | ⏳ | 2 h | v5 §III.D.2 Eq.(8) |
+| 3 | 🆕 **A14** StructuralSubGoal (v5.1) 消融 | ⏳ | 1.5 h | v5 §III.B Theorem case 5 |
+| 4 | 🆕 **P11** τ(e,q) α sweep | ⏳ | 2 h | v5 §III.D.2 sensitivity |
+| 5 | 🆕 **P12** τ(e,q) β sweep | ⏳ | 2 h | v5 §III.D.2 sensitivity |
+| 6 | **EXP-N-FPR-Decouple** | ⏳ | 0.5 h | W7 |
+| 7 | **GPTCache + entity_gate / entity_gate+time_jaccard** (2 baseline) | ⏳ | 4 h | W5/Q3 |
+| 8 | **EXP-N-Scale** | ⏳ | 4 h | W1/Q1/Q7 |
+| 9 | **EXP-N-NoBucket + A-strict-gate** | ⏳ | 2 h | W2/Q4 |
+| 10 | **MS-MARCO balanced split** | ⏳ | 6 h | W4 |
+| 11 | **Schema-Ablation** | ⏳ | 2 h | Q6 |
+| 12 | **EXP-N-AEJ-Shift** | ⏳ | 4 h | W3/Q2（v5 下降级；可选 P1） |
+| 13 | **vCache-dev-tune** | ⏳ | 4 h | W6/Q5 |
+| 14 | **EXP-N1 / EXP-N2 源数据复跑** | 🟡 | 3 h | M4/M5 |
+| 15 | **EXP-N3 / EXP-N4 源数据复跑** | 🟡 | 3 h | M6/m6 |
+| 16 | **A10 源数据复跑** (eviction policy) | 🟡 | 1 h | W4 |
 
-### 6.2 🟡 P1（强烈建议）— 6 项 / ~30 h
+### 6.2 🟡 P1（强烈建议）— 9 项 / ~28 h
 
-| 优先级 | 任务 ID | 状态 | 估时 | 关联 REVIEW |
+| 优先级 | 任务 ID | 状态 | 估时 | 关联 REVIEW / v5 设计 |
 |--------|--------|------|------|-------------|
-| 1 | **EXP-N6** (AEJ 权重网格) | ⏳ | 3 h | m5 |
-| 2 | **Self-Query+attr / Hybrid+attr** (2 baseline) | ⏳ | 4 h | W5/Q3 |
-| 3 | **MS-MARCO v2 post-fix** | ⏳ | 4 h | M6 修正 |
-| 4 | **P9** (AEJ fuzzy 12 cells) | ⏳ | 1.5 h | m5 |
-| 5 | **P3** (τ_cov sweep) | ⏳ | 1.5 h | — |
-| 6 | **P8** (ρ_floor sweep) | ⏳ | 1 h | — |
+| 1 | 🆕 **A15** Predicate Check (C1.5) 消融 | ⏳ | 2 h | v5 Theorem case 6 |
+| 2 | 🆕 **A16** Tier-1 六检查增量消融 | ⏳ | 3 h | v5 §III.C 六检查 |
+| 3 | 🆕 **A17** Domain Volatility V(e) 分类扰动 | ⏳ | 2 h | v5 §III.D.2 V(e) |
+| 4 | 🆕 **P13** τ_base 扫描 | ⏳ | 1.5 h | v5 §III.D.2 default |
+| 5 | 🆕 **EXP-N-Completeness** 完成性定理压力测试 | ⏳ | 1 h | v5 Theorem III.1 实证 |
+| 6 | 🆕 **EXP-N-Struct** Op 检测覆盖率 | ⏳ | 3 h | v5 §III.B Step 5 |
+| 7 | **Self-Query+attr / Hybrid+attr** (2 baseline) | ⏳ | 4 h | W5/Q3 |
+| 8 | **MS-MARCO v2 post-fix** | ⏳ | 4 h | M6 修正 |
+| 9 | **P3** (τ_cov sweep) / **P8** (ρ_floor sweep) | ⏳ | 2.5 h | — |
 
-### 6.3 🟢 P2（提升质量）— 7 项 / ~12 h
+### 6.3 🟢 P2（提升质量）— 8 项 / ~18 h
 
-| 优先级 | 任务 ID | 状态 | 估时 | 关联 REVIEW |
+| 优先级 | 任务 ID | 状态 | 估时 | 关联 REVIEW / v5 设计 |
 |--------|--------|------|------|-------------|
-| 1 | **A5** (Phase 2 Greedy) | ⏳ | 2 h | — |
-| 2 | **A6** (DocSkylineCache FPS) | ⏳ | 2 h | — |
-| 3 | **EXP-N7** (AEJ 1,0.5→0.5,0.5) | ⏳ | 0.5 h | P2-3 |
-| 4 | **EXP-N8** (n=8 bootstrap) | ⏳ | 1 h | m4 |
-| 5 | **EXP-N9** (RAG-Sketch) | ⏳ | 6 h | m9 |
-| 6 | **EXP-N10** (time edges) | ⏳ | 1 h | m3 |
-| 7 | **EXP-N5** (LLM decompose sweep) | ⏳ | — | 与 A11 重复，建议不跑 |
+| 1 | 🆕 **P14** τ_min/τ_max clip 扫描 | ⏳ | 1.5 h | v5 supplementary |
+| 2 | ⬇️ **A7** (verifier mode) 源数据复跑 | 🟡 | 1 h | 论文 §III.D 一句引用 |
+| 3 | ⬇️ **EXP-N6** (AEJ 权重 27 cells) | ⏳ | 3 h | legacy adaptive |
+| 4 | **A5** (Phase 2 Greedy) | ⏳ | 2 h | — |
+| 5 | **A6** (DocSkylineCache FPS) | ⏳ | 2 h | — |
+| 6 | **EXP-N9** (RAG-Sketch) | ⏳ | 6 h | m9 |
+| 7 | **EXP-N10** (time edges) | ⏳ | 1 h | m3 |
+| 8 | **EXP-N5** (LLM decompose sweep) | ⏳ | — | 与 A11 重复，建议不跑 |
+
+### 6.4 🟣 P3（低 ROI / nice-to-have）— 5 项 / ~3 h
+
+| 优先级 | 任务 ID | 状态 | 估时 | 备注 |
+|--------|--------|------|------|------|
+| 1 | ⬇️ **P5** (AEJ θ sweep) | ✅ | — | 已完成，仅论文引用 |
+| 2 | ⬇️ **P6** (legacy adaptive δ sweep) | ✅ | — | 已完成，仅论文引用 |
+| 3 | ⬇️ **P9** (AEJ fuzzy thresholds) | ⏳ | 1.5 h | legacy adaptive |
+| 4 | ⬇️ **EXP-N7** (AEJ 空证据 (1,0.5)→(0.5,0.5)) | ⏳ | 0.5 h | legacy adaptive |
+| 5 | ⬇️ **EXP-N8** (n=8 bootstrap CI width) | ⏳ | 1 h | legacy adaptive，v5 下作为"为何不用 per-entry learning"的支撑 |
 
 ---
 
@@ -808,11 +1081,16 @@ python -m experiments.exp_crag_main \
 
 | 论文位置 | 内容 | 引用本文件 § |
 |---------|------|-------------|
+| §III.B Sub-Goal Taxonomy + Theorem III.1 | 7-class taxonomy + 完成性定理实证 | §1.13 (A14) / §3.11 (EXP-N-Completeness) / §3.12 (EXP-N-Struct) |
+| §III.C Tier-1 六重 hard gate | C1.1–C1.6 各 check 的边际贡献 | §1.14 (A15) / §1.15 (A16) |
+| §III.D.1 闭式 τ(e,q) 主张 | adaptive_v5 vs static vs legacy | §1.8 (A8 扩展) / §1.12 (A12) |
+| §III.D.2 τ 三组件 + sensitivity | α / β / V(e) / τ_base | §1.13 (A13) / §1.16 (A17) / §2.11-§2.13 (P11-P13) |
+| §III.D.3 AEJ 降级为 ablation | offline diagnostic 合理性 | §1.7 (A7, ⬇️) / §2.5 (P5, ⬇️) |
 | §IV.A Metrics | FPR_AEJ vs FPR_EM 拆分 | §4.1 (W7) |
-| §IV.B Main Results | 7 systems (3 non-cache + 4 cache) | §3.2 (EXP-N2) + §4.7 (W5) |
+| §IV.B Main Results | 7 systems (3 non-cache + 4 cache) + adaptive_v5 行 | §3.2 (EXP-N2) + §4.7 (W5) + §1.12 (A12) |
 | §IV.C MS-MARCO | repeat v2 + balanced | §5 |
-| §IV.D.1 Ablation | A1-A11 | §1 |
-| §IV.D.2 Sensitivity | P1-P10 | §2 |
+| §IV.D.1 Ablation | A1-A17 | §1 |
+| §IV.D.2 Sensitivity | P1-P14 | §2 |
 | §IV.D.3 Multi-Embedder | EXP-N1 | §3.1 |
 | §IV.D.4 Latency | EXP-N4 + EXP-N-Scale | §3.4 + §4.2 |
 | §IV.D.5 Stability | EXP-N3 | §3.3 |
@@ -838,3 +1116,4 @@ python -m experiments.exp_crag_main \
 | 日期 | 修改 |
 |------|------|
 | 2026-06-09 | 初始版本。整合 ablation-progress.md 全部 14 类 (A1-A4/A8/A9/A11 + P1/P2/P4-P7/P10) + EXP-N1-N10 + review_0609 新增 7 类 (W1-W7) + 4 个新属性感知 baseline + MS-MARCO balanced + v6 main。共 37 类实验索引。 |
+| **2026-06-10** | **v5 设计同步：** Strategy B 改为闭式 `τ(e,q) = τ_base + α·Ψ_exp + β·V(e)·(1−A_exp)`；SubGoal 类别扩成 7 类（新增 `StructuralSubGoal`）；Tier-1 形式化为六重检查（C1.1-C1.6）；AEJ 降级为离线 diagnostic。<br><br>**新增 11 类**：A12（策略三方对比，P0）、A13（τ 组件消融，P0）、A14（Struct 消融，P0）、A15（C1.5 predicate，P1）、A16（六检查增量，P1）、A17（V(e) 分类扰动，P1）、P11（α sweep，P0）、P12（β sweep，P0）、P13（τ_base sweep，P1）、P14（clip bounds，P2）、EXP-N-Completeness（完成性定理压力，P1）、EXP-N-Struct（op 检测覆盖，P1）。<br><br>**重新框定**：A7（verifier mode，P0→P2）、A8（升级为 v5 主张核心；扩成 5 变体含 adaptive_v5）、A9（WarmupCalibrator，P3 保持但 scope 缩到 legacy）、P5（AEJ θ，P3 保持）、P6（PerEntry δ，P3 保持）、P9（AEJ fuzzy，P2→P3）、EXP-N6/N7/N8（AEJ 相关，全部从 P1/P2 降到 P2/P3）。<br><br>**总数变化**：42 → 53 类。 |
