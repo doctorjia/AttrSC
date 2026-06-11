@@ -31,7 +31,7 @@ def eviction_score(
     """Return retention score. Higher = keep longer."""
     # utility: tier1_pass_rate * avg_tier2_cos
     if entry.tier2_exposure_count > 0:
-        tier1_pass_rate = entry.tier2_exposure_count / max(global_lookup_count, 1)
+        tier1_pass_rate = min(1.0, entry.tier2_exposure_count / max(global_lookup_count, 1))
         avg_cos = entry.tier2_cos_sum / entry.tier2_exposure_count
     else:
         tier1_pass_rate = avg_cos = 0.5

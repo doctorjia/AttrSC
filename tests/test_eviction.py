@@ -7,7 +7,7 @@ from attrhc.cache.eviction import eviction_score, evict_to_capacity
 
 
 def _entry(priority="derived", last_hit_offset=0, hit_count=0, entry_id=None,
-           tier2_exposure_count=0, tier2_cos_sum=0.0, types_covered=None):
+           tier2_exposure_count=0, tier2_cos_sum=0.0):
     e = CacheEntry(
         query="q", answer="a",
         query_embedding=np.ones(8, dtype=np.float32),
@@ -72,3 +72,28 @@ def test_evict_to_capacity_removes_worst():
 def test_evict_to_capacity_no_op_when_under():
     entries = {"a": _entry(entry_id="a"), "b": _entry(entry_id="b")}
     assert evict_to_capacity(entries, max_capacity=5, global_lookup_count=0) == set()
+
+
+def test_diversity_bonus_increases_score():
+    """Entry covering a rare type gets higher score due to diversity bonus."""
+    from attrhc.cache.entry import AttributeBucket, AttrPayload
+    now = time.time()
+    e = _entry()
+    # Give entry an ENTITY bucket so types_covered() returns {AttrType.ENTITY}
+    bucket = AttributeBucket(attr_type=AttrType.ENTITY)
+    bucket.add(AttrPayload(value="X", embedding=np.zeros(8, dtype=np.float32)))
+    e.buckets[AttrType.ENTITY] = bucket
+
+    # rare type: only 1 out of 10 entries covers ENTITY → rarity ≈ 0.9
+    cache_type_counts = {AttrType.ENTITY: 1}
+    total_entries = 10
+
+    score_with_diversity = eviction_score(
+        e, global_lookup_count=0, cache_type_counts=cache_type_counts,
+        total_entries=total_entries, now=now, gamma=0.2
+    )
+    score_no_diversity = eviction_score(
+        e, global_lookup_count=0, cache_type_counts={},
+        total_entries=0, now=now, gamma=0.2
+    )
+    assert score_with_diversity > score_no_diversity
