@@ -758,19 +758,15 @@
 
 > 这些实验**不在 ablation-progress.md 原 16 个任务清单中**，是 2026-06-08 新 review 升级的缺口。全部为 P0 或 P1。
 
-### 4.1 EXP-N-FPR-Decouple — FPR_AEJ vs FPR_EM 一致性 🔴 P0
+### 4.1 EXP-N-FPR-Decouple — FPR_AEJ vs FPR_EM 一致性 ~~🔴 P0~~ → 🟣 **不适用**
 
 | 字段 | 内容 |
 |------|------|
-| **目标** | 排除 AEJ-as-FPR-oracle 的 circularity 风险；100-query 样本上同时跑 FPR_AEJ (operational) 与 FPR_EM (gold answer) 并报告一致性（Jaccard + |Δ|） |
-| **变体** | 1 个对照实验（main table 4 systems 都在 100 子样本上重算 FPR_EM） |
-| **跑量** | 100 query × 4 systems = 400 query（@0.5 h）|
-| **优先级** | 🔴 P0（REVIEW 显式要求 W7） |
-| **输入** | 4 cache system 在 100-query 均匀采样上的 FPR 重新评估 |
-| **输出** | FPR_AEJ / FPR_EM / Jaccard / |Δ| 表 |
-| **代码改动** | 新建 [experiments/exp_fpr_decouple.py](../experiments/exp_fpr_decouple.py)；用 `cache/results/results.jsonl` 重新计算 EM |
-| **关联 REVIEW** | review_0609 W7（"FPR_AEJ vs FPR_EM 并列报告"） |
-| **估时** | ~0.5 h |
+| **目标** | ~~排除 AEJ-as-FPR-oracle 的 circularity 风险~~ |
+| **优先级** | 🟣 **不适用**（原 P0，2026-06-11 降级） |
+| **降级原因** | W7 的问题前提是"AEJ 作为 FPR oracle"。v5 主线系统（`attrhc_static`、`attrhc_adaptive_v5`）**在运行时完全不调用 AEJ**——typed hard gate 和 cosine threshold 是唯一的安全机制。因此 W7 对 v5 主线不适用。论文中改为直接说明"主线系统不依赖 AEJ 判断，FPR 由 Tier-1 类型门和 Tier-2 余弦阈值结构性保证"。 |
+| **代码** | [experiments/exp_fpr_decouple.py](../experiments/exp_fpr_decouple.py)（已写好，可在 legacy `attrhc_adaptive` 路径上选跑） |
+| **关联 REVIEW** | review_0609 W7 |
 
 ### 4.2 EXP-N-Scale — |C| 延迟曲线 🔴 P0
 
@@ -801,15 +797,14 @@
 | **关联 REVIEW** | review_0609 W2 + Q4 |
 | **估时** | ~2 h |
 
-### 4.4 EXP-N-AEJ-Shift — AEJ 校准漂移（CRAG vs MS-MARCO）🟡 P1
+### 4.4 EXP-N-AEJ-Shift — AEJ 校准漂移（CRAG vs MS-MARCO）~~🟡 P1~~ → 🟣 P3 ⬇️
 
 | 字段 | 内容 |
 |------|------|
-| **目标** | 答 review_0609 W3 + Q2：AEJ 的 fuzzy 阈值 (85/80) 在 schema/corpus 漂移下需重调的实证；测 CRAG vs MS-MARCO balanced 上 AEJ 表现差 |
-| **矩阵** | 1 system (attrhc_adaptive) × 2 dataset × 7 thresholds = **14 cells** |
-| **变体** | dataset ∈ {CRAG balanced, MS-MARCO balanced} × grounding_threshold ∈ {0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80} |
-| **跑量** | 700 test × 2 × 7 = 9800 query，@~4 h |
-| **优先级** | 🟡 P1（REVIEW 显式要求 W3） |
+| **目标** | 答 review_0609 W3 + Q2：AEJ 的 fuzzy 阈值在 schema/corpus 漂移下需重调的实证 |
+| **矩阵** | 1 system (attrhc_adaptive, legacy) × 2 dataset × 7 thresholds = **14 cells** |
+| **优先级** | 🟣 **P3**（原 P1，2026-06-11 降级） |
+| **降级原因** | v5 主线不调用 AEJ；W3 ("AEJ thresholds need retuning across datasets") 仅适用于 legacy `attrhc_adaptive` 路径。论文中 W3 可通过"v5 主线无 AEJ 依赖，跨数据集无需重调"一句回应。如需跑，仅作为 legacy 路径 supplementary。 |
 | **先决条件** | MS-MARCO balanced split 实跑（见 §5） |
 | **代码改动** | 复用 P5 grounding sweep，加 MS-MARCO 数据集 |
 | **关联 REVIEW** | review_0609 W3 + Q2 |
@@ -904,13 +899,13 @@
 | 3 | 🆕 **A14** StructuralSubGoal (v5.1) 消融 | ⏳ | 1.5 h | v5 §III.B Theorem case 5 |
 | 4 | 🆕 **P11** τ(e,q) α sweep | ⏳ | 2 h | v5 §III.D.2 sensitivity |
 | 5 | 🆕 **P12** τ(e,q) β sweep | ⏳ | 2 h | v5 §III.D.2 sensitivity |
-| 6 | **EXP-N-FPR-Decouple** | ⏳ | 0.5 h | W7 |
+| 6 | ~~**EXP-N-FPR-Decouple**~~ | 🟣 不适用 | — | W7（v5 主线不用 AEJ，W7 不适用） |
 | 7 | **GPTCache + entity_gate / entity_gate+time_jaccard** (2 baseline) | ⏳ | 4 h | W5/Q3 |
 | 8 | **EXP-N-Scale** | ⏳ | 4 h | W1/Q1/Q7 |
 | 9 | **EXP-N-NoBucket + A-strict-gate** | ⏳ | 2 h | W2/Q4 |
 | 10 | **MS-MARCO balanced split** | ⏳ | 6 h | W4 |
 | 11 | **Schema-Ablation** | ⏳ | 2 h | Q6 |
-| 12 | **EXP-N-AEJ-Shift** | ⏳ | 4 h | W3/Q2（v5 下降级；可选 P1） |
+| 12 | ~~**EXP-N-AEJ-Shift**~~ | 🟣 P3 | 4 h | W3/Q2（v5 主线无 AEJ，W3 可一句话回应） |
 | 13 | **vCache-dev-tune** | ⏳ | 4 h | W6/Q5 |
 | 14 | **EXP-N1 / EXP-N2 源数据复跑** | 🟡 | 3 h | M4/M5 |
 | 15 | **EXP-N3 / EXP-N4 源数据复跑** | 🟡 | 3 h | M6/m6 |

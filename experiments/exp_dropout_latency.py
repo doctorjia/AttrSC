@@ -74,7 +74,7 @@ from attrhc.encoders.text_encoder import TextEncoder
 from attrhc.retrieval import ContentDB
 from attrhc.utils import ensure_dir, set_seed
 from data_pipeline.common import QAExample
-from experiments.exp_msmarco_balanced import _build_attrhc_entry
+from scripts.run_ablations_v5 import _build_attrhc_entry_v5 as _build_attrhc_entry
 
 log = logging.getLogger("exp_dropout_latency")
 
@@ -132,7 +132,7 @@ def _build_pool(
                 answer="(synthetic)",
                 q_emb=q_emb,
                 decomp=decomp,
-                text_enc=encoder,
+                enc=encoder,
             )
             entries.append(entry)
         except Exception as exc:
