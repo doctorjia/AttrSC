@@ -123,6 +123,7 @@ class AttrHC:
         self.ewma_beta = ewma_beta
         self.min_serve_confidence = min_serve_confidence
         self._eviction_alpha = eviction_alpha
+        self._decay_lambda = decay_lambda
         self._numeric_scale = numeric_scale
         self.entries: dict[str, CacheEntry] = {}
         self.index = PlanIndex()
@@ -173,7 +174,7 @@ class AttrHC:
             global_lookup_count=self._lookup_count,
             gamma=0.2,
             delta=1.0,
-            decay_lambda=getattr(self, '_eviction_alpha', 1e-4),
+            decay_lambda=self._decay_lambda,
         )
         for eid in to_remove:
             self.index.remove(self.entries[eid])
