@@ -96,6 +96,12 @@ class CacheEntry:
     learner_v8_cos: _SignalLearner = field(default_factory=lambda: _SignalLearner("cos"))
     learner_v8_attr: _SignalLearner = field(default_factory=lambda: _SignalLearner("attr"))
     learner_v8_pres: _SignalLearner = field(default_factory=lambda: _SignalLearner("pres"))
+    # v5 query-level metadata (set at warmup inject time via _build_attrhc_entry)
+    query_op: str = "lookup"          # detect_query_op() result
+    predicate: str = ""               # extract_predicate() result
+    has_deictic: bool = False         # has_deictic_time() result
+    polar_tokens: frozenset = field(default_factory=frozenset)  # extract_polar_tokens()
+    answer_head: str = ""             # extract_answer_head() result
 
     def __post_init__(self) -> None:
         self.query_embedding = np.asarray(self.query_embedding, dtype=np.float32)

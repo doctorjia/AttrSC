@@ -640,3 +640,37 @@ def wordnet_are_antonyms(lemma1: str, lemma2: str) -> bool:
         return False
     except Exception:
         return False
+
+
+def extract_polar_tokens(query: str) -> frozenset[str]:
+    """Extract polarity-bearing tokens (negation / superlative) from query.
+
+    Used to detect contrastive hard negatives such as "highest" vs "lowest".
+    Returns a frozenset of matched tokens (lowercase).
+    """
+    _POLAR = frozenset({
+        "not", "no", "never", "neither", "nor", "without",
+        "highest", "lowest", "most", "least", "best", "worst",
+        "largest", "smallest", "maximum", "minimum", "max", "min",
+        "first", "last", "earliest", "latest", "oldest", "newest",
+    })
+    q_tokens = set(query.lower().split())
+    return frozenset(q_tokens & _POLAR)
+
+
+_DEICTIC_TIME_KEYWORDS: frozenset[str] = frozenset({
+    "current", "currently", "latest", "recent", "recently", "now", "today",
+    "this week", "this month", "this year", "ongoing", "live", "real-time",
+    "at present", "at the moment", "as of now", "up to date", "up-to-date",
+})
+
+
+def has_deictic_time(query: str) -> bool:
+    """Return True if the query contains deictic temporal markers.
+
+    Deictic markers indicate implicit time-sensitivity: the correct answer
+    depends on when the question is asked ("current CEO", "latest price").
+    Used to set CacheEntry.has_deictic at warmup inject time.
+    """
+    q = query.lower()
+    return any(kw in q for kw in _DEICTIC_TIME_KEYWORDS)

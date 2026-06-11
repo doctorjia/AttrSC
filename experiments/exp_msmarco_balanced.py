@@ -570,8 +570,15 @@ def _build_attrhc_entry(
     decomp,
     text_enc,
     confidence: float = 0.9,
+    *,
+    attr_embs: "dict[str, np.ndarray] | None" = None,
 ) -> CacheEntry:
-    """Build a CacheEntry with typed attribute buckets from a decomposition."""
+    """Build a CacheEntry with typed attribute buckets from a decomposition.
+
+    attr_embs: optional pre-computed embeddings keyed by text, produced by
+    _inject_warmup_attrhc's batch encode.  When provided, text_enc is not
+    called per-attribute.
+    """
     from attrhc.decompose.rule_based import (
         detect_query_op as _dqop,
         extract_predicate as _epred,
@@ -591,14 +598,19 @@ def _build_attrhc_entry(
         polar_tokens=_ept(query),
         answer_head=_eah(query),
     )
+
+    def _get_emb(txt: str) -> "np.ndarray":
+        if attr_embs is not None and txt in attr_embs:
+            return attr_embs[txt]
+        return text_enc.encode([txt])[0].astype("float32")
+
     for g in decomp.sub_goals:
         if isinstance(g, EntitySubGoal):
             txt = str(g.value or "")
             if txt:
-                emb = text_enc.encode([txt])[0].astype("float32")
                 entry.add_attribute(
                     g.type,
-                    AttrPayload(value=g.value, embedding=emb, raw_text=txt),
+                    AttrPayload(value=g.value, embedding=_get_emb(txt), raw_text=txt),
                 )
         elif isinstance(g, TimeSubGoal):
             ts0 = _parse_iso_to_ts(g.start)
@@ -626,10 +638,9 @@ def _build_attrhc_entry(
         elif isinstance(g, GeoSubGoal):
             name = g.name or ""
             if name:
-                emb = text_enc.encode([name])[0].astype("float32")
                 entry.add_attribute(
                     AttrType.GEO,
-                    AttrPayload(value=name, embedding=emb, raw_text=name),
+                    AttrPayload(value=name, embedding=_get_emb(name), raw_text=name),
                 )
     return entry
 
@@ -640,16 +651,56 @@ def _inject_warmup_attrhc(
     text_enc,
     examples: list[QAExample],
 ) -> int:
-    """Inject gold answers into AttrHC via rule-based decomposition (no LLM)."""
+    """Inject gold answers into AttrHC via rule-based decomposition (no LLM).
+
+    Batch-encodes all query + attribute texts in a single text_enc.encode()
+    call to avoid per-item forward-pass overhead on CPU.
+    """
+    valid = [(ex, ex.answers[0]) for ex in examples if ex.answers and ex.answers[0]]
+    if not valid:
+        return 0
+
+    # Step 1: decompose all queries (spaCy, fast)
+    decomps = []
+    for ex, _ in valid:
+        try:
+            decomps.append(decomposer(ex.question))
+        except Exception as exc:
+            log.warning("attrhc warmup decompose failed for %s: %s", ex.qid, exc)
+            decomps.append(None)
+
+    # Step 2: collect all texts to encode in one batch
+    texts_to_encode: list[str] = []
+    for (ex, _), decomp in zip(valid, decomps):
+        texts_to_encode.append(ex.question)
+        if decomp is None:
+            continue
+        for g in decomp.sub_goals:
+            if isinstance(g, EntitySubGoal):
+                txt = str(g.value or "")
+                if txt:
+                    texts_to_encode.append(txt)
+            elif isinstance(g, GeoSubGoal):
+                if g.name:
+                    texts_to_encode.append(g.name)
+
+    unique_texts = list(dict.fromkeys(texts_to_encode))  # dedupe, preserve order
+    log.info("warmup batch encode: %d unique texts for %d examples", len(unique_texts), len(valid))
+    all_embs = text_enc.encode(unique_texts)
+    emb_map: dict[str, "np.ndarray"] = {
+        t: all_embs[i].astype("float32") for i, t in enumerate(unique_texts)
+    }
+
+    # Step 3: build entries and insert
     injected = 0
-    for ex in examples:
-        gold = ex.answers[0] if ex.answers else ""
-        if not gold:
+    for (ex, gold), decomp in zip(valid, decomps):
+        if decomp is None:
             continue
         try:
-            decomp = decomposer(ex.question)
-            q_emb = text_enc.encode([ex.question])[0].astype("float32")
-            entry = _build_attrhc_entry(ex.question, gold, q_emb, decomp, text_enc)
+            q_emb = emb_map[ex.question]
+            entry = _build_attrhc_entry(
+                ex.question, gold, q_emb, decomp, text_enc, attr_embs=emb_map
+            )
             cache.insert(entry)
             injected += 1
         except Exception as exc:
