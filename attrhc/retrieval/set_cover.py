@@ -9,18 +9,12 @@ Provides:
 
 from __future__ import annotations
 
+import datetime as _dt
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
-from ..cache.skyline.typed_skyline import (
-    _jaccard_interval,
-    _max_cosine_phi,
-    _parse_iso_to_ts,
-    compute_omega,
-    compute_phi,
-)
 from ..decompose.schema import (
     AttrType,
     EntitySubGoal,
@@ -31,6 +25,30 @@ from ..decompose.schema import (
     TimeSubGoal,
 )
 from .content_db import Document
+
+
+def _parse_iso_to_ts(s) -> "float | None":
+    if not s:
+        return None
+    try:
+        if len(s) == 4 and s.isdigit():
+            return _dt.datetime(int(s), 1, 1, tzinfo=_dt.timezone.utc).timestamp()
+        if len(s) == 7:
+            return _dt.datetime.strptime(s, "%Y-%m").replace(
+                tzinfo=_dt.timezone.utc).timestamp()
+        dt = _dt.datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=_dt.timezone.utc)
+        return dt.timestamp()
+    except Exception:
+        return None
+
+
+def _jaccard_interval(a0: float, a1: float, b0: float, b1: float) -> float:
+    inter = max(0.0, min(a1, b1) - max(a0, b0))
+    union = max(a1, b1) - min(a0, b0)
+    return inter / union if union > 0 else 0.0
+
 
 if TYPE_CHECKING:
     from ..cache.entry import CacheEntry
@@ -145,16 +163,6 @@ def _cache_phi(
     numeric_scale: float = 1.0,
 ) -> float:
     """Typed phi for a cache entry, passing sg_emb directly for ENTITY/GEO."""
-    if isinstance(sg, EntitySubGoal):
-        if sg_emb is None:
-            return 0.0
-        return _max_cosine_phi(entry, sg.type, sg_emb)
-
-    if isinstance(sg, GeoSubGoal):
-        if sg_emb is None:
-            return 0.0
-        return _max_cosine_phi(entry, AttrType.GEO, sg_emb)
-
     if isinstance(sg, SemanticSubGoal):
         if sg_emb is None or entry.query_embedding is None:
             return 0.0
@@ -164,17 +172,70 @@ def _cache_phi(
         se_n = se / (np.linalg.norm(se) + 1e-9)
         return (float(np.dot(qe_n, se_n)) + 1.0) / 2.0
 
-    # TIME and NUMERIC: compute_phi reads .start/.end/.value from the subgoal object
-    return compute_phi(sg.type, entry, sg, numeric_scale=numeric_scale)
+    if isinstance(sg, (EntitySubGoal, GeoSubGoal)):
+        if sg_emb is None:
+            return 0.0
+        t = sg.type if isinstance(sg, EntitySubGoal) else AttrType.GEO
+        bucket = entry.buckets.get(t)
+        if not bucket or not bucket.payloads:
+            return 0.0
+        sg_arr = np.asarray(sg_emb, dtype=np.float32)
+        sg_n = sg_arr / (np.linalg.norm(sg_arr) + 1e-9)
+        M = bucket.matrix().astype(np.float32)
+        if M.size == 0 or M.shape[1] != sg_arr.shape[0]:
+            return 0.0
+        Mn = M / (np.linalg.norm(M, axis=1, keepdims=True) + 1e-9)
+        return (float(np.max(Mn @ sg_n)) + 1.0) / 2.0
+
+    if isinstance(sg, TimeSubGoal):
+        t0 = _parse_iso_to_ts(sg.start)
+        t1 = _parse_iso_to_ts(sg.end)
+        if t0 is None and t1 is None:
+            return 0.5
+        if t0 is None:
+            t0 = t1
+        if t1 is None:
+            t1 = t0
+        bucket = entry.buckets.get(AttrType.TIME)
+        if not bucket or not bucket.payloads:
+            return 0.0
+        best = 0.0
+        for p in bucket.payloads:
+            try:
+                ps, pe = float(p.value[0]), float(p.value[1])
+                best = max(best, _jaccard_interval(ps, pe, float(t0), float(t1)))
+            except Exception:
+                pass
+        return best
+
+    if isinstance(sg, NumericSubGoal):
+        bucket = entry.buckets.get(AttrType.NUMERIC)
+        if not bucket or not bucket.payloads:
+            return 0.0
+        try:
+            goal = float(sg.value)
+        except (TypeError, ValueError):
+            return 0.0
+        return max(
+            (1.0 / (1.0 + abs(goal - float(p.value)) / max(numeric_scale, 1e-9))
+             for p in bucket.payloads
+             if p.value is not None),
+            default=0.0,
+        )
+
+    return 0.0
 
 
 def _item_omega(item: CandidateItem, query_emb: np.ndarray, B: int) -> float:
     """Semantic relevance ∈ [0, 1] between an item and the query."""
+    q = np.asarray(query_emb, dtype=np.float32)
+    q_n = q / (np.linalg.norm(q) + 1e-9)
     if item.source == "cache" and item._entry is not None:
-        return compute_omega(item._entry, query_emb, B=B)
+        e = item._entry.query_embedding.astype(np.float32)
+        e_n = e / (np.linalg.norm(e) + 1e-9)
+        raw = (float(np.dot(e_n, q_n)) + 1.0) / 2.0
+        return round(raw * B) / B
     if item.source == "doc" and item._doc is not None:
-        q = np.asarray(query_emb, dtype=np.float32)
-        q_n = q / (np.linalg.norm(q) + 1e-9)
         emb = item._doc.embedding.astype(np.float32)
         emb_n = emb / (np.linalg.norm(emb) + 1e-9)
         raw = (float(np.dot(emb_n, q_n)) + 1.0) / 2.0
