@@ -206,7 +206,13 @@ class AttrRetriever:
         return [(pre_docs[i], float(pre_omega[i])) for i in chosen]
 
     def retrieve(self, query: str, top_k: int = 10) -> list[tuple[Document, float]]:
-        """Pure dense retrieval — used when no sub-goals are available."""
+        """Pure dense retrieval — scores are raw cosine ∈ [-1, 1] (not normalized to [0,1]).
+
+        Note: retrieve_for_subgoals() returns scores normalized to [0,1] via
+        (cosine + 1) / 2.  This method returns the raw db.search() scores
+        which are in [-1, 1].  Callers that need consistent scoring should use
+        retrieve_for_subgoals() instead.
+        """
         q = self.encoder.encode([query])[0]
         return self.db.search(np.asarray(q, dtype=np.float32), top_k=top_k)
 

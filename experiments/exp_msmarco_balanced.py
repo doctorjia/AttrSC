@@ -14,7 +14,7 @@ Configs supported:
   gptcache_off   — dense RAG, no cache (baseline)
   gptcache_on    — GPTCache threshold cache + RAG on miss
   vcache_static  — vCache HNSW + static threshold + RAG on miss; no online learning
-  attrhc_on      — AttrHC two-tier lookup + skyline RAG on miss (add later)
+  attrhc_on      — AttrHC two-tier lookup + AttrRetriever RAG on miss (add later)
 
 Usage:
     python -m experiments.exp_msmarco_balanced \\
@@ -38,7 +38,7 @@ import numpy as np
 
 from attrhc.cache import AttrHC, AttrPayload, CacheEntry, LookupState
 from attrhc.cache.online_learner import PerEntryOnlineLearner
-from attrhc.cache.skyline.typed_skyline import _parse_iso_to_ts
+from attrhc.retrieval.attr_retriever import _parse_iso_to_ts
 from attrhc.cache.tier2_lookup import Tier2Result, lookup_tier2_adaptive
 from attrhc.cache.online_learner_v8 import PerEntryOnlineLearnerV8
 from attrhc.cache.tier2_lookup_v8 import Tier2V8Result, lookup_tier2_v8
@@ -795,9 +795,9 @@ def _inject_warmup_with_calibration(
                 parent_entry.query_embedding / (np.linalg.norm(parent_entry.query_embedding) + 1e-9),
             ))
             phi_a = cache._compute_phi_attr_score(parent_entry, list(decomp.sub_goals))
-            from attrhc.retrieval.skyline_retriever import _key_terms as _kt
             from attrhc.cache.three_signal import phi_pres as _pp
-            terms = _kt(list(decomp.sub_goals))
+            _key_terms = lambda sgs: [str(g.value).lower() for g in sgs if hasattr(g, "value") and g.value]
+            terms = _key_terms(list(decomp.sub_goals))
             phi_p = float(_pp(parent_entry, terms))
             correct = (e["type"] == "paraphrase")
             # CRITICAL ordering: warmup_update on parent_entry BEFORE
@@ -883,9 +883,9 @@ def _inject_warmup_with_calibration_v8(
                 parent_entry.query_embedding / (np.linalg.norm(parent_entry.query_embedding) + 1e-9),
             ))
             phi_a = cache._compute_phi_attr_score(parent_entry, list(decomp.sub_goals))
-            from attrhc.retrieval.skyline_retriever import _key_terms as _kt
             from attrhc.cache.three_signal import phi_pres as _pp
-            phi_p = float(_pp(parent_entry, _kt(list(decomp.sub_goals))))
+            _key_terms = lambda sgs: [str(g.value).lower() for g in sgs if hasattr(g, "value") and g.value]
+            phi_p = float(_pp(parent_entry, _key_terms(list(decomp.sub_goals))))
             correct = (e["type"] == "paraphrase")
             learner.warmup_update(parent_entry, (cos, phi_a, phi_p), correct=correct)
             derived = _build_attrhc_entry(q, a, q_emb, decomp, text_enc,
@@ -905,9 +905,9 @@ def _inject_warmup_with_calibration_v8(
 # ── AttrHC runners ────────────────────────────────────────────────────────────
 
 class AttrHCOffRunner:
-    """AttrHC-off: RuleBasedDecomposer + Pareto skyline retrieval, no cache.
+    """AttrHC-off: RuleBasedDecomposer + typed AND-filter retrieval, no cache.
 
-    Uses the same SkylineRetriever and encoder pipeline as AttrHC-static/adaptive,
+    Uses the same AttrRetriever and encoder pipeline as AttrHC-static/adaptive,
     so retrieval quality is identical; only the cache lookup is absent.
     """
 
@@ -956,15 +956,14 @@ class AttrHCOffRunner:
 class AttrHCStaticRunner:
     """AttrHC-static: RuleBasedDecomposer + two-tier (hard gate + static cosine threshold).
 
-    On cache miss, falls back to **SkylineRetriever.retrieve_for_subgoals** —
-    the 3-D phi (ω, φ_attr, φ_pres) Pareto retrieval specified in v4 design §2.3.
-    This is what differentiates AttrHC from the other baselines (which all use
-    plain dense cosine top-k).
+    On cache miss, falls back to **AttrRetriever.retrieve_for_subgoals** —
+    typed AND-filter retrieval. This is what differentiates AttrHC from the other
+    baselines (which all use plain dense cosine top-k).
     """
 
     def __init__(
         self,
-        retriever: "SkylineRetriever",
+        retriever: "AttrRetriever",
         llm,
         cache: AttrHC,
         decomposer: RuleBasedDecomposer,
@@ -986,8 +985,8 @@ class AttrHCStaticRunner:
         self.text_enc = text_enc
         # Optional sub-goal encoders; if provided, sub-goals are encoded
         # with type-specific encoders and passed to retrieve_for_subgoals
-        # (the same path AttrHCOffRunner uses, with the same 3-D phi
-        # Pareto retrieval). If absent, we fall back to text-only
+        # (the same path AttrHCOffRunner uses, with the same typed AND-filter
+        # retrieval). If absent, we fall back to text-only
         # encoding.
         from attrhc.encoders import TimeEncoder, NumericEncoder, GeoEncoder
         self.time_enc = time_enc or TimeEncoder()
@@ -999,11 +998,11 @@ class AttrHCStaticRunner:
         self.write_back = write_back
 
     def _encode_sub_goals(self, sub_goals):
-        """Encode sub-goals with type-specific encoders for Skyline retrieval.
+        """Encode sub-goals with type-specific encoders for AttrRetriever.
 
         Mirrors `AttrHCPipeline._encode_sub_goals` so the cache-miss
-        retrieval uses the same 3-D phi (ω, φ_attr, φ_pres) Pareto
-        scoring as the cache-side phi computation.
+        retrieval uses the same typed AND-filter scoring as the cache-side
+        phi computation.
         """
         out: dict[int, np.ndarray] = {}
         entity_texts: list[tuple[int, str]] = []
@@ -1077,12 +1076,11 @@ class AttrHCStaticRunner:
                 "pre_gen_completion_tokens": 0,
             }
 
-        # MISS → SkylineRetriever with 3-D phi (ω, φ_attr, φ_pres)
-        # Pareto retrieval (v4 design §2.3). This is the same retrieval
-        # path as AttrHCOffRunner — the difference is that AttrHCStatic
-        # first runs the cache hard gate, so on HIT we skip retrieval
-        # entirely (the cache value of AttrHC). On MISS we fall back to
-        # the proper Skyline RAG instead of plain dense cosine top-k
+        # MISS → AttrRetriever with typed AND-filter retrieval. This is the
+        # same retrieval path as AttrHCOffRunner — the difference is that
+        # AttrHCStatic first runs the cache hard gate, so on HIT we skip
+        # retrieval entirely (the cache value of AttrHC). On MISS we fall
+        # back to typed AND-filter RAG instead of plain dense cosine top-k
         # (which is what every other baseline uses).
         t_ret = time.time()
         decomp_for_retrieval = self.decomposer(query)
@@ -1160,7 +1158,7 @@ class AttrHCAdaptiveRunner:
 
     def __init__(
         self,
-        retriever: "SkylineRetriever",
+        retriever: "AttrRetriever",
         llm,
         cache: AttrHC,
         decomposer: RuleBasedDecomposer,
@@ -1256,11 +1254,11 @@ class AttrHCAdaptiveRunner:
         # No cache.register_learner() — observations follow the entry.
 
     def _encode_sub_goals(self, sub_goals):
-        """Encode sub-goals with type-specific encoders for Skyline retrieval.
+        """Encode sub-goals with type-specific encoders for AttrRetriever.
 
         Mirrors `AttrHCPipeline._encode_sub_goals` so the cache-miss
-        retrieval uses the same 3-D phi (ω, φ_attr, φ_pres) Pareto
-        scoring as the cache-side phi computation.
+        retrieval uses the same typed AND-filter scoring as the cache-side
+        phi computation.
         """
         out: dict[int, np.ndarray] = {}
         entity_texts: list[tuple[int, str]] = []
@@ -1477,8 +1475,8 @@ class AttrHCAdaptiveRunner:
             self.learner.update(t2.entry, t2.features, False)
 
         t_ret = time.time()
-        # Cache miss → SkylineRetriever with 3-D phi (ω, φ_attr, φ_pres)
-        # Pareto retrieval (v4 design §2.3). Same path as AttrHCOffRunner.
+        # Cache miss → AttrRetriever with typed AND-filter retrieval.
+        # Same path as AttrHCOffRunner.
         decomp_for_retrieval = self.decomposer(query)
         sg_emb = self._encode_sub_goals(decomp_for_retrieval.sub_goals)
         doc_hits = self.retriever.retrieve_for_subgoals(

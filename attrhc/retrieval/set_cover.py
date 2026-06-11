@@ -185,9 +185,11 @@ def _cache_phi(
         if isinstance(sg, EntitySubGoal) and sg_arr.shape[0] < _TEXT_DIM_MIN:
             return 0.0
         sg_n = sg_arr / (np.linalg.norm(sg_arr) + 1e-9)
-        M = bucket.matrix().astype(np.float32)
-        if M.size == 0 or M.shape[1] != sg_arr.shape[0]:
+        payloads = [p for p in bucket.payloads
+                    if p.embedding is not None and p.embedding.shape == (sg_arr.shape[0],)]
+        if not payloads:
             return 0.0
+        M = np.stack([p.embedding for p in payloads]).astype(np.float32)
         Mn = M / (np.linalg.norm(M, axis=1, keepdims=True) + 1e-9)
         return (float(np.max(Mn @ sg_n)) + 1.0) / 2.0
 
@@ -210,6 +212,12 @@ def _cache_phi(
                     pass
         if not time_ranges:
             return 0.0
+        point_goal = (t0 == t1)
+        if point_goal:
+            return max(
+                (1.0 if a0 <= float(t0) <= a1 else 0.0)
+                for a0, a1 in time_ranges
+            )
         return max(_jaccard_interval(a0, a1, float(t0), float(t1)) for a0, a1 in time_ranges)
 
     if isinstance(sg, NumericSubGoal):

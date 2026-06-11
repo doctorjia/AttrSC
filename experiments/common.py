@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from typing import Iterable
 
 from attrhc.cache import AttrHC, AttrPayload, CacheEntry
-from attrhc.cache.skyline.typed_skyline import _parse_iso_to_ts
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose import Decomposer
 from attrhc.decompose.schema import AttrType, EntitySubGoal, GeoSubGoal, NumericSubGoal, TimeSubGoal
@@ -23,7 +22,8 @@ from attrhc.encoders.time_encoder import TimeEncoder
 from attrhc.evaluator import Evaluator
 from attrhc.llm.base import build_llm
 from attrhc.rag.pipeline import AttrHCPipeline
-from attrhc.retrieval import ContentDB, DocEnricher, SkylineRetriever
+from attrhc.retrieval import AttrRetriever, ContentDB, DocEnricher
+from attrhc.retrieval.attr_retriever import _parse_iso_to_ts
 
 from data_pipeline.common import QAExample
 
@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 class PipelineBundle:
     pipeline: AttrHCPipeline
     cache: AttrHC
-    retriever: SkylineRetriever
+    retriever: AttrRetriever
     db: ContentDB
     text_enc: TextEncoder
     enricher: DocEnricher | None = None
@@ -80,12 +80,7 @@ def build_pipeline(
     else:
         actual_dim = encoder_cfg.text_dim
     db = ContentDB(dim=actual_dim)
-    retr = SkylineRetriever(
-        db=db,
-        encoder=text_enc,
-        theta_tau=getattr(cache_cfg, "theta_tau", 0.5),
-        theta_omega=getattr(cache_cfg, "theta_omega", 0.7),
-    )
+    retr = AttrRetriever(db=db, encoder=text_enc)
 
     cache = AttrHC(
         max_capacity=cache_cfg.max_capacity,
@@ -439,7 +434,7 @@ def seed_db_from_examples(
 
     If enricher is provided, each batch of documents is enriched with typed
     attribute fields (entity_embs, time_ranges, numeric_vals, geo_embs) before
-    insertion so SkylineRetriever can use typed phi scores.
+    insertion so AttrRetriever can use typed AND-filter matching.
 
     If db_cache_path is given:
     - On startup: any docs already saved there are loaded into db, skipping

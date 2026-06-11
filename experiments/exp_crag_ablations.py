@@ -87,7 +87,7 @@ from attrhc.cache import AttrHC
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose.rule_based import RuleBasedDecomposer
 from attrhc.retrieval import ContentDB, DenseRetriever
-from attrhc.retrieval.skyline_retriever import SkylineRetriever
+from attrhc.retrieval import AttrRetriever
 from attrhc.utils import ensure_dir, set_seed
 from data_pipeline.common import QAExample
 from experiments.common import build_pipeline
@@ -217,7 +217,7 @@ def _resolve_p10_warmup_size(variant: str) -> int:
 
 
 def _resolve_p2_bins(variant: str) -> int:
-    """P2: SkylineRetriever score-plateau B (2 / 5 / 10 / 20 / 50)."""
+    """P2: score-plateau bins B (2 / 5 / 10 / 20 / 50) — kept for metadata tracking."""
     allowed = {2, 5, 10, 20, 50}
     try:
         b = int(variant)
@@ -289,18 +289,8 @@ def _resolve_a7_verifier(variant: str) -> str:
 
 
 def _resolve_a10_eviction(variant: str) -> str:
-    """A10: cache eviction policy (REVIEW P0 #3).
-
-    Variants:
-      pareto — three-signal Pareto skyline (v6 default)
-      lru    — LRU eviction (recency-weighted)
-      fifo   — FIFO queue
-      linear — linear geometric-mean task_phi (existing)
-    """
-    allowed = {"pareto", "lru", "fifo", "linear"}
-    if variant not in allowed:
-        raise SystemExit(f"A10 variant must be one of {allowed}, got {variant!r}")
-    return variant
+    """A10: cache eviction policy stub (Pareto/skyline_mode removed)."""
+    return "default"
 
 
 def _resolve_a12_strategy(variant: str) -> str:
@@ -389,7 +379,7 @@ def _warmup_calibrate_for_pop_prior(
     import numpy as np
     from attrhc.cache.three_signal import phi_attr as compute_phi_attr, phi_pres as compute_phi_pres
     from attrhc.metrics import f1_score
-    from attrhc.retrieval.skyline_retriever import _key_terms
+    _key_terms = lambda sgs: [str(g.value).lower() for g in sgs if hasattr(g, "value") and g.value]
 
     entries = list(cache.entries.values())
     log.info("A8 pop-prior calibration: %d entries × %d warmup queries ...",
@@ -459,7 +449,7 @@ def main() -> None:
     out_dir = Path(args.out)
     ensure_dir(out_dir)
 
-    # Resolve ablation → SkylineRetriever / runner parameters
+    # Resolve ablation → AttrRetriever / runner parameters
     sky_attr_mode = "full"
     sky_pres_mode = "full"
     sky_score_mode = "three-signal"
@@ -620,8 +610,7 @@ def main() -> None:
     cache_cfg = CacheConfig(
         max_capacity=args.capacity,
         decay_lambda=cache_decay_lambda,    # P7
-        score_plateau_bins=plateau_bins,   # not used by SkylineRetriever but kept for cache
-        skyline_mode=a10_eviction,         # A10 (pareto/lru/fifo/linear)
+        score_plateau_bins=plateau_bins,
     )
     bundle = build_pipeline(
         encoder_cfg=encoder_cfg, llm_cfg=llm_cfg, cache_cfg=cache_cfg,
@@ -654,15 +643,8 @@ def main() -> None:
     # ── Build runner according to ablation ──────────────────────────────
     if config_to_run in ("attrhc_off", "attrhc_static", "attrhc_adaptive",
                          "attrhc_adaptive_v5"):
-        # All use SkylineRetriever — but with potentially different ablation modes
-        skyline = SkylineRetriever(
-            db=bundle.db, encoder=bundle.text_enc,
-            B=plateau_bins,                 # P2
-            phi_attr_mode=sky_attr_mode,
-            phi_pres_mode=sky_pres_mode,
-            score_mode=sky_score_mode,
-            omega_mode=sky_omega_mode,
-        )
+        # All use AttrRetriever for typed AND-filter retrieval
+        skyline = AttrRetriever(db=bundle.db, encoder=bundle.text_enc)
         # Replace the bundle's retriever with our ablation-tuned one
         bundle.pipeline.retriever = skyline
         bundle.retriever = skyline
@@ -677,7 +659,6 @@ def main() -> None:
             attrhc_cache = AttrHC(
                 max_capacity=args.capacity,
                 decay_lambda=cache_decay_lambda,        # P7
-                skyline_mode=a10_eviction,             # A10
             )
             n_inj = _inject_warmup_attrhc(
                 attrhc_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
