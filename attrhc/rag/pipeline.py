@@ -45,7 +45,6 @@ from ..llm.base import LLMBackend
 from ..retrieval import AttrRetriever
 from ..retrieval.attr_retriever import _parse_iso_to_ts
 from ..retrieval.geo_lookup import GeoCoordLookup
-from ..retrieval.set_cover import CandidateItem, unified_set_cover
 from .prompts import GEN_SYSTEM, GEN_USER_TMPL
 
 class CacheMode(str, Enum):

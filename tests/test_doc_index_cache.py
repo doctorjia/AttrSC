@@ -22,7 +22,7 @@ def test_prompt_renders_without_memory_section():
     assert "[0] doc text" in rendered
 
 
-def _make_pipeline(cache_mode: CacheMode, *, use_skyline_retrieval: bool = True) -> AttrHCPipeline:
+def _make_pipeline(cache_mode: CacheMode) -> AttrHCPipeline:
     """Minimal pipeline with all dependencies mocked."""
     decomposer = MagicMock()
     decomp = Decomposition(
@@ -34,15 +34,10 @@ def _make_pipeline(cache_mode: CacheMode, *, use_skyline_retrieval: bool = True)
 
     cache = MagicMock()
     cache.soft_lookup.return_value = []
-    cache.get_cache_candidates.return_value = []
-    cache._theta_tau = 0.5
-    cache._theta_omega = 0.0
-    cache._score_plateau_bins = 10
     cache._numeric_scale = 1.0
 
     retriever = MagicMock()
     retriever.retrieve_for_subgoals.return_value = []
-    retriever.get_doc_candidates.return_value = []
     retriever.db = MagicMock()
     retriever.db.get.return_value = None
 
@@ -73,47 +68,15 @@ def _make_pipeline(cache_mode: CacheMode, *, use_skyline_retrieval: bool = True)
         text_encoder=text_encoder,
         cache_mode=cache_mode,
         write_back=False,
-        use_skyline_retrieval=use_skyline_retrieval,
     )
     return pipeline
 
 
-def test_legacy_enabled_all_hit_still_calls_llm():
-    """Legacy path: Cache ALL hit with ENABLED still calls LLM (unified_set_cover)."""
-    from attrhc.retrieval.set_cover import CandidateItem
-    from attrhc.cache.entry import CacheEntry
-
-    pipeline = _make_pipeline(CacheMode.ENABLED, use_skyline_retrieval=False)
-
-    entry = CacheEntry(
-        query="test query",
-        answer="cached old answer",
-        query_embedding=np.zeros(128, dtype=np.float32),
-        evidence_ids=["doc1"],
-        confidence=0.9,
-    )
-
-    cache_item = CandidateItem(source="cache", doc_ids=["doc1"], _entry=entry)
-    pipeline.cache.get_cache_candidates.return_value = [cache_item]
-    pipeline.retriever.get_doc_candidates.return_value = []
-
-    doc = MagicMock()
-    doc.doc_id = "doc1"
-    doc.text = "some doc text"
-    pipeline.retriever.db.get.return_value = doc
-
-    result = pipeline.run("test query")
-
-    assert result.answer == "generated answer"
-    pipeline.gen_llm.generate.assert_called_once()
-    assert result.state == "cache_all"
-
-
 def test_skyline_cache_hit_skips_llm():
-    """New path: cache hit from lookup_two_tier returns cached answer, skips LLM."""
+    """Cache hit from lookup_two_tier returns cached answer, skips LLM."""
     from attrhc.cache.attrhc import LookupResult, LookupState
 
-    pipeline = _make_pipeline(CacheMode.ENABLED, use_skyline_retrieval=True)
+    pipeline = _make_pipeline(CacheMode.ENABLED)
 
     # Simulate lookup_two_tier returning ALL (cache hit)
     pipeline.cache.lookup_two_tier.return_value = LookupResult(
