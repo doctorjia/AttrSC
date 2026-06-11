@@ -65,6 +65,7 @@ def lookup_tier2_v5(
     tau_min: float = TAU_MIN,
     tau_max: float = TAU_MAX,
     test_content_tokens: set[str] | None = None,
+    enabled_checks: "set[str] | None" = None,
 ) -> Tier2V5Result:
     """Two-tier lookup with closed-form τ(e, q) threshold (AttrHC v5).
 
@@ -82,7 +83,11 @@ def lookup_tier2_v5(
 
     candidates = [
         e for e in cache.entries.values()
-        if cache._passes_hard_gate(e, sub_goals, test_content_tokens=test_content_tokens)
+        if cache._passes_hard_gate(
+            e, sub_goals,
+            test_content_tokens=test_content_tokens,
+            enabled_checks=enabled_checks,
+        )
     ]
     if not candidates:
         return Tier2V5Result(

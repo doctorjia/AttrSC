@@ -548,7 +548,11 @@ class AttrHC:
         *,
         test_content_tokens: set[str] | None = None,
         noun_overlap_threshold: float = 0.25,
+        enabled_checks: set[str] | None = None,
     ) -> bool:
+        """enabled_checks: subset of {'C1.1','C1.2','C1.3','C1.4','C1.5','C1.6'}.
+        None (default) = all checks active (normal production behaviour).
+        """
         """Return True iff entry passes the attribute hard gate.
 
         Entity / Geo — OR semantics:
@@ -571,13 +575,15 @@ class AttrHC:
             sub-goal checks so that, e.g., warmup=typed entity + test=typed
             entity match is gated further by content overlap.
         """
+        _all = enabled_checks is None
+
         # Collect entity and geo goals once
         entity_goals = [g for g in sub_goals if isinstance(g, EntitySubGoal)]
         geo_goals    = [g for g in sub_goals
                         if isinstance(g, GeoSubGoal) and g.name]
 
-        # ── Entity OR-check ──────────────────────────────────────────────────
-        if entity_goals:
+        # ── C1.1: Entity OR-check ────────────────────────────────────────────
+        if (_all or "C1.1" in enabled_checks) and entity_goals:
             # Gather all raw_text strings from entity/category buckets
             entry_entity_texts: list[str] = []
             for btype in (AttrType.ENTITY, AttrType.CATEGORY):
@@ -595,8 +601,8 @@ class AttrHC:
             ):
                 return False
 
-        # ── Geo OR-check ─────────────────────────────────────────────────────
-        if geo_goals:
+        # ── C1.2: Geo OR-check ──────────────────────────────────────────────
+        if (_all or "C1.2" in enabled_checks) and geo_goals:
             b = entry.buckets.get(AttrType.GEO)
             if b and b.payloads:
                 entry_geo_texts = [p.raw_text for p in b.payloads if p.raw_text]
@@ -608,89 +614,132 @@ class AttrHC:
                         return False
             # No geo bucket → skip
 
-        # ── Time / Numeric: individual AND checks (STRICT, v2) ─────────────
-        # If the entry has NO bucket for this sub-goal type, we cannot verify
-        # the typed constraint — REJECT.  The previous "defer to Tier 2 cosine"
-        # was a paraphrase-tolerance hack, but it also lets hn fall through
-        # (e.g. warmup is "date" → TIME bucket, hn asks "amount" → NUMERIC
-        # sub-goal; warmup has no NUMERIC bucket so check is skipped, and
-        # cosine 0.85 catches everything in high-cos hn).  Strict tier-1
-        # trade-off: paraphrase hit rate drops 1-2% (paraphrase that
-        # introduces a new typed constraint gets rejected), but FP rate on
-        # hn drops from 0.897 to projected < 0.5.
-        for g in sub_goals:
-            if isinstance(g, (EntitySubGoal, GeoSubGoal, SemanticSubGoal)):
-                continue
-            t = getattr(g, "type", None)
-            bucket = entry.buckets.get(t) if t is not None else None
-            if bucket is None or not bucket.payloads:
-                return False  # STRICT: reject if warmup has no typed evidence
-            if not self._covers_subgoal(entry, g, goal_emb=None):
-                return False
+        # ── C1.3: Time / Numeric individual AND checks (STRICT, v2) ─────────
+        if _all or "C1.3" in enabled_checks:
+            for g in sub_goals:
+                if isinstance(g, (EntitySubGoal, GeoSubGoal, SemanticSubGoal)):
+                    continue
+                t = getattr(g, "type", None)
+                bucket = entry.buckets.get(t) if t is not None else None
+                if bucket is None or not bucket.payloads:
+                    return False  # STRICT: reject if warmup has no typed evidence
+                if not self._covers_subgoal(entry, g, goal_emb=None):
+                    return False
 
-        # ── v4: warmup → test type coverage (catch missing-typed hn) ─────
-        # The loop above only checks "test has typed sub_goal ⇒ warmup must
-        # have matching bucket".  It misses the inverse: warmup stored a
-        # typed profile (e.g. NumericSubGoal(1) from "first" via the
-        # _WORD_NUMS map) but the test query has NO corresponding typed
-        # sub_goal of that type (e.g. "last" wasn't tagged as ORDINAL by
-        # spaCy in this context).  In that case the test query "removed"
-        # a typed constraint the warmup profile required, so the cached
-        # answer is structurally for a different question.
-        #
-        # Catches: warmup "date of the FIRST dividend" → warmup stored
-        # Numeric(1); hn "date of the LAST dividend" → hn has no Numeric
-        # because spaCy missed "last" → REJECT (without this check, gate
-        # would PASS and cache serves the wrong "first" answer for the
-        # "last" question).
-        #
-        # Skipped for Entity/CATEGORY: warmup entity bucket is for matching
-        # against test entity goals; missing a test entity goal means the
-        # test is entity-less (e.g. "what does TCBI stand for?"), which is
-        # a legitimate paraphrase — defer to Tier 2 cosine in that case.
-        # Only Time/Numeric/GEO are strict structural requirements.
-        warmup_typed_buckets = {
-            t for t, b in entry.buckets.items()
-            if t in (AttrType.TIME, AttrType.NUMERIC, AttrType.GEO) and b.payloads
-        }
-        if warmup_typed_buckets:
-            test_typed_types = {
-                g.type for g in sub_goals
-                if isinstance(g, (TimeSubGoal, NumericSubGoal, GeoSubGoal))
+        # ── C1.4: warmup → test type coverage (catch missing-typed hn) ─────
+        if _all or "C1.4" in enabled_checks:
+            warmup_typed_buckets = {
+                t for t, b in entry.buckets.items()
+                if t in (AttrType.TIME, AttrType.NUMERIC, AttrType.GEO) and b.payloads
             }
-            missing_types = warmup_typed_buckets - test_typed_types
-            if missing_types:
-                return False
+            if warmup_typed_buckets:
+                test_typed_types = {
+                    g.type for g in sub_goals
+                    if isinstance(g, (TimeSubGoal, NumericSubGoal, GeoSubGoal))
+                }
+                missing_types = warmup_typed_buckets - test_typed_types
+                if missing_types:
+                    return False
 
-        # NOTE: the v4 design relies on the bucket-based hard gate above
-        # (Entity/Geo OR-check with fuzzy WRatio ≥ 90 match against the
-        # entry's typed buckets, plus Time/Numeric AND-checks via
-        # `_covers_subgoal`). A previous experimental "answer-content
-        # coverage" check (Phase 2) was REMOVED — it caused ~80 false
-        # rejects on paraphrases where the cached answer is a single
-        # name (e.g. "los angeles") and the test decomp extracts a
-        # *different* entity (e.g. "california"). The bucket check above
-        # already catches the real wrong-entity FPs (e.g. "meryl streep"
-        # vs cached "taylor swift" bucket); answer-content match was
-        # redundant and over-strict.
+        # ── C1.5: Predicate check ─────────────────────────────────────────────
+        # When both the warmup entry and the test query have a non-trivial
+        # predicate verb (ROOT dep, not a copula), and those verbs differ and
+        # are not WordNet synonyms, the queries ask for different actions →
+        # BLOCK.  Fires only when entity goals exist (precision guard: stops
+        # predicate check from rejecting entity-free paraphrases).
+        # Example: "directed" vs "starred" — same entity, different predicate.
+        if (_all or "C1.5" in enabled_checks) and entity_goals:
+            query_desc_c15: str = ""
+            for g in sub_goals:
+                if isinstance(g, SemanticSubGoal):
+                    query_desc_c15 = g.description
+                    break
+            if query_desc_c15:
+                from ..decompose.rule_based import extract_predicate
+                entry_pred = extract_predicate(entry.query)
+                query_pred = extract_predicate(query_desc_c15)
+                if entry_pred and query_pred and entry_pred != query_pred:
+                    # Only block if they are NOT WordNet synonyms
+                    from ..decompose.rule_based import _ensure_wordnet
+                    if _ensure_wordnet():
+                        try:
+                            from nltk.corpus import wordnet as wn
+                            e_syns = {
+                                lem.name().replace("_", " ")
+                                for syn in wn.synsets(entry_pred, pos=wn.VERB)
+                                for lem in syn.lemmas()
+                            }
+                            if query_pred not in e_syns:
+                                return False
+                        except Exception:
+                            pass
+                    else:
+                        return False
 
-        # ── v2: noun-overlap Jaccard gate (POS-based content tokens) ──────
+        # ── v2: noun-overlap Jaccard gate (C1.3 coverage) ────────────────────
         # Catches hn where typed sub-goal matching is coincidental (e.g.
         # both warmup and test contain HOFV as a NER entity, but the rest
         # of the topical content differs: "stock price" vs "earnings").
-        # Fires AFTER typed sub-goal checks: it's an additional filter
-        # on top of bucket matching, not a replacement.  Skipped when
-        # either side has no content tokens (e.g. spaCy unavailable on
-        # either warmup or test) so we don't over-reject in degenerate
-        # cases.  Threshold 0.25 ≈ "at least 1 of 4 content words shared";
-        # tunable via constructor arg for ablation.
-        if test_content_tokens is not None and entry.content_tokens:
+        if (_all or "C1.3" in enabled_checks) and test_content_tokens is not None and entry.content_tokens:
             inter = entry.content_tokens & test_content_tokens
             union = entry.content_tokens | test_content_tokens
             if union:
                 ratio = len(inter) / len(union)
                 if ratio < noun_overlap_threshold:
                     return False
+
+        # ── Category D: competition-code AND gate ─────────────────────────
+        query_desc_d: str = ""
+        for g in sub_goals:
+            if isinstance(g, SemanticSubGoal):
+                query_desc_d = g.description
+                break
+        if query_desc_d:
+            from ..decompose.rule_based import extract_competition_tokens
+            entry_comp = extract_competition_tokens(entry.query)
+            query_comp = extract_competition_tokens(query_desc_d)
+            if entry_comp and query_comp and entry_comp != query_comp:
+                return False
+
+        # ── Category E: wh-type gate (wh-type tags only) ──────────────────
+        if query_desc_d:
+            from ..decompose.rule_based import extract_answer_head
+            entry_ah = extract_answer_head(entry.query)
+            query_ah = extract_answer_head(query_desc_d)
+            if (entry_ah and entry_ah.startswith("__wh_")
+                    and query_ah and query_ah.startswith("__wh_")
+                    and entry_ah != query_ah):
+                return False
+
+        # ── Category F: WordNet antonym gate ──────────────────────────────
+        if query_desc_d and entry.content_tokens and test_content_tokens is not None:
+            entry_only = entry.content_tokens - test_content_tokens
+            query_only = test_content_tokens - entry.content_tokens
+            if len(entry_only) == 1 and len(query_only) == 1:
+                from ..decompose.rule_based import wordnet_are_antonyms
+                e_tok = next(iter(entry_only))
+                q_tok = next(iter(query_only))
+                if wordnet_are_antonyms(e_tok, q_tok):
+                    return False
+
+        # ── C1.6: StructuralSubGoal / query_op incompatibility ────────────────
+        # If the entry has a query_op attribute (injected at warmup time) and
+        # the test query's op conflicts, block.  Only fires when both sides
+        # have a non-LOOKUP op — LOOKUP is the default/unknown class.
+        if (_all or "C1.6" in enabled_checks):
+            entry_op = getattr(entry, "query_op", None)
+            if entry_op and entry_op != "lookup":
+                query_desc_c16: str = ""
+                for g in sub_goals:
+                    if isinstance(g, SemanticSubGoal):
+                        query_desc_c16 = g.description
+                        break
+                if query_desc_c16:
+                    from ..decompose.rule_based import detect_query_op
+                    test_op = detect_query_op(query_desc_c16)
+                    if test_op != "lookup" and test_op != entry_op:
+                        return False
+
         return True
 
     def lookup_two_tier(
@@ -701,6 +750,7 @@ class AttrHC:
         cosine_threshold: float = 0.85,
         test_content_tokens: set[str] | None = None,
         noun_overlap_threshold: float = 0.25,
+        enabled_checks: set[str] | None = None,
     ) -> "LookupResult":
         """Two-tier cache lookup: attribute hard gate then cosine soft match.
 
@@ -733,6 +783,7 @@ class AttrHC:
                 e, sub_goals,
                 test_content_tokens=test_content_tokens,
                 noun_overlap_threshold=noun_overlap_threshold,
+                enabled_checks=enabled_checks,
             )
         ]
         if not candidates:

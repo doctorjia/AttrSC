@@ -240,12 +240,12 @@ def test_no_geo_bucket_passes_tier1_hits_when_semantically_similar():
     """Entry with no geo bucket passes Tier 1 and hits at high cosine threshold."""
     cache = _make_cache()
     q_emb = _vec(1.0)
-    entry = _make_entry("dayton ohio time is what", q_emb)  # no geo bucket
+    entry = _make_entry("dayton ohio population is what", q_emb)  # no geo bucket
     cache.insert(entry)
 
     sub_goals = [
         GeoSubGoal(name="Dayton"),
-        SemanticSubGoal(description="What is the current time in Dayton, Ohio?"),
+        SemanticSubGoal(description="What is the population of Dayton, Ohio?"),
     ]
     result = cache.lookup_two_tier(sub_goals, q_emb, cosine_threshold=0.85)
     assert result.state == LookupState.ALL

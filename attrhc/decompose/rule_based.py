@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+from functools import lru_cache
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
@@ -380,3 +381,262 @@ class RuleBasedDecomposer:
             raw_query=query,
             content_tokens=content_tokens,
         )
+
+
+# ── Category D: competition-code gate ────────────────────────────────────────
+
+_COMPETITION_CODE_RE = re.compile(
+    r"\b([a-z]{2,4}-[a-z][a-z0-9]{1,18})\b"
+)
+
+_COMPETITION_CONTEXT_RE = re.compile(
+    r"\b(league|cup|championship|tournament|division|conference|series|"
+    r"liga|ligue|bundesliga|copa|coupe|pokal|calcio|premier|"
+    r"super\s*league|champions\s*league)\b",
+    re.IGNORECASE,
+)
+
+_COMP_CODE_EXCLUDE_PREFIXES: frozenset[str] = frozenset({
+    "co", "pre", "re", "non", "un", "ex", "up", "out", "over", "self",
+    "well", "head", "play", "all", "cross", "end", "off", "set", "two",
+    "man", "post", "mid", "sub", "anti", "pro", "per",
+})
+
+
+@lru_cache(maxsize=4096)
+def extract_competition_tokens(text: str) -> frozenset[str]:
+    """Extract structurally-encoded competition/league identifier tokens.
+
+    Detects codes of the form ``{2-4 letter prefix}-{word}`` (e.g.
+    ``eng-premier``, ``esp-copa``, ``fra-ligue``) that appear near a
+    competition context word (``league``, ``cup``, ``copa``, ``ligue``, …).
+    Common English morphological prefixes (``co-``, ``well-``, ``head-``)
+    are excluded to prevent false matches on ordinary hyphenated words.
+
+    Structural (regex-driven); no specific league name is hardcoded.
+    """
+    lower = text.lower()
+    if not _COMPETITION_CONTEXT_RE.search(lower):
+        return frozenset()
+    result = set()
+    for m in _COMPETITION_CODE_RE.finditer(lower):
+        tok = m.group(1)
+        prefix = tok.split("-")[0]
+        if prefix in _COMP_CODE_EXCLUDE_PREFIXES:
+            continue
+        start, end = m.start(), m.end()
+        window = lower[max(0, start - 50): end + 50]
+        if _COMPETITION_CONTEXT_RE.search(window):
+            result.add(tok)
+    return frozenset(result)
+
+
+# ── Category E: wh-type gate ──────────────────────────────────────────────────
+
+_WH_TYPE_MAP: dict[str, str] = {
+    "when":     "__wh_time__",
+    "where":    "__wh_loc__",
+    "who":      "__wh_person__",
+    "whom":     "__wh_person__",
+    "how many": "__wh_count__",
+    "how much": "__wh_count__",
+}
+
+_ANSWER_HEAD_SYNONYMS: tuple[frozenset[str], ...] = (
+    frozenset({"worth", "value", "price", "close", "trading", "trade", "cost"}),
+    frozenset({"return", "yield", "gain"}),
+    frozenset({"earning", "profit", "income", "eps", "revenue", "sale"}),
+    frozenset({"ratio", "rate", "proportion", "percentage", "percent"}),
+    frozenset({"number", "count", "total", "amount", "quantity"}),
+    frozenset({"name", "title", "label", "designation"}),
+    frozenset({"date", "birthdate", "birthday", "time", "year", "month", "day"}),
+    frozenset({"category", "section", "type", "kind", "class", "genre", "division"}),
+    frozenset({"award", "prize", "grammy", "oscar", "honor", "trophy"}),
+)
+
+_AH_SYN_MAP: dict[str, int] = {
+    lemma: i
+    for i, grp in enumerate(_ANSWER_HEAD_SYNONYMS)
+    for lemma in grp
+}
+
+
+@lru_cache(maxsize=4096)
+def extract_answer_head(query: str) -> str:
+    """Extract the answer-type signal from a query for the Category E gate.
+
+    Returns:
+    - A wh-type tag (``__wh_time__``, ``__wh_loc__``, ``__wh_person__``,
+      ``__wh_count__``) when the leading wh-word unambiguously fixes the
+      answer category.
+    - A head-noun lemma (or ``__syn_N__`` group tag) for copula-ROOT queries
+      whose answer type is encoded in the object NP.
+    - ``""`` when no discriminating signal is found.
+
+    Only head-noun vs head-noun and wh-type vs wh-type comparisons fire the
+    gate; mixed-kind comparisons are skipped (cross-form paraphrases like
+    "where was X born?" ↔ "what is X's birthplace?" would otherwise collide).
+    """
+    # Unambiguous wh-type: return immediately, before NP extraction.
+    q = query.strip().lower()
+    for phrase, tag in _WH_TYPE_MAP.items():
+        if q.startswith(phrase + " ") or q.startswith(phrase + ","):
+            return tag
+
+    nlp = _get_nlp()
+    if nlp is None:
+        return ""
+    doc = nlp(query)
+    _COPULAS = {"be", "have", "do"}
+    root = next((t for t in doc if t.dep_ == "ROOT"), None)
+    if root is None:
+        return ""
+    # Content-verb ROOT: no head-noun signal here.
+    if root.pos_ == "VERB" and root.lemma_ not in _COPULAS:
+        return ""
+    # Copula-ROOT: find the head noun of the answer-target NP.
+    candidates = [t for t in root.children if t.dep_ in ("dobj", "attr", "nsubj")]
+    if not candidates:
+        candidates = [
+            t for t in doc
+            if t.dep_ == "pobj" and t.head.dep_ == "prep" and t.head.head == root
+        ]
+    for cand in candidates:
+        if cand.pos_ == "NOUN":
+            lemma = cand.lemma_.lower()
+            idx = _AH_SYN_MAP.get(lemma)
+            return f"__syn_{idx}__" if idx is not None else lemma
+    return ""
+
+
+# ── Category F: WordNet antonym gate ─────────────────────────────────────────
+# Detects single-token substitutions where the differing lemmas are direct
+# WordNet antonyms (e.g. open↔close, birth↔death, begin↔end, max↔min).
+# Does NOT use a hand-crafted keyword table — the antonym relation is read
+# directly from the lexical database.
+
+_wn_lock = threading.Lock()
+_wn_loaded: bool = False
+
+
+def _ensure_wordnet() -> bool:
+    """Ensure NLTK WordNet is available; return True on success."""
+    global _wn_loaded
+    if _wn_loaded:
+        return True
+    with _wn_lock:
+        if _wn_loaded:
+            return True
+        try:
+            import nltk  # noqa: PLC0415
+            try:
+                from nltk.corpus import wordnet as _wn_test  # noqa: F401
+                _wn_test.synsets("open")  # probe to verify corpus is present
+            except LookupError:
+                nltk.download("wordnet", quiet=True)
+                nltk.download("omw-1.4", quiet=True)
+            _wn_loaded = True
+            return True
+        except Exception:
+            log.warning("WordNet unavailable; antonym gate disabled")
+            return False
+
+
+import re as _re
+
+# ── Query Op Detection ────────────────────────────────────────────────────────
+
+_RANKING_PATS = [
+    _re.compile(r'\b(first|last|earliest|latest|most recent|oldest|newest|highest|lowest'
+                r'|best|worst|top|bottom|leading|greatest|least|fewest|maximum|minimum'
+                r'|peak|record)\b', _re.I),
+    _re.compile(r'\bwho (?:is|was|has been|became) (?:the )?(?:first|last|initial'
+                r'|inaugural|founding)\b', _re.I),
+    _re.compile(r'\bmost\s+\w+(?:ed|ing|ly)?\b', _re.I),
+]
+_COMPARISON_PATS = [
+    _re.compile(r'\b(more|less|fewer|greater|larger|smaller|higher|lower|taller'
+                r'|shorter|faster|slower|cheaper|more expensive)\b.*\bthan\b', _re.I),
+    _re.compile(r'\b(compare|comparison|versus|vs\.?)\b', _re.I),
+    _re.compile(r'\bwhich (?:is|was|has|had|does|did|are|were) (?:more|less|better'
+                r'|worse|higher|lower|bigger|smaller|larger|fewer|greater)\b', _re.I),
+]
+_AGGREGATION_PATS = [
+    _re.compile(r'\bhow many\b', _re.I),
+    _re.compile(r'\bhow much\b', _re.I),
+    _re.compile(r'\btotal (?:number|count|amount)\b', _re.I),
+    _re.compile(r'\bnumber of\b', _re.I),
+]
+
+
+def detect_query_op(query: str) -> str:
+    """Classify query into LOOKUP / RANKING / COMPARISON / AGGREGATION.
+
+    Lightweight regex-based classifier (~1µs). Returns lowercase string.
+    Precedence: aggregation > comparison > ranking > lookup.
+    """
+    for pat in _AGGREGATION_PATS:
+        if pat.search(query):
+            return "aggregation"
+    for pat in _COMPARISON_PATS:
+        if pat.search(query):
+            return "comparison"
+    for pat in _RANKING_PATS:
+        if pat.search(query):
+            return "ranking"
+    return "lookup"
+
+
+@lru_cache(maxsize=4096)
+def extract_predicate(query: str) -> str:
+    """Extract the main predicate verb lemma from a query.
+
+    Uses spaCy's ROOT dependency to find the principal action verb.
+    Copulas (be, have, do) are excluded — they carry no discriminating
+    predicate signal.  Returns "" when NLP is unavailable or no content
+    verb is found.
+
+    Used by C1.5 predicate check: two queries with different non-synonymous
+    root verbs ask structurally different questions even when they share
+    the same entity (e.g., "directed" vs "starred").
+    """
+    nlp = _get_nlp()
+    if nlp is None:
+        return ""
+    _COPULAS = {"be", "have", "do", "get", "seem", "become", "appear"}
+    doc = nlp(query)
+    root = next((t for t in doc if t.dep_ == "ROOT"), None)
+    if root is None:
+        return ""
+    if root.pos_ == "VERB" and root.lemma_ not in _COPULAS:
+        return root.lemma_.lower()
+    # Fall back to first non-ROOT content verb
+    for tok in doc:
+        if tok.pos_ == "VERB" and tok.lemma_ not in _COPULAS:
+            return tok.lemma_.lower()
+    return ""
+
+
+def wordnet_are_antonyms(lemma1: str, lemma2: str) -> bool:
+    """Return True iff lemma1 and lemma2 are direct WordNet antonyms.
+
+    Checks both directions.  Only considers single-word lemmas to avoid
+    false positives from multi-word compounds.
+    """
+    if not _ensure_wordnet():
+        return False
+    try:
+        from nltk.corpus import wordnet as wn  # noqa: PLC0415
+        for syn in wn.synsets(lemma1):
+            for lem in syn.lemmas():
+                for ant in lem.antonyms():
+                    if ant.name().replace("_", " ") == lemma2:
+                        return True
+        for syn in wn.synsets(lemma2):
+            for lem in syn.lemmas():
+                for ant in lem.antonyms():
+                    if ant.name().replace("_", " ") == lemma1:
+                        return True
+        return False
+    except Exception:
+        return False
