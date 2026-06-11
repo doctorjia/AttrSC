@@ -38,9 +38,26 @@ from ..decompose.schema import (
 )
 from .entry import AttrPayload, AttributeBucket, CacheEntry
 from .plan_index import PlanIndex
-from .skyline.maintainer import SkylineMaintainer
-from .skyline.linear import BoundaryTracker, LinearSkylineMaintainer
-from .skyline.typed_skyline import compute_phi, compute_omega, _jaccard_interval, _parse_iso_to_ts
+import datetime as _dt
+
+
+def _parse_iso_to_ts(s) -> "float | None":
+    if not s:
+        return None
+    try:
+        if len(s) == 4 and s.isdigit():
+            return _dt.datetime(int(s), 1, 1, tzinfo=_dt.timezone.utc).timestamp()
+        if len(s) == 7:
+            return _dt.datetime.strptime(s, "%Y-%m").replace(tzinfo=_dt.timezone.utc).timestamp()
+        return _dt.datetime.fromisoformat(s).replace(tzinfo=_dt.timezone.utc).timestamp()
+    except Exception:
+        return None
+
+
+def _jaccard_interval(a0: float, a1: float, b0: float, b1: float) -> float:
+    inter = max(0.0, min(a1, b1) - max(a0, b0))
+    union = max(a1, b1) - min(a0, b0)
+    return inter / union if union > 0 else 0.0
 
 log = logging.getLogger(__name__)
 
@@ -97,69 +114,19 @@ class AttrHC:
         decay_lambda: float = 1e-4,
         ewma_beta: float = 0.3,
         evidence_norm: float = 50.0,
-        ref: tuple[float, ...] = (0.0, 0.0, 0.0),
-        # Linear skyline parameters (used when skyline_mode="linear")
-        skyline_mode: str = "pareto",
-        eviction_min_recency: float = 0.05,
-        hit_norm: float = 10.0,
-        fusion: str = "geometric",
         min_serve_confidence: float = 0.0,
-        # v2 lookup_batch parameters
-        theta_tau: float = 0.5,
-        theta_omega: float = 0.7,
-        score_plateau_bins: int = 10,
         eviction_alpha: float = 0.3,
         numeric_scale: float = 1.0,
     ) -> None:
         self.max_capacity = max_capacity
         self.sim_threshold = sim_threshold
         self.ewma_beta = ewma_beta
-        self.skyline_mode = skyline_mode
-        self.fusion = fusion
         self.min_serve_confidence = min_serve_confidence
-        self._theta_tau = theta_tau
-        self._theta_omega = theta_omega
-        self._score_plateau_bins = score_plateau_bins
         self._eviction_alpha = eviction_alpha
         self._numeric_scale = numeric_scale
         self.entries: dict[str, CacheEntry] = {}
         self.index = PlanIndex()
-
-        if skyline_mode == "linear":
-            self.maintainer: SkylineMaintainer | LinearSkylineMaintainer = LinearSkylineMaintainer(
-                max_size=max_capacity,
-                decay_lambda=decay_lambda,
-                eviction_floor=eviction_min_recency,
-                evidence_norm=evidence_norm,
-                hit_norm=hit_norm,
-                fusion=fusion,
-            )
-        elif skyline_mode == "lru":
-            from .skyline.lru_fifo import RecencyWeightedSkylineMaintainer
-            self.maintainer = RecencyWeightedSkylineMaintainer(
-                max_size=max_capacity, decay_lambda=decay_lambda,
-            )
-        elif skyline_mode == "fifo":
-            from .skyline.lru_fifo import FIFOSkylineMaintainer
-            self.maintainer = FIFOSkylineMaintainer(max_size=max_capacity)
-        else:
-            self.maintainer = SkylineMaintainer(
-                max_size=max_capacity,
-                ref=ref,
-            )
-
-        # Running mean of query embeddings — used by task_phi for semantic centrality.
-        # Maintained incrementally: _centroid_sum / _centroid_count = mean.
-        self._centroid_sum: np.ndarray | None = None
-        self._centroid_count: int = 0
-        # Running centroids for answer embeddings and attribute keyword embeddings.
-        self._answer_centroid_sum: np.ndarray | None = None
-        self._answer_centroid_count: int = 0
-        self._kw_centroid_sum: np.ndarray | None = None
-        self._kw_centroid_count: int = 0
-        # Running distribution of attribute types seen in incoming queries.
-        self._attr_dist_sum: np.ndarray | None = None
-        self._attr_dist_count: int = 0
+        self._lookup_count: int = 0
         # Thread lock for concurrent write-back.
         self._lock = threading.Lock()
         # EXP-N4: insert-path wall-clock timing buffer. Populated only when
@@ -181,82 +148,12 @@ class AttrHC:
 
     # --------------- mutators -----------------------------------------------
 
-    def _query_centroid(self) -> np.ndarray | None:
-        """Return current centroid of all cached query embeddings, or None."""
-        if self._centroid_count == 0 or self._centroid_sum is None:
-            return None
-        return self._centroid_sum / self._centroid_count
-
-    def _answer_centroid(self) -> np.ndarray | None:
-        if self._answer_centroid_count == 0 or self._answer_centroid_sum is None:
-            return None
-        return self._answer_centroid_sum / self._answer_centroid_count
-
-    def _kw_centroid(self) -> np.ndarray | None:
-        if self._kw_centroid_count == 0 or self._kw_centroid_sum is None:
-            return None
-        return self._kw_centroid_sum / self._kw_centroid_count
-
-    def _global_attr_dist(self) -> np.ndarray | None:
-        if self._attr_dist_count == 0 or self._attr_dist_sum is None:
-            return None
-        return self._attr_dist_sum / self._attr_dist_count
-
     def insert(self, entry: CacheEntry) -> None:
-        # EXP-N4: optional wall-clock timing of full insert path
-        # (centroid updates + index.add + conditional _dropout).
-        # Caller is expected to wrap the loop with time.perf_counter() if
-        # they want per-call timing; this field is for callers that prefer
-        # to read it back after the loop.
         import time as _time
         _t0 = _time.perf_counter() if getattr(self, "_measure_insert_timing", False) else 0.0
         with self._lock:
-            # Update query centroid (existing)
-            if self._centroid_sum is None:
-                self._centroid_sum = entry.query_embedding.astype(np.float64).copy()
-            else:
-                self._centroid_sum = self._centroid_sum + entry.query_embedding.astype(np.float64)
-            self._centroid_count += 1
-
-            # Update answer centroid
-            if entry.answer_embedding is not None:
-                a_emb = entry.answer_embedding.astype(np.float64)
-                if self._answer_centroid_sum is None:
-                    self._answer_centroid_sum = a_emb.copy()
-                else:
-                    self._answer_centroid_sum = self._answer_centroid_sum + a_emb
-                self._answer_centroid_count += 1
-
-            # Update keyword centroid (text-space embeddings only; specialized
-            # encoders like TimeEncoder/NumericEncoder produce low-dim vectors
-            # in incompatible spaces, so filter to ≥64-dim to stay in text space)
-            kw_parts = [
-                p.embedding
-                for bk in entry.buckets.values()
-                for p in bk.payloads
-                if p.embedding is not None and p.embedding.ndim == 1 and p.embedding.size >= 64
-            ]
-            if kw_parts:
-                kw_emb = np.mean(np.stack(kw_parts), axis=0).astype(np.float64)
-                if self._kw_centroid_sum is None:
-                    self._kw_centroid_sum = kw_emb.copy()
-                else:
-                    self._kw_centroid_sum = self._kw_centroid_sum + kw_emb
-                self._kw_centroid_count += 1
-
             self.entries[entry.entry_id] = entry
             self.index.add(entry)
-            # Update O(d) boundary tracker for linear mode.
-            if self.skyline_mode == "linear" and isinstance(self.maintainer, LinearSkylineMaintainer):
-                phi = entry.task_phi(
-                    centroid=self._query_centroid(),
-                    answer_centroid=self._answer_centroid(),
-                    kw_centroid=self._kw_centroid(),
-                    global_attr_dist=self._global_attr_dist(),
-                    hit_norm=self.maintainer.hit_norm,
-                    evidence_norm=self.maintainer.evidence_norm,
-                ).astype(np.float64)
-                self.maintainer._tracker.update(entry.entry_id, phi)
             if len(self.entries) > self.max_capacity:
                 self._dropout()
         if _t0:
@@ -270,40 +167,17 @@ class AttrHC:
         e.touch()
 
     def _dropout(self) -> None:
-        if self.skyline_mode == "linear":
-            kept = self.maintainer.maybe_dropout(
-                list(self.entries.values()),
-                centroid=self._query_centroid(),
-                answer_centroid=self._answer_centroid(),
-                kw_centroid=self._kw_centroid(),
-                global_attr_dist=self._global_attr_dist(),
-            )
-        else:
-            kept = self.maintainer.maybe_dropout(
-                list(self.entries.values()),
-                centroid=self._query_centroid(),
-            )
-        kept_ids = {e.entry_id for e in kept}
-        for eid in list(self.entries.keys()):
-            if eid not in kept_ids:
-                self.index.remove(self.entries[eid])
-                del self.entries[eid]
-                # Learner observations follow the entry, so eviction is a no-op
-                # for the learner (entry.learner_observations dies with the entry).
-        # Rebuild tracker after dropout — evicted entries may have been boundary extremes.
-        if self.skyline_mode == "linear" and isinstance(self.maintainer, LinearSkylineMaintainer):
-            surviving = list(self.entries.values())
-            if surviving:
-                features = self.maintainer._task_phi_matrix(
-                    surviving,
-                    self._query_centroid(),
-                    self._answer_centroid(),
-                    self._kw_centroid(),
-                    self._global_attr_dist(),
-                )
-                self.maintainer._tracker.rebuild(features, [e.entry_id for e in surviving])
-            else:
-                self.maintainer._tracker = BoundaryTracker(d=4)
+        from .eviction import evict_to_capacity
+        to_remove = evict_to_capacity(
+            self.entries, self.max_capacity,
+            global_lookup_count=self._lookup_count,
+            gamma=0.2,
+            delta=1.0,
+            decay_lambda=getattr(self, '_eviction_alpha', 1e-4),
+        )
+        for eid in to_remove:
+            self.index.remove(self.entries[eid])
+            del self.entries[eid]
 
     # --------------- lookup -------------------------------------------------
 
@@ -333,8 +207,6 @@ class AttrHC:
             exclude_ids: entry IDs already selected by strict lookup(); skipped
                          here to avoid duplicating context in the prompt
         """
-        from .skyline.typed_skyline import compute_phi, compute_omega
-
         all_entries = list(self.entries.values())
         if not all_entries:
             return []
@@ -347,79 +219,23 @@ class AttrHC:
             if self.min_serve_confidence > 0.0 and e.confidence < self.min_serve_confidence:
                 continue
 
-            # phi = max across all sub-goals; captures best-matching dimension
-            max_phi = 0.0
-            for sg in decomp.sub_goals:
-                phi = compute_phi(sg.type, e, sg, numeric_scale=self._numeric_scale)
-                if phi > max_phi:
-                    max_phi = phi
+            # phi: reuse _compute_phi_attr_score for per-type attribute match
+            max_phi = max(
+                (self._compute_phi_attr_score(e, [sg]) for sg in decomp.sub_goals),
+                default=0.5,
+            )
+            # omega: cosine(entry.query_emb, query_emb) mapped to [0,1]
+            q = np.asarray(query_emb, dtype=np.float32)
+            q_n = q / (np.linalg.norm(q) + 1e-9)
+            e_n = e.query_embedding / (np.linalg.norm(e.query_embedding) + 1e-9)
+            omega = (float(np.dot(e_n, q_n)) + 1.0) / 2.0
 
-            omega = compute_omega(e, query_emb, B=self._score_plateau_bins)
             score = max_phi * omega
             if score >= min_score:
                 scored.append((e, score))
 
         scored.sort(key=lambda x: -x[1])
         return scored[:top_k]
-
-    def get_cache_candidates(
-        self,
-        sub_goals: list,
-        query_emb: np.ndarray,
-        top_k: int = 20,
-    ) -> list:
-        """Retrieve top-k cache entries ranked by min_phi×omega as CandidateItems.
-
-        Uses the plan index to narrow to entries with relevant attribute types,
-        then ranks by min_phi × omega:
-          - min_phi = min over all sub-goals of compute_phi(sg.type, entry, sg)
-          - omega   = semantic relevance of entry to query
-
-        Using min (bottleneck) rather than max ensures that an entry ranks high
-        only when ALL active attribute dimensions match well.  A strong entity
-        match cannot compensate for a poor temporal or numeric match, which
-        mirrors the finding that cosine similarity is blind to attribute-level
-        differences.
-        """
-        from ..retrieval.set_cover import CandidateItem
-
-        if not self.entries:
-            return []
-
-        active_types = list({sg.type for sg in sub_goals})
-        cand_ids = self.index.candidates_for_types(active_types)
-        if cand_ids:
-            cands = [self.entries[i] for i in cand_ids if i in self.entries]
-        else:
-            cands = list(self.entries.values())
-
-        if self.min_serve_confidence > 0.0:
-            cands = [c for c in cands if c.confidence >= self.min_serve_confidence]
-
-        if not cands:
-            return []
-
-        scored = []
-        for c in cands:
-            if sub_goals:
-                min_phi = min(
-                    compute_phi(sg.type, c, sg, numeric_scale=self._numeric_scale)
-                    for sg in sub_goals
-                )
-            else:
-                min_phi = 0.5
-            omega_val = compute_omega(c, query_emb, B=self._score_plateau_bins)
-            scored.append((c, min_phi * omega_val))
-        scored.sort(key=lambda x: -x[1])
-
-        return [
-            CandidateItem(
-                source="cache",
-                doc_ids=list(e.evidence_ids),
-                _entry=e,
-            )
-            for e, _ in scored[:top_k]
-        ]
 
     def _compute_phi_attr_score(
         self,
@@ -773,6 +589,9 @@ class AttrHC:
         noun_overlap_threshold: Jaccard floor for noun-overlap gate
             (default 0.25 = "at least 1 of 4 content words shared").
         """
+        # Always increment lookup count, even on empty cache or Tier-1 miss
+        self._lookup_count += 1
+
         if not self.entries:
             return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
 
@@ -786,10 +605,11 @@ class AttrHC:
                 enabled_checks=enabled_checks,
             )
         ]
+
         if not candidates:
             return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
 
-        # Tier 2: raw cosine soft match within candidates
+        # Tier 2: raw cosine soft match within candidates + online stat recording
         q_n = np.asarray(query_emb, dtype=np.float32)
         q_n = q_n / (np.linalg.norm(q_n) + 1e-9)
 
@@ -798,6 +618,8 @@ class AttrHC:
         for entry in candidates:
             e_n = entry.query_embedding / (np.linalg.norm(entry.query_embedding) + 1e-9)
             cos = float(np.dot(e_n, q_n))
+            entry.tier2_exposure_count += 1
+            entry.tier2_cos_sum += cos
             if cos > best_cos:
                 best_cos, best_entry = cos, entry
 

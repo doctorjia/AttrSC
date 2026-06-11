@@ -505,3 +505,26 @@ def test_time_multi_entry_only_matching_year_survives():
     result = cache.lookup_two_tier(sub_goals, _vec(1.0), cosine_threshold=0.0)
     assert result.state == LookupState.ALL
     assert result.answer == "2023 highlights"
+
+
+def test_lookup_updates_tier2_stats():
+    """After a lookup, Tier-1-passing entries get tier2_exposure_count incremented."""
+    cache = _make_cache()
+    emb = np.ones(8, dtype=np.float32)
+    entry = _make_entry("what is X", emb, entity_name="X")
+    cache.insert(entry)
+
+    sub_goals = [EntitySubGoal(type=AttrType.ENTITY, value="X")]
+    cache.lookup_two_tier(sub_goals, emb, cosine_threshold=0.5)
+
+    assert entry.tier2_exposure_count == 1
+    assert entry.tier2_cos_sum > 0.0
+    assert cache._lookup_count == 1
+
+
+def test_lookup_count_increments_on_miss():
+    """_lookup_count increments even when Tier 1 returns no candidates."""
+    cache = _make_cache()
+    sub_goals = [EntitySubGoal(type=AttrType.ENTITY, value="nobody")]
+    cache.lookup_two_tier(sub_goals, np.ones(8, dtype=np.float32))
+    assert cache._lookup_count == 1
