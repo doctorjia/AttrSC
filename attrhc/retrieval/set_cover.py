@@ -45,8 +45,10 @@ def _parse_iso_to_ts(s) -> "float | None":
 
 
 def _jaccard_interval(a0: float, a1: float, b0: float, b1: float) -> float:
-    inter = max(0.0, min(a1, b1) - max(a0, b0))
-    union = max(a1, b1) - min(a0, b0)
+    a_lo, a_hi = min(a0, a1), max(a0, a1)
+    b_lo, b_hi = min(b0, b1), max(b0, b1)
+    inter = max(0.0, min(a_hi, b_hi) - max(a_lo, b_lo))
+    union = max(a_hi, b_hi) - min(a_lo, b_lo)
     return inter / union if union > 0 else 0.0
 
 
@@ -180,6 +182,8 @@ def _cache_phi(
         if not bucket or not bucket.payloads:
             return 0.0
         sg_arr = np.asarray(sg_emb, dtype=np.float32)
+        if isinstance(sg, EntitySubGoal) and sg_arr.shape[0] < _TEXT_DIM_MIN:
+            return 0.0
         sg_n = sg_arr / (np.linalg.norm(sg_arr) + 1e-9)
         M = bucket.matrix().astype(np.float32)
         if M.size == 0 or M.shape[1] != sg_arr.shape[0]:
@@ -191,37 +195,45 @@ def _cache_phi(
         t0 = _parse_iso_to_ts(sg.start)
         t1 = _parse_iso_to_ts(sg.end)
         if t0 is None and t1 is None:
-            return 0.5
+            return 0.0
         if t0 is None:
             t0 = t1
         if t1 is None:
             t1 = t0
+        time_ranges: list[tuple[float, float]] = list(getattr(entry, "time_ranges", None) or [])
         bucket = entry.buckets.get(AttrType.TIME)
-        if not bucket or not bucket.payloads:
+        if bucket:
+            for p in bucket.payloads:
+                try:
+                    time_ranges.append((float(p.value[0]), float(p.value[1])))
+                except Exception:
+                    pass
+        if not time_ranges:
             return 0.0
-        best = 0.0
-        for p in bucket.payloads:
-            try:
-                ps, pe = float(p.value[0]), float(p.value[1])
-                best = max(best, _jaccard_interval(ps, pe, float(t0), float(t1)))
-            except Exception:
-                pass
-        return best
+        return max(_jaccard_interval(a0, a1, float(t0), float(t1)) for a0, a1 in time_ranges)
 
     if isinstance(sg, NumericSubGoal):
-        bucket = entry.buckets.get(AttrType.NUMERIC)
-        if not bucket or not bucket.payloads:
-            return 0.0
         try:
             goal = float(sg.value)
         except (TypeError, ValueError):
             return 0.0
-        return max(
-            (1.0 / (1.0 + abs(goal - float(p.value)) / max(numeric_scale, 1e-9))
-             for p in bucket.payloads
-             if p.value is not None),
-            default=0.0,
-        )
+        numeric_vals: list[float] = []
+        for v in getattr(entry, "numeric_vals", None) or []:
+            try:
+                numeric_vals.append(float(v))
+            except Exception:
+                pass
+        bucket = entry.buckets.get(AttrType.NUMERIC)
+        if bucket:
+            for p in bucket.payloads:
+                try:
+                    if p.value is not None:
+                        numeric_vals.append(float(p.value))
+                except Exception:
+                    pass
+        if not numeric_vals:
+            return 0.0
+        return max(1.0 / (1.0 + abs(goal - v) / max(numeric_scale, 1e-9)) for v in numeric_vals)
 
     return 0.0
 
