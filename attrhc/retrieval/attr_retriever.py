@@ -13,7 +13,7 @@ import numpy as np
 
 from .content_db import ContentDB, Document
 from ..decompose.schema import (
-    EntitySubGoal, GeoSubGoal, NumericSubGoal, SemanticSubGoal,
+    EntitySubGoal, GeoSubGoal, NumericSubGoal, RawSubGoal, SemanticSubGoal,
     SubGoal, TimeSubGoal,
 )
 
@@ -29,8 +29,10 @@ def _parse_iso_to_ts(s) -> float | None:
         if len(s) == 7:
             return _dt.datetime.strptime(s, "%Y-%m").replace(
                 tzinfo=_dt.timezone.utc).timestamp()
-        return _dt.datetime.fromisoformat(s).replace(
-            tzinfo=_dt.timezone.utc).timestamp()
+        dt = _dt.datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=_dt.timezone.utc)
+        return dt.timestamp()
     except Exception:
         return None
 
@@ -127,7 +129,7 @@ def _passes_typed_filter(
 ) -> bool:
     """Return True iff doc satisfies all typed sub-goals (AND semantics)."""
     for k, g in enumerate(sub_goals):
-        if isinstance(g, SemanticSubGoal):
+        if isinstance(g, (SemanticSubGoal, RawSubGoal)):
             continue  # no typed constraint
         sg_emb = sg_embs.get(k)
         if isinstance(g, EntitySubGoal):

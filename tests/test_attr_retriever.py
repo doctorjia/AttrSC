@@ -1,10 +1,8 @@
 # tests/test_attr_retriever.py
 import numpy as np
-import pytest
 from attrhc.retrieval.content_db import ContentDB, Document
 from attrhc.retrieval.attr_retriever import AttrRetriever
 from attrhc.decompose.schema import EntitySubGoal, TimeSubGoal, NumericSubGoal, AttrType
-import time
 
 
 def _doc(doc_id, text, emb, entity_names=None, time_ranges=None, numeric_vals=None):
@@ -48,9 +46,10 @@ def test_entity_filter_excludes_non_matching():
     retriever = AttrRetriever(db, DummyEncoder())
     q_emb = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
     sub_goals = [EntitySubGoal(type=AttrType.ENTITY, value="Apple")]
-    results = retriever.retrieve_for_subgoals(sub_goals, {}, q_emb, top_k=5)
+    results = retriever.retrieve_for_subgoals(sub_goals, {}, q_emb, top_k=1)
     ids = [d.doc_id for d, _ in results]
-    assert "match" in ids
+    assert ids == ["match"]
+    assert "no_match" not in ids
 
 
 def test_time_filter_excludes_non_overlapping():
