@@ -34,6 +34,30 @@ Examples
   python -m experiments.exp_crag_ablations --ablation A8 --variant fixed-0.85 --out results/ablation_A8_fixed085
   python -m experiments.exp_crag_ablations --ablation A8 --variant fixed-0.90 --out results/ablation_A8_fixed090
   python -m experiments.exp_crag_ablations --ablation A8 --variant pop-prior  --out results/ablation_A8_pop_prior
+
+  # A12: v5 strategy comparison (adaptive_v5 / static / adaptive-legacy)
+  python -m experiments.exp_crag_ablations --ablation A12 --variant adaptive_v5    --out results/ablation_A12_v5
+  python -m experiments.exp_crag_ablations --ablation A12 --variant static         --out results/ablation_A12_static
+  python -m experiments.exp_crag_ablations --ablation A12 --variant adaptive-legacy --out results/ablation_A12_legacy
+
+  # A13: τ(e,q) component ablation (α=0.07, β=0.07 default)
+  python -m experiments.exp_crag_ablations --ablation A13 --variant full     --out results/ablation_A13_full
+  python -m experiments.exp_crag_ablations --ablation A13 --variant no-alpha --out results/ablation_A13_no_alpha
+  python -m experiments.exp_crag_ablations --ablation A13 --variant no-beta  --out results/ablation_A13_no_beta
+  python -m experiments.exp_crag_ablations --ablation A13 --variant no-both  --out results/ablation_A13_no_both
+
+  # A14: StructuralSubGoal (C1.6) ablation
+  python -m experiments.exp_crag_ablations --ablation A14 --variant full        --out results/ablation_A14_full
+  python -m experiments.exp_crag_ablations --ablation A14 --variant no-struct   --out results/ablation_A14_no_struct
+  python -m experiments.exp_crag_ablations --ablation A14 --variant no-incompat --out results/ablation_A14_no_incompat
+
+  # P11: α sweep (fixed β=0.07)
+  python -m experiments.exp_crag_ablations --ablation P11 --variant 0.00 --out results/ablation_P11_a000
+  python -m experiments.exp_crag_ablations --ablation P11 --variant 0.07 --out results/ablation_P11_a007
+
+  # P12: β sweep (fixed α=0.07)
+  python -m experiments.exp_crag_ablations --ablation P12 --variant 0.00 --out results/ablation_P12_b000
+  python -m experiments.exp_crag_ablations --ablation P12 --variant 0.07 --out results/ablation_P12_b007
 """
 from __future__ import annotations
 
@@ -52,10 +76,12 @@ from experiments.exp_crag_main import (
 )
 from experiments.exp_msmarco_balanced import (
     AttrHCAdaptiveRunner,
+    AttrHCAdaptiveV5Runner,
     AttrHCOffRunner,
     AttrHCStaticRunner,
     _inject_warmup_attrhc,
     evaluate_attrhc,
+    evaluate_attrhc_v5,
 )
 from attrhc.cache import AttrHC
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
@@ -75,7 +101,8 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="CRAG ablation runner (A1/A2/A3/A4/A11/P1/P4/P8/P10)")
     p.add_argument("--ablation", required=True,
                    choices=["A1", "A2", "A3", "A4", "A7", "A8", "A9", "A10", "A11",
-                            "P1", "P2", "P4", "P5", "P6", "P7", "P10"],
+                            "A12", "A13", "A14",
+                            "P1", "P2", "P4", "P5", "P6", "P7", "P10", "P11", "P12"],
                    help="Which ablation to run")
     p.add_argument("--variant", required=True,
                    help="Variant name (see module docstring for accepted values)")
@@ -276,6 +303,72 @@ def _resolve_a10_eviction(variant: str) -> str:
     return variant
 
 
+def _resolve_a12_strategy(variant: str) -> str:
+    """A12: v5 strategy comparison (adaptive_v5 / static / adaptive-legacy)."""
+    allowed = {"adaptive_v5", "static", "adaptive-legacy"}
+    if variant not in allowed:
+        raise SystemExit(f"A12 variant must be one of {allowed}, got {variant!r}")
+    return variant
+
+
+def _resolve_a13_component(variant: str) -> tuple[float, float]:
+    """A13: τ(e,q) component ablation → returns (alpha, beta).
+
+    Variants:
+      full     — α=0.07, β=0.07 (default)
+      no-alpha — α=0,    β=0.07
+      no-beta  — α=0.07, β=0
+      no-both  — α=0,    β=0 (cosine-only threshold)
+    """
+    mapping = {
+        "full":     (0.07, 0.07),
+        "no-alpha": (0.00, 0.07),
+        "no-beta":  (0.07, 0.00),
+        "no-both":  (0.00, 0.00),
+    }
+    if variant not in mapping:
+        raise SystemExit(f"A13 variant must be one of {set(mapping)}, got {variant!r}")
+    return mapping[variant]
+
+
+def _resolve_a14_struct(variant: str) -> "set[str] | None":
+    """A14: StructuralSubGoal / C1.6 ablation → returns enabled_checks or None.
+
+    Variants:
+      full        — all checks enabled (enabled_checks=None, i.e. C1.1–C1.6)
+      no-struct   — disable C1.6 only (remove StructuralSubGoal check)
+      no-incompat — disable C1.6 in hard gate; also set γ=0 in τ(e,q)
+    """
+    allowed = {"full", "no-struct", "no-incompat"}
+    if variant not in allowed:
+        raise SystemExit(f"A14 variant must be one of {allowed}, got {variant!r}")
+    return variant
+
+
+def _resolve_p11_alpha(variant: str) -> float:
+    """P11: α sweep for τ(e,q) = τ_base + α·Ψ_exp + β·V(e)·(1−A_exp)."""
+    allowed = {0.0, 0.03, 0.05, 0.07, 0.10, 0.15}
+    try:
+        a = float(variant)
+    except ValueError:
+        raise SystemExit(f"P11 variant must be float, got {variant!r}")
+    if not any(abs(a - v) < 1e-9 for v in allowed):
+        raise SystemExit(f"P11 α must be one of {sorted(allowed)}, got {a}")
+    return a
+
+
+def _resolve_p12_beta(variant: str) -> float:
+    """P12: β sweep for τ(e,q) = τ_base + α·Ψ_exp + β·V(e)·(1−A_exp)."""
+    allowed = {0.0, 0.03, 0.05, 0.07, 0.10, 0.15}
+    try:
+        b = float(variant)
+    except ValueError:
+        raise SystemExit(f"P12 variant must be float, got {variant!r}")
+    if not any(abs(b - v) < 1e-9 for v in allowed):
+        raise SystemExit(f"P12 β must be one of {sorted(allowed)}, got {b}")
+    return b
+
+
 # ── Warmup calibration for A8 pop-prior (C1 fix) ────────────────────────────
 
 def _warmup_calibrate_for_pop_prior(
@@ -380,6 +473,13 @@ def main() -> None:
     threshold = args.threshold
     use_adaptive = False
     learner_mode = "adaptive"
+    # v5-specific parameters
+    v5_alpha = 0.07
+    v5_beta = 0.07
+    v5_gamma = 0.0
+    v5_tau_min = 0.75
+    v5_tau_max = 0.97
+    a14_enabled_checks = None   # None = all checks (C1.1–C1.6)
 
     if args.ablation == "A1":
         sky_omega_mode = _resolve_omega_mode(args.variant)
@@ -462,6 +562,38 @@ def main() -> None:
         a10_eviction = _resolve_a10_eviction(args.variant)
         config_to_run = "attrhc_static"
         log.info("A10 variant=%s → eviction=%s", args.variant, a10_eviction)
+    elif args.ablation == "A12":
+        a12_strategy = _resolve_a12_strategy(args.variant)
+        if a12_strategy == "adaptive_v5":
+            config_to_run = "attrhc_adaptive_v5"
+        elif a12_strategy == "static":
+            config_to_run = "attrhc_static"
+        else:  # adaptive-legacy
+            config_to_run = "attrhc_adaptive"
+        log.info("A12 variant=%s → config=%s", args.variant, config_to_run)
+    elif args.ablation == "A13":
+        v5_alpha, v5_beta = _resolve_a13_component(args.variant)
+        config_to_run = "attrhc_adaptive_v5"
+        log.info("A13 variant=%s → α=%.2f β=%.2f", args.variant, v5_alpha, v5_beta)
+    elif args.ablation == "A14":
+        a14_variant = _resolve_a14_struct(args.variant)
+        if a14_variant == "full":
+            a14_enabled_checks = None  # all checks
+        elif a14_variant in ("no-struct", "no-incompat"):
+            # Remove C1.6 from hard gate; keep C1.1–C1.5
+            a14_enabled_checks = {"C1.1", "C1.2", "C1.3", "C1.4", "C1.5"}
+            v5_gamma = 0.0  # also disable γ·Ψ_struct in τ(e,q)
+        config_to_run = "attrhc_adaptive_v5"
+        log.info("A14 variant=%s → enabled_checks=%s γ=%.2f",
+                 args.variant, a14_enabled_checks, v5_gamma)
+    elif args.ablation == "P11":
+        v5_alpha = _resolve_p11_alpha(args.variant)
+        config_to_run = "attrhc_adaptive_v5"
+        log.info("P11 variant=%s → α=%.4f (β=%.2f fixed)", args.variant, v5_alpha, v5_beta)
+    elif args.ablation == "P12":
+        v5_beta = _resolve_p12_beta(args.variant)
+        config_to_run = "attrhc_adaptive_v5"
+        log.info("P12 variant=%s → β=%.4f (α=%.2f fixed)", args.variant, v5_beta, v5_alpha)
 
     # ── Load dataset + ContentDB + LLM (re-use exp_crag_main setup) ─────
     warmup_examples, test_examples = load_crag_dataset(args.crag_dir)
@@ -520,8 +652,9 @@ def main() -> None:
     log.info("Gold warmup: %d entries", len(warmup_pairs))
 
     # ── Build runner according to ablation ──────────────────────────────
-    if config_to_run in ("attrhc_off", "attrhc_static", "attrhc_adaptive"):
-        # All three use SkylineRetriever — but with potentially different ablation modes
+    if config_to_run in ("attrhc_off", "attrhc_static", "attrhc_adaptive",
+                         "attrhc_adaptive_v5"):
+        # All use SkylineRetriever — but with potentially different ablation modes
         skyline = SkylineRetriever(
             db=bundle.db, encoder=bundle.text_enc,
             B=plateau_bins,                 # P2
@@ -534,13 +667,13 @@ def main() -> None:
         bundle.pipeline.retriever = skyline
         bundle.retriever = skyline
 
-        # Cache (only needed for static/adaptive)
+        # Cache (only needed for static/adaptive/adaptive_v5)
         attrhc_cache = None
         warmup_with_gen = [
             QAExample(qid=ex.qid, question=q, answers=[a], meta=ex.meta)
             for (q, a), ex in zip(warmup_pairs, warmup_examples) if a
         ]
-        if config_to_run in ("attrhc_static", "attrhc_adaptive"):
+        if config_to_run in ("attrhc_static", "attrhc_adaptive", "attrhc_adaptive_v5"):
             attrhc_cache = AttrHC(
                 max_capacity=args.capacity,
                 decay_lambda=cache_decay_lambda,        # P7
@@ -567,7 +700,7 @@ def main() -> None:
                 write_back=(args.ablation == "A10"),
             )
         elif config_to_run == "attrhc_adaptive":
-            # A8 / A9 / A7 / P6: same runner, different learner_mode + verifier + delta
+            # A8 / A9 / A7 / P6 / A12-legacy: same runner, different learner_mode + verifier + delta
             runner = AttrHCAdaptiveRunner(
                 skyline, gen_llm, cache=attrhc_cache,
                 decomposer=attrhc_decomposer, text_enc=bundle.text_enc,
@@ -577,6 +710,21 @@ def main() -> None:
                 learner_delta=learner_delta,                # P6
                 verifier_mode=a7_verifier,                  # A7
             )
+        elif config_to_run == "attrhc_adaptive_v5":
+            # A12-v5 / A13 / A14 / P11 / P12: closed-form τ(e,q), no online learning
+            runner = AttrHCAdaptiveV5Runner(
+                skyline, gen_llm, cache=attrhc_cache,
+                decomposer=attrhc_decomposer, text_enc=bundle.text_enc,
+                tau_base=threshold,
+                alpha=v5_alpha,
+                beta=v5_beta,
+                tau_min=v5_tau_min,
+                tau_max=v5_tau_max,
+                top_k=args.top_k,
+                enabled_checks=a14_enabled_checks,  # A14: None=all, set=subset
+            )
+            if a14_enabled_checks is not None:
+                log.info("A14: hard gate restricted → enabled_checks=%s", a14_enabled_checks)
 
     # ── I1: clear stale per_query.jsonl from prior runs of the same config ──
     pq_file = out_dir / f"{config_to_run}_per_query.jsonl"
@@ -593,8 +741,12 @@ def main() -> None:
             attrhc_decomposer,
         )
 
-    rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
-                                      config_to_run, out_dir)
+    if config_to_run == "attrhc_adaptive_v5":
+        rows, agg = _run_with_checkpoint(evaluate_attrhc_v5, runner, test_examples,
+                                          config_to_run, out_dir)
+    else:
+        rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
+                                          config_to_run, out_dir)
     summary = {config_to_run: agg}
     _print_summary_crag(config_to_run, agg)
 
@@ -612,6 +764,12 @@ def main() -> None:
         "decomposer": a11_decomp if args.ablation == "A11" else "rule",
         "cache_capacity": args.capacity,
         "warmup_size": len(warmup_examples),
+        "v5_alpha": v5_alpha,
+        "v5_beta": v5_beta,
+        "v5_gamma": v5_gamma,
+        "v5_tau_min": v5_tau_min,
+        "v5_tau_max": v5_tau_max,
+        "a14_enabled_checks": sorted(a14_enabled_checks) if a14_enabled_checks else None,
     }
     summary["warmup_generation"] = {
         "mode": "gold",

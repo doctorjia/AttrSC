@@ -1717,6 +1717,7 @@ class AttrHCAdaptiveV5Runner:
         tau_min: float = 0.75,
         tau_max: float = 0.97,
         top_k: int = 8,
+        enabled_checks: "set[str] | None" = None,
     ) -> None:
         self.retriever = retriever
         self.llm = llm
@@ -1729,6 +1730,7 @@ class AttrHCAdaptiveV5Runner:
         self.tau_min = tau_min
         self.tau_max = tau_max
         self.top_k = top_k
+        self.enabled_checks = enabled_checks  # None = all checks (C1.1–C1.6)
 
     def run(self, query: str) -> dict:
         t0 = time.time()
@@ -1743,6 +1745,7 @@ class AttrHCAdaptiveV5Runner:
             beta=self.beta,
             tau_min=self.tau_min,
             tau_max=self.tau_max,
+            enabled_checks=self.enabled_checks,
         )
 
         if t2.state == LookupState.ALL:
