@@ -1,57 +1,85 @@
-"""Confidence-weighted LRU eviction for AttrHC v2.
+"""Lookup-aligned eviction for AttrSC.
 
-eviction_priority(E_i) = -age + alpha * confidence * LAMBDA + priority_bonus
+score(e) = utility(e) * recency(e) + diversity_bonus(e) + original_bonus(e)
 
-Entries with lower priority are evicted first when the cache exceeds capacity.
-This is completely independent of the skyline retrieval mechanism.
+  utility    = tier1_pass_rate * avg_tier2_cos  (both from online Tier-1/2 stats)
+  recency    = exp(-lambda * age / (1 + log(1 + hit_count)))
+  diversity  = gamma * max rarity(t) over covered attr types
+  original   = delta if entry.priority == 'original' else 0
 
-v7-main redesign: `priority` field on CacheEntry ('original' | 'derived').
-'original' entries get a large positive bonus so they're evicted last when the
-cache is overloaded with derived entries (paraphrase / hard_neg).
+Lower score → evicted first.
 """
 from __future__ import annotations
 
+import math
 import time
 
 from .entry import CacheEntry
 
-# Scale factor so confidence boost is meaningful relative to typical age values
-_LAMBDA = 3600.0  # 1 hour equivalent boost per unit confidence
 
-# v7-main: bonus applied to 'original' entries so derived entries evict first.
-# Sized at 24h-equivalent so original entries survive one full day of
-# derived-injection pressure (200 originals vs 2400 derived → still all originals
-# remain after 200-entry cap is reached and only 200 derived can be retained).
-_ORIGINAL_BONUS = 24.0 * _LAMBDA  # ~24h equivalent boost
+def eviction_score(
+    entry: CacheEntry,
+    global_lookup_count: int,
+    cache_type_counts: dict,
+    total_entries: int,
+    *,
+    now: float,
+    gamma: float = 0.2,
+    delta: float = 1.0,
+    decay_lambda: float = 1e-4,
+) -> float:
+    """Return retention score. Higher = keep longer."""
+    # utility: tier1_pass_rate * avg_tier2_cos
+    if entry.tier2_exposure_count > 0:
+        tier1_pass_rate = entry.tier2_exposure_count / max(global_lookup_count, 1)
+        avg_cos = entry.tier2_cos_sum / entry.tier2_exposure_count
+    else:
+        tier1_pass_rate = avg_cos = 0.5
+    utility = tier1_pass_rate * avg_cos
 
-
-def eviction_priority(entry: CacheEntry, now: float, alpha: float = 0.3) -> float:
-    """Return priority score. Lower = evict sooner.
-
-    v7-main: 'original' entries get +24h boost so 'derived' (paraphrase/hn)
-    is evicted first under capacity pressure. The bonus is large enough that
-    even an old (low-recency) original is preferred to a brand-new derived.
-    """
+    # recency: hit-weighted exponential decay
     age = max(0.0, now - entry.last_hit_at)
-    bonus = _ORIGINAL_BONUS if getattr(entry, "priority", "derived") == "original" else 0.0
-    return -age + alpha * entry.confidence * _LAMBDA + bonus
+    recency = math.exp(-decay_lambda * age / (1.0 + math.log1p(entry.hit_count)))
+
+    # diversity: rarity of entry's rarest covered attr type
+    types = entry.types_covered()
+    if total_entries > 0 and types:
+        rarity = max(
+            1.0 - cache_type_counts.get(t, 0) / total_entries
+            for t in types
+        )
+    else:
+        rarity = 0.0
+
+    original_bonus = delta if getattr(entry, "priority", "derived") == "original" else 0.0
+
+    return utility * recency + gamma * rarity + original_bonus
 
 
 def evict_to_capacity(
     entries: dict[str, CacheEntry],
     max_capacity: int,
     *,
-    alpha: float = 0.3,
+    global_lookup_count: int,
+    gamma: float = 0.2,
+    delta: float = 1.0,
+    decay_lambda: float = 1e-4,
 ) -> set[str]:
-    """Return entry_ids to remove so len(entries) - |removed| <= max_capacity.
-
-    Removes entries with the lowest eviction_priority first.
-    'original' entries are biased to stay (priority bonus) so 'derived'
-    entries are evicted first when capacity is exceeded.
-    """
+    """Return entry_ids to remove so len(entries) - |removed| <= max_capacity."""
     n_excess = len(entries) - max_capacity
     if n_excess <= 0:
         return set()
     now = time.time()
-    ranked = sorted(entries.values(), key=lambda e: eviction_priority(e, now, alpha))
+    cache_type_counts: dict = {}
+    for e in entries.values():
+        for t in e.types_covered():
+            cache_type_counts[t] = cache_type_counts.get(t, 0) + 1
+    total = len(entries)
+    ranked = sorted(
+        entries.values(),
+        key=lambda e: eviction_score(
+            e, global_lookup_count, cache_type_counts, total,
+            now=now, gamma=gamma, delta=delta, decay_lambda=decay_lambda,
+        ),
+    )
     return {e.entry_id for e in ranked[:n_excess]}
