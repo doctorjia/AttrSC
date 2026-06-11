@@ -122,7 +122,6 @@ class AttrHC:
         self.sim_threshold = sim_threshold
         self.ewma_beta = ewma_beta
         self.min_serve_confidence = min_serve_confidence
-        self._eviction_alpha = eviction_alpha
         self._decay_lambda = decay_lambda
         self._numeric_scale = numeric_scale
         self.entries: dict[str, CacheEntry] = {}
@@ -213,6 +212,9 @@ class AttrHC:
             return []
         exclude = exclude_ids or set()
 
+        q_n = np.asarray(query_emb, dtype=np.float32)
+        q_n = q_n / (np.linalg.norm(q_n) + 1e-9)
+
         scored: list[tuple[CacheEntry, float]] = []
         for e in all_entries:
             if e.entry_id in exclude:
@@ -226,8 +228,6 @@ class AttrHC:
                 default=0.5,
             )
             # omega: cosine(entry.query_emb, query_emb) mapped to [0,1]
-            q = np.asarray(query_emb, dtype=np.float32)
-            q_n = q / (np.linalg.norm(q) + 1e-9)
             e_n = e.query_embedding / (np.linalg.norm(e.query_embedding) + 1e-9)
             omega = (float(np.dot(e_n, q_n)) + 1.0) / 2.0
 
