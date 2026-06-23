@@ -1,11 +1,36 @@
-"""Skyline maintainer: incremental insertion + capacity-bounded HV dropout.
+"""DEPRECATED for per-insert path — kept for v5 §3.2 bulk capacity management.
+
+Reason: `SkylineMaintainer` is the pre-v5/v6v2 3-signal Pareto dropout
+maintainer. v5's production per-insert path is
+`attrhc.cache.eviction` (lookup-aligned score σ(e) = utility·recency +
+γ·rarity + δ·priority). The Pareto-skyline maintainer is still used
+for *bulk capacity management* under v5 §3.2.
+
+Kept in place because v5 §3.2 retains it for bulk capacity and because
+`experiments/exp_v7_main.py` ablation paths still construct it. Do not
+use in new per-insert code.
+
+---
+
+Skyline maintainer: incremental insertion + capacity-bounded HV dropout
+— historical reference.
 
 Uses three-signal static proxies (ω_static, φ_attr_static, φ_pres_static) to
 maintain Pareto diversity at eviction time — no live query context needed.
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
+
+warnings.warn(
+    "attrhc.cache.skyline.maintainer is DEPRECATED for the per-insert "
+    "path — kept for v5 §3.2 bulk capacity management only (see "
+    "docs/AttrSC_design_v5.md).",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 from ..entry import CacheEntry
 from ..three_signal import three_signal_matrix_static

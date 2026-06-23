@@ -1,4 +1,4 @@
-"""End-to-end AttrHC + RAG pipeline.
+"""End-to-end AttrSC + RAG pipeline.
 
 For each query:
 1. Decompose Q → Decomposition with typed sub-goals.
@@ -6,7 +6,7 @@ For each query:
 3. Two-tier cache lookup: typed attribute gate (tier-1) + cosine threshold (tier-2).
 4. On cache miss: AttrRetriever typed AND-filter + cosine re-rank.
 5. LLM generation from retrieved evidence.
-6. (Optional) insert the new (Q, A, attrs, evidence) tuple back into AttrHC.
+6. (Optional) insert the new (Q, A, attrs, evidence) tuple back into AttrSC.
 
 OPTIMIZATIONS:
 - Batched sub-goal encoding (single encode() call per type)
@@ -24,7 +24,7 @@ from typing import Any
 
 import numpy as np
 
-from ..cache import AttrHC, AttrPayload, CacheEntry, LookupResult, LookupState
+from ..cache import AttrSC, AttrPayload, CacheEntry, LookupResult, LookupState
 from ..cache.aej import AttributeEnhancedJudge
 from ..decompose import Decomposer, Decomposition
 from ..decompose.schema import (
@@ -137,11 +137,11 @@ def _batch_result_to_lookup(decomp, br) -> LookupResult:
     )
 
 
-class AttrHCPipeline:
+class AttrSCPipeline:
     def __init__(
         self,
         decomposer: Decomposer,
-        cache: AttrHC,
+        cache: AttrSC,
         retriever: AttrRetriever,
         gen_llm: LLMBackend,
         evaluator: Evaluator,

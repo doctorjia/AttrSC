@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from attrhc.cache import AttrHC
+from attrhc.cache import AttrSC
 from attrhc.cache.online_learner import PerEntryOnlineLearner
 from attrhc.decompose.rule_based import RuleBasedDecomposer
 from experiments.exp_msmarco_balanced import _inject_warmup_with_calibration
@@ -80,7 +80,7 @@ def _dump_inject_diagnostics(warmup_set, cache, learner, qid_to_entry_id):
 
 def test_injects_all_1983_entries(decomposer, text_enc, warmup_set):
     """cache receives the full warmup set (cap=200 → at least 200 survive)."""
-    cache = AttrHC(max_capacity=200)
+    cache = AttrSC(max_capacity=200)
     learner = PerEntryOnlineLearner(delta=0.05)
     qid_to_entry_id = _inject_warmup_with_calibration(
         cache, decomposer, text_enc, warmup_set, learner,
@@ -109,7 +109,7 @@ def test_learner_has_data_for_many_entries(decomposer, text_enc, warmup_set):
     Floor: 100 catches gross regressions (helper broken → 0 entries with
     data) while remaining achievable.
     """
-    cache = AttrHC(max_capacity=200)
+    cache = AttrSC(max_capacity=200)
     learner = PerEntryOnlineLearner(delta=0.05)
     qid_to_entry_id = _inject_warmup_with_calibration(
         cache, decomposer, text_enc, warmup_set, learner,
@@ -136,7 +136,7 @@ def test_fit_produces_per_entry_and_population_models(decomposer, text_enc, warm
     (1700+ obs, mixed classes) and provides the fallback threshold.
     Floor: 20 catches gross regressions.
     """
-    cache = AttrHC(max_capacity=200)
+    cache = AttrSC(max_capacity=200)
     learner = PerEntryOnlineLearner(delta=0.05)
     qid_to_entry_id = _inject_warmup_with_calibration(
         cache, decomposer, text_enc, warmup_set, learner,
@@ -149,7 +149,7 @@ def test_fit_produces_per_entry_and_population_models(decomposer, text_enc, warm
 
 def test_per_entry_thresholds_differ_from_fallback(decomposer, text_enc, warmup_set):
     """Per-entry thresholds (when fitted) should differ from 0.85 fallback."""
-    cache = AttrHC(max_capacity=200)
+    cache = AttrSC(max_capacity=200)
     learner = PerEntryOnlineLearner(delta=0.05)
     qid_to_entry_id = _inject_warmup_with_calibration(
         cache, decomposer, text_enc, warmup_set, learner,
@@ -163,7 +163,7 @@ def test_per_entry_thresholds_differ_from_fallback(decomposer, text_enc, warmup_
 def test_qid_to_entry_id_map_present_for_originals(decomposer, text_enc, warmup_set):
     """Returned map contains all 200 original qids (even if entry got evicted, map
     should not raise; just return a dict with original qids as keys)."""
-    cache = AttrHC(max_capacity=200)
+    cache = AttrSC(max_capacity=200)
     learner = PerEntryOnlineLearner(delta=0.05)
     result = _inject_warmup_with_calibration(
         cache, decomposer, text_enc, warmup_set, learner,

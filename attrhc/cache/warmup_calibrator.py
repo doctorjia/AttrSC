@@ -1,4 +1,19 @@
-"""Warmup-integrated calibration — eliminates cold start in online serving.
+"""DEPRECATED — warmup calibrator is ablation-only in AttrSC v5
+(`docs/AttrSC_design_v5.md` §2.2.6).
+
+Reason: `WarmupCalibrator` pre-populates `PerEntryOnlineLearner` from a
+held-out calibration set so that serving starts with data-driven τ_i.
+v5 replaces the per-entry learner with the closed-form τ(e, q) formula
+(`attrhc.cache.tau_v5`), which needs no warmup calibration.
+
+Kept in place because `experiments/exp_v7_main.py` and the
+`attrsc_adaptive` ablation runner still call `WarmupCalibrator`. Do not
+use in new code.
+
+---
+
+Warmup-integrated calibration — eliminates cold start in online serving
+(historical reference).
 
 During the warmup phase, WarmupCalibrator runs a single offline pass over
 calibration queries (paraphrases + hard negatives *not* in the eval split)
@@ -23,14 +38,22 @@ from __future__ import annotations
 
 import json
 import logging
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, TYPE_CHECKING
 
 import numpy as np
 
+warnings.warn(
+    "attrhc.cache.warmup_calibrator is DEPRECATED — warmup calibrator is "
+    "ablation-only in AttrSC v5 (see docs/AttrSC_design_v5.md §2.2.6).",
+    DeprecationWarning,
+    stacklevel=2,
+)
+
 if TYPE_CHECKING:
-    from .attrhc import AttrHC
+    from .attrhc import AttrSC
     from .aej import AttributeEnhancedJudge
     from .online_learner import PerEntryOnlineLearner
     from ..decompose.schema import SubGoal
@@ -69,7 +92,7 @@ class WarmupCalibrator:
     """Offline calibration pass during warmup.
 
     Args:
-        cache:      populated AttrHC instance (entries already inserted)
+        cache:      populated AttrSC instance (entries already inserted)
         learner:    PerEntryOnlineLearner to pre-populate
         aej:        AttributeEnhancedJudge
         decomposer: callable str → Decomposition
@@ -80,7 +103,7 @@ class WarmupCalibrator:
 
     def __init__(
         self,
-        cache: "AttrHC",
+        cache: "AttrSC",
         learner: "PerEntryOnlineLearner",
         aej: "AttributeEnhancedJudge",
         decomposer: Callable[[str], object],

@@ -1,4 +1,19 @@
-"""Verifier abstraction layer (A7) — pluggable cache-hit correctness oracle.
+"""DEPRECATED for production — verifier abstraction is ablation-only in
+AttrSC v5 (`docs/AttrSC_design_v5.md` §2.2.6).
+
+Reason: AEJ / LLM-judge / selective-LLM verifiers are correctness oracles
+designed to label observations for the v4 online learner. v5 replaces
+the online learner with the closed-form τ(e, q) formula, which does not
+need verifiers.
+
+Kept in place because `experiments/exp_v7_main.py` and the
+`attrsc_adaptive` ablation runner still use these verifiers. Do not use
+in new code.
+
+---
+
+Verifier abstraction layer (A7) — pluggable cache-hit correctness oracle
+(historical reference).
 
 Different verifiers trade off cost vs accuracy:
   - AEJVerifier:    zero-LLM spaCy + fuzzy + attribute match (default v6)
@@ -13,7 +28,16 @@ from __future__ import annotations
 
 import logging
 import re
+import warnings
 from typing import Protocol
+
+warnings.warn(
+    "attrhc.verifier.aej is DEPRECATED for production — verifier "
+    "abstraction is ablation-only in AttrSC v5 (see "
+    "docs/AttrSC_design_v5.md §2.2.6).",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 log = logging.getLogger(__name__)
 
@@ -158,7 +182,7 @@ Reply format: "<YES|NO> <score>" (e.g., "YES 0.85" or "NO 0.20")"""
 class SelectiveLLMVerifier:
     """Two-stage verifier: AEJ first, escalate to LLM only on borderline AEJ rejects.
 
-    Used by attrhc_adaptive_escalation. The idea is to keep AEJ's zero-LLM
+    Used by attrsc_adaptive_escalation. The idea is to keep AEJ's zero-LLM
     cost for the easy cases (AEJ accepts or features are clearly outside the
     borderline zone) and only spend an LLM call on queries where AEJ is
     most likely to be wrong — those with cos in [cos_min, cos_max] and

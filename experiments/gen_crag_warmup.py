@@ -1,4 +1,4 @@
-"""Generate stratified warmup + test sets from CRAG for AttrHC experiments.
+"""Generate stratified warmup + test sets from CRAG for AttrSC experiments.
 
 Produces:
   cache/crag_balanced/warmup.jsonl     — gold-injected cache warmup questions

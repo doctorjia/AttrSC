@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from attrhc.cache.attrhc import AttrHC
+from attrhc.cache.attrhc import AttrSC
 from attrhc.cache.entry import CacheEntry
 from attrhc.decompose.rule_based import RuleBasedDecomposer
 from attrhc.encoders.text_encoder import TextEncoder
@@ -42,7 +42,7 @@ def build_entry(query: str, answer: str, q_emb, decomp) -> CacheEntry:
 
 
 def load_warmup(path: str, enc: TextEncoder, decomp: RuleBasedDecomposer):
-    cache = AttrHC(max_capacity=500)
+    cache = AttrSC(max_capacity=500)
     rows = []
     with open(path) as f:
         for line in f:

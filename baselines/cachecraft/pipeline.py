@@ -7,7 +7,7 @@ Approximates Cache-Craft (arXiv:2502.15734, SIGMOD 2025) by:
   3. Generating an answer via a VLLMBackend (or any LLMBackend).
 
 The pipeline records latency, per-query vLLM prefix-cache hit rate, and
-answer quality metrics so it can be compared against AttrHC in experiments.
+answer quality metrics so it can be compared against AttrSC in experiments.
 """
 
 from __future__ import annotations

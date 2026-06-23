@@ -2,7 +2,7 @@
 # EXP-N3 — 5-seed stability sweep (REVIEW M6).
 #
 # Runs exp_crag_main for 4 systems × 5 seeds = 20 cells.
-# Systems: gptcache_off, gptcache_on, vcache_static, attrhc_static
+# Systems: gptcache_off, gptcache_on, vcache_static, attrsc_static
 # Seeds: 42, 123, 2024, 7, 999
 #
 # Each cell output lands in: results/exp_n3_seed{SEED}_{CONFIG}/
@@ -22,7 +22,7 @@ if [[ "${1:-}" == "--dry-run" ]]; then
 fi
 
 SEEDS=(42 123 2024 7 999)
-CONFIGS="gptcache_off gptcache_on vcache_static attrhc_static"
+CONFIGS="gptcache_off gptcache_on vcache_static attrsc_static"
 BASE_DIR="results"
 LOG_DIR="logs"
 

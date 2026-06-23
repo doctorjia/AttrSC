@@ -1,6 +1,6 @@
 """Tests for the post-hoc attribute verifier used in v6-v2 data gen."""
 import sys
-sys.path.insert(0, '/root/AttrHC')
+sys.path.insert(0, '/root/AttrSC')
 from scripts.attr_verify import verify_attrs, extract_attrs_from_query, AttrBag, verify_excluded
 
 

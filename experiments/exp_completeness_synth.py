@@ -2,7 +2,7 @@
 
 Empirically verifies Theorem III.1 (completeness) by constructing synthetic
 (warmup, hard-neg-test) pairs, one per case, where the hard-neg differs from
-the warmup in exactly one sub-goal dimension. Checks that AttrHC v5 rejects
+the warmup in exactly one sub-goal dimension. Checks that AttrSC v5 rejects
 ≥95% of the hard-neg cases.
 
 8 cases (Theorem III.1):
@@ -31,7 +31,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from attrhc.cache.attrhc import AttrHC, LookupState
+from attrhc.cache.attrhc import AttrSC, LookupState
 from attrhc.cache import AttrPayload
 from attrhc.cache.entry import CacheEntry
 from attrhc.cache.tier2_lookup_v5 import lookup_tier2_v5
@@ -88,7 +88,7 @@ def _make_geo_entry(enc, place: str, query: str, answer: str) -> CacheEntry:
     return entry
 
 
-def _lookup_hit(cache: AttrHC, decomp: RuleBasedDecomposer, enc: TextEncoder, query: str) -> bool:
+def _lookup_hit(cache: AttrSC, decomp: RuleBasedDecomposer, enc: TextEncoder, query: str) -> bool:
     q_emb = _enc_text(enc, query)
     d = decomp(query)
     t2 = lookup_tier2_v5(
@@ -183,7 +183,7 @@ def build_cases(enc: TextEncoder, decomp: RuleBasedDecomposer, n_per_case: int, 
 
 def run_case(case_name: str, warmup_entries: list, test_queries: list,
              decomp: RuleBasedDecomposer, enc: TextEncoder) -> dict:
-    cache = AttrHC(max_capacity=200)
+    cache = AttrSC(max_capacity=200)
     for e in warmup_entries:
         cache.insert(e)
 

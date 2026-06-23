@@ -1,4 +1,17 @@
-"""Typed Submodular Retriever (MOSAIC Phase 1–3).
+"""DEPRECATED — superseded by `attrhc.retrieval.AttrRetriever` per
+`docs/retrieval_theory.md` (the production retriever in AttrSC v5).
+
+Reason: the typed-submodular three-phase pipeline (typed candidate pool,
+greedy budgeted max-coverage, conditional re-retrieval) is replaced by
+typed AND-filtered retrieval.
+
+Kept in place because historical experiment scripts (under
+`deprecated/experiments/`) still import from this module. Do not use in
+new code.
+
+---
+
+Typed Submodular Retriever (MOSAIC Phase 1–3) — historical reference.
 
 Three-phase retrieval for multi-constraint queries:
 
@@ -27,7 +40,16 @@ C(d, D_k) = phi(d, D_k) as implemented in SkylineRetriever._compute_phi_for_goal
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
+
+warnings.warn(
+    "attrhc.retrieval.typed_submodular is DEPRECATED — use "
+    "attrhc.retrieval.AttrRetriever instead (per docs/retrieval_theory.md).",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 from .content_db import ContentDB, Document
 from .skyline_retriever import SkylineRetriever

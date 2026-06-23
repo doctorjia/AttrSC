@@ -47,7 +47,7 @@ from data_pipeline.common import QAExample, build_loader, take
 from experiments.common import build_pipeline, seed_db_from_examples
 
 # Reuse annotation helpers from exp_motivation
-from experiments.exp_motivation import (
+from deprecated.experiments.exp_motivation import (
     label_constraints,
     stratum_label,
     STRATA_ORDER,

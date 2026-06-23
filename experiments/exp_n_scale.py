@@ -36,7 +36,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from attrhc.cache import AttrHC
+from attrhc.cache import AttrSC
 from attrhc.cache.entry import CacheEntry
 from attrhc.decompose.rule_based import RuleBasedDecomposer
 from attrhc.encoders.text_encoder import TextEncoder
@@ -130,7 +130,7 @@ def _measure_cell(
                     len(pool), capacity, timed_inserts, timed_lookups)
         capacity = max(1, len(pool) - timed_inserts - timed_lookups - 10)
 
-    cache = AttrHC(max_capacity=capacity)
+    cache = AttrSC(max_capacity=capacity)
     cache.enable_insert_timing()
     cache.clear_insert_timing()
 

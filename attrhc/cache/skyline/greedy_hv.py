@@ -1,4 +1,18 @@
-"""Hypervolume-driven greedy dropout (PDF slide 15-16).
+"""DEPRECATED for per-insert path — kept for v5 §3.2 bulk capacity management.
+
+Reason: HV-driven greedy dropout is the pre-v5/v6v2 Pareto-HV bulk
+dropout path. v5's production per-insert path is
+`attrhc.cache.eviction` (lookup-aligned score σ(e) = utility·recency +
+γ·rarity + δ·priority). The greedy HV routine is still used by
+`attrhc/cache/skyline/maintainer.py` for bulk capacity management (v5
+§3.2) and by `hssp_exact` as the small-n oracle.
+
+Kept in place because `attrhc/cache/skyline/maintainer.py` still calls
+`greedy_hv_dropout` and `hypervolume`. Do not use in new per-insert code.
+
+---
+
+Hypervolume-driven greedy dropout (PDF slide 15-16) — historical reference.
 
 HSSP is #P-hard exactly; we use the standard (1 - 1/e - epsilon) greedy
 approximation: repeatedly drop the point whose removal yields the largest
@@ -10,7 +24,17 @@ a direct sweep on a grid of unique coordinates. Acceptable for n <= ~1000.
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
+
+warnings.warn(
+    "attrhc.cache.skyline.greedy_hv is DEPRECATED for the per-insert "
+    "path — kept for v5 §3.2 bulk capacity management only (see "
+    "docs/AttrSC_design_v5.md).",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 
 def hypervolume(points: np.ndarray, ref: np.ndarray) -> float:

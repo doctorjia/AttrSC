@@ -1,4 +1,19 @@
-"""Linear (extremal) skyline maintainer.
+"""DEPRECATED for per-insert path — kept for v5 §3.2 bulk capacity management.
+
+Reason: `LinearSkylineMaintainer` is the pre-v5/v6v2 extremal-skyline
+cache. v5 replaces it with `attrhc.cache.eviction` for the per-insert
+path (lookup-aligned score σ(e) = utility·recency + γ·rarity + δ·priority).
+The linear-skyline maintainer is still used for *bulk capacity
+management* under v5 §3.2.
+
+Kept in place because the bulk dropout path in
+`attrhc/cache/skyline/maintainer.py` and
+`experiments/exp_v7_main.py` ablation paths still call
+`LinearSkylineMaintainer`. Do not use in new per-insert code.
+
+---
+
+Linear (extremal) skyline maintainer (historical reference).
 
 Design contrast with Pareto skyline
 ------------------------------------
@@ -45,8 +60,17 @@ from __future__ import annotations
 import logging
 import math
 import time
+import warnings
 
 import numpy as np
+
+warnings.warn(
+    "attrhc.cache.skyline.linear is DEPRECATED for the per-insert path "
+    "— kept for v5 §3.2 bulk capacity management only (see "
+    "docs/AttrSC_design_v5.md).",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 from ..entry import CacheEntry
 
@@ -234,7 +258,7 @@ class LinearSkylineMaintainer:
         self._signal_tracker = WelfordVarianceTracker(n_signals=3)
 
     # ------------------------------------------------------------------
-    # Incremental update helper (called by AttrHC.insert)
+    # Incremental update helper (called by AttrSC.insert)
     # ------------------------------------------------------------------
 
     def is_new_extreme(
@@ -258,7 +282,7 @@ class LinearSkylineMaintainer:
         return self._tracker.is_extreme(entry.entry_id, phi)
 
     # ------------------------------------------------------------------
-    # Batch dropout (called by AttrHC._dropout when over capacity)
+    # Batch dropout (called by AttrSC._dropout when over capacity)
     # ------------------------------------------------------------------
 
     def maybe_dropout(

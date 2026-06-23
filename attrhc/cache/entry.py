@@ -87,6 +87,10 @@ class CacheEntry:
     # online eviction statistics — updated by lookup_two_tier()
     tier2_exposure_count: int = 0   # times this entry passed Tier 1 and entered Tier 2
     tier2_cos_sum: float = 0.0      # cumulative Tier-2 cosine score across exposures
+    # per-entry adaptive learner state (PerEntryOnlineLearner)
+    learner_observations: list = field(default_factory=list)  # list[(features, label)]
+    learner_coefs: tuple | None = None   # fitted (γ1, γ2, β, n) or None
+    learner_pending: int = 0             # observations since last refit
     # v5 query-level metadata (set at warmup inject time via _build_attrhc_entry)
     query_op: str = "lookup"          # detect_query_op() result
     predicate: str = ""               # extract_predicate() result

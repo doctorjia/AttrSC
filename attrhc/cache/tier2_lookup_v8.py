@@ -1,4 +1,16 @@
-"""Tier 2 v8 lookup — per-signal stacking vCache-verified EXPLORE/EXPLOIT.
+"""DEPRECATED — v8 stacking is not in AttrSC v5.
+
+Reason: `lookup_tier2_v8` is the v8 stacking-EXPLORE/EXPLOIT path used
+by `attrsc_adaptive_v8` in `experiments/exp_v7_main.py`. AttrSC v5
+replaces it with the closed-form τ(e, q) in `tier2_lookup_v5`.
+
+Kept in place because the v7 main experiment still imports
+`lookup_tier2_v8`. Do not use in new code.
+
+---
+
+Tier 2 v8 lookup — per-signal stacking vCache-verified EXPLORE/EXPLOIT
+(historical reference).
 
 Replaces lookup_tier2_adaptive's hard-threshold decision with a probabilistic
 EXPLORE/EXPLOIT decision from PerEntryOnlineLearnerV8.
@@ -11,15 +23,23 @@ can track that no match was found.
 """
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
+
+warnings.warn(
+    "attrhc.cache.tier2_lookup_v8 is DEPRECATED — v8 stacking is not "
+    "in AttrSC v5. Use attrhc.cache.tier2_lookup_v5 instead.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 import numpy as np
 
 from .attrhc import LookupState
 
 if TYPE_CHECKING:
-    from .attrhc import AttrHC
+    from .attrhc import AttrSC
     from .entry import CacheEntry
     from .online_learner_v8 import PerEntryOnlineLearnerV8
     from ..decompose.schema import SubGoal
@@ -50,7 +70,7 @@ def _cosine(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def lookup_tier2_v8(
-    cache: "AttrHC",
+    cache: "AttrSC",
     sub_goals: "list[SubGoal]",
     query_emb: np.ndarray,
     learner: "PerEntryOnlineLearnerV8",

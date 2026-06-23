@@ -137,7 +137,7 @@ adds only two integer/float increments per candidate — O(1) per entry.
 
 ---
 
-## 6. `AttrHC` Changes
+## 6. `AttrSC` Changes
 
 ### Added
 ```python

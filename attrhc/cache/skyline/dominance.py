@@ -1,4 +1,21 @@
-"""Pareto dominance & skyline extraction over phi(C) in R^d (PDF slide 14).
+"""DEPRECATED for per-insert / per-lookup path — kept for v5 §3.2 bulk
+capacity management.
+
+Reason: Pareto dominance over φ(C) in R^d is part of the
+pre-v5/v6v2 3-signal Pareto skyline logic. v5's production per-insert
+path is `attrhc.cache.eviction` (lookup-aligned score σ(e) = utility·recency
++ γ·rarity + δ·priority). The Pareto-skyline primitives here are still
+used by `attrhc/cache/skyline/maintainer.py` and the bulk drop-in path
+for *bulk capacity management* (v5 §3.2).
+
+Kept in place because `attrhc/cache/skyline/maintainer.py` and the
+`experiments/exp_v7_main.py` ablation paths still call `pareto_skyline`.
+Do not use in new per-insert code.
+
+---
+
+Pareto dominance & skyline extraction over phi(C) in R^d (PDF slide 14)
+— historical reference.
 
 Convention: maximization in every coordinate.
 A dominates B iff A_i >= B_i for all i and A_j > B_j for some j.
@@ -6,7 +23,17 @@ A dominates B iff A_i >= B_i for all i and A_j > B_j for some j.
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
+
+warnings.warn(
+    "attrhc.cache.skyline.dominance is DEPRECATED for the per-insert "
+    "path — kept for v5 §3.2 bulk capacity management only (see "
+    "docs/AttrSC_design_v5.md).",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 
 def dominates(a: np.ndarray, b: np.ndarray) -> bool:

@@ -14,7 +14,7 @@
 |---|---|
 | Warmup | 200 originals + 1658 paraphrase + 125 hn = **1983 entries** |
 | Test | 273 v7 high_cos_hn + 362 v6v2 paraphrase + 119 v6v2 hn + 200 v6v2 novel = **954 queries** |
-| Systems | 12 (all of: gptcache_off, gptcache_on, vcache_static, vcache_verified, gencache, category_cache, context_cache, cortex, krites, attrhc_off, attrhc_static, attrhc_adaptive) |
+| Systems | 12 (all of: gptcache_off, gptcache_on, vcache_static, vcache_verified, gencache, category_cache, context_cache, cortex, krites, attrsc_off, attrsc_static, attrsc_adaptive) |
 | Capacity | 200 |
 | Threshold (static) | 0.85 |
 | LLM | gpt-4.1-mini via openai_compat |
@@ -22,7 +22,7 @@
 | Encoder | BAAI/bge-base-en-v1.5 |
 | Seed | 42 |
 | Wall time | **2h 32m** (06:18:23 → 08:50:47) |
-| Calibration (attrhc_adaptive) | 1983-entry warmup → 121/200 originals got obs → 27 per-entry models fit → pop model τ=0.93 |
+| Calibration (attrsc_adaptive) | 1983-entry warmup → 121/200 originals got obs → 27 per-entry models fit → pop model τ=0.93 |
 
 ## Headline result
 
@@ -35,31 +35,31 @@ $$
 = \frac{2 \cdot |\text{paraphrase\_hits}| - |\text{total\_hits}|}{N}
 $$
 
-**Design intent (attrhc_adaptive):** among non-LLM-judge systems, deliver the **highest EHR** — accept as many paraphrases as possible while rejecting hn/novel aggressively. Raw hit rate is secondary; raw F1 is tertiary.
+**Design intent (attrsc_adaptive):** among non-LLM-judge systems, deliver the **highest EHR** — accept as many paraphrases as possible while rejecting hn/novel aggressively. Raw hit rate is secondary; raw F1 is tertiary.
 
 | Rank | System | paraphrase hits | hn hits | novel hits | **EHR** | raw hit | judge type |
 |--:|---|--:|--:|--:|--:|--:|---|
 | 1 | **cortex** | 266 | 25 | 0 | **0.2526** | 0.305 | LLM judge |
-| 2 | **attrhc_adaptive_v5** | **345** | **192** | **0** | **0.1604** | 0.563 | none (closed-form τ) |
-| 3 | attrhc_static | 350 | 210 | 0 | 0.1468 | 0.587 | none |
-| 4 | **attrhc_adaptive (A+B+2D)** | 193 | 62 | 13 | **0.1237** | 0.281 | zero-LLM AEJ |
-| 5 | attrhc_adaptive (A+B) | 193 | 62 | 16 | 0.1205 | 0.284 | zero-LLM AEJ |
-| 6 | attrhc_adaptive (baseline) | 187 | 72 | 17 | 0.1027 | 0.289 | zero-LLM AEJ |
+| 2 | **attrsc_adaptive_v5** | **345** | **192** | **0** | **0.1604** | 0.563 | none (closed-form τ) |
+| 3 | attrsc_static | 350 | 210 | 0 | 0.1468 | 0.587 | none |
+| 4 | **attrsc_adaptive (A+B+2D)** | 193 | 62 | 13 | **0.1237** | 0.281 | zero-LLM AEJ |
+| 5 | attrsc_adaptive (A+B) | 193 | 62 | 16 | 0.1205 | 0.284 | zero-LLM AEJ |
+| 6 | attrsc_adaptive (baseline) | 187 | 72 | 17 | 0.1027 | 0.289 | zero-LLM AEJ |
 | 7 | category_cache | 342 | 306 | 3 | 0.0346 | 0.682 | none |
 | 8 | context_cache | 342 | 306 | 3 | 0.0346 | 0.682 | none |
 | 9 | gptcache_on | 297 | 279 | 2 | 0.0168 | 0.606 | none |
 | 10 | gencache | 355 | 342 | 7 | 0.0063 | 0.738 | none |
 | 11 | gptcache_off | 0 | 0 | 0 | 0.0000 | 0.000 | — |
-| 12 | attrhc_off | 0 | 0 | 0 | 0.0000 | 0.000 | — |
+| 12 | attrsc_off | 0 | 0 | 0 | 0.0000 | 0.000 | — |
 | 13 | vcache_static | 321 | 317 | 6 | −0.0021 | 0.675 | none |
 | 14 | vcache_verified | 0 | 1 | 1 | −0.0021 | 0.002 | CI math |
 | 15 | krites | 346 | 317 | 94 | **−0.0681** | 0.794 | LLM judge |
 
 **Findings:**
 
-- **cortex** leads EHR (0.253), but pays for it with 291 hidden LLM judge calls (every HIT path invokes `CORTEX_JUDGE_TMPL`). Excluding LLM-judge systems, **attrhc_adaptive_v5 is now the leader at 0.1604**.
-- **attrhc_adaptive_v5** (closed-form τ, no online learning) is 2nd overall at 0.1604, surpassing attrhc_static (0.1468) by +1.36pp with **zero judge calls and 417 LLM gen calls** (vs attrhc_static's 394). paraphrase hit=0.953 (nearly matching static's 0.967) and novel hit=0.000 (perfect). The high_cos_hn FP (0.883) is still the binding constraint.
-- **attrhc_adaptive (A+B+2D)** is 4th at 0.1237. It has the lowest hn FP (44.4% v6v2) of all systems, but the calibration's per-entry thresholds over-reject paraphrases, dragging EHR below v5.
+- **cortex** leads EHR (0.253), but pays for it with 291 hidden LLM judge calls (every HIT path invokes `CORTEX_JUDGE_TMPL`). Excluding LLM-judge systems, **attrsc_adaptive_v5 is now the leader at 0.1604**.
+- **attrsc_adaptive_v5** (closed-form τ, no online learning) is 2nd overall at 0.1604, surpassing attrsc_static (0.1468) by +1.36pp with **zero judge calls and 417 LLM gen calls** (vs attrsc_static's 394). paraphrase hit=0.953 (nearly matching static's 0.967) and novel hit=0.000 (perfect). The high_cos_hn FP (0.883) is still the binding constraint.
+- **attrsc_adaptive (A+B+2D)** is 4th at 0.1237. It has the lowest hn FP (44.4% v6v2) of all systems, but the calibration's per-entry thresholds over-reject paraphrases, dragging EHR below v5.
 - **krites** is the **only system with negative EHR** (−0.068): it has the highest raw hit rate (79.4%) but 411 hn + 94 novel FPs overwhelm its 346 paraphrase TPs.
 - **gencache**'s high raw hit rate (73.8%) is mostly FPs: only 0.6% of queries produce net useful work.
 
@@ -67,12 +67,12 @@ $$
 
 | System | Overall F1 | Hit rate | Overall FP | hn FP (v6v2) | paraphrase F1 | paraphrase hit |
 |---|--:|--:|--:|--:|--:|--:|
-| **attrhc_off** (no cache) | 0.230 | 0.000 | 0.000 | — | 0.240 | 0.000 |
-| **attrhc_static** (τ=0.85) | **0.479** | 0.587 | 0.321 | 0.714 | **0.974** | 0.967 |
-| **attrhc_adaptive_v5** (closed-form τ) | 0.462 | 0.563 | 0.304 | 0.711 | **0.960** | **0.953** |
-| **attrhc_adaptive (v6-v2 baseline)** | 0.370 | 0.289 | 0.257 | 0.444 | 0.627 | 0.517 |
-| **attrhc_adaptive (A+B)** | 0.401 | 0.284 | 0.218 | 0.499 | 0.644 | 0.533 |
-| **attrhc_adaptive (A+B+2D — current)** | 0.376 | 0.281 | 0.220 | 0.615 | 0.643 | 0.533 |
+| **attrsc_off** (no cache) | 0.230 | 0.000 | 0.000 | — | 0.240 | 0.000 |
+| **attrsc_static** (τ=0.85) | **0.479** | 0.587 | 0.321 | 0.714 | **0.974** | 0.967 |
+| **attrsc_adaptive_v5** (closed-form τ) | 0.462 | 0.563 | 0.304 | 0.711 | **0.960** | **0.953** |
+| **attrsc_adaptive (v6-v2 baseline)** | 0.370 | 0.289 | 0.257 | 0.444 | 0.627 | 0.517 |
+| **attrsc_adaptive (A+B)** | 0.401 | 0.284 | 0.218 | 0.499 | 0.644 | 0.533 |
+| **attrsc_adaptive (A+B+2D — current)** | 0.376 | 0.281 | 0.220 | 0.615 | 0.643 | 0.533 |
 | **Δ (A+B+2D − baseline)** | +0.006 | −0.008 | **−0.037** | +0.171 | +0.016 | +0.016 |
 | **Δ (A+B+2D − A+B)** | −0.025 | −0.003 | +0.002 | +0.116 | −0.001 | 0.000 |
 | **Δ (A+B+2D − static)** | −0.103 | −0.306 | **−0.101** | **−0.099** | −0.331 | −0.434 |
@@ -82,8 +82,8 @@ $$
 - ✅ **Calibration reduces hn FP**: `0.499` vs `0.714` = **−21.5pp** (target: −2pp) — **exceeds target by 10x**
 - ⚠️ **Adaptive over-rejects paraphrases**: `0.644` F1 vs `0.974` = **−33.0pp** (target: −5pp) — still over-rejects, but improved by 1.7pp from baseline
 - ⚠️ **Net effect on overall F1**: `0.401` vs `0.479` = **−7.8pp** (target: ≥ static) — adaptive still loses F1, but is now closer (+3.1pp from baseline)
-- ✅ **Net effect on EHR**: `0.121` vs baseline `0.103` (+17%) — **new high water mark for attrhc_adaptive**
-- ➖ **Net effect on EHR**: attrhc_adaptive EHR (0.103) is below attrhc_static (0.147) and cortex (0.253) → the calibration is a net negative on EHR until the paraphrase pass-through is fixed
+- ✅ **Net effect on EHR**: `0.121` vs baseline `0.103` (+17%) — **new high water mark for attrsc_adaptive**
+- ➖ **Net effect on EHR**: attrsc_adaptive EHR (0.103) is below attrsc_static (0.147) and cortex (0.253) → the calibration is a net negative on EHR until the paraphrase pass-through is fixed
 
 ### Subsequent experiments: four attempts to recover paraphrase pass-through
 
@@ -132,7 +132,7 @@ Two surgical, architecture-preserving changes:
 - A (3× class weight) → much milder boundary shift → mostly preserved
 - B (clip 0.99→0.93) → **targeted** tightening of the population threshold, which is what 86.5% of entries actually use. The hn stratum (v7 high_cos_hn) has cos in [0.85, 1.0] but low φ; under B, cos in [0.93, 0.99] with low φ is now rejected. Paraphrases with strong φ coverage (most paraphrases) get a *lower* effective threshold from the φ-conditional term, so they survive.
 
-**Current attrhc_adaptive (A+B) EHR ranking: 3rd overall (0.1205), 2nd among non-LLM-judge systems (after attrhc_static 0.147, before cortex LLM-judge 0.253).** To surpass attrhc_static would require either further tightening of the population threshold (likely at the cost of v6v2 hard_neg FPs) or a feature/model change — both out of scope for "lightweight, architecture-preserving" iteration.
+**Current attrsc_adaptive (A+B) EHR ranking: 3rd overall (0.1205), 2nd among non-LLM-judge systems (after attrsc_static 0.147, before cortex LLM-judge 0.253).** To surpass attrsc_static would require either further tightening of the population threshold (likely at the cost of v6v2 hard_neg FPs) or a feature/model change — both out of scope for "lightweight, architecture-preserving" iteration.
 
 #### Attempt 4 — 2D fit (drop φ_pres from per-entry logistic) (CURRENT — kept in source)
 
@@ -151,7 +151,7 @@ Two surgical, architecture-preserving changes:
 
 **Verdict:** 2D fit is a **marginal improvement** (+0.32pp), confirming that the third feature was contributing only noise. The 86.5%-of-entries pop-threshold fallback path (τ=0.93) is still the binding constraint — paraphrases with weak `φ_attr` coverage need either a lower clip ceiling or a richer per-entry model to get through. The architecture is near its local optimum for "lightweight tweaks" without changing the per-entry model class.
 
-**Why it didn't help more:** the 86.5% of entries without a per-entry fit use `τ_pop = 0.93`, which is determined by the *population* model (also 2D now). Since 2D fit lowers variance, the population threshold is now slightly more accurate, but its absolute value (0.93) is still the dominant lever — only 27/200 entries (13.5%) use a per-entry threshold, and even those still inherit the 0.93 clip ceiling from B. The remaining EHR gap to attrhc_static (0.147) would need either lowering the pop clip ceiling further (trades v6v2 hard_neg FPs) or a feature change (e.g., per-entry C parameter / penalty).
+**Why it didn't help more:** the 86.5% of entries without a per-entry fit use `τ_pop = 0.93`, which is determined by the *population* model (also 2D now). Since 2D fit lowers variance, the population threshold is now slightly more accurate, but its absolute value (0.93) is still the dominant lever — only 27/200 entries (13.5%) use a per-entry threshold, and even those still inherit the 0.93 clip ceiling from B. The remaining EHR gap to attrsc_static (0.147) would need either lowering the pop clip ceiling further (trades v6v2 hard_neg FPs) or a feature change (e.g., per-entry C parameter / penalty).
 
 #### Attempt 5 — Selective LLM escalation (Path 1) (NEGATIVE RESULT — kept in source as a design lesson)
 
@@ -160,8 +160,8 @@ Two surgical, architecture-preserving changes:
 **Implementation:**
 - New `SelectiveLLMVerifier` in [attrhc/verifier/aej.py](attrhc/verifier/aej.py) — runs `AEJVerifier` first, escalates to `LLMJudgeVerifier` only when features sit in the borderline zone.
 - `Verifier` Protocol extended with optional `features: tuple[float, float, float] | None = None` kwarg (backward compatible: default `None` is treated as "no escalation"; all 4 existing verifiers ignore it).
-- `AttrHCAdaptiveRunner.__init__` accepts a new `custom_verifier` kwarg to inject `SelectiveLLMVerifier` without polluting the `verifier_mode` enum.
-- New experiment system `attrhc_adaptive_escalation` in [experiments/exp_v7_main.py](experiments/exp_v7_main.py).
+- `AttrSCAdaptiveRunner.__init__` accepts a new `custom_verifier` kwarg to inject `SelectiveLLMVerifier` without polluting the `verifier_mode` enum.
+- New experiment system `attrsc_adaptive_escalation` in [experiments/exp_v7_main.py](experiments/exp_v7_main.py).
 - CLI flags `--escalation-{cos,phi-attr}-{min,max}` tune the borderline region (defaults: 0.85/0.95/0.3/0.6).
 - 7 commits across 6 tasks; 14 unit tests in `tests/test_verifier.py` (all passing).
 
@@ -190,7 +190,7 @@ That said, the **measurement is informative**: AEJ's `(cos, φ_attr, φ_pres)` f
 **Hypothesis** (from [future-directions.md §2.1](2026-06-09-future-directions.md#21-e3-c1-ehr-upside-002-005-path-2--llm-escalation-on-high-cos-risk-zone)): the 49 v7 high_cos_hn FPs all have `hit_score ≥ 0.93` — they're NOT in Attempt 5's borderline zone. The hn signal is at the **HIGH end** of cosine (where AEJ is most confident), with the cached answer being the *wrong entity/time*. An LLM call can disambiguate this where AEJ cannot. Path 2 makes the LLM verdict **gate the served answer** (real intervention, not counterfactual).
 
 **Implementation:**
-- New `attrhc_adaptive_path2` system in [experiments/exp_v7_main.py](experiments/exp_v7_main.py) (mirrors `attrhc_adaptive` but injects a `SelectiveLLMVerifier` with `cos_min=0.93, cos_max=2.0, phi_attr_min=-1, phi_attr_max=2`).
+- New `attrsc_adaptive_path2` system in [experiments/exp_v7_main.py](experiments/exp_v7_main.py) (mirrors `attrsc_adaptive` but injects a `SelectiveLLMVerifier` with `cos_min=0.93, cos_max=2.0, phi_attr_min=-1, phi_attr_max=2`).
 - New `--path2-cos-min` CLI flag (default 0.93).
 - Refactor: extracted `_serve_miss()` helper from the inline MISS path; added a `Path 2 escalation hook` in the HIT path that re-calls the verifier when AEJ rejects and the LLM verdict is enabled. When the LLM also rejects, **falls through to `_serve_miss`** (real intervention).
 - Gate: `_path2_verifier_active()` returns `isinstance(self.verifier, SelectiveLLMVerifier)`. Default AEJ path is byte-equivalent to adaptive.
@@ -239,18 +239,18 @@ The random seed in the per-entry logistic fit (sklearn's `LogisticRegression` so
 | Rank | System | Hit rate | F1 | LLM calls |
 |--:|---|--:|--:|--:|
 | 1 | gencache | 0.981 | 0.982 | ~14 |
-| 2 | attrhc_static | 0.967 | 0.974 | ~12 |
-| 2b | **attrhc_adaptive_v5** | **0.953** | **0.960** | **~17** |
+| 2 | attrsc_static | 0.967 | 0.974 | ~12 |
+| 2b | **attrsc_adaptive_v5** | **0.953** | **0.960** | **~17** |
 | 3 | krites | 0.956 | 0.949 | ~16 |
 | 4 | category_cache | 0.945 | 0.952 | ~20 |
 | 5 | context_cache | 0.945 | 0.952 | ~20 |
 | 6 | vcache_static | 0.887 | 0.902 | ~41 |
 | 7 | cortex | 0.735 | 0.784 | ~95 |
 | 8 | gptcache_on | 0.820 | 0.853 | ~65 |
-| 9 | **attrhc_adaptive (A+B+2D)** | **0.533** | **0.643** | **~166** |
-| 10 | **attrhc_adaptive (A+B)** | **0.533** | **0.644** | **~166** |
-| 11 | attrhc_adaptive (baseline) | 0.517 | 0.627 | ~177 |
-| 12 | attrhc_off | 0.000 | 0.240 | 362 |
+| 9 | **attrsc_adaptive (A+B+2D)** | **0.533** | **0.643** | **~166** |
+| 10 | **attrsc_adaptive (A+B)** | **0.533** | **0.644** | **~166** |
+| 11 | attrsc_adaptive (baseline) | 0.517 | 0.627 | ~177 |
+| 12 | attrsc_off | 0.000 | 0.240 | 362 |
 | 13 | gptcache_off | 0.000 | 0.245 | 362 |
 | 13 | vcache_verified | 0.000 | 0.246 | 362 |
 
@@ -260,13 +260,13 @@ The random seed in the per-entry logistic fit (sklearn's `LogisticRegression` so
 
 | System | Hit rate | F1 | FP rate |
 |---|--:|--:|--:|
-| attrhc_off | 0.000 | 0.275 | — |
+| attrsc_off | 0.000 | 0.275 | — |
 | gptcache_off | 0.000 | 0.280 | — |
 | cortex | 0.050 | 0.271 | 0.667 |
-| **attrhc_adaptive (A+B+2D)** | **0.109** | **0.285** | **0.615** |
-| **attrhc_adaptive (A+B)** | **0.118** | **0.275** | **0.643** |
+| **attrsc_adaptive (A+B+2D)** | **0.109** | **0.285** | **0.615** |
+| **attrsc_adaptive (A+B)** | **0.118** | **0.275** | **0.643** |
 | vcache_verified | 0.008 | 0.274 | 1.000 |
-| **attrhc_static** | **0.353** | **0.259** | **0.714** |
+| **attrsc_static** | **0.353** | **0.259** | **0.714** |
 | category_cache / context_cache | 0.597 | 0.245 | 0.817 |
 | gptcache_on | 0.597 | 0.247 | 0.817 |
 | krites | 0.681 | 0.250 | 0.815 |
@@ -277,13 +277,13 @@ The random seed in the per-entry logistic fit (sklearn's `LogisticRegression` so
 
 | System | Hit rate | F1 | FP rate |
 |---|--:|--:|--:|
-| attrhc_off / gptcache_off | 0.000 | 0.260 | — |
+| attrsc_off / gptcache_off | 0.000 | 0.260 | — |
 | vcache_verified | 0.000 | 0.251 | — |
-| **attrhc_adaptive (A+B+2D)** | **0.179** | **0.227** | **0.796** |
-| **attrhc_adaptive_v5** | **0.564** | **0.170** | **0.883** |
-| **attrhc_adaptive (A+B)** | **0.176** | **0.233** | **0.667** |
+| **attrsc_adaptive (A+B+2D)** | **0.179** | **0.227** | **0.796** |
+| **attrsc_adaptive_v5** | **0.564** | **0.170** | **0.883** |
+| **attrsc_adaptive (A+B)** | **0.176** | **0.233** | **0.667** |
 | cortex | 0.070 | 0.259 | 0.579 |
-| **attrhc_static** | **0.615** | **0.158** | **0.893** |
+| **attrsc_static** | **0.615** | **0.158** | **0.893** |
 | context_cache / category_cache | 0.861 | 0.175 | 0.855 |
 | gptcache_on | 0.762 | 0.196 | 0.856 |
 | krites | 0.864 | 0.174 | 0.856 |
@@ -294,19 +294,19 @@ The random seed in the per-entry logistic fit (sklearn's `LogisticRegression` so
 
 | System | Hit rate | F1 | FP rate (of hits) |
 |---|--:|--:|--:|
-| attrhc_off / gptcache_off / attrhc_static / cortex | 0.000 | 0.150 | — |
+| attrsc_off / gptcache_off / attrsc_static / cortex | 0.000 | 0.150 | — |
 | category_cache / context_cache | 0.015 | 0.150 | 0.333 |
 | vcache_static | 0.030 | 0.151 | 0.667 |
 | gencache | 0.035 | 0.134 | 0.714 |
 | vcache_verified | 0.005 | 0.152 | 1.000 |
-| **attrhc_adaptive (A+B+2D)** | **0.065** | **0.150** | **0.923** |
-| **attrhc_adaptive (A+B)** | **0.080** | **0.150** | **0.938** |
-| **attrhc_adaptive** | **0.085** | **0.148** | **0.941** |
+| **attrsc_adaptive (A+B+2D)** | **0.065** | **0.150** | **0.923** |
+| **attrsc_adaptive (A+B)** | **0.080** | **0.150** | **0.938** |
+| **attrsc_adaptive** | **0.085** | **0.148** | **0.941** |
 | krites | 0.470 | 0.129 | 0.915 |
 
-**🔍 Issue found (pre A+B):** `attrhc_adaptive` is hitting on **17 of 200 novel queries** (8.5% hit rate) with **16 of 17 being false positives** (94.1% FP). This is **worse** than `attrhc_static` (0/200 hits). The adaptive threshold is over-permissive for unseen queries — likely because the population-model fallback threshold (τ=0.93) is too close to the static 0.85 plus the AEJ accepts most retrievals. **This is a regression**, not an improvement.
+**🔍 Issue found (pre A+B):** `attrsc_adaptive` is hitting on **17 of 200 novel queries** (8.5% hit rate) with **16 of 17 being false positives** (94.1% FP). This is **worse** than `attrsc_static` (0/200 hits). The adaptive threshold is over-permissive for unseen queries — likely because the population-model fallback threshold (τ=0.93) is too close to the static 0.85 plus the AEJ accepts most retrievals. **This is a regression**, not an improvement.
 
-> **Update (post A+B):** the A+B reconfiguration brings novel hits down to **0.080 (16/200)** with FP rate 0.938 — essentially unchanged in the FP rate (still ~94% of novel hits are wrong, because novel queries are by construction unlike anything in the warmup) but the absolute number of novel FPs drops by 1. Novel stratum is now nearly neutral for attrhc_adaptive on EHR contribution.
+> **Update (post A+B):** the A+B reconfiguration brings novel hits down to **0.080 (16/200)** with FP rate 0.938 — essentially unchanged in the FP rate (still ~94% of novel hits are wrong, because novel queries are by construction unlike anything in the warmup) but the absolute number of novel FPs drops by 1. Novel stratum is now nearly neutral for attrsc_adaptive on EHR contribution.
 
 > **Update (post A+B+2D):** dropping `φ_pres` from the per-entry logistic further reduces novel hits to **0.065 (13/200)** with FP rate 0.923 — another 3 FPs eliminated vs A+B, and the FP rate is unchanged (still ~92% of novel hits are wrong, since novel queries are by construction unlike anything in the warmup).
 
@@ -314,8 +314,8 @@ The random seed in the per-entry logistic fit (sklearn's `LogisticRegression` so
 
 | Rank | System | F1 | Hit rate | FP | LLM calls (gen) | LLM calls (judge) | LLM total | Latency p50 | Notes |
 |--:|---|--:|--:|--:|--:|--:|--:|--:|---|
-| 1 | **attrhc_static** | **0.479** | 0.587 | 0.321 | 394 | 0 | **394** | 40ms | Best F1 floor on hn rejection; zero verifier overhead |
-| 1b | **attrhc_adaptive_v5** | **0.462** | **0.563** | **0.304** | **417** | **0** | **417** | **42ms** | Closed-form τ(e,q); no online learner; **EHR=0.1604 (best non-LLM-judge)**; paraphrase hit=0.953, novel hit=0.000; high_cos_hn FP=0.883 still the binding constraint |
+| 1 | **attrsc_static** | **0.479** | 0.587 | 0.321 | 394 | 0 | **394** | 40ms | Best F1 floor on hn rejection; zero verifier overhead |
+| 1b | **attrsc_adaptive_v5** | **0.462** | **0.563** | **0.304** | **417** | **0** | **417** | **42ms** | Closed-form τ(e,q); no online learner; **EHR=0.1604 (best non-LLM-judge)**; paraphrase hit=0.953, novel hit=0.000; high_cos_hn FP=0.883 still the binding constraint |
 | 2 | gencache | 0.476 | 0.738 | 0.415 | 250 | 0 | **250** | 89ms | Highest hit rate, highest FP; no verifier |
 | 3 | category_cache | 0.475 | 0.682 | 0.399 | 303 | 0 | **303** | 68ms | Per-domain cos gating; no verifier |
 | 4 | context_cache | 0.473 | 0.682 | 0.399 | 303 | 0 | **303** | 68ms | RAG-context overlap (essentially = category here) |
@@ -323,20 +323,20 @@ The random seed in the per-entry logistic fit (sklearn's `LogisticRegression` so
 | 6 | vcache_static | 0.451 | 0.675 | 0.426 | 310 | 0 | **310** | 25ms | HNSW cos 0.85 (no learner); no verifier |
 | 7 | gptcache_on | 0.443 | 0.606 | 0.408 | 376 | 0 | **376** | 82ms | Plain GPTCache cos 0.85; no verifier |
 | 8 | cortex | 0.436 | 0.305 | 0.052 | 663 | **291** | **954** | 1032ms | LLM judge on every HIT; **30% LLM calls were hidden**; lowest FP, highest true cost |
-| 9 | **attrhc_adaptive** | **0.370** | **0.289** | **0.257** | **678** | **0** | **678** | **972ms** | v6-v2 calibration path; zero-LLM AEJ; 678 is all answer-gen on miss path (175 para + 110 v6v2_hn + 210 v7_hn + 183 novel). Latency is high because **counterfactual AEJ re-verification adds ~300ms per HIT** (re-retrieval + spaCy NER + fuzzy). |
-| 9b | **attrhc_adaptive_escalation** | **0.377** | **0.281** | **0.220** | **676** | **10** | **686** | **1076ms** | v6-v2 calibration + SelectiveLLMVerifier; only 32 queries entered the borderline zone, 10 LLM calls confirmed AEJ's negative verdict on all 10 (no EHR gain). **Pareto failure** — added 10 LLM calls for 0 EHR improvement; AEJ's (cos, φ_attr, φ_pres) features already encode the LLM's information on borderline. |
-| 9c | **attrhc_adaptive_path2** | **0.322** | **0.181** | **0.185** | **546** | **235** | **781** | **1128ms** | v6-v2 calibration + Path 2 SelectiveLLMVerifier (cos ≥ 0.93, no φ constraint). 235 LLM calls in counterfactual AEJ but **0 escalations to MISS** fired (LLM always agreed with AEJ in the high-cos risk zone). Net EHR drop from lookup variance: 5 extra per-entry fits changed some per-entry thresholds; 63 paraphrases flipped HIT→NONE. See Attempt 6 for the full diagnostic. |
+| 9 | **attrsc_adaptive** | **0.370** | **0.289** | **0.257** | **678** | **0** | **678** | **972ms** | v6-v2 calibration path; zero-LLM AEJ; 678 is all answer-gen on miss path (175 para + 110 v6v2_hn + 210 v7_hn + 183 novel). Latency is high because **counterfactual AEJ re-verification adds ~300ms per HIT** (re-retrieval + spaCy NER + fuzzy). |
+| 9b | **attrsc_adaptive_escalation** | **0.377** | **0.281** | **0.220** | **676** | **10** | **686** | **1076ms** | v6-v2 calibration + SelectiveLLMVerifier; only 32 queries entered the borderline zone, 10 LLM calls confirmed AEJ's negative verdict on all 10 (no EHR gain). **Pareto failure** — added 10 LLM calls for 0 EHR improvement; AEJ's (cos, φ_attr, φ_pres) features already encode the LLM's information on borderline. |
+| 9c | **attrsc_adaptive_path2** | **0.322** | **0.181** | **0.185** | **546** | **235** | **781** | **1128ms** | v6-v2 calibration + Path 2 SelectiveLLMVerifier (cos ≥ 0.93, no φ constraint). 235 LLM calls in counterfactual AEJ but **0 escalations to MISS** fired (LLM always agreed with AEJ in the high-cos risk zone). Net EHR drop from lookup variance: 5 extra per-entry fits changed some per-entry thresholds; 63 paraphrases flipped HIT→NONE. See Attempt 6 for the full diagnostic. |
 | 10 | gptcache_off | 0.234 | 0.000 | 0.000 | 954 | 0 | **954** | 950ms | No cache, RAG only (F1 floor) |
 | 11 | vcache_verified | 0.231 | 0.002 | 1.000 | 952 | 0 | **952** | 1026ms | δ=0.02 too tight — only 2 hits in 954 queries; online learner is pure math (no LLM) |
-| 12 | attrhc_off | 0.230 | 0.000 | 0.000 | 954 | 0 | **954** | 1046ms | No cache, Skyline RAG only (F1 floor) |
+| 12 | attrsc_off | 0.230 | 0.000 | 0.000 | 954 | 0 | **954** | 1046ms | No cache, Skyline RAG only (F1 floor) |
 
 ## Calibration-effect isolation (the v6 main v2 question)
 
-**Question:** Does per-entry adaptive thresholding (`attrhc_adaptive`) reduce hard-neg false positives compared to the static 0.85 threshold (`attrhc_static`), without sacrificing paraphrase F1?
+**Question:** Does per-entry adaptive thresholding (`attrsc_adaptive`) reduce hard-neg false positives compared to the static 0.85 threshold (`attrsc_static`), without sacrificing paraphrase F1?
 
 **Observed:**
 
-| Metric | attrhc_static | attrhc_adaptive | Δ |
+| Metric | attrsc_static | attrsc_adaptive | Δ |
 |---|--:|--:|--:|
 | hn FP (v6v2) | 0.714 | 0.444 | **−27.0pp ✅** |
 | hn FP (v7 high_cos) | 0.893 | 0.810 | −8.3pp ✅ |
@@ -371,7 +371,7 @@ The random seed in the per-entry logistic fit (sklearn's `LogisticRegression` so
 
 **For the v6 main v2 paper:** the comparison between `vcache_static` and `vcache_verified` is unfair at this dataset size — vCache's online learner needs thousands of observations per entry to be useful. With our 1783 deriveds spread across 200 entries, no online learner can converge.
 
-## Calibration data diagnostics (attrhc_adaptive)
+## Calibration data diagnostics (attrsc_adaptive)
 
 - `entries_with_data: 121` / 200 originals (60.5%)
 - `entries_fitted: 27` / 121 (22.3%, limited by class balance)
@@ -397,11 +397,11 @@ The reported `llm_calls` field counts **only** answer-generation calls (`llm_cal
 | context_cache | 303 | 0 | **303** | 1.95M | 4.3K | 0 | 0 | No verifier |
 | **cortex** | 663 | **291** | **954** | 3.22M | 10K | 51.7K | 520 | LLM judge on every HIT (was hidden in `llm_calls`) |
 | **krites** | 197 | **197** | **394** | 1.12M | 3.0K | 19.0K | 197 | LLM VerifyAndPromote on grey-zone MISS (was hidden) |
-| attrhc_off | 954 | 0 | **954** | 4.20M | 15K | 0 | 0 | No verifier |
-| attrhc_static | 394 | 0 | **394** | 2.30M | 5.3K | 0 | 0 | No verifier |
-| **attrhc_adaptive** | **678** | **0** | **678** | 3.20M | 11K | 0 | 0 | AEJVerifier is **zero-LLM** (spaCy + RapidFuzz); 678 = 954×(1−0.289), all from answer gen on miss path |
-| **attrhc_adaptive_escalation** | **676** | **10** | **686** | 3.18M | 10.8K | ~1.8K | ~10 | SelectiveLLMVerifier: AEJ first, LLM only on borderline (cos ∈ [0.85, 0.95] ∧ φ_attr ∈ [0.3, 0.6]). **10 LLM calls for 0 EHR improvement** — see Attempt 5 for full negative result. |
-| **attrhc_adaptive_path2** | **546** | **235** | **781** | 3.55M | 12.2K | ~42K | ~235 | Path 2: SelectiveLLMVerifier with high-cos risk zone (cos ≥ 0.93, no φ constraint). 235 LLM calls but **0 escalations to MISS** fired — LLM agreed with AEJ in every case. Net EHR 0.1237 → 0.0912 from lookup variance (5 extra per-entry fits). See Attempt 6 for the full diagnostic. |
+| attrsc_off | 954 | 0 | **954** | 4.20M | 15K | 0 | 0 | No verifier |
+| attrsc_static | 394 | 0 | **394** | 2.30M | 5.3K | 0 | 0 | No verifier |
+| **attrsc_adaptive** | **678** | **0** | **678** | 3.20M | 11K | 0 | 0 | AEJVerifier is **zero-LLM** (spaCy + RapidFuzz); 678 = 954×(1−0.289), all from answer gen on miss path |
+| **attrsc_adaptive_escalation** | **676** | **10** | **686** | 3.18M | 10.8K | ~1.8K | ~10 | SelectiveLLMVerifier: AEJ first, LLM only on borderline (cos ∈ [0.85, 0.95] ∧ φ_attr ∈ [0.3, 0.6]). **10 LLM calls for 0 EHR improvement** — see Attempt 5 for full negative result. |
+| **attrsc_adaptive_path2** | **546** | **235** | **781** | 3.55M | 12.2K | ~42K | ~235 | Path 2: SelectiveLLMVerifier with high-cos risk zone (cos ≥ 0.93, no φ constraint). 235 LLM calls but **0 escalations to MISS** fired — LLM agreed with AEJ in every case. Net EHR 0.1237 → 0.0912 from lookup variance (5 extra per-entry fits). See Attempt 6 for the full diagnostic. |
 | **TOTAL** | **6,334** | **488** | **6,822** | 32.26M | 95.7K | 70.7K | 717 | — |
 
 **Cost (gpt-4.1-mini at $0.40/1M prompt, $1.60/1M completion):**
@@ -409,9 +409,9 @@ The reported `llm_calls` field counts **only** answer-generation calls (`llm_cal
 - With judge: **$13.09 USD**
 - Judge overhead is small (<0.3%) because judge prompts are short (~178 prompt tokens per call) and judge completions are 1-token yes/no decisions.
 
-### Why attrhc_adaptive calls 678 LLMs (not "0 because it's the adaptive one")
+### Why attrsc_adaptive calls 678 LLMs (not "0 because it's the adaptive one")
 
-This is a common confusion. The 678 LLM calls in `attrhc_adaptive` are **not** judge calls — they are **answer generation** calls on the miss path. The runner's flow:
+This is a common confusion. The 678 LLM calls in `attrsc_adaptive` are **not** judge calls — they are **answer generation** calls on the miss path. The runner's flow:
 
 ```
 query → cache.lookup() → hit? ── yes ─→ use cached answer, run zero-LLM AEJ (spaCy) on the side
@@ -419,7 +419,7 @@ query → cache.lookup() → hit? ── yes ─→ use cached answer, run zero-
                        └── no ──→ LLM.generate(answer)  ← THIS is the 678
 ```
 
-The 678 number comes from attrhc_adaptive's low hit rate (28.9%):
+The 678 number comes from attrsc_adaptive's low hit rate (28.9%):
 
 | Stratum | n | hit | miss → LLM gen |
 |---|--:|--:|--:|
@@ -429,14 +429,14 @@ The 678 number comes from attrhc_adaptive's low hit rate (28.9%):
 | novel | 200 | 17 | 183 |
 | **Total** | **954** | **276** | **678** |
 
-attrhc_static gets 394 because its hit rate is 58.7%. The delta of **+284 LLM calls for adaptive** is the cost of the per-entry calibration **over-rejecting 175 paraphrases** that static would have accepted (and being over-permissive on 17 novels that static would have rejected). This is the calibration's main failure mode, not a verifier issue.
+attrsc_static gets 394 because its hit rate is 58.7%. The delta of **+284 LLM calls for adaptive** is the cost of the per-entry calibration **over-rejecting 175 paraphrases** that static would have accepted (and being over-permissive on 17 novels that static would have rejected). This is the calibration's main failure mode, not a verifier issue.
 
 ### LLM-call audit (the 488 hidden judge calls)
 
 - **cortex (291 hidden)**: every HIT path runs `CORTEX_JUDGE_TMPL` through the LLM. Cortex's reported 663 LLM calls would make a reader think it "barely uses the LLM on hits," but every query on a hit still paid 1 LLM call (~178 prompt tokens). True cost: 954 LLM calls.
 - **krites (197 hidden)**: grey-zone verification runs `VerifyAndPromote` through the LLM on every miss that lands in the grey zone. True cost: 394 LLM calls (double the reported 197).
 - **vcache_verified (0 hidden)**: vCache's verified policy is `VerifiedDecisionPolicy(δ=0.02)` — pure mathematical CI bound, no LLM. Reported 952 is correct.
-- **attrhc_adaptive (0 hidden)**: counterfactual AEJ verification uses `AEJVerifier` (spaCy + RapidFuzz + attribute match, **zero LLM**). The 300ms extra latency per HIT (~328ms vs attrhc_static's ~34ms) is real wall-clock cost for re-retrieval + spaCy NER + fuzzy match, but consumes **zero** LLM tokens. This is by design — AEJ was chosen precisely to avoid paying judge-LLM cost on every hit.
+- **attrsc_adaptive (0 hidden)**: counterfactual AEJ verification uses `AEJVerifier` (spaCy + RapidFuzz + attribute match, **zero LLM**). The 300ms extra latency per HIT (~328ms vs attrsc_static's ~34ms) is real wall-clock cost for re-retrieval + spaCy NER + fuzzy match, but consumes **zero** LLM tokens. This is by design — AEJ was chosen precisely to avoid paying judge-LLM cost on every hit.
 
 > **Follow-up recommendation:** add a `llm_calls_judge` field to summary.json and a `llm_total = gen + judge` column for fair system comparison. The current `llm_calls` field under-states cortex/krites by 30% and 50% respectively.
 
@@ -446,7 +446,7 @@ attrhc_static gets 394 because its hit rate is 58.7%. The delta of **+284 LLM ca
 
 The v6-v2 calibration path correctly identifies hard-neg queries (FP 0.444 vs 0.714 = -27pp) but rejects too many paraphrases (hit rate 0.517 vs 0.967). Net F1 is worse than static. **The feature vector (ω, φ_attr, φ_pres) is being weighted incorrectly by the per-entry logistic.** Likely fix: use class weights to up-weight the hn observations (which are 1/14 the volume of paraphrases), or increase the regularization in the per-entry fit.
 
-### 2. `attrhc_adaptive` over-hits on novel (8.5% vs 0% for static)
+### 2. `attrsc_adaptive` over-hits on novel (8.5% vs 0% for static)
 
 This is a regression. The novel query should not be in the cache, but the AEJ accepts the retrievals and the threshold lets them through. The population model τ=0.93 may be too close to the test query cosines. **Likely fix:** require Pareto-skyline hard-gate to fail explicitly for novel queries (not just cosine threshold).
 
@@ -462,7 +462,7 @@ LLM judge is a strong signal. Worth investigating whether AEJ + a smaller LLM (e
 
 Highest hit rate (79.4%) but also high FP (47.3%) and 47% hit on novel (a clear sign of over-permissive policy). Krites' K-means clustering is too coarse for typed-attribute hard-gate purposes.
 
-### 6. attrhc_static is the Pareto winner on F1
+### 6. attrsc_static is the Pareto winner on F1
 
 Best F1 (0.479) with low latency (40ms) and moderate FP (32.1%). The v6-v2 calibration hurts more than it helps on this dataset size.
 
@@ -473,8 +473,8 @@ Best F1 (0.479) with low latency (40ms) and moderate FP (32.1%). The v6-v2 calib
 | `attrhc/cache/entry.py` | modify | +9 | 3 new fields for obs-follows-entry |
 | `attrhc/cache/online_learner.py` | rewrite | −7 / +25 | Hard API migration to entry-based |
 | `attrhc/cache/attrhc.py` | modify | −13 | Drop `register_learner` (dead code) |
-| `experiments/exp_msmarco_balanced.py` | modify | +85 / −1 | `_inject_warmup_with_calibration` helper; `AttrHCAdaptiveRunner` kwargs |
-| `experiments/exp_v7_main.py` | modify | +98 / −4 | 5 v6v2 CLI args; `load_v6v2_stratum`; calibration path in `attrhc_adaptive` block |
+| `experiments/exp_msmarco_balanced.py` | modify | +85 / −1 | `_inject_warmup_with_calibration` helper; `AttrSCAdaptiveRunner` kwargs |
+| `experiments/exp_v7_main.py` | modify | +98 / −4 | 5 v6v2 CLI args; `load_v6v2_stratum`; calibration path in `attrsc_adaptive` block |
 | `scripts/run_v6v2_main.sh` | create | +70 | nohup driver with cost guard |
 | `tests/test_v6v2_calibration_injection.py` | create | +200 | 5 unit tests for the helper |
 | `docs/superpowers/specs/2026-06-08-v6v2-main-eval-design.md` | update | +30 | obs-follows-entry spec addendum |

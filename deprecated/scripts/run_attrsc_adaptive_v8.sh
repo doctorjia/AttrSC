@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
-# v8 stacking (per-signal EXPLORE/EXPLOIT): run ONLY attrhc_adaptive_v8
+# Deprecated v8 stacking (per-signal EXPLORE/EXPLOIT): run ONLY attrsc_adaptive_v8
 # against the v6v2 warmup + test split.
 #
 # Expected wall time: ~20 min (1 system × 954 test queries).
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 OUT_DIR="results/v6_v2_main"
 LOG_DIR="logs/v6_v2_main"
 mkdir -p "$LOG_DIR"
 
-LOG="$LOG_DIR/attrhc_adaptive_v8_run.log"
-PID_FILE="$LOG_DIR/attrhc_adaptive_v8_run.pid"
-echo "Output: $OUT_DIR/attrhc_adaptive_v8_per_query.jsonl"
+LOG="$LOG_DIR/attrsc_adaptive_v8_run.log"
+PID_FILE="$LOG_DIR/attrsc_adaptive_v8_run.pid"
+echo "Output: $OUT_DIR/attrsc_adaptive_v8_per_query.jsonl"
 echo "Log:    $LOG"
 
 # Pre-flight: confirm v8 is wired in both experiment files
-if ! grep -q 'attrhc_adaptive_v8' experiments/exp_v7_main.py; then
-  echo "ERROR: attrhc_adaptive_v8 not wired in exp_v7_main.py" >&2
+if ! grep -q 'attrsc_adaptive_v8' experiments/exp_v7_main.py; then
+  echo "ERROR: attrsc_adaptive_v8 not wired in exp_v7_main.py" >&2
   exit 1
 fi
-if ! grep -q 'AttrHCAdaptiveV8Runner' experiments/exp_msmarco_balanced.py; then
-  echo "ERROR: AttrHCAdaptiveV8Runner not found in exp_msmarco_balanced.py" >&2
+if ! grep -q 'AttrSCAdaptiveV8Runner' experiments/exp_msmarco_balanced.py; then
+  echo "ERROR: AttrSCAdaptiveV8Runner not found in exp_msmarco_balanced.py" >&2
   exit 1
 fi
 
-# Launch: only attrhc_adaptive_v8
+# Launch: only attrsc_adaptive_v8
 nohup python -m experiments.exp_v7_main \
   --warmup-file cache/crag_balanced/warmup.jsonl \
   --warmup-paraphrase-file cache/crag_balanced_v2/warmup/calibration_paras.jsonl \
@@ -43,7 +43,7 @@ nohup python -m experiments.exp_v7_main \
   --model gpt-4.1-mini \
   --judge-model gpt-4.1-mini \
   --out "$OUT_DIR" \
-  --systems attrhc_adaptive_v8 \
+  --systems attrsc_adaptive_v8 \
   > "$LOG" 2>&1 &
 PID=$!
 echo "$PID" > "$PID_FILE"

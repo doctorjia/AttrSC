@@ -1,8 +1,8 @@
 """EXP-N1: Multi-Embedder Robustness Sweep (REVIEW M4).
 
 Varies the text embedder (BGE / ALBERT / mpnet) × system
-(AttrHC / GPTCache) × cosine threshold τ, to test whether
-AttrHC's typed-attribute hard-gate advantage is robust across
+(AttrSC / GPTCache) × cosine threshold τ, to test whether
+AttrSC's typed-attribute hard-gate advantage is robust across
 embedder quality.
 
 Each cell is a single end-to-end run on CRAG balanced (200 query
@@ -13,7 +13,7 @@ that aggregates the 18 cells into a single table.
 Usage:
   python -m experiments.exp_n1_multi_embed \\
       --db-caches cache/crag_enriched_local.pkl,cache/crag_enriched_albert.pkl,cache/crag_enriched_mpnet.pkl \\
-      --systems attrhc_static,gptcache_on \\
+      --systems attrsc_static,gptcache_on \\
       --thresholds 0.70,0.80,0.85 \\
       --n-test 200 \\
       --out results/exp_n1_multi_embed
@@ -40,12 +40,12 @@ from experiments.exp_crag_main import (
     load_crag_dataset,
 )
 from experiments.exp_msmarco_balanced import (
-    AttrHCStaticRunner,
+    AttrSCStaticRunner,
     GPTCacheRunner,
     evaluate_attrhc,
     evaluate_gptcache,
 )
-from attrhc.cache import AttrHC
+from attrhc.cache import AttrSC
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose.rule_based import RuleBasedDecomposer
 from attrhc.encoders.text_encoder import TextEncoder
@@ -76,9 +76,9 @@ def _resolve_embedders(raw: str) -> list[tuple[str, Path]]:
 
 
 def _resolve_systems(raw: str) -> list[str]:
-    """Parse --systems into a list of AttrHC / GPTCache / vCache / attrhc_adaptive."""
+    """Parse --systems into a list of AttrSC / GPTCache / vCache / attrsc_adaptive."""
     out = [s.strip() for s in raw.split(",") if s.strip()]
-    allowed = {"attrhc_static", "attrhc_adaptive", "gptcache_on", "vcache_static"}
+    allowed = {"attrsc_static", "attrsc_adaptive", "gptcache_on", "vcache_static"}
     for s in out:
         if s not in allowed:
             raise SystemExit(f"unknown --systems value: {s!r}; allowed: {allowed}")
@@ -145,8 +145,8 @@ def _run_cell(
 
     # Cache (only for systems that need it)
     cache = None
-    if system in ("attrhc_static", "attrhc_adaptive", "gptcache_on", "vcache_static"):
-        cache = AttrHC(max_capacity=args.capacity, decay_lambda=1e-4)
+    if system in ("attrsc_static", "attrsc_adaptive", "gptcache_on", "vcache_static"):
+        cache = AttrSC(max_capacity=args.capacity, decay_lambda=1e-4)
         # Inject warmup (gold answer injection; LLM call skipped)
         warmup_with_gen = [
             QAExample(qid=ex.qid, question=q, answers=[a], meta=ex.meta)
@@ -157,8 +157,8 @@ def _run_cell(
         log.info("  cache injected: %d entries", n_inj)
 
     # Build the runner for this system
-    if system == "attrhc_static":
-        runner = AttrHCStaticRunner(
+    if system == "attrsc_static":
+        runner = AttrSCStaticRunner(
             skyline, gen_llm, cache=cache,
             decomposer=decomposer, text_enc=bundle.text_enc,
             cosine_threshold=threshold, top_k=args.top_k,
@@ -198,7 +198,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--db-caches", required=True,
                    help="Comma-separated list of corpus pkl paths. "
                         "File stem (after 'crag_enriched_') is used as embedder name.")
-    p.add_argument("--systems", default="attrhc_static,gptcache_on")
+    p.add_argument("--systems", default="attrsc_static,gptcache_on")
     p.add_argument("--thresholds", default="0.70,0.80,0.85")
     p.add_argument("--n-test", type=int, default=200,
                    help="Number of test queries per cell (default 200)")

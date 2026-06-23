@@ -70,7 +70,7 @@ def main() -> None:
 
     import wikipediaapi
     wiki = wikipediaapi.Wikipedia(
-        user_agent="AttrHC-experiment/1.0 (research; contact via GitHub)",
+        user_agent="AttrSC-experiment/1.0 (research; contact via GitHub)",
         language="en",
     )
 

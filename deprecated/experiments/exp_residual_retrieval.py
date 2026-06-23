@@ -60,8 +60,8 @@ from attrhc.utils import ensure_dir, set_seed, write_jsonl
 
 from data_pipeline.common import build_loader, take
 from experiments.common import build_pipeline, seed_db_from_examples
-from experiments.exp_motivation import STRATA_ORDER, N_DIMS, label_constraints, stratum_label
-from experiments.exp_typed_submodular import passage_title
+from deprecated.experiments.exp_motivation import STRATA_ORDER, N_DIMS, label_constraints, stratum_label
+from deprecated.experiments.exp_typed_submodular import passage_title
 from experiments.hipporag_adapter import build_hipporag_retriever
 from experiments.residual_retriever import ResidualRetriever
 

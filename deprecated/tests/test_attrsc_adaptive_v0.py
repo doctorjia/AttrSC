@@ -1,10 +1,10 @@
-"""Tests for AttrHC._compute_phi_attr_score (used by tier2 adaptive lookup)."""
+"""Tests for AttrSC._compute_phi_attr_score (used by tier2 adaptive lookup)."""
 from __future__ import annotations
 
 import numpy as np
 import pytest
 
-from attrhc.cache.attrhc import AttrHC, LookupState
+from attrhc.cache.attrhc import AttrSC, LookupState
 from attrhc.cache.entry import AttrPayload, CacheEntry
 from attrhc.decompose.schema import AttrType, EntitySubGoal, SemanticSubGoal
 
@@ -35,7 +35,7 @@ def _semantic_goal(text: str = "query") -> SemanticSubGoal:
 
 def test_phi_attr_score_exact_match():
     entry = _make_entry(entity_name="Paris")
-    cache = AttrHC()
+    cache = AttrSC()
     goals = [_entity_goal("Paris")]
     score = cache._compute_phi_attr_score(entry, goals)
     assert score >= 0.95  # exact string match → WRatio close to 100
@@ -43,7 +43,7 @@ def test_phi_attr_score_exact_match():
 
 def test_phi_attr_score_mismatch():
     entry = _make_entry(entity_name="Paris")
-    cache = AttrHC()
+    cache = AttrSC()
     goals = [_entity_goal("London")]
     score = cache._compute_phi_attr_score(entry, goals)
     assert score < 0.7  # different city → lower score
@@ -51,7 +51,7 @@ def test_phi_attr_score_mismatch():
 
 def test_phi_attr_score_no_typed_goals():
     entry = _make_entry(entity_name="Paris")
-    cache = AttrHC()
+    cache = AttrSC()
     goals = [_semantic_goal()]  # no typed sub-goal
     score = cache._compute_phi_attr_score(entry, goals)
     assert score == 0.5  # neutral
@@ -67,7 +67,7 @@ def test_eviction_drops_entry_observations():
     """
     from attrhc.cache.online_learner import PerEntryOnlineLearner
 
-    cache = AttrHC(max_capacity=2)
+    cache = AttrSC(max_capacity=2)
     learner = PerEntryOnlineLearner()
 
     e1 = _make_entry(entity_name="A")

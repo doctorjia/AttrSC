@@ -11,13 +11,13 @@
 
 Run the redesigned v6 main experiment: 12 baseline systems × 681 3-stratum test
 queries, with a 1983-entry warmup calibration set that drives per-entry adaptive
-thresholding in `attrhc_adaptive`. Validate that adaptive thresholding reduces
+thresholding in `attrsc_adaptive`. Validate that adaptive thresholding reduces
 hard-neg false positives compared to the static 0.85 threshold.
 
 ## Scope (in)
 
 1. Implement Step 3 of the redesign plan: per-entry calibration injection in
-   `attrhc_adaptive` warmup loop.
+   `attrsc_adaptive` warmup loop.
 2. Wire `PerEntryOnlineLearner` into the v7 main experiment harness.
 3. Run all 12 systems (explicitly listed below) on the 1983-warmup / 681-test
    v6-v2 dataset.
@@ -29,7 +29,7 @@ Per user direction (2026-06-08 follow-up), the 5 baseline LLM-judge /
 context-aware caches — `krites`, `gencache`, `cortex`, `context_cache`,
 `category_cache` — must be **explicitly named** in the spec/run, not just
 covered by `--systems` defaults. They all use the same warmup injection path
-as the other systems (no calibration needed; calibration is `attrhc_adaptive`
+as the other systems (no calibration needed; calibration is `attrsc_adaptive`
 exclusive).
 
 | # | System | Policy | Calibration? | LLM judge? | Notes |
@@ -43,9 +43,9 @@ exclusive).
 | 7 | `context_cache` | Cosine 0.85 + RAG-context overlap | no | no | Context-aware cache |
 | 8 | `cortex` | Cosine 0.90 + LLM judge | no | **yes** (gpt-4.1-mini) | LLM-judge cache |
 | 9 | `krites` | K-means + LLM judge (σ_min=0.0) | no | **yes** (gpt-4.1-mini) | LLM-judge cache |
-| 10 | `attrhc_off` | No cache, AttrHC Skyline RAG | n/a | no | F1 floor for AttrHC stack |
-| 11 | `attrhc_static` | Cosine 0.85 + Pareto hard gate | no | no | Static AttrHC baseline |
-| 12 | `attrhc_adaptive` | Cosine + Pareto + per-entry adaptive τ | **PerEntryOnlineLearner** (Step 3) | no | The system under test |
+| 10 | `attrsc_off` | No cache, AttrSC Skyline RAG | n/a | no | F1 floor for AttrSC stack |
+| 11 | `attrsc_static` | Cosine 0.85 + Pareto hard gate | no | no | Static AttrSC baseline |
+| 12 | `attrsc_adaptive` | Cosine + Pareto + per-entry adaptive τ | **PerEntryOnlineLearner** (Step 3) | no | The system under test |
 
 The v6 main v2 run must include **all 12 systems** in a single invocation so
 the by-stratum results are directly comparable. The spec/run command below
@@ -77,14 +77,14 @@ intentionally does NOT pass `--systems` (default = all 12).
 **File:** `experiments/exp_msmarco_balanced.py`
 **Symbol:** `_inject_warmup_with_calibration(...)`
 
-Responsibility: for `attrhc_adaptive` warmup, inject 1983 entries into cache
+Responsibility: for `attrsc_adaptive` warmup, inject 1983 entries into cache
 **and** feed (cos, phi_attr, phi_pres, correct, label) observations to
 `PerEntryOnlineLearner` against each original entry object (vCache-aligned:
 observations follow the entry, not a learner-side dict).
 
 ```python
 def _inject_warmup_with_calibration(
-    cache: AttrHC,
+    cache: AttrSC,
     decomposer: RuleBasedDecomposer,
     text_enc,
     warmup_set: list[dict],          # output of _load_warmup_set (typed entries)
@@ -119,7 +119,7 @@ learner-owned dict to entry-owned list).
 ### 2. Adaptive runner update (minor)
 
 **File:** `experiments/exp_msmarco_balanced.py` or `exp_v7_main.py`
-**Symbol:** `AttrHCAdaptiveRunner`
+**Symbol:** `AttrSCAdaptiveRunner`
 
 The runner already uses a `PerEntryOnlineLearner` at test time
 (`learner.update(entry, features, correct)` on each lookup, with the
@@ -131,19 +131,19 @@ logistic coefficients live on `entry.learner_coefs` (set during fit).
 ### 3. Experiment harness wiring (Step 3 of plan)
 
 **File:** `experiments/exp_v7_main.py`
-**Section:** `if "attrhc_adaptive" in active`
+**Section:** `if "attrsc_adaptive" in active`
 
 Change:
 ```python
 # BEFORE: fresh cache + typed inject (no calibration)
-adaptive_cache = AttrHC(max_capacity=args.capacity)
+adaptive_cache = AttrSC(max_capacity=args.capacity)
 n_inj = _inject_warmup_attrhc_typed(...)
 
 # AFTER: fresh cache + calibration injection
-adaptive_cache = AttrHC(max_capacity=args.capacity)
+adaptive_cache = AttrSC(max_capacity=args.capacity)
 learner = PerEntryOnlineLearner(delta=0.05)
 qid_to_eid = _inject_warmup_with_calibration(adaptive_cache, ..., learner)
-runner = AttrHCAdaptiveRunner(..., learner=learner, qid_to_eid=qid_to_eid)
+runner = AttrSCAdaptiveRunner(..., learner=learner, qid_to_eid=qid_to_eid)
 ```
 
 The runner will need the pre-fit learner + the qid→entry_id map to do test-time
@@ -206,10 +206,10 @@ fallback threshold at test time, which still gives a meaningful calibration
 effect on the survivors.
 
 ### Cross-system comparison
-- `attrhc_adaptive` FP on hn ≤ `attrhc_static` FP on hn - 0.02 (≥ 2pp improvement)
-- `attrhc_adaptive` F1 on paraphrase ≥ `attrhc_static` F1 on paraphrase - 0.05
+- `attrsc_adaptive` FP on hn ≤ `attrsc_static` FP on hn - 0.02 (≥ 2pp improvement)
+- `attrsc_adaptive` F1 on paraphrase ≥ `attrsc_static` F1 on paraphrase - 0.05
   (don't over-reject)
-- `attrhc_adaptive` ranks top 3 on paraphrase F1, top 5 on hn F1
+- `attrsc_adaptive` ranks top 3 on paraphrase F1, top 5 on hn F1
 
 ### vCache verified (online learner)
 - `vcache_verified.hits / (hits + misses)` reflects the per-entry sigmoid
@@ -226,7 +226,7 @@ effect on the survivors.
 
 | File | Status | Lines | Purpose |
 |---|---|--:|---|
-| `experiments/exp_msmarco_balanced.py` | modify | +60 | Add `_inject_warmup_with_calibration`; update `AttrHCAdaptiveRunner.__init__` to accept `learner` + `qid_to_eid` |
+| `experiments/exp_msmarco_balanced.py` | modify | +60 | Add `_inject_warmup_with_calibration`; update `AttrSCAdaptiveRunner.__init__` to accept `learner` + `qid_to_eid` |
 | `experiments/exp_v7_main.py` | modify | +20 | Replace fresh-cache block with calibration-injection block; pass learner to runner |
 | `tests/test_v6v2_calibration_injection.py` | create | +100 | 5 unit tests for the new helper |
 | `docs/experiments/2026-06-08-v6v2-main-eval-results.md` | create | new | Run results + per-stratum analysis |
@@ -250,7 +250,7 @@ effect on the survivors.
    per-entry sigmoid MLE+CI update. Do NOT change to `lookup_clean()` for the
    verified runner.
 
-2. **`attrhc_static` and `attrhc_adaptive` share the same warmup injections.**
+2. **`attrsc_static` and `attrsc_adaptive` share the same warmup injections.**
    Both go through `_inject_warmup_attrhc_typed` (or the new calibration variant
    for adaptive) so the cache state is identical at test time, and any
    F1/FP difference is attributable to threshold logic alone, not warmup.

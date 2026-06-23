@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run ONLY attrhc_adaptive_v5 on the v7 main test set.
+# Run ONLY attrsc_adaptive (v5 primary) on the v7 main test set.
 # τ(e,q) = τ_base + α·Ψ_exp + β·V(e)·(1-A_exp(q)), no online learning.
 #
 # Expected wall time: ~8 min (1 system × 954 test queries, no LLM on HITs)
@@ -11,9 +11,9 @@ OUT_DIR="results/v7_main_v5"
 LOG_DIR="logs/v7_main_v5"
 mkdir -p "$LOG_DIR"
 
-LOG="$LOG_DIR/attrhc_adaptive_v5.log"
-PID_FILE="$LOG_DIR/attrhc_adaptive_v5.pid"
-echo "Output: $OUT_DIR/attrhc_adaptive_v5_per_query.jsonl"
+LOG="$LOG_DIR/attrsc_adaptive.log"
+PID_FILE="$LOG_DIR/attrsc_adaptive.pid"
+echo "Output: $OUT_DIR/attrsc_adaptive_per_query.jsonl"
 echo "Log:    $LOG"
 
 nohup python -m experiments.exp_v7_main \
@@ -32,7 +32,7 @@ nohup python -m experiments.exp_v7_main \
   --model gpt-4.1-mini \
   --judge-model gpt-4.1-mini \
   --out "$OUT_DIR" \
-  --systems attrhc_adaptive_v5 \
+  --systems attrsc_adaptive \
   > "$LOG" 2>&1 &
 PID=$!
 echo "$PID" > "$PID_FILE"

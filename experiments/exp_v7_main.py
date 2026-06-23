@@ -29,7 +29,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from attrhc.cache import AttrHC
+from attrhc.cache import AttrSC
 from attrhc.cache.online_learner import PerEntryOnlineLearner
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose.rule_based import RuleBasedDecomposer
@@ -44,11 +44,11 @@ from experiments.exp_crag_main import (
     _run_with_checkpoint,
 )
 from experiments.exp_msmarco_balanced import (
-    AttrHCAdaptiveRunner,
-    AttrHCAdaptiveV8Runner,
-    AttrHCAdaptiveV5Runner,
-    AttrHCOffRunner,
-    AttrHCStaticRunner,
+    AttrSCAdaptiveRunner,
+    AttrSCAdaptiveV8Runner,
+    AttrSCAdaptiveV5Runner,
+    AttrSCOffRunner,
+    AttrSCStaticRunner,
     CategoryCacheRunner,
     ContextCacheRunner,
     CortexRunner,
@@ -146,9 +146,12 @@ def load_v6v2_stratum(path: str, type_label: str) -> list[QAExample]:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="v7 main high-cos hn evaluation")
-    p.add_argument("--hn-set", default="cache/crag_balanced/v7_test.jsonl",
-                   help="High-cos hn JSONL (from filter_v7_hn.py)")
-    # v6-v2 calibration data (optional; only used for attrhc_adaptive when set)
+    p.add_argument("--hn-set", default=None,
+                   help="Optional high-cos hn JSONL (from filter_v7_hn.py). "
+                        "When omitted, the legacy v7 file is used only if no "
+                        "--test-* strata are provided.")
+    # v6-v2 calibration data (optional; only used for deprecated
+    # attrsc_adaptive_v0-style online learner variants).
     p.add_argument("--warmup-paraphrase-file", default=None,
                    help="v6-v2 warmup paraphrase JSONL (calibration positives)")
     p.add_argument("--warmup-hn-file", default=None,
@@ -163,9 +166,17 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--db-cache", default="cache/crag_enriched_local.pkl")
     p.add_argument("--warmup-file", default="cache/crag_warmup_gold.jsonl",
                    help="Gold warmup JSONL (used to populate caches)")
-    p.add_argument("--capacity", type=int, default=200)
+    p.add_argument("--warmup-state", default=None,
+                   help="Pre-built AttrSC warmup state pickle. When provided, "
+                        "AttrSC adaptive variants load this cache and skip "
+                        "calibration warmup injection.")
+    p.add_argument("--capacity", type=int, default=620)
     p.add_argument("--top-k", type=int, default=8)
     p.add_argument("--threshold", type=float, default=0.85)
+    p.add_argument("--write-back", action="store_true", default=True,
+                   help="AttrSC: insert LLM-generated answers on miss (default)")
+    p.add_argument("--no-write-back", dest="write_back", action="store_false",
+                   help="Disable AttrSC test-time write-back for ablation/debug runs")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--backend", default="openai_compat")
     p.add_argument("--model", default="gpt-4.1-mini")
@@ -177,10 +188,13 @@ def parse_args() -> argparse.Namespace:
                    help="Subset of systems to run. Choices: "
                         "gptcache_off gptcache_on vcache_static vcache_verified "
                         "gencache category_cache context_cache cortex krites "
-                        "attrhc_off attrhc_static attrhc_adaptive "
-                        "attrhc_adaptive_escalation attrhc_adaptive_path2 "
-                        "attrhc_adaptive_v8 attrhc_adaptive_v5. "
-                        "Default: all 16.")
+                        "attrsc_off attrsc_static attrsc_adaptive "
+                        "attrsc_adaptive_v0 attrsc_adaptive_LLM "
+                        "attrsc_adaptive_escalation attrsc_adaptive_v8. "
+                        "Deprecated aliases: attrsc_adaptive_v5→attrsc_adaptive, "
+                        "attrsc_adaptive_path2→attrsc_adaptive_LLM. "
+                        "Default: current main systems only; deprecated "
+                        "ablation systems must be requested explicitly.")
     # Baseline-specific tunables (defaults from v6 main)
     p.add_argument("--gencache-prompt-sim", type=float, default=0.8)
     p.add_argument("--gencache-output-sim", type=float, default=0.75)
@@ -197,7 +211,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--escalation-phi-attr-max", type=float, default=0.6,
                    help="Upper bound of phi_attr for selective LLM escalation (default 0.6)")
     # Path 2: high-cos risk zone (cos >= path2-cos-min) — used by
-    # attrhc_adaptive_path2. Different design from --escalation-* (no
+    # attrsc_adaptive_LLM. Different design from --escalation-* (no
     # phi_attr constraint, no upper bound on cos).
     p.add_argument("--path2-cos-min", type=float, default=0.93,
                    help="Lower bound of cos for Path 2 LLM escalation (default 0.93)")
@@ -225,6 +239,37 @@ def _load_warmup_pairs(path: str) -> list[tuple[str, str]]:
                 a = d.get("answer", "")
             if q and a:
                 out.append((q, a))
+    return out
+
+
+def _load_warmup_examples(path: str) -> list[QAExample]:
+    """Load warmup JSONL while preserving metadata such as domain.
+
+    This supports both the legacy CRAG warmup schema and the VLDB
+    `warmup_620.jsonl` schema.  CategoryCache depends on `meta["domain"]`;
+    dropping it silently collapses the baseline into a single default category.
+    """
+    out: list[QAExample] = []
+    with open(path) as f:
+        for i, line in enumerate(f):
+            if not line.strip():
+                continue
+            d = json.loads(line)
+            q = d.get("question") or d.get("q") or ""
+            answers = d.get("answers")
+            if not answers:
+                a = d.get("answer") or d.get("a") or ""
+                answers = [a] if a else []
+            meta = dict(d.get("meta") or {})
+            if "domain" in d and "domain" not in meta:
+                meta["domain"] = d["domain"]
+            if q:
+                out.append(QAExample(
+                    qid=d.get("qid", f"warmup_{i}"),
+                    question=q,
+                    answers=answers,
+                    meta=meta,
+                ))
     return out
 
 
@@ -283,6 +328,61 @@ def _load_warmup_set(
     return out
 
 
+def _load_attrsc_cache_state(path: str, *, capacity: int, label: str) -> AttrSC:
+    state_path = Path(path)
+    if not state_path.exists():
+        raise FileNotFoundError(f"--warmup-state not found: {state_path}")
+
+    cache = AttrSC.load_state(state_path)
+    if not isinstance(cache, AttrSC):
+        raise TypeError(f"--warmup-state must contain AttrSC, got {type(cache)!r}")
+
+    if cache.max_capacity != capacity:
+        raise ValueError(
+            f"{label}: warmup state capacity={cache.max_capacity} differs "
+            f"from --capacity={capacity}. Rebuild the warmup state with the "
+            "same capacity before running a fair comparison."
+        )
+    return cache
+
+
+def _load_attrsc_warmup_state(
+    path: str,
+    *,
+    capacity: int,
+    fallback_threshold: float,
+    label: str,
+) -> tuple[AttrSC, PerEntryOnlineLearner]:
+    """Load a pre-built AttrSC warmup cache and restore learner population state.
+
+    `AttrSC.save_state()` persists cache entries, including per-entry learner
+    observations/coefs.  The `PerEntryOnlineLearner` itself owns the population
+    prior, so rebuild that cheap state from the persisted entry observations
+    after loading.  Each caller gets its own cache instance to avoid cross-system
+    online feedback contamination.
+    """
+    state_path = Path(path)
+    cache = _load_attrsc_cache_state(path, capacity=capacity, label=label)
+
+    learner = PerEntryOnlineLearner(
+        delta=0.05,
+        fallback_threshold=fallback_threshold,
+    )
+    learner.fit_all_after_warmup(cache)
+    stats = learner.stats(cache)
+    n_obs = sum(len(getattr(e, "learner_observations", []))
+                for e in cache.entries.values())
+    log.info(
+        "%s: loaded AttrSC warmup state from %s: entries=%d, obs=%d, "
+        "entries_with_data=%d, entries_fitted=%d, pop_threshold=%.3f, "
+        "has_pop_model=%s",
+        label, state_path, len(cache.entries), n_obs,
+        stats["entries_with_data"], stats["entries_fitted"],
+        stats["population_threshold"], stats["has_pop_model"],
+    )
+    return cache, learner
+
+
 def main() -> None:
     logging.basicConfig(
         level=logging.INFO,
@@ -294,13 +394,25 @@ def main() -> None:
     ensure_dir(out_dir)
 
     # ── Load hn test set ───────────────────────────────────────────────────
-    test_examples = load_hn_set(args.hn_set)
-    log.info("Loaded %d high-cos hn test examples from %s",
-             len(test_examples), args.hn_set)
-    if test_examples:
-        cosines = [ex.meta.get("cosine", 0.0) for ex in test_examples]
-        log.info("  cosines: min=%.3f  median=%.3f  max=%.3f",
-                 min(cosines), sorted(cosines)[len(cosines)//2], max(cosines))
+    has_stratum_files = any([args.test_paraphrase, args.test_hn, args.test_novel])
+    hn_set = args.hn_set
+    if hn_set is None and not has_stratum_files:
+        hn_set = "cache/crag_balanced/v7_test.jsonl"
+
+    test_examples: list[QAExample] = []
+    if hn_set:
+        if Path(hn_set).exists():
+            test_examples = load_hn_set(hn_set)
+            log.info("Loaded %d high-cos hn test examples from %s",
+                     len(test_examples), hn_set)
+            if test_examples:
+                cosines = [ex.meta.get("cosine", 0.0) for ex in test_examples]
+                log.info("  cosines: min=%.3f  median=%.3f  max=%.3f",
+                         min(cosines), sorted(cosines)[len(cosines)//2], max(cosines))
+        else:
+            log.warning("--hn-set not found, skipping high-cos hn set: %s", hn_set)
+    else:
+        log.info("No --hn-set loaded; using only explicit test strata.")
 
     # ── v6-v2: extend test set with 3 strata (paraphrase + hn + novel) ──────
     v6v2_extra: list[QAExample] = []
@@ -341,26 +453,17 @@ def main() -> None:
     attrhc_decomposer = RuleBasedDecomposer()
 
     # ── Load warmup pairs (gold) ───────────────────────────────────────────
-    warmup_pairs = _load_warmup_pairs(args.warmup_file)
+    warmup_examples = _load_warmup_examples(args.warmup_file)
+    warmup_pairs = [
+        (ex.question, ex.answers[0])
+        for ex in warmup_examples
+        if ex.answers and ex.answers[0]
+    ]
     log.info("Loaded %d gold warmup pairs from %s", len(warmup_pairs), args.warmup_file)
     warmup_with_gen = [
-        # Build minimal QAExample list for _inject_warmup_attrhc (needs qid/question/answers/meta)
-        # Use warmup_pairs in order
-    ]
-    # Need QAExample-like objects with qid for _inject_warmup_attrhc; re-read raw
-    with open(args.warmup_file) as f:
-        warmup_examples = [
-            QAExample(
-                qid=json.loads(l).get("qid", f"warmup_{i}"),
-                question=json.loads(l)["question"],
-                answers=json.loads(l).get("answers", [""]),
-                meta={},
-            )
-            for i, l in enumerate(f) if l.strip()
-        ]
-    warmup_with_gen = [
-        QAExample(qid=ex.qid, question=q, answers=[a], meta=ex.meta)
-        for (q, a), ex in zip(warmup_pairs, warmup_examples) if a
+        QAExample(qid=ex.qid, question=ex.question, answers=[ex.answers[0]], meta=ex.meta)
+        for ex in warmup_examples
+        if ex.answers and ex.answers[0]
     ]
 
     # ── Build caches (warmup-injected) ─────────────────────────────────────
@@ -368,14 +471,50 @@ def main() -> None:
         "gptcache_off", "gptcache_on",
         "vcache_static", "vcache_verified",
         "gencache", "category_cache", "context_cache", "cortex", "krites",
-        "attrhc_off", "attrhc_static", "attrhc_adaptive",
-        "attrhc_adaptive_escalation",
-        "attrhc_adaptive_path2",
-        "attrhc_adaptive_v8",
-        "attrhc_adaptive_v5",
+        "attrsc_off", "attrsc_static", "attrsc_adaptive",
+        "attrsc_adaptive_v0",
+        "attrsc_adaptive_escalation",
+        "attrsc_adaptive_LLM",
+        "attrsc_adaptive_v8",
     ]
-    active = set(args.systems) if args.systems else set(all_systems)
+    default_systems = [
+        "gptcache_off", "gptcache_on",
+        "vcache_static", "vcache_verified",
+        "gencache", "category_cache", "context_cache", "cortex", "krites",
+        "attrsc_off", "attrsc_static", "attrsc_adaptive",
+    ]
+    system_aliases = {
+        # Backward-compatible names from before the v5 promotion.
+        "attrsc_adaptive_v5": "attrsc_adaptive",
+        "attrsc_adaptive_path2": "attrsc_adaptive_LLM",
+    }
+    if args.systems:
+        normalized_systems = []
+        for sys_name in args.systems:
+            canonical = system_aliases.get(sys_name, sys_name)
+            if canonical != sys_name:
+                log.warning("System '%s' is deprecated; using '%s'", sys_name, canonical)
+            normalized_systems.append(canonical)
+        unknown = sorted(set(normalized_systems) - set(all_systems))
+        if unknown:
+            raise ValueError(
+                f"Unknown system(s): {unknown}. Valid choices: {all_systems}; "
+                f"deprecated aliases: {system_aliases}"
+            )
+        active = set(normalized_systems)
+    else:
+        active = set(default_systems)
     log.info("Active systems: %s", sorted(active))
+    if args.write_back:
+        for system_name in active:
+            checkpoint = out_dir / f"{system_name}_per_query.jsonl"
+            if checkpoint.exists():
+                checkpoint.unlink()
+                log.info(
+                    "[%s] removed stale checkpoint because write-back runs "
+                    "must replay cache history from the beginning",
+                    system_name,
+                )
 
     # Judge LLM for Cortex + Krites (shared, separate from answer LLM)
     judge_llm = None
@@ -471,24 +610,37 @@ def main() -> None:
 
     krites_inst: KritesWrapper | None = None
     if "krites" in active:
+        krites_dynamic_budget = min(200, args.capacity)
+        krites_static_budget = max(0, args.capacity - krites_dynamic_budget)
         krites_inst = KritesWrapper(
-            capacity=args.capacity,
+            capacity=krites_dynamic_budget,
             threshold=args.threshold,
             sigma_min=args.krites_sigma_min,
         )
-        for q, a in warmup_pairs:
+        for q, a in warmup_pairs[:krites_static_budget]:
             if a:
                 krites_inst.insert_static(q, a)
-        log.info("Krites: %d static warmup entries (threshold=%.2f, σ_min=%.2f)",
-                 len(krites_inst._static), args.threshold, args.krites_sigma_min)
-
-    attrhc_cache: AttrHC | None = None
-    if "attrhc_static" in active or "attrhc_adaptive" in active:
-        attrhc_cache = AttrHC(max_capacity=args.capacity)
-        n_inj = _inject_warmup_attrhc(
-            attrhc_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
+        log.info(
+            "Krites: %d static warmup entries + dynamic budget %d "
+            "(total budget=%d, threshold=%.2f, σ_min=%.2f)",
+            len(krites_inst._static), krites_dynamic_budget, args.capacity,
+            args.threshold, args.krites_sigma_min,
         )
-        log.info("AttrHC shared cache: %d warmup entries injected", n_inj)
+
+    attrsc_cache: AttrSC | None = None
+    if "attrsc_static" in active:
+        if args.warmup_state:
+            attrsc_cache = _load_attrsc_cache_state(
+                args.warmup_state, capacity=args.capacity, label="attrsc_static",
+            )
+            log.info("AttrSC static: loaded warmup state from %s: entries=%d",
+                     args.warmup_state, len(attrsc_cache.entries))
+        else:
+            attrsc_cache = AttrSC(max_capacity=args.capacity)
+            n_inj = _inject_warmup_attrhc(
+                attrsc_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
+            )
+            log.info("AttrSC shared cache: %d warmup entries injected", n_inj)
 
     # ── Run systems ────────────────────────────────────────────────────────
     summary: dict[str, dict] = {}
@@ -527,43 +679,52 @@ def main() -> None:
         summary["vcache_verified"] = agg
         _print_summary_crag("vcache_verified", agg)
 
-    if "attrhc_off" in active:
-        log.info("=== attrhc_off (no cache, Skyline RAG only) ===")
-        runner = AttrHCOffRunner(
+    if "attrsc_off" in active:
+        log.info("=== attrsc_off (no cache, Skyline RAG only) ===")
+        runner = AttrSCOffRunner(
             pipeline=bundle.pipeline, decomposer=attrhc_decomposer, top_k=args.top_k,
         )
         rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
-                                          "attrhc_off", out_dir)
-        summary["attrhc_off"] = agg
-        _print_summary_crag("attrhc_off", agg)
+                                          "attrsc_off", out_dir)
+        summary["attrsc_off"] = agg
+        _print_summary_crag("attrsc_off", agg)
 
-    if "attrhc_static" in active:
-        log.info("=== attrhc_static (cosine + Pareto hard gate) ===")
-        runner = AttrHCStaticRunner(
+    if "attrsc_static" in active:
+        log.info("=== attrsc_static (cosine + Pareto hard gate) ===")
+        runner = AttrSCStaticRunner(
             bundle.retriever, gen_llm,
-            cache=attrhc_cache,
+            cache=attrsc_cache,
             decomposer=attrhc_decomposer,
             text_enc=bundle.text_enc,
             cosine_threshold=args.threshold,
             top_k=args.top_k,
+            write_back=args.write_back,
         )
         rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
-                                          "attrhc_static", out_dir)
-        summary["attrhc_static"] = agg
-        _print_summary_crag("attrhc_static", agg)
+                                          "attrsc_static", out_dir)
+        summary["attrsc_static"] = agg
+        _print_summary_crag("attrsc_static", agg)
 
-    if "attrhc_adaptive" in active:
-        log.info("=== attrhc_adaptive (cosine + Pareto + AEJ) ===")
-        adaptive_cache = AttrHC(max_capacity=args.capacity)
+    if "attrsc_adaptive_v0" in active:
+        log.info("=== attrsc_adaptive_v0 (DEPRECATED: online learner + AEJ) ===")
+        adaptive_cache: AttrSC
         # v6-v2: if calibration files are provided, use the new helper that
         # injects 1983 warmup entries AND feeds per-entry observations to the
         # learner.  Falls back to the original simple inject if files are
         # missing.
         v6v2_learner = None
         v6v2_qid_to_eid = None
-        if args.warmup_paraphrase_file and args.warmup_hn_file \
+        if args.warmup_state:
+            adaptive_cache, v6v2_learner = _load_attrsc_warmup_state(
+                args.warmup_state,
+                capacity=args.capacity,
+                fallback_threshold=args.threshold,
+                label="attrsc_adaptive_v0",
+            )
+        elif args.warmup_paraphrase_file and args.warmup_hn_file \
                 and Path(args.warmup_paraphrase_file).exists() \
                 and Path(args.warmup_hn_file).exists():
+            adaptive_cache = AttrSC(max_capacity=args.capacity)
             log.info("v6-v2 calibration path: loading warmup set with paraphrases + hn")
             v6v2_warmup = _load_warmup_set(
                 args.warmup_file,
@@ -582,12 +743,13 @@ def main() -> None:
                      stats["entries_with_data"], stats["entries_fitted"],
                      stats["population_threshold"], stats["has_pop_model"])
         else:
+            adaptive_cache = AttrSC(max_capacity=args.capacity)
             n_inj = _inject_warmup_attrhc(
                 adaptive_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
             )
-            log.info("AttrHC-adaptive: %d warmup entries injected (fresh cache, "
+            log.info("AttrSC-adaptive-v0: %d warmup entries injected (fresh cache, "
                      "no calibration)", n_inj)
-        runner = AttrHCAdaptiveRunner(
+        runner = AttrSCAdaptiveRunner(
             bundle.retriever, gen_llm,
             cache=adaptive_cache,
             decomposer=attrhc_decomposer,
@@ -596,24 +758,33 @@ def main() -> None:
             top_k=args.top_k,
             learner=v6v2_learner,
             qid_to_entry_id=v6v2_qid_to_eid,
+            write_back=args.write_back,
         )
         rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
-                                          "attrhc_adaptive", out_dir)
-        summary["attrhc_adaptive"] = agg
-        _print_summary_crag("attrhc_adaptive", agg)
+                                          "attrsc_adaptive_v0", out_dir)
+        summary["attrsc_adaptive_v0"] = agg
+        _print_summary_crag("attrsc_adaptive_v0", agg)
 
-    if "attrhc_adaptive_escalation" in active:
-        log.info("=== attrhc_adaptive_escalation "
+    if "attrsc_adaptive_escalation" in active:
+        log.info("=== attrsc_adaptive_escalation "
                  "(cosine + Pareto + AEJ + selective LLM) ===")
-        escalation_cache = AttrHC(max_capacity=args.capacity)
+        escalation_cache: AttrSC
         # v6-v2: if calibration files are provided, use the same warmup-loading
-        # helper as attrhc_adaptive (so learner statistics are comparable).
+        # helper as attrsc_adaptive_v0 (so learner statistics are comparable).
         # Falls back to the original simple inject if files are missing.
         v6v2_learner_esc = None
         v6v2_qid_to_eid_esc = None
-        if args.warmup_paraphrase_file and args.warmup_hn_file \
+        if args.warmup_state:
+            escalation_cache, v6v2_learner_esc = _load_attrsc_warmup_state(
+                args.warmup_state,
+                capacity=args.capacity,
+                fallback_threshold=args.threshold,
+                label="attrsc_adaptive_escalation",
+            )
+        elif args.warmup_paraphrase_file and args.warmup_hn_file \
                 and Path(args.warmup_paraphrase_file).exists() \
                 and Path(args.warmup_hn_file).exists():
+            escalation_cache = AttrSC(max_capacity=args.capacity)
             log.info("v6-v2 calibration path (escalation): loading warmup set "
                      "with paraphrases + hn")
             v6v2_warmup_esc = _load_warmup_set(
@@ -629,10 +800,11 @@ def main() -> None:
                 v6v2_warmup_esc, v6v2_learner_esc,
             )
         else:
+            escalation_cache = AttrSC(max_capacity=args.capacity)
             n_inj_esc = _inject_warmup_attrhc(
                 escalation_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
             )
-            log.info("AttrHC-escalation: %d warmup entries injected (fresh cache, "
+            log.info("AttrSC-escalation: %d warmup entries injected (fresh cache, "
                      "no calibration)", n_inj_esc)
         # Build SelectiveLLMVerifier: AEJVerifier first, escalate to LLM only
         # when features sit in the configurable borderline zone. The judge_llm
@@ -652,7 +824,7 @@ def main() -> None:
                  "phi_attr∈[%.2f, %.2f]",
                  args.escalation_cos_min, args.escalation_cos_max,
                  args.escalation_phi_attr_min, args.escalation_phi_attr_max)
-        runner = AttrHCAdaptiveRunner(
+        runner = AttrSCAdaptiveRunner(
             bundle.retriever, gen_llm,
             cache=escalation_cache,
             decomposer=attrhc_decomposer,
@@ -664,22 +836,30 @@ def main() -> None:
             custom_verifier=selective_v,
         )
         rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
-                                          "attrhc_adaptive_escalation", out_dir)
-        summary["attrhc_adaptive_escalation"] = agg
-        _print_summary_crag("attrhc_adaptive_escalation", agg)
+                                          "attrsc_adaptive_escalation", out_dir)
+        summary["attrsc_adaptive_escalation"] = agg
+        _print_summary_crag("attrsc_adaptive_escalation", agg)
         log.info("Selective LLM escalation stats: %d LLM calls, "
                  "%d AEJ-accepts-skipped in borderline",
                  selective_v.llm_call_count, selective_v.llm_skip_count)
 
-    if "attrhc_adaptive_path2" in active:
-        log.info("=== attrhc_adaptive_path2 "
-                 "(cosine + Pareto + AEJ + Path 2 LLM on high-cos risk) ===")
-        path2_cache = AttrHC(max_capacity=args.capacity)
+    if "attrsc_adaptive_LLM" in active:
+        log.info("=== attrsc_adaptive_LLM "
+                 "(DEPRECATED: online learner + AEJ + Path 2 LLM on high-cos risk) ===")
+        path2_cache: AttrSC
         v6v2_learner_path2 = None
         v6v2_qid_to_eid_path2 = None
-        if args.warmup_paraphrase_file and args.warmup_hn_file \
+        if args.warmup_state:
+            path2_cache, v6v2_learner_path2 = _load_attrsc_warmup_state(
+                args.warmup_state,
+                capacity=args.capacity,
+                fallback_threshold=args.threshold,
+                label="attrsc_adaptive_LLM",
+            )
+        elif args.warmup_paraphrase_file and args.warmup_hn_file \
                 and Path(args.warmup_paraphrase_file).exists() \
                 and Path(args.warmup_hn_file).exists():
+            path2_cache = AttrSC(max_capacity=args.capacity)
             log.info("v6-v2 calibration path (path2): loading warmup set "
                      "with paraphrases + hn")
             v6v2_warmup_path2 = _load_warmup_set(
@@ -695,10 +875,11 @@ def main() -> None:
                 v6v2_warmup_path2, v6v2_learner_path2,
             )
         else:
+            path2_cache = AttrSC(max_capacity=args.capacity)
             n_inj_p2 = _inject_warmup_attrhc(
                 path2_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
             )
-            log.info("AttrHC-path2: %d warmup entries injected (fresh cache, "
+            log.info("AttrSC-path2: %d warmup entries injected (fresh cache, "
                      "no calibration)", n_inj_p2)
         # Build Path 2 SelectiveLLMVerifier: AEJ first, escalate to LLM only
         # on cos >= path2-cos-min. No phi_attr constraint, no upper bound
@@ -718,7 +899,7 @@ def main() -> None:
         )
         log.info("Path 2 LLM risk zone: cos >= %.2f (no phi_attr constraint)",
                  args.path2_cos_min)
-        runner = AttrHCAdaptiveRunner(
+        runner = AttrSCAdaptiveRunner(
             bundle.retriever, gen_llm,
             cache=path2_cache,
             decomposer=attrhc_decomposer,
@@ -730,16 +911,16 @@ def main() -> None:
             custom_verifier=path2_v,
         )
         rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
-                                          "attrhc_adaptive_path2", out_dir)
-        summary["attrhc_adaptive_path2"] = agg
-        _print_summary_crag("attrhc_adaptive_path2", agg)
+                                          "attrsc_adaptive_LLM", out_dir)
+        summary["attrsc_adaptive_LLM"] = agg
+        _print_summary_crag("attrsc_adaptive_LLM", agg)
         log.info("Path 2 LLM escalation stats: %d LLM calls, "
                  "%d AEJ-accepts-skipped in risk zone",
                  path2_v.llm_call_count, path2_v.llm_skip_count)
 
-    if "attrhc_adaptive_v8" in active:
-        log.info("=== attrhc_adaptive_v8 (per-signal stacking EXPLORE/EXPLOIT) ===")
-        v8_cache = AttrHC(max_capacity=args.capacity)
+    if "attrsc_adaptive_v8" in active:
+        log.info("=== attrsc_adaptive_v8 (per-signal stacking EXPLORE/EXPLOIT) ===")
+        v8_cache = AttrSC(max_capacity=args.capacity)
         v8_learner = PerEntryOnlineLearnerV8(delta=0.05)
         if (args.warmup_paraphrase_file and args.warmup_hn_file
                 and Path(args.warmup_paraphrase_file).exists()
@@ -763,7 +944,7 @@ def main() -> None:
                 v8_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
             )
             log.info("v8: %d warmup entries injected (no calibration)", n_inj)
-        runner_v8 = AttrHCAdaptiveV8Runner(
+        runner_v8 = AttrSCAdaptiveV8Runner(
             bundle.retriever, gen_llm,
             cache=v8_cache,
             decomposer=attrhc_decomposer,
@@ -773,33 +954,41 @@ def main() -> None:
             learner=v8_learner,
         )
         rows_v8, agg_v8 = _run_with_checkpoint(
-            evaluate_attrhc_v8, runner_v8, test_examples, "attrhc_adaptive_v8", out_dir,
+            evaluate_attrhc_v8, runner_v8, test_examples, "attrsc_adaptive_v8", out_dir,
         )
-        summary["attrhc_adaptive_v8"] = agg_v8
-        _print_summary_crag("attrhc_adaptive_v8", agg_v8)
+        summary["attrsc_adaptive_v8"] = agg_v8
+        _print_summary_crag("attrsc_adaptive_v8", agg_v8)
         log.info("v8 action stats: exploit=%d, explore_accept=%d, explore_reject=%d, miss=%d",
                  runner_v8.n_exploit, runner_v8.n_explore_accept,
                  runner_v8.n_explore_reject, runner_v8.n_miss)
 
-    if "attrhc_adaptive_v5" in active:
-        log.info("=== attrhc_adaptive_v5 (closed-form τ(e,q) threshold) ===")
-        v5_cache = AttrHC(max_capacity=args.capacity)
-        n_inj = _inject_warmup_attrhc(
-            v5_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
-        )
-        log.info("v5: %d warmup entries injected", n_inj)
-        runner_v5 = AttrHCAdaptiveV5Runner(
+    if "attrsc_adaptive" in active:
+        log.info("=== attrsc_adaptive (closed-form τ(e,q) threshold; v5 primary) ===")
+        if args.warmup_state:
+            v5_cache = _load_attrsc_cache_state(
+                args.warmup_state, capacity=args.capacity, label="attrsc_adaptive",
+            )
+            log.info("v5: loaded warmup state from %s: entries=%d",
+                     args.warmup_state, len(v5_cache.entries))
+        else:
+            v5_cache = AttrSC(max_capacity=args.capacity)
+            n_inj = _inject_warmup_attrhc(
+                v5_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
+            )
+            log.info("v5: %d warmup entries injected", n_inj)
+        runner_v5 = AttrSCAdaptiveV5Runner(
             bundle.retriever, gen_llm,
             cache=v5_cache,
             decomposer=attrhc_decomposer,
             text_enc=bundle.text_enc,
             top_k=args.top_k,
+            write_back=args.write_back,
         )
         rows_v5, agg_v5 = _run_with_checkpoint(
-            evaluate_attrhc_v5, runner_v5, test_examples, "attrhc_adaptive_v5", out_dir,
+            evaluate_attrhc_v5, runner_v5, test_examples, "attrsc_adaptive", out_dir,
         )
-        summary["attrhc_adaptive_v5"] = agg_v5
-        _print_summary_crag("attrhc_adaptive_v5", agg_v5)
+        summary["attrsc_adaptive"] = agg_v5
+        _print_summary_crag("attrsc_adaptive", agg_v5)
 
     if "gencache" in active:
         log.info("=== gencache (clustered generation cache) ===")
@@ -858,6 +1047,11 @@ def main() -> None:
             "max": max(ex.meta.get("cosine", 0.0) for ex in test_examples) if test_examples else 0,
         },
     }
+    summary["_report_table"] = {
+        name: agg.get("report", {})
+        for name, agg in summary.items()
+        if not name.startswith("_")
+    }
 
     summary_path = out_dir / "summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
@@ -874,9 +1068,9 @@ def main() -> None:
              "system", "FP*", "hit", "F1", "llm")
     log.info("-" * 55)
     f1_nocache = summary.get("gptcache_off", {}).get("f1", 0.0)
-    f1_attrhc_off = summary.get("attrhc_off", {}).get("f1", 0.0)
-    fp_attrhc_static = summary.get("attrhc_static", {}).get("false_positive_rate", 0.0)
-    fp_attrhc_adaptive = summary.get("attrhc_adaptive", {}).get("false_positive_rate", 0.0)
+    f1_attrsc_off = summary.get("attrsc_off", {}).get("f1", 0.0)
+    fp_attrsc_static = summary.get("attrsc_static", {}).get("false_positive_rate", 0.0)
+    fp_attrsc_adaptive = summary.get("attrsc_adaptive", {}).get("false_positive_rate", 0.0)
     for cfg in all_systems:
         if cfg in summary:
             agg = summary[cfg]
@@ -886,11 +1080,11 @@ def main() -> None:
                      agg["cache_hit_rate"],
                      agg["f1"],
                      agg.get("llm_calls", 0))
-    log.info("\n(no-cache F1 floor: gptcache_off=%.3f  attrhc_off=%.3f)",
-             f1_nocache, f1_attrhc_off)
-    log.info("(AttrHC systems: static FP=%.3f  adaptive FP=%.3f → diff=%.4f)",
-             fp_attrhc_static, fp_attrhc_adaptive,
-             fp_attrhc_adaptive - fp_attrhc_static)
+    log.info("\n(no-cache F1 floor: gptcache_off=%.3f  attrsc_off=%.3f)",
+             f1_nocache, f1_attrsc_off)
+    log.info("(AttrSC systems: static FP=%.3f  adaptive FP=%.3f → diff=%.4f)",
+             fp_attrsc_static, fp_attrsc_adaptive,
+             fp_attrsc_adaptive - fp_attrsc_static)
 
 
 if __name__ == "__main__":

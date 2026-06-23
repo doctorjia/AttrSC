@@ -182,7 +182,7 @@ Baselines（GPTCache、vCache、CacheCraft）共享同一个 ContentDB，但只�
 - **`ContentDB.search_basic(q_emb, top_k)`** — 返回 attribute 字段清空的 `Document` 副本
 - **`DenseRetriever.retrieve()`** — 内部调用 `search_basic()`，包括 `retrieve_with_seed()` 中的 seed 文档
 
-AttrHC pipeline 使用 **`ContentDB.search()`**，返回完整 `Document`（含所有 attribute 字段）。
+AttrSC pipeline 使用 **`ContentDB.search()`**，返回完整 `Document`（含所有 attribute 字段）。
 
 ---
 

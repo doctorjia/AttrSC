@@ -249,7 +249,7 @@ def test_selective_skips_llm_when_features_none():
 def test_selective_high_cos_risk_zone():
     """Path 2 risk zone: escalate when cos >= 0.93, no phi_attr constraint.
 
-    Used by attrhc_adaptive_path2. The "risk zone" is the high-cos region
+    Used by deprecated attrsc_adaptive_LLM. The "risk zone" is the high-cos region
     where the v6v2 hn FPs cluster (49/49 have hit_score >= 0.93 — see
     future-directions.md §1). Constructed with cos_min=0.93, cos_max=2.0
     (no upper bound), phi_attr_min=-1, phi_attr_max=2 (no constraint).

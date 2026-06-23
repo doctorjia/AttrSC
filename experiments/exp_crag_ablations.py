@@ -75,15 +75,15 @@ from experiments.exp_crag_main import (
     load_crag_dataset,
 )
 from experiments.exp_msmarco_balanced import (
-    AttrHCAdaptiveRunner,
-    AttrHCAdaptiveV5Runner,
-    AttrHCOffRunner,
-    AttrHCStaticRunner,
+    AttrSCAdaptiveRunner,
+    AttrSCAdaptiveV5Runner,
+    AttrSCOffRunner,
+    AttrSCStaticRunner,
     _inject_warmup_attrhc,
     evaluate_attrhc,
     evaluate_attrhc_v5,
 )
-from attrhc.cache import AttrHC
+from attrhc.cache import AttrSC
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose.rule_based import RuleBasedDecomposer
 from attrhc.retrieval import ContentDB, DenseRetriever
@@ -363,7 +363,7 @@ def _resolve_p12_beta(variant: str) -> float:
 
 def _warmup_calibrate_for_pop_prior(
     learner,
-    cache: "AttrHC",
+    cache: "AttrSC",
     warmup_examples: list,
     text_enc,
     decomposer,
@@ -473,97 +473,97 @@ def main() -> None:
 
     if args.ablation == "A1":
         sky_omega_mode = _resolve_omega_mode(args.variant)
-        config_to_run = "attrhc_off"
+        config_to_run = "attrsc_off"
         log.info("A1 variant=%s → omega_mode=%s", args.variant, sky_omega_mode)
     elif args.ablation == "A2":
         sky_attr_mode = _resolve_phi_attr_mode(args.variant)
-        config_to_run = "attrhc_off"
+        config_to_run = "attrsc_off"
         log.info("A2 variant=%s → phi_attr_mode=%s", args.variant, sky_attr_mode)
     elif args.ablation == "A3":
         sky_pres_mode = _resolve_phi_pres_mode(args.variant)
-        config_to_run = "attrhc_off"
+        config_to_run = "attrsc_off"
         log.info("A3 variant=%s → phi_pres_mode=%s", args.variant, sky_pres_mode)
     elif args.ablation == "A4":
         sky_score_mode = _resolve_score_mode(args.variant)
-        config_to_run = "attrhc_off"
+        config_to_run = "attrsc_off"
         log.info("A4 variant=%s → score_mode=%s", args.variant, sky_score_mode)
     elif args.ablation == "P1":
         threshold = _resolve_p1_threshold(args.variant)
-        config_to_run = "attrhc_static"
+        config_to_run = "attrsc_static"
         log.info("P1 variant=%s → cosine_threshold=%.2f", args.variant, threshold)
     elif args.ablation == "A8":
         use_adaptive, learner_mode, fixed_t = _resolve_learner_mode(args.variant)
         if fixed_t is not None:
             threshold = fixed_t
-            config_to_run = "attrhc_static"
+            config_to_run = "attrsc_static"
         else:
-            config_to_run = "attrhc_adaptive"
+            config_to_run = "attrsc_adaptive_v0"
         log.info("A8 variant=%s → config=%s learner_mode=%s threshold=%.2f",
                  args.variant, config_to_run, learner_mode, threshold)
     elif args.ablation == "A11":
         a11_decomp = _resolve_a11_decomposer(args.variant)
-        config_to_run = "attrhc_off"
+        config_to_run = "attrsc_off"
         log.info("A11 variant=%s → decomposer=%s", args.variant, a11_decomp)
     elif args.ablation == "P4":
         cap = _resolve_p4_capacity(args.variant)
         args.capacity = cap
-        config_to_run = "attrhc_static"
+        config_to_run = "attrsc_static"
         log.info("P4 variant=%s → cache_capacity=%d", args.variant, cap)
     elif args.ablation == "P10":
         warmup_n = _resolve_p10_warmup_size(args.variant)
         # Override warmup file path
         if args.warmup_file is None:
             args.warmup_file = f"{args.crag_dir}/warmup_{warmup_n}.jsonl"
-        config_to_run = "attrhc_static"
+        config_to_run = "attrsc_static"
         log.info("P10 variant=%s → warmup_file=%s", args.variant, args.warmup_file)
     elif args.ablation == "P2":
         p2_bins = _resolve_p2_bins(args.variant)
         plateau_bins = p2_bins
-        config_to_run = "attrhc_off"
+        config_to_run = "attrsc_off"
         log.info("P2 variant=%s → plateau_bins=%d", args.variant, p2_bins)
     elif args.ablation == "P5":
         p5_g = _resolve_p5_grounding(args.variant)
         grounding_threshold = p5_g
-        # AEJ is only used in adaptive runner (feedback loop), so P5 must run there
-        config_to_run = "attrhc_adaptive"
-        log.info("P5 variant=%s → grounding_threshold=%.2f (attrhc_adaptive)", args.variant, p5_g)
+        # AEJ is only used in deprecated adaptive_v0 feedback loop.
+        config_to_run = "attrsc_adaptive_v0"
+        log.info("P5 variant=%s → grounding_threshold=%.2f (attrsc_adaptive_v0)", args.variant, p5_g)
     elif args.ablation == "P6":
         p6_d = _resolve_p6_delta(args.variant)
         learner_delta = p6_d
-        config_to_run = "attrhc_adaptive"
+        config_to_run = "attrsc_adaptive_v0"
         log.info("P6 variant=%s → learner_delta=%.2f", args.variant, p6_d)
     elif args.ablation == "P7":
         p7_l = _resolve_p7_decay(args.variant)
         cache_decay_lambda = p7_l
-        config_to_run = "attrhc_static"
+        config_to_run = "attrsc_static"
         log.info("P7 variant=%s → decay_lambda=%g", args.variant, p7_l)
     elif args.ablation == "A9":
         a9_mode = _resolve_a9_mode(args.variant)
-        config_to_run = "attrhc_adaptive"
+        config_to_run = "attrsc_adaptive_v0"
         # A9-calibrated: enable warmup calibration (pop-prior style)
         learner_mode = "pop-prior"
         log.info("A9 variant=%s → learner_mode=%s (warmup calibration enabled)",
                  args.variant, learner_mode)
     elif args.ablation == "A7":
         a7_verifier = _resolve_a7_verifier(args.variant)
-        config_to_run = "attrhc_adaptive"
+        config_to_run = "attrsc_adaptive_v0"
         log.info("A7 variant=%s → verifier=%s", args.variant, a7_verifier)
     elif args.ablation == "A10":
         a10_eviction = _resolve_a10_eviction(args.variant)
-        config_to_run = "attrhc_static"
+        config_to_run = "attrsc_static"
         log.info("A10 variant=%s → eviction=%s", args.variant, a10_eviction)
     elif args.ablation == "A12":
         a12_strategy = _resolve_a12_strategy(args.variant)
         if a12_strategy == "adaptive_v5":
-            config_to_run = "attrhc_adaptive_v5"
+            config_to_run = "attrsc_adaptive"
         elif a12_strategy == "static":
-            config_to_run = "attrhc_static"
+            config_to_run = "attrsc_static"
         else:  # adaptive-legacy
-            config_to_run = "attrhc_adaptive"
+            config_to_run = "attrsc_adaptive_v0"
         log.info("A12 variant=%s → config=%s", args.variant, config_to_run)
     elif args.ablation == "A13":
         v5_alpha, v5_beta = _resolve_a13_component(args.variant)
-        config_to_run = "attrhc_adaptive_v5"
+        config_to_run = "attrsc_adaptive"
         log.info("A13 variant=%s → α=%.2f β=%.2f", args.variant, v5_alpha, v5_beta)
     elif args.ablation == "A14":
         a14_variant = _resolve_a14_struct(args.variant)
@@ -573,16 +573,16 @@ def main() -> None:
             # Remove C1.6 from hard gate; keep C1.1–C1.5
             a14_enabled_checks = {"C1.1", "C1.2", "C1.3", "C1.4", "C1.5"}
             v5_gamma = 0.0  # also disable γ·Ψ_struct in τ(e,q)
-        config_to_run = "attrhc_adaptive_v5"
+        config_to_run = "attrsc_adaptive"
         log.info("A14 variant=%s → enabled_checks=%s γ=%.2f",
                  args.variant, a14_enabled_checks, v5_gamma)
     elif args.ablation == "P11":
         v5_alpha = _resolve_p11_alpha(args.variant)
-        config_to_run = "attrhc_adaptive_v5"
+        config_to_run = "attrsc_adaptive"
         log.info("P11 variant=%s → α=%.4f (β=%.2f fixed)", args.variant, v5_alpha, v5_beta)
     elif args.ablation == "P12":
         v5_beta = _resolve_p12_beta(args.variant)
-        config_to_run = "attrhc_adaptive_v5"
+        config_to_run = "attrsc_adaptive"
         log.info("P12 variant=%s → β=%.4f (α=%.2f fixed)", args.variant, v5_beta, v5_alpha)
 
     # ── Load dataset + ContentDB + LLM (re-use exp_crag_main setup) ─────
@@ -641,38 +641,38 @@ def main() -> None:
     log.info("Gold warmup: %d entries", len(warmup_pairs))
 
     # ── Build runner according to ablation ──────────────────────────────
-    if config_to_run in ("attrhc_off", "attrhc_static", "attrhc_adaptive",
-                         "attrhc_adaptive_v5"):
+    if config_to_run in ("attrsc_off", "attrsc_static", "attrsc_adaptive",
+                         "attrsc_adaptive_v0"):
         # All use AttrRetriever for typed AND-filter retrieval
         skyline = AttrRetriever(db=bundle.db, encoder=bundle.text_enc)
         # Replace the bundle's retriever with our ablation-tuned one
         bundle.pipeline.retriever = skyline
         bundle.retriever = skyline
 
-        # Cache (only needed for static/adaptive/adaptive_v5)
-        attrhc_cache = None
+        # Cache (only needed for static/adaptive/adaptive_v0)
+        attrsc_cache = None
         warmup_with_gen = [
             QAExample(qid=ex.qid, question=q, answers=[a], meta=ex.meta)
             for (q, a), ex in zip(warmup_pairs, warmup_examples) if a
         ]
-        if config_to_run in ("attrhc_static", "attrhc_adaptive", "attrhc_adaptive_v5"):
-            attrhc_cache = AttrHC(
+        if config_to_run in ("attrsc_static", "attrsc_adaptive", "attrsc_adaptive_v0"):
+            attrsc_cache = AttrSC(
                 max_capacity=args.capacity,
                 decay_lambda=cache_decay_lambda,        # P7
             )
             n_inj = _inject_warmup_attrhc(
-                attrhc_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
+                attrsc_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
             )
-            log.info("AttrHC cache: %d warmup entries injected", n_inj)
+            log.info("AttrSC cache: %d warmup entries injected", n_inj)
 
-        if config_to_run == "attrhc_off":
-            runner = AttrHCOffRunner(
+        if config_to_run == "attrsc_off":
+            runner = AttrSCOffRunner(
                 pipeline=bundle.pipeline, decomposer=attrhc_decomposer,
                 top_k=args.top_k,
             )
-        elif config_to_run == "attrhc_static":
-            runner = AttrHCStaticRunner(
-                skyline, gen_llm, cache=attrhc_cache,
+        elif config_to_run == "attrsc_static":
+            runner = AttrSCStaticRunner(
+                skyline, gen_llm, cache=attrsc_cache,
                 decomposer=attrhc_decomposer, text_enc=bundle.text_enc,
                 cosine_threshold=threshold,
                 top_k=args.top_k,
@@ -680,10 +680,10 @@ def main() -> None:
                 # A10: force eviction by writing LLM answers back on miss
                 write_back=(args.ablation == "A10"),
             )
-        elif config_to_run == "attrhc_adaptive":
+        elif config_to_run == "attrsc_adaptive_v0":
             # A8 / A9 / A7 / P6 / A12-legacy: same runner, different learner_mode + verifier + delta
-            runner = AttrHCAdaptiveRunner(
-                skyline, gen_llm, cache=attrhc_cache,
+            runner = AttrSCAdaptiveRunner(
+                skyline, gen_llm, cache=attrsc_cache,
                 decomposer=attrhc_decomposer, text_enc=bundle.text_enc,
                 fallback_threshold=threshold,
                 top_k=args.top_k,
@@ -691,10 +691,10 @@ def main() -> None:
                 learner_delta=learner_delta,                # P6
                 verifier_mode=a7_verifier,                  # A7
             )
-        elif config_to_run == "attrhc_adaptive_v5":
+        elif config_to_run == "attrsc_adaptive":
             # A12-v5 / A13 / A14 / P11 / P12: closed-form τ(e,q), no online learning
-            runner = AttrHCAdaptiveV5Runner(
-                skyline, gen_llm, cache=attrhc_cache,
+            runner = AttrSCAdaptiveV5Runner(
+                skyline, gen_llm, cache=attrsc_cache,
                 decomposer=attrhc_decomposer, text_enc=bundle.text_enc,
                 tau_base=threshold,
                 alpha=v5_alpha,
@@ -716,13 +716,13 @@ def main() -> None:
     # ── C1: A8 pop-prior needs a fitted population model ─────────────────
     # Without warmup calibration, _pop_coefs is None and _population_threshold
     # stays at fallback_threshold=0.85, making pop-prior identical to fixed-0.85.
-    if config_to_run == "attrhc_adaptive" and learner_mode == "pop-prior":
+    if config_to_run == "attrsc_adaptive_v0" and learner_mode == "pop-prior":
         _warmup_calibrate_for_pop_prior(
-            runner.learner, attrhc_cache, warmup_examples, bundle.text_enc,
+            runner.learner, attrsc_cache, warmup_examples, bundle.text_enc,
             attrhc_decomposer,
         )
 
-    if config_to_run == "attrhc_adaptive_v5":
+    if config_to_run == "attrsc_adaptive":
         rows, agg = _run_with_checkpoint(evaluate_attrhc_v5, runner, test_examples,
                                           config_to_run, out_dir)
     else:

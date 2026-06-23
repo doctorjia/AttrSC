@@ -186,7 +186,7 @@ def test_complex_date_produces_time_subgoal():
 def test_pipeline_with_rule_based_decomposer():
     """Pipeline configured with RuleBasedDecomposer runs without error."""
     from unittest.mock import MagicMock, patch
-    from attrhc.rag.pipeline import AttrHCPipeline, CacheMode
+    from attrhc.rag.pipeline import AttrSCPipeline, CacheMode
     from attrhc.llm.base import LLMResponse
 
     decomposer = RuleBasedDecomposer()
@@ -203,7 +203,7 @@ def test_pipeline_with_rule_based_decomposer():
 
     evaluator = MagicMock()
 
-    pipeline = AttrHCPipeline(
+    pipeline = AttrSCPipeline(
         decomposer=decomposer,
         cache=cache,
         retriever=retriever,

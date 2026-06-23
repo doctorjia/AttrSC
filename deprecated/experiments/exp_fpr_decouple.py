@@ -11,11 +11,11 @@ This is purely no-LLM: the cached answer is the gold warmup answer for the
 matched warmup entry; EM is compared against the *test* query's gold answer.
 No generation step needed.
 
-Systems evaluated (same 4 as main table):
-  attrhc_static, attrhc_adaptive_v5, gptcache_on, vcache_static
+Systems evaluated (historical W7 setup):
+  attrsc_static, attrsc_adaptive, gptcache_on, vcache_static
 
 Usage:
-    python -m experiments.exp_fpr_decouple \\
+    python -m deprecated.experiments.exp_fpr_decouple \\
         --crag-dir cache/crag_balanced \\
         --warmup cache/crag_balanced/warmup.jsonl \\
         --n-sample 100 \\
@@ -38,7 +38,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from attrhc.cache.attrhc import AttrHC, LookupState
+from attrhc.cache.attrhc import AttrSC, LookupState
 from attrhc.cache import AttrPayload
 from attrhc.cache.entry import CacheEntry
 from attrhc.cache.skyline.typed_skyline import _parse_iso_to_ts
@@ -117,8 +117,8 @@ def _build_entry(
 
 # ── Warmup loader ────────────────────────────────────────────────────────────
 
-def _load_warmup(path: str, enc: TextEncoder, decomp: RuleBasedDecomposer) -> AttrHC:
-    cache = AttrHC(max_capacity=500)
+def _load_warmup(path: str, enc: TextEncoder, decomp: RuleBasedDecomposer) -> AttrSC:
+    cache = AttrSC(max_capacity=500)
     rows = []
     with open(path) as f:
         for line in f:
@@ -154,7 +154,7 @@ def _aej_is_wrong(cached_answer: str, retrieved_docs: list[str], sub_goals: list
 
 # ── Per-system lookup functions ──────────────────────────────────────────────
 
-def _make_attrhc_static_lookup(cache: AttrHC, threshold: float = 0.85):
+def _make_attrsc_static_lookup(cache: AttrSC, threshold: float = 0.85):
     def fn(sub_goals, q_emb, decomp):
         result = cache.lookup_two_tier(
             sub_goals, q_emb,
@@ -167,7 +167,7 @@ def _make_attrhc_static_lookup(cache: AttrHC, threshold: float = 0.85):
     return fn
 
 
-def _make_attrhc_v5_lookup(cache: AttrHC):
+def _make_attrhc_v5_lookup(cache: AttrSC):
     def fn(sub_goals, q_emb, decomp):
         t2 = lookup_tier2_v5(
             cache, sub_goals, q_emb, "",
@@ -181,7 +181,7 @@ def _make_attrhc_v5_lookup(cache: AttrHC):
     return fn
 
 
-def _make_gptcache_lookup(cache: AttrHC, threshold: float = 0.85):
+def _make_gptcache_lookup(cache: AttrSC, threshold: float = 0.85):
     """GPTCache-like: pure cosine without typed hard gate."""
     def fn(sub_goals, q_emb, decomp):
         # Tier-2 only: find nearest by cosine, ignore Tier-1 typed checks.
@@ -199,7 +199,7 @@ def _make_gptcache_lookup(cache: AttrHC, threshold: float = 0.85):
     return fn
 
 
-def _make_vcache_lookup(cache: AttrHC, threshold: float = 0.85):
+def _make_vcache_lookup(cache: AttrSC, threshold: float = 0.85):
     """vCache-like: cosine-only, same as GPTCache for this FPR comparison."""
     return _make_gptcache_lookup(cache, threshold)
 
@@ -355,8 +355,8 @@ def main() -> None:
 
     # Build per-system lookup functions.
     systems = [
-        ("attrhc_static",     _make_attrhc_static_lookup(cache, args.threshold)),
-        ("attrhc_adaptive_v5", _make_attrhc_v5_lookup(cache)),
+        ("attrsc_static",     _make_attrsc_static_lookup(cache, args.threshold)),
+        ("attrsc_adaptive",    _make_attrhc_v5_lookup(cache)),
         ("gptcache_on",       _make_gptcache_lookup(cache, args.threshold)),
         ("vcache_static",     _make_vcache_lookup(cache, args.threshold)),
     ]

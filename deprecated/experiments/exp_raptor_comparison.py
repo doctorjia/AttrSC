@@ -42,8 +42,8 @@ from attrhc.utils import ensure_dir, set_seed, write_jsonl
 
 from data_pipeline.common import build_loader, take
 from experiments.common import build_pipeline, seed_db_from_examples
-from experiments.exp_motivation import STRATA_ORDER, N_DIMS, label_constraints, stratum_label
-from experiments.exp_typed_submodular import (
+from deprecated.experiments.exp_motivation import STRATA_ORDER, N_DIMS, label_constraints, stratum_label
+from deprecated.experiments.exp_typed_submodular import (
     question_to_subgoals,
     encode_subgoals,
     passage_title,

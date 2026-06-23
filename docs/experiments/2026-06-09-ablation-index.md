@@ -7,9 +7,9 @@
 **上一级文档：**
 - [2026-06-06-ablation-progress.md](./2026-06-06-ablation-progress.md) — 14 个 ablation 类别 / 58 个变体的进度跟踪与详细结果
 - [reports/ablations_summary.md](../reports/ablations_summary.md) — 综合报告（人读版）
-- [REVISION_PROGRESS.md](../../../AttrHC_Draft/REVISION_PROGRESS.md) — 论文修订 checklist
-- [review_0609.md](../../../AttrHC_Draft/review_0609.md) — 2026-06-08 Stanford Agentic Reviewer 报告
-- **[AttrHC_design_v5.md](../AttrHC_design_v5.md)** — 当前 (2026-06-10) 主设计；本索引以 v5 为准
+- [REVISION_PROGRESS.md](../../../AttrSC_Draft/REVISION_PROGRESS.md) — 论文修订 checklist
+- [review_0609.md](../../../AttrSC_Draft/review_0609.md) — 2026-06-08 Stanford Agentic Reviewer 报告
+- **[AttrSC_design_v5.md](../AttrSC_design_v5.md)** — 当前 (2026-06-10) 主设计；本索引以 v5 为准
 - **[superpowers/specs/2026-06-10-tier2-tau-v5-design.md](../superpowers/specs/2026-06-10-tier2-tau-v5-design.md)** — τ(e,q) 闭式公式与默认参数
 
 **Legend (状态 / 优先级)：**
@@ -29,7 +29,7 @@
 | 2 | SubGoal 类别从 5 → 7（新增 `StructuralSubGoal`）| 影响 decomposer / Tier-1 | 新增 A14（C1.6 incompat matrix）+ EXP-N11（Struct regex coverage）|
 | 3 | Tier-1 形式化为六重检查（C1.1–C1.6）| 直接对应论文 §III.C | 新增 A15（C1.5 predicate）+ A16（六检查增量）|
 | 4 | Tier-2 引入闭式 `τ(e,q) = τ_base + α·Ψ_exp + β·V(e)·(1−A_exp)` | 三个新加性项 | 新增 A12（策略三方对比）+ A13（α/β 组件消融）+ P11（α）+ P12（β）+ P13（τ_base）+ P14（τ_min/τ_max）+ A17（V(e) 分类扰动）|
-| 5 | AEJ 从在线 verifier 降级为离线 diagnostic | A7/P5/P9/EXP-N6/EXP-N7 叙事变 | 不删除，全部加 ⬇️ 标记并改 target = `attrhc_adaptive` (legacy)；A7 重新作为"v5 主路径不需要 verifier"的证据 |
+| 5 | AEJ 从在线 verifier 降级为离线 diagnostic | A7/P5/P9/EXP-N6/EXP-N7 叙事变 | 不删除，全部加 ⬇️ 标记并改 target = `attrsc_adaptive` (legacy)；A7 重新作为"v5 主路径不需要 verifier"的证据 |
 
 ### v5.2 计数变化（v4-revised → v5）
 
@@ -65,9 +65,9 @@
 
 | 类别 | 数量 | 状态 | 论文章节 | 源数据根目录 |
 |------|------|------|---------|-------------|
-| **A 系列** (架构/组件消融 A1–A11) | 11 类 / 27 变体 | ✅ 全跑 | §IV.D.1 Ablation | [AttrHC/results/exp_crag_ablation_A*](../results/) |
+| **A 系列** (架构/组件消融 A1–A11) | 11 类 / 27 变体 | ✅ 全跑 | §IV.D.1 Ablation | [AttrSC/results/exp_crag_ablation_A*](../results/) |
 | **A 系列 v5 新增** (A12–A17, 🆕 2026-06-10) | 6 类 / 23 变体 | ⏳ 全部待跑 | §III.D.1-D.2 + §IV.D.1 | n/a |
-| **P 系列** (参数灵敏度 P1–P10) | 10 类 / 58 变体 | ✅ 全跑（7 类 / 40 变体，缺 P3/P8/P9） | §IV.D.2 Sensitivity | [AttrHC/results/exp_crag_ablation_P*](../results/) |
+| **P 系列** (参数灵敏度 P1–P10) | 10 类 / 58 变体 | ✅ 全跑（7 类 / 40 变体，缺 P3/P8/P9） | §IV.D.2 Sensitivity | [AttrSC/results/exp_crag_ablation_P*](../results/) |
 | **P 系列 v5 新增** (P11–P14, 🆕 2026-06-10) | 4 类 / 20 变体 | ⏳ 全部待跑 | §III.D.2 + §IV.D.2 | n/a |
 | **EXP-N 系列** (REVIEW 触发的额外实验 N1–N10) | 10 类 | 4 类 ✅ / 1 类 🟡 / 5 类 ⏳ | §IV + §V | 详见 §3 |
 | **EXP-N 系列 v5 新增** (Completeness/Struct, 🆕 2026-06-10) | 2 类 | ⏳ 全部待跑 | §III.B Theorem 实证 | n/a |
@@ -86,7 +86,7 @@
 | ⏳ 待跑 P1/P2 | 6 类 | ~80 cells | 21% |
 | **总工作体量** | **37 类** | **~220 cells** | **100%** |
 
-> ⚠️ **数据真实性说明：** ablation-progress.md §10.1/10.2/10.3/10.6/10.7/10.8 声称 A7/A10/EXP-N1/EXP-N2/EXP-N3/EXP-N4 已完成，但本索引审计时 `AttrHC/results/` 实际只含 58 个 `exp_crag_ablation_A*/P*` 目录，**未发现 A7/A10/EXP-N 系列 result 目录**。这意味着：
+> ⚠️ **数据真实性说明：** ablation-progress.md §10.1/10.2/10.3/10.6/10.7/10.8 声称 A7/A10/EXP-N1/EXP-N2/EXP-N3/EXP-N4 已完成，但本索引审计时 `AttrSC/results/` 实际只含 58 个 `exp_crag_ablation_A*/P*` 目录，**未发现 A7/A10/EXP-N 系列 result 目录**。这意味着：
 > 1. 进度文档与实际文件系统之间存在偏差，可能是 (a) 结果在另一台机器，(b) git push 前被 gitignore，(c) 文档超前。
 > 2. 引用其数据时论文必须先在本地复跑一遍并落盘。
 > 3. 详见 §3 与 §6 末尾的"源数据核实"段。
@@ -110,12 +110,12 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 验证语义信号 ω 在 3-D Pareto 里是否关键；score plateau（B=10）离散化是否为 3-D Pareto 工作的关键机制 |
-| **跑在哪个 config** | `attrhc_off` (Skyline RAG, no cache) |
+| **跑在哪个 config** | `attrsc_off` (Skyline RAG, no cache) |
 | **变体数** | 3 (full / no-omega / no-plateau) |
 | **优先级** | 🟢 P3（已跑完，结论清晰） |
 | **输入** | 700 test queries × 3 变体 = 2100 query；变体参数：omega_mode ∈ {`OMEGA_FULL`, `OMEGA_NO_OMEGA`, `OMEGA_NO_PLATEAU`} |
 | **输出** | 每变体 1 个 `summary.json`：F1 / para F1 / hn F1 / novel F1 / ok_calls |
-| **代码位置** | [AttrHC/attrhc/retrieval/skyline_retriever.py](../attrhc/retrieval/skyline_retriever.py) (加 `omega_mode` 参数 + 3 class constants) |
+| **代码位置** | [AttrSC/attrhc/retrieval/skyline_retriever.py](../attrhc/retrieval/skyline_retriever.py) (加 `omega_mode` 参数 + 3 class constants) |
 | **源数据** | [results/exp_crag_ablation_A1-full/](../results/exp_crag_ablation_A1-full/) · [A1-no-omega](../results/exp_crag_ablation_A1-no-omega/) · [A1-no-plateau](../results/exp_crag_ablation_A1-no-plateau/) |
 | **关键发现** | no-omega 跌 12.0pp（novel 跌 21.5pp）—— ω 主导；no-plateau 仅跌 0.2pp —— plateau 离散化不是关键 |
 
@@ -124,7 +124,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 验证 typed-attribute（entity typed-cosine, geo typed-cosine, time range-overlap, numeric ±5%）对检索多样性与 F1 的边际贡献 |
-| **跑在哪个 config** | `attrhc_off` |
+| **跑在哪个 config** | `attrsc_off` |
 | **变体数** | 3 (full / no-attr / text-only) |
 | **优先级** | 🟢 P3（已跑完） |
 | **输入** | 700 test queries × 3 变体 = 2100 query；变体参数：phi_attr_mode ∈ {`PHI_ATTR_FULL`, `NO_ATTR`, `TEXT_ONLY`} |
@@ -139,7 +139,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 查询关键词的字面 substring 出现 + SemanticSubGoal 软 cosine（cos≥0.5）对 precision 有没有帮助 |
-| **跑在哪个 config** | `attrhc_off` |
+| **跑在哪个 config** | `attrsc_off` |
 | **变体数** | 2 (full / no-pres) |
 | **优先级** | 🟢 P3（已跑完） |
 | **输入** | 700 test × 2 变体 = 1400 query；变体参数：phi_pres_mode ∈ {`PHI_PRES_FULL`, `NO_PRES`} |
@@ -152,7 +152,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 3-D Pareto 融合 vs 单维度排序（dense top-k）vs 加权求和哪个更好 |
-| **跑在哪个 config** | `attrhc_off` |
+| **跑在哪个 config** | `attrsc_off` |
 | **变体数** | 3 (three-signal / omega-only / linear) |
 | **优先级** | 🟢 P3（已跑完） |
 | **输入** | 700 test × 3 变体 = 2100 query；变体参数：score_mode ∈ {`SCORE_THREE_SIGNAL`, `OMEGA_ONLY`, `LINEAR`} |
@@ -166,7 +166,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 验证 Phase 2 (typed-coverage greedy) + Phase 3 (Pareto dropout over typed-coverage set) 是否必要；还是 dense top-k 已足够 |
-| **跑在哪个 config** | `attrhc_off` |
+| **跑在哪个 config** | `attrsc_off` |
 | **变体数** | 4 (three-phase / no-phase2 / no-phase3 / dense-only) |
 | **优先级** | 🟢 P2（未跑，低 ROI：与 A1/A4 趋势一致预测不会改变结论） |
 | **输入** | 700 test × 4 变体 = 2800 query；变体参数：phase2_enabled / phase3_enabled ∈ {True, False} |
@@ -182,7 +182,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 比较 richness-weighted FPS seeding vs random vs unweighted FPS vs dense top-k seeding 哪个更适合 DocumentSkylineCache |
-| **跑在哪个 config** | `attrhc_static`（document seed 阶段） |
+| **跑在哪个 config** | `attrsc_static`（document seed 阶段） |
 | **变体数** | 4 (fps-rich / random / no-richness / dense-top) |
 | **优先级** | 🟢 P2（未跑） |
 | **输入** | 700 test × 4 变体 = 2800 query；变体参数：`cache_seed_mode ∈ {"fps_rich", "random", "fps_uniform", "dense_top"}` |
@@ -197,14 +197,14 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | **(v5 重新框定)** 验证 v5 主路径 `adaptive_v5` 不需要任何在线 verifier 也能维持 F1；原结论"AEJ ≈ LLM-judge ≈ no-verifier (0.06pp 内)"在 v5 下变成更强的主张——AEJ 完全可以离线化为 diagnostic |
-| **跑在哪个 config** | `attrhc_adaptive` (legacy) — 仅作为 verifier 设计选择的对照；**v5 主表使用 `attrhc_adaptive_v5`，不调用 verifier** |
+| **跑在哪个 config** | `attrsc_adaptive` (legacy) — 仅作为 verifier 设计选择的对照；**v5 主表使用 `attrsc_adaptive_v5`，不调用 verifier** |
 | **变体数** | 4 (aej / llm-judge / entity-only / no-aej) |
 | **优先级** | 🟢 P2（v5 下降级；原 P0 的"AEJ design choice"主张已被 v5 闭式 τ 取代）|
 | **输入** | 700 test × 4 变体 = 2800 query；变体：verifier_mode ∈ {`aej`, `llm_judge`, `entity_only`, `no_aej`} |
 | **输出** | F1 / cache_hit / FP / para F1 / hn F1 / novel F1 / LLM calls |
 | **代码位置** | [attrhc/verifier/aej.py](../attrhc/verifier/aej.py) + [attrhc/verifier/__init__.py](../attrhc/verifier/__init__.py)；exp_crag_ablations.py 加 A7 分支 |
 | **声称源数据** | [results/exp_crag_ablation_A7-aej/](../results/exp_crag_ablation_A7-aej/) · [A7-llm-judge](../results/exp_crag_ablation_A7-llm-judge/) · [A7-entity-only](../results/exp_crag_ablation_A7-entity-only/) · [A7-no-aej](../results/exp_crag_ablation_A7-no-aej/) |
-| **实际状态** | ⚠️ **A7 result 目录在 `AttrHC/results/` 未发现**；ablation-progress.md §10.1 报告 4 变体 F1 ∈ [0.6854, 0.6860]，差 0.06pp（噪声内），llm-judge 因 +1 LLM call 慢 ~30s/run |
+| **实际状态** | ⚠️ **A7 result 目录在 `AttrSC/results/` 未发现**；ablation-progress.md §10.1 报告 4 变体 F1 ∈ [0.6854, 0.6860]，差 0.06pp（噪声内），llm-judge 因 +1 LLM call 慢 ~30s/run |
 | **v5 下的关键发现** | 4 变体全部在 0.06pp 内 → "verifier mode 不影响 gold warmup 的 F1" 印证 v5 把 AEJ 移出主路径是无损操作；论文 §III.D 将此作为 AEJ 降级到 ablation-only 的实证支持 |
 | **需复跑的紧急度** | 🟢 低：v5 下论文 §III.D 仅需引用结论一句，不再依赖具体数字 |
 | **关联 v5 ablation** | A12 (策略对比，包含 no-verifier) — 替代 A7 在主表中的角色 |
@@ -214,14 +214,14 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | **(v5 重新框定)** 比较 5 种 Tier-2 阈值策略 — **核心论文主张**：v5 闭式 `τ(e,q)` (Strategy B) 在 EHR 上同时超越静态阈值与 legacy 在线学习 |
-| **跑在哪个 config** | `attrhc_adaptive_v5` (🆕 v5 primary) / `attrhc_static` (Strategy A) / `attrhc_adaptive` (legacy, 现降级为对照) |
+| **跑在哪个 config** | `attrsc_adaptive_v5` (🆕 v5 primary) / `attrsc_static` (Strategy A) / `attrsc_adaptive` (legacy, 现降级为对照) |
 | **变体数** | **5** (adaptive_v5 🆕 / adaptive (legacy) / fixed-0.85 / fixed-0.90 / pop-prior) |
 | **优先级** | 🔴 **P0**（v5 下从 P3 升 P0；论文 §III.D.1 + §IV.D 主表的关键行）|
 | **输入** | 700 test × 5 变体 = 3500 query；变体：`lookup_mode ∈ {adaptive_v5, adaptive, static}` × `learner_mode ∈ {n/a, adaptive, fixed-0.85, fixed-0.90, pop_prior}` |
 | **输出** | F1 / para F1 / hn F1 / novel F1 / hit / FP / **EHR** (paraphrase hit − HN FP，v5 新增 headline 指标) |
 | **代码位置** | [attrhc/cache/tier2_lookup_v5.py](../attrhc/cache/tier2_lookup_v5.py) + [attrhc/cache/tau_v5.py](../attrhc/cache/tau_v5.py)（🆕 v5）；[attrhc/cache/online_learner.py](../attrhc/cache/online_learner.py)（legacy）|
 | **源数据** | **legacy 4 变体已有：** [A8-adaptive](../results/exp_crag_ablation_A8-adaptive/) · [A8-fixed-0.85](../results/exp_crag_ablation_A8-fixed-0.85/) · [A8-fixed-0.90](../results/exp_crag_ablation_A8-fixed-0.90/) · [A8-pop-prior](../results/exp_crag_ablation_A8-pop-prior/)；**adaptive_v5 待跑：** `results/exp_crag_ablation_A8-adaptive_v5/` |
-| **v5 关键发现（已知 + 待补）** | **adaptive_v5 EHR 0.1604 (待复跑确认) > static 0.1468 > legacy adaptive 0.1237**；adaptive_v5 是首个在 EHR 上严格超越 static 的 AttrHC 配置；legacy adaptive 在 CRAG 数据密度下回退 161 paraphrase（pop-prior τ_pop=0.925 过保守）|
+| **v5 关键发现（已知 + 待补）** | **adaptive_v5 EHR 0.1604 (待复跑确认) > static 0.1468 > legacy adaptive 0.1237**；adaptive_v5 是首个在 EHR 上严格超越 static 的 AttrSC 配置；legacy adaptive 在 CRAG 数据密度下回退 161 paraphrase（pop-prior τ_pop=0.925 过保守）|
 | **v5 复跑工作量** | 🟡 1 cell × 700 query ≈ 30 min；新建 `--variant adaptive_v5` 分支 + 引用 v5 设计的 EHR 数字 |
 | **关联 v5 ablation** | A13 (τ 组件消融) — 解构 adaptive_v5 的内部；P11/P12/P13 — 验证默认 (α, β, τ_base) 是局部最优 |
 | **论文位置** | §III.D.1 (v5 闭式 τ 主张) / §IV.D.1 ablation table 第一行 / Table V summary 比较 |
@@ -231,7 +231,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | **(v5 重新框定)** 验证 legacy `PerEntryOnlineLearner` 的 calibration flow 走通；v5 主路径 `adaptive_v5` 不需要 calibration，本 ablation 仅在论文 §IV.D ablation 链路保留用于解释 legacy adaptive 为什么失败 |
-| **跑在哪个 config** | `attrhc_adaptive` (legacy) — **v5 主路径 `adaptive_v5` 无对应步骤** |
+| **跑在哪个 config** | `attrsc_adaptive` (legacy) — **v5 主路径 `adaptive_v5` 无对应步骤** |
 | **变体数** | 1 (calibrated) |
 | **优先级** | 🟢 P3（v5 下降级；原 P3 保持）|
 | **输入** | 700 test × 1 = 700 query；变体：learner_mode=`pop-prior` + `_warmup_calibrate_for_pop_prior()` + `learner.fit_all_after_warmup()` |
@@ -245,14 +245,14 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 验证 Pareto-diversity dropout 是不是真比 LRU/FIFO 好 |
-| **跑在哪个 config** | `attrhc_static` |
+| **跑在哪个 config** | `attrsc_static` |
 | **变体数** | 4 (pareto / lru / fifo / linear) |
 | **优先级** | 🔴 P0（REVIEW 显式要求；4 跑 ~14 min，已完成但源数据未落本地） |
 | **输入** | 700 test × 4 变体 = 2800 query；变体：eviction_policy ∈ {`pareto`, `lru`, `fifo`, `linear`} |
 | **输出** | F1 / cache_hit / FP / para F1 / hn F1 / novel F1 / latency p50 |
 | **代码位置** | [attrhc/cache/skyline/lru_fifo.py](../attrhc/cache/skyline/lru_fifo.py)（`LRUEvictionMaintainer` + `FIFOEvictionMaintainer`）+ `attrhc/cache/attrhc.py` 统一 `eviction_policy` interface |
 | **声称源数据** | [results/exp_crag_ablation_A10-pareto](../results/exp_crag_ablation_A10-pareto/) · [A10-lru](../results/exp_crag_ablation_A10-lru/) · [A10-fifo](../results/exp_crag_ablation_A10-fifo/) · [A10-linear](../results/exp_crag_ablation_A10-linear/) |
-| **实际状态** | ⚠️ **A10 result 目录在 `AttrHC/results/` 未发现**；ablation-progress.md §10.2 报告 Pareto F1=0.66 vs LRU/FIFO 0.35（差 31pp） |
+| **实际状态** | ⚠️ **A10 result 目录在 `AttrSC/results/` 未发现**；ablation-progress.md §10.2 报告 Pareto F1=0.66 vs LRU/FIFO 0.35（差 31pp） |
 | **关键发现（声称）** | Pareto 显著领先（0.66 vs LRU 0.35 vs FIFO 0.35 vs Linear 0.55）；LRU/FIFO FP 爆炸（0.366/0.444） |
 | **需复跑的紧急度** | 🟡 中：Pareto vs LRU 31pp F1 差是论文核心 claim，必须在本地复跑落盘才能进 xlsx |
 
@@ -261,7 +261,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | LLM decomposer 提升是否值 2x LLM 成本 |
-| **跑在哪个 config** | `attrhc_off` |
+| **跑在哪个 config** | `attrsc_off` |
 | **变体数** | 2 (rule / llm) |
 | **优先级** | 🟢 P3（已跑完，反直觉负面发现） |
 | **输入** | 700 test × 2 变体 = 1400 query；变体：decomposer ∈ {`RuleBasedDecomposer`, `Decomposer(llm=gen_llm)`} |
@@ -276,7 +276,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | **v5 论文核心 ablation**：直接对比 v5 闭式 `τ(e,q)` (Strategy B) / 静态 τ_0 (Strategy A) / legacy 在线学习器三种 Tier-2 策略 |
-| **跑在哪个 config** | `attrhc_adaptive_v5` (v5) / `attrhc_static` (Strategy A) / `attrhc_adaptive` (legacy) |
+| **跑在哪个 config** | `attrsc_adaptive_v5` (v5) / `attrsc_static` (Strategy A) / `attrsc_adaptive` (legacy) |
 | **变体数** | 3 (adaptive_v5 / static / adaptive-legacy) |
 | **优先级** | 🔴 **P0**（v5 主张的最关键 ablation；论文 §III.D 主表 + §IV.D.1 Table III 头行）|
 | **输入** | 700 test × 3 变体 = 2100 query；变体：`lookup_mode ∈ {adaptive_v5, two_tier, adaptive}` |
@@ -293,7 +293,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 解构 `τ(e,q) = τ_base + α·Ψ_exp + β·V(e)·(1−A_exp)` 中两个加性项各自的贡献；隔离 Explicit Conflict (Ψ_exp) 与 Implicit Volatility (V·(1−A_exp)) 的影响 |
-| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **跑在哪个 config** | `attrsc_adaptive_v5` |
 | **变体数** | 4 (full / α=0 / β=0 / α=β=0) |
 | **优先级** | 🔴 **P0**（直接验证 method.tex Eq.(8) 两个加性项的必要性）|
 | **输入** | 700 test × 4 变体 = 2800 query；变体：`(α, β) ∈ {(0.07, 0.07), (0, 0.07), (0.07, 0), (0, 0)}` |
@@ -310,7 +310,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 验证 v5.1 新增的 `StructuralSubGoal` + Tier-1 C1.6 incompatibility matrix 对结构性硬负例（RANKING 查询误命中 LOOKUP entry）的安全性贡献 |
-| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **跑在哪个 config** | `attrsc_adaptive_v5` |
 | **变体数** | 3 (full / no-struct-subgoal / no-incompat-matrix) |
 | **优先级** | 🔴 **P0**（直接验证 v5.1 新增的 SubGoal 类别 + 论文 Theorem III.1 case 5）|
 | **输入** | 700 test × 3 变体 = 2100 query；变体：`decomposer.enable_struct ∈ {True, False}` × `tier1.enable_c16_incompat ∈ {True, False}` |
@@ -327,7 +327,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 验证 Tier-1 C1.5 predicate check（"directed" vs "starred" 类硬负例）的边际贡献；对应论文 Theorem III.1 case 6 的可执行 gate |
-| **跑在哪个 config** | `attrhc_adaptive_v5` (v5) + `attrhc_static` (cross-strategy 验证) |
+| **跑在哪个 config** | `attrsc_adaptive_v5` (v5) + `attrsc_static` (cross-strategy 验证) |
 | **变体数** | 2 (with-C1.5 / without-C1.5) × 2 strategies = **4 cells** |
 | **优先级** | 🟡 **P1**（论文 §III.C 必须证明 C1.5 不是冗余）|
 | **输入** | 700 test × 4 = 2800 query；变体：`tier1.enable_c15_predicate ∈ {True, False}` × `lookup_mode ∈ {adaptive_v5, two_tier}` |
@@ -343,7 +343,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 增量打开 Tier-1 六检查，测每条 (C1.1, C1.2, C1.3, C1.4, C1.5, C1.6) 的边际 F1/FP 贡献 |
-| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **跑在哪个 config** | `attrsc_adaptive_v5` |
 | **变体数** | 6 (累积) (C1+C2 baseline → +C3 → +C4 → +C5 → +C6) |
 | **优先级** | 🟡 **P1**（论文 §III.C Table 增量贡献说明）|
 | **输入** | 700 test × 6 变体 = 4200 query；变体：`tier1.enabled_checks ⊂ {C1.1, …, C1.6}` |
@@ -360,7 +360,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 验证 v5 设计文档 §2.2.3 中给出的 V(e) 类别先验（financial 0.8 / deictic 0.6 / person 0.5 / org 0.3 / geo 0.1 / sem 0.1 / raw 0.2）是否对结果敏感 |
-| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **跑在哪个 config** | `attrsc_adaptive_v5` |
 | **变体数** | 4 (default-prior / uniform-0.5 / binary-financial-vs-rest / inverse-prior) |
 | **优先级** | 🟡 **P1**（论文 §III.D.2 V(e) 设计需 robustness 证据）|
 | **输入** | 700 test × 4 变体 = 2800 query；变体：`tau_v5.volatility_prior ∈ {DEFAULT, UNIFORM, BINARY, INVERSE}` |
@@ -381,7 +381,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 缓存 lookup cosine 阈值对 recall/precision 的影响；找 v6 默认 θ_ω=0.85 是否最优 |
-| **跑在哪个 config** | `attrhc_static` |
+| **跑在哪个 config** | `attrsc_static` |
 | **变体数** | 8 (0.50 / 0.60 / 0.65 / 0.70 / 0.75 / 0.80 / 0.85 / 0.90) |
 | **优先级** | 🟢 P3（已跑完） |
 | **输入** | 700 test × 8 变体 = 5600 query；变体：θ_ω ∈ {0.50, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90} |
@@ -395,7 +395,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | plateau 离散化的 bin 数 B 对 Pareto 边界的影响 |
-| **跑在哪个 config** | `attrhc_off` |
+| **跑在哪个 config** | `attrsc_off` |
 | **变体数** | 5 (2 / 5 / 10 / 20 / 50) |
 | **优先级** | 🟢 P3（已跑完） |
 | **输入** | 700 test × 5 变体 = 3500 query；变体：plateau_bins ∈ {2, 5, 10, 20, 50} |
@@ -408,7 +408,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 找最优 coverage threshold τ_cov；与 A5 (Phase 2/3) 联合定位最佳 phase 策略 |
-| **跑在哪个 config** | `attrhc_off` |
+| **跑在哪个 config** | `attrsc_off` |
 | **变体数** | 6 (τ_cov ∈ {0.2, 0.4, 0.6, 0.7, 0.8, 0.9}) |
 | **优先级** | 🟢 P2（未跑，与 A5 同源 ROI 低） |
 | **输入** | 700 test × 6 变体 = 4200 query；变体：τ_cov ∈ {0.2, 0.4, 0.6, 0.7, 0.8, 0.9} |
@@ -424,7 +424,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 缓存容量对 hit rate / F1 的影响；找 v6 默认 200 是否最优 |
-| **跑在哪个 config** | `attrhc_static` |
+| **跑在哪个 config** | `attrsc_static` |
 | **变体数** | 5 (50 / 100 / 200 / 400 / 800) |
 | **优先级** | 🟢 P3（已跑完） |
 | **输入** | 700 test × 5 变体 = 3500 query；变体：max_capacity ∈ {50, 100, 200, 400, 800} |
@@ -436,13 +436,13 @@
 
 | 字段 | 内容 |
 |------|------|
-| **目标** | **(v5 重新框定)** AEJ grounding threshold 的 robustness；**v5 主路径不调用 AEJ**，本扫描仅在 legacy `attrhc_adaptive` 路径有意义 |
-| **跑在哪个 config** | `attrhc_adaptive` (legacy) |
+| **目标** | **(v5 重新框定)** AEJ grounding threshold 的 robustness；**v5 主路径不调用 AEJ**，本扫描仅在 legacy `attrsc_adaptive` 路径有意义 |
+| **跑在哪个 config** | `attrsc_adaptive_v0` (legacy) |
 | **变体数** | 7 (0.20 / 0.30 / 0.40 / 0.50 / 0.60 / 0.70 / 0.80) |
 | **优先级** | 🟢 P3（v5 下降级；原 P3 保持）|
 | **输入** | 700 test × 7 变体 = 4900 query；变体：grounding_threshold ∈ {0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80} |
 | **输出** | F1 / para F1 / hn F1 / novel F1 / hit |
-| **代码位置** | [attrhc/verifier/aej.py](../attrhc/verifier/aej.py) + AttrHCAdaptiveRunner 加 `grounding_threshold: float = 0.50` 参数 |
+| **代码位置** | [attrhc/verifier/aej.py](../attrhc/verifier/aej.py) + AttrSCAdaptiveRunner 加 `grounding_threshold: float = 0.50` 参数 |
 | **源数据** | [P5-0.20](../results/exp_crag_ablation_P5-0.20/) · [P5-0.30](../results/exp_crag_ablation_P5-0.30/) · [P5-0.40](../results/exp_crag_ablation_P5-0.40/) · [P5-0.50](../results/exp_crag_ablation_P5-0.50/) · [P5-0.60](../results/exp_crag_ablation_P5-0.60/) · [P5-0.70](../results/exp_crag_ablation_P5-0.70/) · [P5-0.80](../results/exp_crag_ablation_P5-0.80/) |
 | **关键发现** | 7 个 threshold 全部 F1 ∈ [0.685, 0.688]（差 0.3pp）—— AEJ threshold 完全 robust |
 | **v5 下的论文位置** | §III.D AEJ 段落仅引用此结论"AEJ θ 在 [0.20, 0.80] 内 F1 swing ≤ 0.3pp" 作为 AEJ 可降级为 offline diagnostic 的支持 |
@@ -451,8 +451,8 @@
 
 | 字段 | 内容 |
 |------|------|
-| **目标** | **(v5 重新框定)** legacy 在线学习器的 δ robustness；**v5 主路径不使用 learner**，本扫描仅在 legacy `attrhc_adaptive` 路径有意义 |
-| **跑在哪个 config** | `attrhc_adaptive` (legacy) |
+| **目标** | **(v5 重新框定)** legacy 在线学习器的 δ robustness；**v5 主路径不使用 learner**，本扫描仅在 legacy `attrsc_adaptive` 路径有意义 |
+| **跑在哪个 config** | `attrsc_adaptive` (legacy) |
 | **变体数** | 5 (0.01 / 0.05 / 0.10 / 0.15 / 0.20) |
 | **优先级** | 🟢 P3（v5 下降级；原 P3 保持）|
 | **输入** | 700 test × 5 变体 = 3500 query；变体：δ ∈ {0.01, 0.05, 0.10, 0.15, 0.20} |
@@ -466,7 +466,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | entry recency score 的指数衰减率对 evict 决策和最终 F1 的影响 |
-| **跑在哪个 config** | `attrhc_static` |
+| **跑在哪个 config** | `attrsc_static` |
 | **变体数** | 6 (1e-5 / 5e-5 / 1e-4 / 5e-4 / 1e-3 / 1e-2) |
 | **优先级** | 🟢 P3（已跑完） |
 | **输入** | 700 test × 6 变体 = 4200 query；变体：decay_lambda ∈ {1e-5, 5e-5, 1e-4, 5e-4, 1e-3, 1e-2} per-second |
@@ -480,7 +480,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 找最优 richness floor ρ_floor；与 A6 (seeding mode) 联合定位最佳 doc cache 初始化 |
-| **跑在哪个 config** | `attrhc_static` |
+| **跑在哪个 config** | `attrsc_static` |
 | **变体数** | 4 (ρ_floor ∈ {0, 1, 2, 3}) |
 | **优先级** | 🟢 P2（未跑） |
 | **输入** | 700 test × 4 变体 = 2800 query；变体：ρ_floor ∈ {0, 1, 2, 3} |
@@ -495,7 +495,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | **(v5 重新框定)** AEJ entity/keyword fuzzy 阈值 robustness；**v5 主路径不调用 AEJ**，本扫描仅在 legacy 路径有意义 |
-| **跑在哪个 config** | `attrhc_adaptive` (legacy) |
+| **跑在哪个 config** | `attrsc_adaptive` (legacy) |
 | **变体数** | 12 (entity ∈ {70, 75, 80, 85, 90, 95} × kw ∈ {65, 70, 75, 80, 85, 90}) = 36 减重复取 12 unique |
 | **优先级** | 🟢 P3（v5 下从 P2 降到 P3）|
 | **输入** | 700 test × 12 变体 = 8400 query；变体：entity_fuzzy ∈ {70, 75, 80, 85, 90, 95} × kw_fuzzy ∈ {65, 70, 75, 80, 85, 90} |
@@ -511,7 +511,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | warmup 多少题才够；400 题是不是比 200 更好 |
-| **跑在哪个 config** | `attrhc_static` |
+| **跑在哪个 config** | `attrsc_static` |
 | **变体数** | 4 (50 / 100 / 200 / 400) |
 | **优先级** | 🟢 P3（已跑完，含反直觉负面发现） |
 | **输入** | 700 test × 4 变体 = 2800 query；变体：warmup_size ∈ {50, 100, 200, 400} |
@@ -524,7 +524,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 验证 v5 默认 α=0.07 是否最优；测 explicit conflict 项的 sensitivity 曲线 |
-| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **跑在哪个 config** | `attrsc_adaptive_v5` |
 | **变体数** | 6 (0 / 0.03 / 0.05 / 0.07 / 0.10 / 0.15) |
 | **优先级** | 🔴 **P0**（论文 §III.D.2 必须给出 α robustness 曲线）|
 | **输入** | 700 test × 6 变体 = 4200 query；变体：α ∈ {0, 0.03, 0.05, 0.07, 0.10, 0.15}，固定 β=0.07 |
@@ -541,7 +541,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 验证 v5 默认 β=0.07 是否最优；测 implicit volatility 项的 sensitivity 曲线 |
-| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **跑在哪个 config** | `attrsc_adaptive_v5` |
 | **变体数** | 6 (0 / 0.03 / 0.05 / 0.07 / 0.10 / 0.15) |
 | **优先级** | 🔴 **P0**（论文 §III.D.2 必须给出 β robustness 曲线）|
 | **输入** | 700 test × 6 变体 = 4200 query；变体：β ∈ {0, 0.03, 0.05, 0.07, 0.10, 0.15}，固定 α=0.07 |
@@ -557,7 +557,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | v5 默认 τ_base=0.85 对应 Strategy A 的 τ_0；验证 v5 在不同 prior 下的稳定性；与 P1 (θ_ω) 形成 cross-strategy 对照 |
-| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **跑在哪个 config** | `attrsc_adaptive_v5` |
 | **变体数** | 4 (0.75 / 0.80 / 0.85 / 0.90) |
 | **优先级** | 🟡 **P1**（论文 §III.D.2 推荐 default 的合理性）|
 | **输入** | 700 test × 4 变体 = 2800 query；变体：τ_base ∈ {0.75, 0.80, 0.85, 0.90}，固定 (α, β)=(0.07, 0.07) |
@@ -573,7 +573,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 测 clip 触发率；找 τ_min/τ_max 默认 (0.75, 0.97) 是否过宽 / 过窄 |
-| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **跑在哪个 config** | `attrsc_adaptive_v5` |
 | **变体数** | 4 ((τ_min, τ_max) ∈ {(0.70, 1.00), (0.75, 0.97), (0.80, 0.95), (0.85, 0.92)}) |
 | **优先级** | 🟢 **P2**（敏感度低；论文 supplementary）|
 | **输入** | 700 test × 4 变体 = 2800 query；变体：(τ_min, τ_max) ∈ {(0.70, 1.00), (0.75, 0.97), (0.80, 0.95), (0.85, 0.92)} |
@@ -593,12 +593,12 @@
 |------|------|
 | **目标** | 验证 typed-attr 优势是否 embedder-robust；支撑 §II 失败模式解释（不只是 ALBERT 容量问题） |
 | **矩阵** | 1 dataset (CRAG) × 3 embedders × 2 systems × 3 τ = **18 cell** |
-| **变体** | embedder ∈ {BGE-base-en-v1.5, paraphrase-albert-small-v2, all-mpnet-base-v2} × system ∈ {attrhc_static, gptcache_on} × τ ∈ {0.70, 0.80, 0.85} |
+| **变体** | embedder ∈ {BGE-base-en-v1.5, paraphrase-albert-small-v2, all-mpnet-base-v2} × system ∈ {attrsc_static, gptcache_on} × τ ∈ {0.70, 0.80, 0.85} |
 | **跑量** | 200 query / cell（节省时间），@3h 总计 |
-| **优先级** | 🔴 P0（已跑完，论文 [experiment.tex:247-272](../../../AttrHC_Draft/content/experiment.tex#L247) 已有结果，但 claim 需复跑落盘） |
+| **优先级** | 🔴 P0（已跑完，论文 [experiment.tex:247-272](../../../AttrSC_Draft/content/experiment.tex#L247) 已有结果，但 claim 需复跑落盘） |
 | **声称源数据** | [results/exp_n1_multi_embed/master_summary.json](../results/exp_n1_multi_embed/master_summary.json) + 18 cell per-query JSONL |
 | **实际状态** | ⚠️ **目录不存在** |
-| **关键发现（声称）** | τ=0.85 时 attrhc_static vs gptcache_on F1 差稳定 +3-4pp（BGE 3.8 / ALBERT 3.3 / mpnet 4.1）—— typed-attr 优势 embedder-robust |
+| **关键发现（声称）** | τ=0.85 时 attrsc_static vs gptcache_on F1 差稳定 +3-4pp（BGE 3.8 / ALBERT 3.3 / mpnet 4.1）—— typed-attr 优势 embedder-robust |
 | **关联 REVIEW** | 旧 review M4 + m8 + review_0609 W4 |
 | **需复跑** | 🔴 高：review_0609 把"缺多嵌入曲线"升为拒稿信号 |
 
@@ -609,7 +609,7 @@
 | **目标** | 加 3 个 obvious non-cache retrieval baseline，证明 non-cache F1 floor ~0.23-0.25 |
 | **变体** | 3 (self_query / hybrid_search / metadata_postfilter) |
 | **跑量** | 700 test × 3 = 2100 query，@21 min |
-| **优先级** | 🔴 P0（论文 [experiment.tex:128-130](../../../AttrHC_Draft/content/experiment.tex#L128) 已列入主表，但源数据需复跑落盘） |
+| **优先级** | 🔴 P0（论文 [experiment.tex:128-130](../../../AttrSC_Draft/content/experiment.tex#L128) 已列入主表，但源数据需复跑落盘） |
 | **声称源数据** | [results/exp_crag_expn2_baselines/summary.json](../results/exp_crag_expn2_baselines/summary.json) + 3 per_query.jsonl |
 | **实际状态** | ⚠️ **目录不存在** |
 | **关键发现（声称）** | 3 baseline F1 全部 ∈ [0.229, 0.240]（差 < 1.2pp）—— 纯 retrieval method 在 noise floor；与 v6 cache system 对比 cache 提供 ~+0.40 F1 提升 |
@@ -622,12 +622,12 @@
 |------|------|
 | **目标** | 测 main table 数字在 5 个随机种子下的 variance band；支撑 m7 复现性声明 |
 | **矩阵** | 5 seeds × 4 systems = **20 cell** |
-| **变体** | seed ∈ {42, 123, 2024, 7, 999} × system ∈ {gptcache_off, gptcache_on, vcache_static, attrhc_static} |
+| **变体** | seed ∈ {42, 123, 2024, 7, 999} × system ∈ {gptcache_off, gptcache_on, vcache_static, attrsc_static} |
 | **跑量** | 700 test × 20 = 14000 query，@2h 57min |
 | **优先级** | 🔴 P0（REVIEW 显式要求） |
 | **声称源数据** | [results/exp_n3_seed{S}_{C}/summary.json](../results/) (20 文件) |
 | **实际状态** | ⚠️ **目录不存在** |
-| **关键发现（声称）** | 全 4 system std ≤ 0.0013 F1（**variance band 比 plan 假设窄 30-50×**）；ranking 5/5 seed 完全一致：attrhc_static (0.686) > gptcache_on (0.649) > vcache_static (0.627) > gptcache_off (0.251) |
+| **关键发现（声称）** | 全 4 system std ≤ 0.0013 F1（**variance band 比 plan 假设窄 30-50×**）；ranking 5/5 seed 完全一致：attrsc_static (0.686) > gptcache_on (0.649) > vcache_static (0.627) > gptcache_off (0.251) |
 | **需复跑** | 🟡 中：是 variance sweep，跑 3h；论文需数字但尚未填 |
 
 ### 3.4 EXP-N4 — |C|=1000/2000/5000 Dropout Latency 🟡
@@ -662,10 +662,10 @@
 | **矩阵** | 5×5 (w_ent × w_kw, w_attr=1-w_ent-w_kw, sum=1) = 25 unique configs + 2 corner (entity-only, attr-only) = **27 cells** |
 | **变体** | w_ent ∈ {0.3, 0.4, 0.45, 0.5, 0.6} × w_kw ∈ {0.2, 0.25, 0.3, 0.35, 0.4} |
 | **跑量** | 700 test × 27 = 18900 query，@3 h |
-| **跑在哪个 config** | `attrhc_adaptive` (legacy) |
+| **跑在哪个 config** | `attrsc_adaptive` (legacy) |
 | **优先级** | 🟢 P2（v5 下从 P1 降到 P2；论文中改为引用 P5 结论即可）|
-| **代码位置** | [experiments/exp_aej_weight_grid.py](../experiments/exp_aej_weight_grid.py)（已写好但未跑）|
-| **入口** | `python -m experiments.exp_aej_weight_grid --w_ent 0.3,0.4,0.45,0.5,0.6 --w_kw 0.2,0.25,0.3,0.35,0.4` |
+| **代码位置** | [deprecated/experiments/exp_aej_weight_grid.py](../../deprecated/experiments/exp_aej_weight_grid.py)（已归档，legacy 路径）|
+| **入口** | `python -m deprecated.experiments.exp_aej_weight_grid --w_ent 0.3,0.4,0.45,0.5,0.6 --w_kw 0.2,0.25,0.3,0.35,0.4` |
 | **计划文档** | [docs/experiments/2026-06-07-exp-n6-plan.md](./2026-06-07-exp-n6-plan.md) |
 | **关联 A/P** | A7 (AEJ variants, legacy) / P5 (AEJ θ, legacy) / P9 (AEJ fuzzy, legacy) |
 | **关联 REVIEW** | m5 + review_0609 W4（v5 下 W4 由 A12/A13 替代）|
@@ -724,7 +724,7 @@
 | **目标** | 实证验证论文 Theorem III.1（完成性定理）：人工合成 8 case 各 N 个查询（每 case 在一种 SubGoal 维度上发生 mismatch），确认 v5 在每个 case 都正确拒绝 |
 | **矩阵** | 8 case × 30 query = **240 synth query** |
 | **变体** | case ∈ {entity_mismatch, geo_mismatch, time_outside, numeric_outside, struct_op_conflict, predicate_swap, semantic_diff_only, raw_fallback_novel} |
-| **跑在哪个 config** | `attrhc_adaptive_v5` |
+| **跑在哪个 config** | `attrsc_adaptive` |
 | **优先级** | 🟡 **P1**（论文 §III.B Theorem 必须有实证支持；ICDE 审稿人会问"如何验证 completeness？"）|
 | **输入** | 30 warmup × 8 case = 240 配对 (warmup, hard-neg-test)；每个 hard-neg 在对应 case 维度与 warmup 不同，其它维度对齐 |
 | **输出** | 每 case 的 reject rate / hit-but-wrong (FP) rate / 由哪一检查 (C1.1-C1.6 / Tier-2 cosine) 触发 |
@@ -764,8 +764,8 @@
 |------|------|
 | **目标** | ~~排除 AEJ-as-FPR-oracle 的 circularity 风险~~ |
 | **优先级** | 🟣 **不适用**（原 P0，2026-06-11 降级） |
-| **降级原因** | W7 的问题前提是"AEJ 作为 FPR oracle"。v5 主线系统（`attrhc_static`、`attrhc_adaptive_v5`）**在运行时完全不调用 AEJ**——typed hard gate 和 cosine threshold 是唯一的安全机制。因此 W7 对 v5 主线不适用。论文中改为直接说明"主线系统不依赖 AEJ 判断，FPR 由 Tier-1 类型门和 Tier-2 余弦阈值结构性保证"。 |
-| **代码** | [experiments/exp_fpr_decouple.py](../experiments/exp_fpr_decouple.py)（已写好，可在 legacy `attrhc_adaptive` 路径上选跑） |
+| **降级原因** | W7 的问题前提是"AEJ 作为 FPR oracle"。v5 主线系统（`attrsc_static`、`attrsc_adaptive`）**在运行时完全不调用 AEJ**——typed hard gate 和 cosine threshold 是唯一的安全机制。因此 W7 对 v5 主线不适用。论文中改为直接说明"主线系统不依赖 AEJ 判断，FPR 由 Tier-1 类型门和 Tier-2 余弦阈值结构性保证"。 |
+| **代码** | [deprecated/experiments/exp_fpr_decouple.py](../../deprecated/experiments/exp_fpr_decouple.py)（已归档，legacy 诊断路径） |
 | **关联 REVIEW** | review_0609 W7 |
 
 ### 4.2 EXP-N-Scale — |C| 延迟曲线 🔴 P0
@@ -773,7 +773,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 答 review_0609 W1 + Q1 + Q7：cache 容量从 500 扩到 50k 时 Tier-1 + Tier-2 的 p50/p95/p99 延迟 |
-| **矩阵** | 1 system (attrhc_static) × 5 capacities × 3 percentile = **15 cells** |
+| **矩阵** | 1 system (attrsc_static) × 5 capacities × 3 percentile = **15 cells** |
 | **变体** | |C| ∈ {500, 1000, 5000, 10000, 50000}；timed_inserts=100 per cell + timed_lookup=200 per cell |
 | **优先级** | 🔴 P0（REVIEW 显式要求 W1） |
 | **输入** | 5 capacity × 200 lookup = 1000 timed lookup |
@@ -787,7 +787,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 答 review_0609 W2 + Q4：模拟 extractor 漏召回（drop τ with prob p），测 FPR/hit rate 曲线；与 W2 概率安全界 (1-r_τ)² 对齐 |
-| **矩阵** | 1 system (attrhc_static) × 3 drop rates × 200 query = **600 query** |
+| **矩阵** | 1 system (attrsc_static) × 3 drop rates × 200 query = **600 query** |
 | **变体** | p ∈ {0, 0.1, 0.2} |
 | **跑量** | 200 test × 3 = 600 query（部分随机 drop） |
 | **优先级** | 🔴 P0（REVIEW 显式要求 W2） |
@@ -802,9 +802,9 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 答 review_0609 W3 + Q2：AEJ 的 fuzzy 阈值在 schema/corpus 漂移下需重调的实证 |
-| **矩阵** | 1 system (attrhc_adaptive, legacy) × 2 dataset × 7 thresholds = **14 cells** |
+| **矩阵** | 1 system (attrsc_adaptive, legacy) × 2 dataset × 7 thresholds = **14 cells** |
 | **优先级** | 🟣 **P3**（原 P1，2026-06-11 降级） |
-| **降级原因** | v5 主线不调用 AEJ；W3 ("AEJ thresholds need retuning across datasets") 仅适用于 legacy `attrhc_adaptive` 路径。论文中 W3 可通过"v5 主线无 AEJ 依赖，跨数据集无需重调"一句回应。如需跑，仅作为 legacy 路径 supplementary。 |
+| **降级原因** | v5 主线不调用 AEJ；W3 ("AEJ thresholds need retuning across datasets") 仅适用于 legacy `attrsc_adaptive` 路径。论文中 W3 可通过"v5 主线无 AEJ 依赖，跨数据集无需重调"一句回应。如需跑，仅作为 legacy 路径 supplementary。 |
 | **先决条件** | MS-MARCO balanced split 实跑（见 §5） |
 | **代码改动** | 复用 P5 grounding sweep，加 MS-MARCO 数据集 |
 | **关联 REVIEW** | review_0609 W3 + Q2 |
@@ -815,7 +815,7 @@
 | 字段 | 内容 |
 |------|------|
 | **目标** | 答 review_0609 Q6：测 omit GEO / omit NUMERIC / add domain-specific type 下的 hit/FPR |
-| **矩阵** | 1 system (attrhc_static) × 4 schema variants = **4 cells** |
+| **矩阵** | 1 system (attrsc_static) × 4 schema variants = **4 cells** |
 | **变体** | schema ∈ {full, omit_GEO, omit_NUMERIC, add_DOMAIN_TYPE} |
 | **跑量** | 700 test × 4 = 2800 query，@~2 h |
 | **优先级** | 🟡 P1（REVIEW 显式要求 Q6） |
@@ -860,8 +860,8 @@
 | **状态** | 🟡 数据已跑（v1, 2000 query），v2 post-fix 与 balanced split 待跑 |
 | **变体** | 6 cache system × 2000 query |
 | **源数据** | 详见 [docs/experiments/2026-05-30-msmarco-repeat-experiment.md](./2026-05-30-msmarco-repeat-experiment.md) |
-| **论文位置** | [experiment.tex:177-194](../../../AttrHC_Draft/content/experiment.tex#L177) |
-| **关键 caveat** | v1 数字含 pre-fix AttributeIndex substring bug；AttrHC static 数字偏低 |
+| **论文位置** | [experiment.tex:177-194](../../../AttrSC_Draft/content/experiment.tex#L177) |
+| **关键 caveat** | v1 数字含 pre-fix AttributeIndex substring bug；AttrSC static 数字偏低 |
 
 ### 5.2 MS-MARCO balanced split ⏳ P0
 
@@ -987,9 +987,9 @@
 | `223738a` 之前 | I1 | checkpoint 误用 | 启动时清空 `<config>_per_query.jsonl` |
 | `223738a` 之前 | I4 | OpenAI `seed=` 缺失 | `LLMConfig.seed=42` → API `seed=` 参数 |
 | `746e0e6` | Critical | SkylineRetriever shape-mismatch bug | `_entity_match` / `_geo_match` 加 shape 防御 |
-| Phase 2 期间 | Bug | `AttrHCStaticRunner` 缺 `grounding_threshold` | 加默认参数 0.50 |
+| Phase 2 期间 | Bug | `AttrSCStaticRunner` 缺 `grounding_threshold` | 加默认参数 0.50 |
 | Phase 2 期间 | Bug | `set -e` 让单 P7 失败 abort 整个 sequencer | 移除 `set -e` |
-| Phase 2 期间 | Bug | xlsx builder `_cfg` 误把 A8-fixed-0.85 分到 `attrhc_adaptive` | 改用 `A8_ADAPTIVE` 集合显式 dispatch |
+| Phase 2 期间 | Bug | xlsx builder `_cfg` 误把 A8-fixed-0.85 分到 `attrsc_adaptive` | 改用 `A8_ADAPTIVE` 集合显式 dispatch |
 | Phase 2 期间 | Bug | exp_crag_ablations.py P10 块局部 import 遮蔽 module-level `QAExample` | 删除局部 import |
 
 **回归测试：** [tests/test_geo_shape_mismatch.py](../tests/test_geo_shape_mismatch.py)（6/6 通过）
@@ -1096,7 +1096,7 @@ python -m experiments.exp_crag_main \
 
 ## 12. 备注与已知问题
 
-1. **A7/A10/EXP-N1-N4 源数据缺失** — ablation-progress.md §10.1/10.2/10.3/10.6/10.7/10.8 报告这些实验已完成，但 `AttrHC/results/` 本地未发现对应 result 目录。**论文引用前必须先在本地复跑一遍并落盘**。
+1. **A7/A10/EXP-N1-N4 源数据缺失** — ablation-progress.md §10.1/10.2/10.3/10.6/10.7/10.8 报告这些实验已完成，但 `AttrSC/results/` 本地未发现对应 result 目录。**论文引用前必须先在本地复跑一遍并落盘**。
 2. **v6 main result dir 缺失** — ablation-progress.md 引用 `results/exp_crag_goldwarmup_v6/` 但目录未发现；v6 baseline 数字（0.2603 / 0.6890 / 0.6896）需要在本地复跑。
 3. **A4 linear 实际是 top-40-ω pre-filter 子集上** — 不是全集，绝对值可能偏低；如需精确，新增 `score_mode="linear-full"` 跳过 pre-filter。
 4. **A8 pop-prior 校准数据全为 self-match + cos<0.5 负例** — τ_pop=0.95 过于保守；校准集应排除 self-match + 加 paraphrase 配对。

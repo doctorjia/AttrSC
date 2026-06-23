@@ -38,7 +38,7 @@ Create `tests/test_v6v2_attr_verify.py`:
 ```python
 """Tests for the post-hoc attribute verifier used in v6-v2 data gen."""
 import sys
-sys.path.insert(0, '/root/AttrHC')
+sys.path.insert(0, '/root/AttrSC')
 from scripts.attr_verify import verify_attrs, extract_attrs_from_query, AttrBag
 
 
@@ -289,7 +289,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, '/root/AttrHC')
+sys.path.insert(0, '/root/AttrSC')
 
 
 def test_stage0_writes_5_attr_records(tmp_path):
@@ -297,7 +297,7 @@ def test_stage0_writes_5_attr_records(tmp_path):
     out = tmp_path / "warmup_attrs.jsonl"
     result = subprocess.run(
         [sys.executable, "-m", "scripts.build_v6v2_attrs",
-         "--warmup", "/root/AttrHC/cache/crag_warmup_gold.jsonl",
+         "--warmup", "/root/AttrSC/cache/crag_warmup_gold.jsonl",
          "--out", str(out),
          "--limit", "5"],
         capture_output=True, text=True, timeout=180,
@@ -338,7 +338,7 @@ import logging
 import sys
 from pathlib import Path
 
-sys.path.insert(0, '/root/AttrHC')
+sys.path.insert(0, '/root/AttrSC')
 from scripts.attr_verify import extract_attrs_from_query
 
 log = logging.getLogger(__name__)
@@ -432,7 +432,7 @@ import sys
 import subprocess
 from pathlib import Path
 
-sys.path.insert(0, '/root/AttrHC')
+sys.path.insert(0, '/root/AttrSC')
 
 
 def test_stage1_writes_content_db_with_attrs(tmp_path):
@@ -441,8 +441,8 @@ def test_stage1_writes_content_db_with_attrs(tmp_path):
     # to keep the pilot fast.
     result = subprocess.run(
         [sys.executable, "-m", "scripts.build_v6v2_content_db",
-         "--warmup", "/root/AttrHC/cache/crag_balanced/warmup_200.jsonl",
-         "--crag-bz2", "/root/AttrHC/datasets/CRAG/data/crag_task_1_and_2_dev_v4.jsonl.bz2",
+         "--warmup", "/root/AttrSC/cache/crag_balanced/warmup_200.jsonl",
+         "--crag-bz2", "/root/AttrSC/datasets/CRAG/data/crag_task_1_and_2_dev_v4.jsonl.bz2",
          "--out", str(db_out),
          "--limit", "5"],
         capture_output=True, text=True, timeout=300,
@@ -492,7 +492,7 @@ from pathlib import Path
 import numpy as np
 from sentence_transformers import SentenceTransformer
 
-sys.path.insert(0, '/root/AttrHC')
+sys.path.insert(0, '/root/AttrSC')
 from data_pipeline.load_crag import load_crag
 from attrhc.retrieval.content_db import ContentDB
 from scripts.attr_verify import extract_attrs_from_query
@@ -639,7 +639,7 @@ from typing import Any
 
 import numpy as np
 
-sys.path.insert(0, '/root/AttrHC')
+sys.path.insert(0, '/root/AttrSC')
 from attrhc.config import LLMConfig
 from attrhc.llm.base import build_llm
 from attrhc.retrieval.content_db import ContentDB

@@ -28,7 +28,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import numpy as np
-from attrhc.cache.attrhc import AttrHC, LookupState
+from attrhc.cache.attrhc import AttrSC, LookupState
 from attrhc.cache import AttrPayload
 from attrhc.cache.entry import CacheEntry
 from attrhc.cache.tier2_lookup_v5 import lookup_tier2_v5
@@ -118,7 +118,7 @@ def load_warmup(
     decomp: RuleBasedDecomposer,
     inject_query_op: bool = False,
 ):
-    cache = AttrHC(max_capacity=500)
+    cache = AttrSC(max_capacity=500)
     rows = []
     with open(path) as f:
         for line in f:
@@ -147,7 +147,7 @@ def eval_stratum(
     path: str,
     qfield: str,
     should_miss: bool,
-    cache: AttrHC,
+    cache: AttrSC,
     enc: TextEncoder,
     decomp: RuleBasedDecomposer,
     lookup_fn,        # callable(cache, sub_goals, q_emb, decomp_result) -> bool (hit)
@@ -192,7 +192,7 @@ def compute_ehr(results: dict) -> float:
 
 def run_variant(
     name: str,
-    cache: AttrHC,
+    cache: AttrSC,
     enc: TextEncoder,
     decomp: RuleBasedDecomposer,
     lookup_fn,

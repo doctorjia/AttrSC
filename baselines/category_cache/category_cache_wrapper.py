@@ -31,9 +31,8 @@ class CategoryCacheWrapper:
     """Per-category semantic cache with cosine threshold lookup.
 
     Args:
-        capacity:   Stored for reference; no eviction is performed. Cache size
-                    is bounded by the warmup loop — CategoryCacheRunner does not
-                    write back on test-time misses.
+        capacity:   Max number of entries. When exceeded, the oldest inserted
+                    entry is evicted globally while lookups remain category-local.
         threshold:  Cosine similarity threshold for a cache hit.
         model_name: SentenceTransformer encoder (default all-MiniLM-L6-v2).
     """
@@ -49,6 +48,7 @@ class CategoryCacheWrapper:
         self._model = SentenceTransformer(model_name, device="cpu")
         # category → list of (embedding, question, answer)
         self._store: dict[str, list[tuple[np.ndarray, str, str]]] = defaultdict(list)
+        self._order: list[str] = []
         self.hits = 0
         self.misses = 0
         self.inserts = 0
@@ -62,6 +62,14 @@ class CategoryCacheWrapper:
     def insert(self, question: str, answer: str, category: str = "default") -> None:
         emb = self._model.encode(question, show_progress_bar=False)
         self._store[category].append((emb, question, answer))
+        self._order.append(category)
+        while self.capacity > 0 and self.size > self.capacity and self._order:
+            old_category = self._order.pop(0)
+            bucket = self._store.get(old_category, [])
+            if bucket:
+                bucket.pop(0)
+            if not bucket and old_category in self._store:
+                del self._store[old_category]
         self.inserts += 1
 
     def lookup(self, question: str, category: str = "default") -> tuple[str, float] | None:
@@ -93,6 +101,7 @@ class CategoryCacheWrapper:
 
     def reset(self) -> None:
         self._store.clear()
+        self._order.clear()
         self.hits = 0
         self.misses = 0
         self.inserts = 0

@@ -7,7 +7,7 @@ stratum targeting entity-swap paraphrases produces queries where:
   - But the gold answer is DIFFERENT (different entity → different fact)
 
 This breaks fixed-threshold caches that return the cached warmup answer,
-while AttrHC's entity OR-check in the hard gate rejects the swap.
+while AttrSC's entity OR-check in the hard gate rejects the swap.
 
 Construction:
   1. For each warmup, extract main entity (spaCy NER)

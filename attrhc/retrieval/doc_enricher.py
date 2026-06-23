@@ -164,7 +164,9 @@ _GRAN_FN = {
 }
 
 
-def _try_relative(text: str, today) -> "tuple[float, float] | None":
+def _try_relative(text: str, today, _depth: int = 0) -> "tuple[float, float] | None":
+    if _depth > 8:  # guard against infinite strip-and-recurse loops
+        return None
     from datetime import timedelta
     t = text.lower().strip()
     # Strip leading "the"
@@ -186,7 +188,9 @@ def _try_relative(text: str, today) -> "tuple[float, float] | None":
         year = int(year_m.group(1))
         anchor = datetime(year, 12, 31, tzinfo=timezone.utc)
         t_clean = re.sub(r"\s+(?:in|of|for)\s+\d{4}\b", "", t).strip()
-        rng = _try_relative(t_clean, anchor)
+        if not t_clean or t_clean == t:  # no progress — bail rather than loop
+            return None
+        rng = _try_relative(t_clean, anchor, _depth=_depth + 1)
         if rng is not None:
             return rng
 

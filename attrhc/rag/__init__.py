@@ -1,3 +1,3 @@
-from .pipeline import AttrHCPipeline, PipelineResult
+from .pipeline import AttrSCPipeline, PipelineResult
 
-__all__ = ["AttrHCPipeline", "PipelineResult"]
+__all__ = ["AttrSCPipeline", "PipelineResult"]

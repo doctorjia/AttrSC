@@ -1,10 +1,10 @@
 #!/bin/bash
 # Sequencer for EXP-N5 (multi-generator LLM robustness).
 # Plan: docs/experiments/2026-06-07-exp-n5-plan.md
-# 3 LLMs × 1 system (attrhc_adaptive) × 1 τ × 700 query
+# 3 LLMs × 1 system (attrsc_adaptive) × 1 τ × 700 query
 # Same model for warmup generation AND test (per user decision 2).
 # NOTE: no `set -e` — individual LLM failures must not abort the rest.
-cd /root/AttrHC
+cd /root/AttrSC
 LOG_DIR=logs
 RES_DIR=results
 SEED=42
@@ -49,14 +49,14 @@ for J in "${JOBS[@]}"; do
     echo "[$(date +%H:%M:%S)] EXP-N5 $NAME starting → $OUT (warmup: $WARMUP_FILE)"
     # --warmup-mode llm → exp_crag_main will generate warmup with --model
     # --warmup-generated $WARMUP_FILE → cache file path
-    # --configs attrhc_adaptive → use adaptive runner (AEJ active)
+    # --configs attrsc_adaptive → use adaptive runner (AEJ active)
     # τ=0.85 (v6 default)
     python -m experiments.exp_crag_main \
         --crag-dir $CRAG_DIR \
         --db-cache $DB_CACHE \
         --warmup-mode llm \
         --warmup-generated $WARMUP_FILE \
-        --configs attrhc_adaptive \
+        --configs attrsc_adaptive \
         --threshold $THRESHOLD \
         --top-k $TOP_K \
         --capacity $CAPACITY \

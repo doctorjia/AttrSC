@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, '/root/AttrHC')
+sys.path.insert(0, '/root/AttrSC')
 from attrhc.config import LLMConfig
 from attrhc.llm.base import build_llm
 from attrhc.retrieval.content_db import ContentDB
@@ -306,6 +306,15 @@ def main() -> None:
 
 # ── Mode runners (filled in subsequent tasks) ────────────────────────────
 
+def _gold_answer(ex: dict) -> str:
+    """Accept either {answer: "x"} (pilot) or {answers: ["x"]} (new)."""
+    a = ex.get("answer")
+    if a:
+        return a
+    answers = ex.get("answers") or [""]
+    return answers[0]
+
+
 def _run_paraphrase(llm, warmup, attrs_map, warmup_embs, enc,
                     out_path, audit_path, *, n_per_warmup, sleep_s,
                     mode_tag="warmup"):
@@ -328,7 +337,7 @@ def _run_paraphrase(llm, warmup, attrs_map, warmup_embs, enc,
         for i, ex in enumerate(warmup):
             qid = ex["qid"]
             q = ex["question"]
-            a = ex["answer"]
+            a = _gold_answer(ex)
             q_emb = warmup_embs[i]
             src_bag = attrs_map.get(qid, AttrBag())
 
@@ -439,7 +448,7 @@ def _run_hn(llm, warmup, attrs_map, warmup_embs, enc,
         for i, ex in enumerate(warmup):
             qid = ex["qid"]
             q = ex["question"]
-            a = ex["answer"]
+            a = _gold_answer(ex)
             q_emb = warmup_embs[i]
             src_bag = attrs_map.get(qid, AttrBag())
 

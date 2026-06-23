@@ -33,7 +33,7 @@
 - `attrhc/retrieval/set_cover.py` — remove `from ..cache.skyline.typed_skyline import ...`; replace `compute_phi`/`compute_omega` calls with inline cosine; keep `phi_doc()` and `unified_set_cover()`
 - `attrhc/rag/pipeline.py` — replace `SkylineRetriever` type hint/import with `AttrRetriever`; remove `_parse_iso_to_ts` import from skyline
 - `experiments/common.py` — replace `SkylineRetriever` with `AttrRetriever`; remove `skyline_mode` from `CacheConfig`
-- `experiments/exp_crag_main.py` — remove `skyline_mode` param from `AttrHC()`
+- `experiments/exp_crag_main.py` — remove `skyline_mode` param from `AttrSC()`
 - `experiments/exp_msmarco_balanced.py` — same
 - `experiments/exp_crag_ablations.py` — remove A1/A2/A3/A4/A10 ablation modes that reference skyline params; keep the experiments that test cache/threshold behaviour
 
@@ -101,7 +101,7 @@ def test_new_fields_exist():
 - [ ] **Step 2: Run test to verify it fails**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/test_eviction.py::test_new_fields_exist -x 2>&1 | tail -15
+cd /root/AttrSC && python -m pytest tests/test_eviction.py::test_new_fields_exist -x 2>&1 | tail -15
 ```
 
 Expected: FAIL — `CacheEntry` has no `tier2_exposure_count`
@@ -143,7 +143,7 @@ Keep: `add_attribute()`, `types_covered()`, `touch()`, `update_confidence()`, `r
 - [ ] **Step 4: Run test**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/test_eviction.py::test_new_fields_exist -x 2>&1 | tail -10
+cd /root/AttrSC && python -m pytest tests/test_eviction.py::test_new_fields_exist -x 2>&1 | tail -10
 ```
 
 Expected: PASS
@@ -215,7 +215,7 @@ def test_evict_to_capacity_no_op_when_under():
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/test_eviction.py -x 2>&1 | tail -15
+cd /root/AttrSC && python -m pytest tests/test_eviction.py -x 2>&1 | tail -15
 ```
 
 Expected: multiple failures importing `eviction_score`
@@ -313,7 +313,7 @@ def evict_to_capacity(
 - [ ] **Step 4: Run tests**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/test_eviction.py -v 2>&1 | tail -20
+cd /root/AttrSC && python -m pytest tests/test_eviction.py -v 2>&1 | tail -20
 ```
 
 Expected: all PASS
@@ -364,10 +364,10 @@ def test_lookup_count_increments_on_miss():
 - [ ] **Step 2: Run failing tests**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/test_attrhc_two_tier.py::test_lookup_updates_tier2_stats tests/test_attrhc_two_tier.py::test_lookup_count_increments_on_miss -x 2>&1 | tail -15
+cd /root/AttrSC && python -m pytest tests/test_attrhc_two_tier.py::test_lookup_updates_tier2_stats tests/test_attrhc_two_tier.py::test_lookup_count_increments_on_miss -x 2>&1 | tail -15
 ```
 
-Expected: FAIL — `AttrHC` has no `_lookup_count`
+Expected: FAIL — `AttrSC` has no `_lookup_count`
 
 - [ ] **Step 3: Rewrite `attrhc/cache/attrhc.py`**
 
@@ -469,7 +469,7 @@ score = max_phi * omega
 - [ ] **Step 4: Run tests**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/test_attrhc_two_tier.py -v 2>&1 | tail -25
+cd /root/AttrSC && python -m pytest tests/test_attrhc_two_tier.py -v 2>&1 | tail -25
 ```
 
 Expected: all PASS including two new tests
@@ -477,7 +477,7 @@ Expected: all PASS including two new tests
 - [ ] **Step 5: Run full test suite to check for regressions**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/test_attrhc_two_tier.py tests/test_eviction.py tests/test_attrhc_adaptive.py -v 2>&1 | tail -30
+cd /root/AttrSC && python -m pytest tests/test_attrhc_two_tier.py tests/test_eviction.py tests/test_attrsc_adaptive.py -v 2>&1 | tail -30
 ```
 
 Expected: all PASS
@@ -590,7 +590,7 @@ def test_backfill_when_no_typed_match():
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/test_attr_retriever.py -x 2>&1 | tail -10
+cd /root/AttrSC && python -m pytest tests/test_attr_retriever.py -x 2>&1 | tail -10
 ```
 
 Expected: FAIL — `attrhc.retrieval.attr_retriever` not found
@@ -835,7 +835,7 @@ class AttrRetriever:
 - [ ] **Step 4: Run tests**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/test_attr_retriever.py -v 2>&1 | tail -20
+cd /root/AttrSC && python -m pytest tests/test_attr_retriever.py -v 2>&1 | tail -20
 ```
 
 Expected: all PASS
@@ -1007,7 +1007,7 @@ def _item_omega(item: CandidateItem, query_emb: np.ndarray, B: int) -> float:
 - [ ] **Step 3: Run tests**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/test_attr_retriever.py tests/test_attrhc_two_tier.py tests/test_eviction.py -v 2>&1 | tail -20
+cd /root/AttrSC && python -m pytest tests/test_attr_retriever.py tests/test_attrhc_two_tier.py tests/test_eviction.py -v 2>&1 | tail -20
 ```
 
 Expected: all PASS
@@ -1070,11 +1070,11 @@ Remove `skyline_mode` from `CacheConfig` and all references to it.
 
 - [ ] **Step 3: Update `exp_crag_main.py` and `exp_msmarco_balanced.py`**
 
-In both files, remove `skyline_mode=...` keyword argument from `AttrHC(...)` constructor calls.
+In both files, remove `skyline_mode=...` keyword argument from `AttrSC(...)` constructor calls.
 
 - [ ] **Step 4: Update `experiments/exp_crag_ablations.py`**
 
-A10 ablation previously controlled `skyline_mode` (pareto/lru/fifo/linear) on `AttrHC`. Since `skyline_mode` is removed, A10 now has no meaningful eviction variants. Simplify:
+A10 ablation previously controlled `skyline_mode` (pareto/lru/fifo/linear) on `AttrSC`. Since `skyline_mode` is removed, A10 now has no meaningful eviction variants. Simplify:
 
 Replace `_resolve_a10_eviction()` with a stub that always returns `"default"`:
 ```python
@@ -1083,17 +1083,17 @@ def _resolve_a10_eviction(variant: str) -> str:
     return "default"
 ```
 
-Remove the `skyline_mode=a10_eviction` kwarg from both `AttrHC(...)` constructor calls in this file (lines ~624 and ~680).
+Remove the `skyline_mode=a10_eviction` kwarg from both `AttrSC(...)` constructor calls in this file (lines ~624 and ~680).
 
 Keep `write_back=(args.ablation == "A10")` — the write-back behaviour itself is still valid for testing capacity pressure.
 
 - [ ] **Step 5: Quick smoke test — import check**
 
 ```bash
-cd /root/AttrHC && python -c "
+cd /root/AttrSC && python -c "
 from attrhc.retrieval import AttrRetriever
-from attrhc.cache.attrhc import AttrHC
-from attrhc.rag.pipeline import AttrHCPipeline
+from attrhc.cache.attrhc import AttrSC
+from attrhc.rag.pipeline import AttrSCPipeline
 print('imports ok')
 " 2>&1
 ```
@@ -1130,7 +1130,7 @@ git commit -m "refactor(pipeline,experiments): replace SkylineRetriever with Att
 - [ ] **Step 1: Delete files**
 
 ```bash
-cd /root/AttrHC
+cd /root/AttrSC
 rm -rf attrhc/cache/skyline/
 rm -f attrhc/cache/three_signal.py
 rm -f attrhc/retrieval/skyline_retriever.py
@@ -1150,7 +1150,7 @@ rm -f tests/test_warmup_calibrator.py
 - [ ] **Step 2: Run full remaining test suite**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/ -v --ignore=tests/test_unified_setcover.py 2>&1 | tail -40
+cd /root/AttrSC && python -m pytest tests/ -v --ignore=tests/test_unified_setcover.py 2>&1 | tail -40
 ```
 
 Expected: all PASS (some tests may fail due to stale imports in test files not yet updated — note them for Step 3)
@@ -1159,11 +1159,11 @@ Expected: all PASS (some tests may fail due to stale imports in test files not y
 
 For each test file that imports deleted modules, either delete the test file or update the import. Common cases:
 
-- `tests/test_attrhc_adaptive.py` — may import `tier2_lookup` or `warmup_calibrator`. Remove those imports and replace with `lookup_two_tier` directly.
+- `tests/test_attrsc_adaptive.py` — may import `tier2_lookup` or `warmup_calibrator`. Remove those imports and replace with `lookup_two_tier` directly.
 - `tests/test_doc_index_cache.py` — may import `DocumentSkylineCache`. If so, delete the test file (the class is deleted).
 
 ```bash
-cd /root/AttrHC && grep -rn "from attrhc.cache.skyline\|from attrhc.cache.tier2\|from attrhc.cache.online_learner\|from attrhc.cache.warmup\|from attrhc.cache.three_signal\|from attrhc.retrieval.skyline\|SkylineRetriever\|DocumentSkylineCache\|TypedSubmodular" tests/ --include="*.py" | grep -v __pycache__
+cd /root/AttrSC && grep -rn "from attrhc.cache.skyline\|from attrhc.cache.tier2\|from attrhc.cache.online_learner\|from attrhc.cache.warmup\|from attrhc.cache.three_signal\|from attrhc.retrieval.skyline\|SkylineRetriever\|DocumentSkylineCache\|TypedSubmodular" tests/ --include="*.py" | grep -v __pycache__
 ```
 
 For each hit, either delete the test file or remove the dead import.
@@ -1171,7 +1171,7 @@ For each hit, either delete the test file or remove the dead import.
 - [ ] **Step 4: Run full test suite again**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/ -v 2>&1 | tail -40
+cd /root/AttrSC && python -m pytest tests/ -v 2>&1 | tail -40
 ```
 
 Expected: all PASS
@@ -1243,7 +1243,7 @@ def test_phi_doc_entity_substring():
 - [ ] **Step 2: Run tests**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/test_unified_setcover.py -v 2>&1 | tail -15
+cd /root/AttrSC && python -m pytest tests/test_unified_setcover.py -v 2>&1 | tail -15
 ```
 
 Expected: all PASS
@@ -1262,7 +1262,7 @@ git commit -m "test(set_cover): rewrite unified_setcover tests without skyline d
 - [ ] **Step 1: Run full test suite**
 
 ```bash
-cd /root/AttrHC && python -m pytest tests/ -v 2>&1 | tail -50
+cd /root/AttrSC && python -m pytest tests/ -v 2>&1 | tail -50
 ```
 
 Expected: all PASS, no skyline/three_signal/tier2_lookup references in failures
@@ -1270,7 +1270,7 @@ Expected: all PASS, no skyline/three_signal/tier2_lookup references in failures
 - [ ] **Step 2: Verify no dead imports remain**
 
 ```bash
-cd /root/AttrHC && grep -rn "skyline\|three_signal\|tier2_lookup\|online_learner\|warmup_calibrator\|SkylineRetriever\|DocumentSkylineCache" attrhc/ --include="*.py" | grep -v __pycache__ | grep -v "skyline_mode\|test_"
+cd /root/AttrSC && grep -rn "skyline\|three_signal\|tier2_lookup\|online_learner\|warmup_calibrator\|SkylineRetriever\|DocumentSkylineCache" attrhc/ --include="*.py" | grep -v __pycache__ | grep -v "skyline_mode\|test_"
 ```
 
 Expected: zero hits (or only benign string occurrences in comments)
@@ -1278,7 +1278,7 @@ Expected: zero hits (or only benign string occurrences in comments)
 - [ ] **Step 3: Verify experiment imports**
 
 ```bash
-cd /root/AttrHC && python -c "
+cd /root/AttrSC && python -c "
 import experiments.common
 import experiments.exp_crag_main
 import experiments.exp_msmarco_balanced

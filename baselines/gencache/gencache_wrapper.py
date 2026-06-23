@@ -1,4 +1,4 @@
-"""GenCache semantic cache wrapper for AttrHC experiments.
+"""GenCache semantic cache wrapper for AttrSC experiments.
 
 Faithful re-implementation of GenCache's ClusterDatabase from:
   https://github.com/sarthak-chakraborty/GenCache (NeurIPS 2025)
@@ -217,14 +217,14 @@ class ClusterDatabase:
 
 
 class GenCacheWrapper:
-    """GenCache semantic cache for the AttrHC experiment framework.
+    """GenCache semantic cache for the AttrSC experiment framework.
 
     Wraps ClusterDatabase with the same insert/lookup/reset/size interface
     as GPTCacheWrapper, enabling drop-in substitution in experiment runners.
 
     Args:
-        capacity:    Max number of entries (approximate; FIFO eviction not
-                     implemented for clusters — set high for typical benchmarks).
+        capacity:    Max number of entries. Eviction removes the oldest inserted
+                     prompt from its cluster and recomputes that cluster centroid.
         model_name:  SentenceTransformer model. Defaults to the same model used
                      in the original GenCache paper.
         prompt_sim:  Prompt cosine threshold (default 0.8 per paper).
@@ -244,6 +244,7 @@ class GenCacheWrapper:
             prompt_similarity_value=prompt_sim,
             output_similarity_value=output_sim,
         )
+        self._order: list[Any] = []
         self.hits = 0
         self.misses = 0
         self.inserts = 0
@@ -254,8 +255,33 @@ class GenCacheWrapper:
 
     def insert(self, question: str, answer: str) -> None:
         """Insert a question→answer pair into the cluster database."""
-        self._db.set_db(question, {"prompt": question, "output": answer})
+        status, _ = self._db.set_db(question, {"prompt": question, "output": answer})
+        if status:
+            self._order.append(question)
+            self._evict_to_capacity()
         self.inserts += 1
+
+    def _evict_to_capacity(self) -> None:
+        while self.capacity > 0 and self._db.n_entries > self.capacity and self._order:
+            old_key = self._order.pop(0)
+            self._remove_key(old_key)
+
+    def _remove_key(self, key: Any) -> None:
+        for cid in list(self._db.clusters.keys()):
+            entries = self._db.clusters[cid]
+            kept = [elem for elem in entries if elem[1] != key]
+            if len(kept) == len(entries):
+                continue
+            if kept:
+                self._db.clusters[cid] = kept
+                new_p_center = np.mean([t[0] for t in kept], axis=0)
+                out_embs = [t[3] for t in kept if t[3] is not None]
+                new_o_center = np.mean(out_embs, axis=0) if out_embs else None
+                self._db.cluster_centers[cid] = (new_p_center, new_o_center)
+            else:
+                del self._db.clusters[cid]
+                self._db.cluster_centers.pop(cid, None)
+            return
 
     def lookup(self, question: str) -> tuple[str, float] | None:
         """Return (answer, score) if a cluster matches, else None.
@@ -292,6 +318,7 @@ class GenCacheWrapper:
         self._db.clusters = defaultdict(list)
         self._db.cluster_centers = {}
         self._db.max_cluster_id = -1
+        self._order.clear()
         self.hits = 0
         self.misses = 0
         self.inserts = 0

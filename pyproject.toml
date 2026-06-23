@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "attrhc"
 version = "0.1.0"
-description = "Attribute Historical Cache for RAG: skyline-based dropout + decomposition-driven lookup planning"
+description = "AttrSC: Attribute-aware Semantic Cache for RAG — typed hard gate + closed-form τ(e, q) Tier 2 + lookup-aligned eviction"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "AttrHC Team" }]
+authors = [{ name = "AttrSC Team" }]
 
 dependencies = [
     "numpy>=1.24",

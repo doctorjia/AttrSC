@@ -1,17 +1,18 @@
-# AttrHC System Design — v5
+# AttrSC System Design — v5
 
 > **Version:** 2026-06-10  
 > **Previous version:** v4-revised (2026-06-05)  
-> **Status:** Production. `attrhc_adaptive_v5` is the primary adaptive system.
-> The `attrhc_adaptive` path (PerEntryOnlineLearner) is retained for ablation only.
-> This document gives the complete, self-contained design of AttrHC v5, including
+> **Status:** Production. `attrsc_adaptive` is the primary adaptive system
+> (formerly `attrsc_adaptive_v5`).
+> The `attrsc_adaptive_v0` path (PerEntryOnlineLearner) is retained for ablation only.
+> This document gives the complete, self-contained design of AttrSC v5, including
 > a mathematically rigorous treatment of the closed-form Tier 2 threshold τ(e, q).
 
 ---
 
 ## Overview
 
-AttrHC (Attribute-aware Hierarchical Cache) is a typed query cache for LLM-based
+AttrSC (Attribute-aware Semantic Cache) is a typed query cache for LLM-based
 RAG pipelines. It decomposes user queries into structured sub-goals (entity,
 time, numeric, geo, semantic), stores cached answers with matching typed
 attribute buckets, and uses a two-tier lookup that first applies a **hard
@@ -92,7 +93,7 @@ Normalisation: lowercase, strip punctuation, collapse whitespace
 
 ---
 
-### 1.2 AttrHC Cache Warmup
+### 1.2 AttrSC Cache Warmup
 
 Two modes are supported. Both produce `CacheEntry` objects in the same format.
 
@@ -134,38 +135,31 @@ cleanly separates accuracy signal from LLM generation variance.
 
 ### 1.3 Cache Dropout (Capacity-Bounded Eviction at Insert Time)
 
-**Implementation:** `attrhc/cache/attrhc.py` (`AttrHC._dropout()`),
-`attrhc/cache/skyline/maintainer.py` (`SkylineMaintainer.maybe_dropout()`).
+**Implementation:** `attrhc/cache/attrhc.py` (`AttrSC._dropout()`),
+`attrhc/cache/eviction.py` (`evict_to_capacity()`).
 
-When `len(entries) > max_capacity` after an insert, the **HV-guided Pareto
-dropout** runs:
+When `len(entries) > max_capacity` after an insert, AttrSC runs
+**lookup-aligned eviction**. Each entry receives a retention score derived
+from the same signals that determine whether the entry can be useful at
+lookup time:
 
-1. Build static three-signal matrix **Φ ∈ ℝ^{N×3}** for all current entries
-   (no live query needed):
+```
+score(e) = utility(e) × recency(e) + diversity_bonus(e) + original_bonus(e)
+```
 
-   | Signal | Definition | Purpose |
-   |--------|-----------|---------|
-   | `ω_static` | `cosine(e.query_emb, centroid)` → plateau-binned | Semantic centrality |
-   | `φ_attr_static` | `(non-empty typed buckets) / 4` | Attribute richness |
-   | `φ_pres_static` | `(unique content tokens in query) / 8`, capped at 1 | Query vocabulary richness |
+Where:
 
-   `centroid` = running mean of all cached query embeddings.
+| Term | Definition | Purpose |
+|---|---|---|
+| `utility(e)` | `tier1_pass_rate(e) × avg_tier2_cos(e)` | Protects entries that frequently survive the typed Tier-1 gate and remain semantically close at Tier 2. |
+| `recency(e)` | `exp(-λ × age / (1 + log(1 + hit_count)))` | Favours recently useful entries while letting repeated hits dampen age decay. |
+| `diversity_bonus(e)` | `γ × max rarity(t)` over covered attribute types | Prevents capacity pressure from collapsing the cache onto only common attribute types. |
+| `original_bonus(e)` | `δ` if `entry.priority == "original"`, else `0` | Keeps curated warmup entries from being displaced too aggressively by write-back entries. |
 
-2. Compute the **Pareto skyline** of Φ (strict dominance: entry i dominates j
-   iff ∀k: Φ[i,k] ≥ Φ[j,k] with at least one strict).
-
-3. **Always retain skyline entries.** If `|skyline| ≥ max_capacity`, run
-   greedy HV-maximisation dropout within the skyline to select exactly
-   `max_capacity` entries (maximises hypervolume of retained set relative to
-   reference point `ref`).
-
-4. **Fill remaining quota** from non-skyline entries by marginal HV gain:
-   add the non-skyline entry with the largest incremental hypervolume
-   contribution.
-
-This ensures the retained cache maximises **diversity** in the three-signal
-space — high-ω, attribute-rich, and vocabulary-rich entries are protected
-from eviction.
+Entries with the **lowest** score are evicted first until the cache is back
+under capacity. This replaces the earlier HV-guided Pareto dropout machinery
+for cache entries; Pareto selection remains relevant only to the RAG document
+retrieval path.
 
 ---
 
@@ -572,7 +566,7 @@ density: median 3.8 queries per warmup entry means ≥86.5% of entries fall
 back to the population threshold $\tau_\text{pop} = 0.925$, which is
 **8.5 pp above the static threshold**, causing 161 paraphrase regressions.
 
-AttrHC v5 replaces online learning with a **closed-form, parameter-free
+AttrSC v5 replaces online learning with a **closed-form, parameter-free
 threshold** $\tau(e, q)$ derived from first principles: the explicit/implicit
 subgoal taxonomy and domain-volatility theory.
 
@@ -581,7 +575,7 @@ subgoal taxonomy and domain-volatility theory.
 Every subgoal type is partitioned into exactly one class. The partition is
 **complete** — every subgoal instance belongs to either class:
 
-| Class | Formal definition | AttrHC sub-goal types |
+| Class | Formal definition | AttrSC sub-goal types |
 |---|---|---|
 | **Explicit** $\mathcal{T}_\text{exp}$ | Surface-verifiable: attribute value can be read off the query string | `TimeSubGoal` (absolute date/year), `EntitySubGoal`, `NumericSubGoal` (concrete value), `GeoSubGoal`, **`StructuralSubGoal`** |
 | **Implicit** $\mathcal{T}_\text{imp}$ | Domain-stability-dependent: answer may change without query-surface change | `TimeSubGoal` (deictic/relative), `NumericSubGoal` (no concrete value), `SemanticSubGoal`, `RawSubGoal` |
@@ -779,7 +773,7 @@ per-query post-hoc analysis of which component drove the threshold.
 
 **Empirical result on CRAG balanced (n=954):** paraphrase hit = 0.953
 (vs static 0.967, Δ = −1.4pp), EHR = 0.1604 (vs static 0.1468,
-**+1.36pp** — first AttrHC configuration to surpass attrhc_static on EHR
+**+1.36pp** — first AttrSC configuration to surpass attrsc_static on EHR
 without an LLM judge). Novel hit = 0.000 (perfect, same as static).
 High_cos_hn FP = 0.883 (vs static 0.893) — marginal improvement; the
 τ(e,q) formula cannot separate queries that are **both** implicitly
@@ -790,7 +784,7 @@ cosine similarity. This is the remaining open problem.
 
 `AttributeEnhancedJudge` (`attrhc/cache/aej.py`) is a **zero-LLM**
 correctness oracle. In v5, AEJ is used only for ablation and diagnostic
-purposes (counterfactual verification on the `attrhc_adaptive` path);
+purposes (counterfactual verification on the `attrsc_adaptive` path);
 it is **not** part of the `adaptive_v5` lookup pipeline. It is documented
 here for completeness and to explain the design choice of not using an
 LLM judge in Strategy B.
@@ -892,38 +886,33 @@ enables progressive cache population during deployment.
 (`_dropout`).
 
 When cache capacity is exceeded (`len(entries) > max_capacity`), the
-**confidence-weighted LRU** eviction policy ranks all entries:
+**lookup-aligned eviction** policy ranks all entries:
 
 ```
-eviction_priority(E) = −age + α × confidence × Λ
+score(e) = utility(e) × recency(e) + diversity_bonus(e) + original_bonus(e)
 ```
 
 Where:
-- `age = now − E.last_hit_at` (seconds since last access)
-- `α = 0.3` (confidence boost weight)  
-- `Λ = 3600` (1-hour equivalent boost per unit confidence)
-- `confidence ∈ [0, 1]` — EWMA-updated from evaluator feedback: `c_new = (1−β)·c_old + β·signal`
+- `utility(e) = tier1_pass_rate(e) × avg_tier2_cos(e)`.
+- `tier1_pass_rate(e) = tier2_exposure_count(e) / global_lookup_count`, capped at 1.
+- `avg_tier2_cos(e) = tier2_cos_sum(e) / tier2_exposure_count(e)`.
+- `recency(e) = exp(-λ × age / (1 + log(1 + hit_count)))`.
+- `age = now − E.last_hit_at` (seconds since last access).
+- `diversity_bonus(e) = γ × max rarity(t)` across covered attribute types.
+- `original_bonus(e) = δ` for curated warmup entries and `0` for derived/write-back entries.
 
-Entries with **lower priority** (old + low-confidence) are evicted first.
-A high-confidence entry that hasn't been accessed recently still receives
-a meaningful boost (`+0.3 × Λ × 1.0 = 1080` seconds equivalent),
-preventing eviction of verified-correct but temporarily under-utilised
-entries.
+Cold-start entries use neutral defaults (`tier1_pass_rate = avg_tier2_cos = 0.5`)
+until they accumulate lookup exposure. Entries with **lower score** are evicted
+first. The default implementation uses `γ = 0.2`, `δ = 1.0`, and
+`λ = 1e-4`.
 
-### 3.2 Skyline-Guided Capacity Management (Dropout)
+### 3.2 Capacity Management
 
-The eviction above handles individual inserts. For bulk capacity
-management (e.g., after model reloads or major cache growth), **Pareto
-HV-guided dropout** (`SkylineMaintainer.maybe_dropout`) is applied using
-static three-signal proxies:
-
-- **ω_static** = cosine(entry.query_emb, running_centroid) — Pareto-protects semantically central entries
-- **φ_attr_static** = non-empty typed buckets / 4 — protects attribute-rich entries
-- **φ_pres_static** = unique content tokens / 8 — protects vocabulary-rich entries
-
-The retained set maximises the **hypervolume** of the three-signal cube
-— guaranteeing the cache covers the full semantic/attribute/vocabulary
-space rather than collapsing to a narrow cluster of similar entries.
+The same lookup-aligned eviction path is used for individual write-back
+inserts and bulk capacity pressure. There is no separate Pareto/HV cache
+dropout path in v5; the old skyline-based cache dropout has been retired
+because it protected static geometric diversity rather than measured lookup
+utility under the two-tier AttrSC decision rule.
 
 ---
 
@@ -931,9 +920,9 @@ space rather than collapsing to a narrow cluster of similar entries.
 
 | Strategy | `lookup_mode` | Tier 1 Gate | Tier 2 Decision Rule | Calibration required | EHR (CRAG, n=954) |
 |---|---|---|---|:---:|:---:|
-| **AttrHC-static** | `"two_tier"` | Entity/Geo/Time/Numeric hard gate; "skip if no bucket"; year-granularity containment | $\omega^* \geq \tau_0 = 0.85$ | None | 0.1468 |
-| **AttrHC-adaptive-v5** *(primary)* | `"adaptive_v5"` | Same | $\omega^* \geq \tau(e^*, q)$ (closed-form; §2.2.3) | None | **0.1604** |
-| AttrHC-adaptive (ablation) | `"adaptive"` | Same | $\omega^* \geq \tau_\text{learner}(e^*)$ (per-entry logistic + population fallback) | Warmup calibration required | 0.1237 |
+| **AttrSC-static** | `"two_tier"` | Entity/Geo/Time/Numeric hard gate; "skip if no bucket"; year-granularity containment | $\omega^* \geq \tau_0 = 0.85$ | None | 0.1468 |
+| **AttrSC-adaptive-v5** *(primary)* | `"adaptive_v5"` | Same | $\omega^* \geq \tau(e^*, q)$ (closed-form; §2.2.3) | None | **0.1604** |
+| AttrSC-adaptive (ablation) | `"adaptive"` | Same | $\omega^* \geq \tau_\text{learner}(e^*)$ (per-entry logistic + population fallback) | Warmup calibration required | 0.1237 |
 
 **Removed modes:** `lookup_three_signal` (Pareto-filtered cosine,
 `omega_threshold = 0.70`, no structural gate) is gone. Tier 1 is always
@@ -941,7 +930,7 @@ enforced; the only degree of freedom is the threshold source.
 
 **Observed behaviour by stratum (CRAG balanced, n=954, gold warmup):**
 
-| Stratum | gptcache_on | AttrHC-static | **AttrHC-adaptive-v5** |
+| Stratum | gptcache_on | AttrSC-static | **AttrSC-adaptive-v5** |
 |---|:---:|:---:|:---:|
 | Paraphrase hit (↑ good) | 0.820 | 0.967 | **0.953** |
 | high_cos_hn FP (↓ good) | 0.762 | 0.893 | **0.883** |
@@ -974,7 +963,7 @@ enforced; the only degree of freedom is the threshold source.
 
 | Section | Change | Rationale |
 |---|---|---|
-| Header / Status | `adaptive_v5` promoted to primary; `adaptive` (online learner) demoted to ablation | Experimental result: `adaptive_v5` EHR 0.1604 > `attrhc_static` 0.1468 > `adaptive` 0.1237 |
+| Header / Status | `adaptive_v5` promoted to primary; `adaptive` (online learner) demoted to ablation | Experimental result: `adaptive_v5` EHR 0.1604 > `attrsc_static` 0.1468 > `adaptive` 0.1237 |
 | §2.2 Strategy B | Complete rewrite: replaced online-learner threshold description with closed-form $\tau(e,q)$ (§2.2.2–2.2.5). Added Explicit/Implicit taxonomy (§2.2.2), formula derivation (§2.2.3), algorithm pseudocode (§2.2.4), per-pattern τ table (§2.2.5) | Theory-grounded; no warmup calibration; paraphrase regression eliminated |
 | §2.2.1 | Added motivation and problem statement (τ_pop=0.925 root cause analysis) | Documents why online learning fails at CRAG data density |
 | §2.2.2 | Explicit/Implicit taxonomy formalised with ISO-TimeML grounding and $T_\text{exp}$ definition | Complete binary partition; cites TempEval-3 / ISO-TimeML |
@@ -1006,8 +995,8 @@ enforced; the only degree of freedom is the threshold source.
 | Component | File |
 |---|---|
 | CacheEntry, AttributeBucket, AttrPayload | `attrhc/cache/entry.py` |
-| AttrHC (lookup, insert, eviction) | `attrhc/cache/attrhc.py` |
-| Three-signal helpers (φ_attr, φ_pres, omega — used by Tier 2 adaptive and dropout) | `attrhc/cache/three_signal.py` |
+| AttrSC (lookup, insert, eviction) | `attrhc/cache/attrhc.py` |
+| Three-signal helpers (φ_attr, φ_pres, omega — used by deprecated adaptive ablations) | `attrhc/cache/three_signal.py` |
 | Per-entry 3-D logistic learner | `attrhc/cache/online_learner.py` |
 | AEJ (zero-LLM correctness oracle) | `attrhc/cache/aej.py` |
 | WarmupCalibrator (population-level model) | `attrhc/cache/warmup_calibrator.py` |
@@ -1015,9 +1004,7 @@ enforced; the only degree of freedom is the threshold source.
 | Tier-2 adaptive lookup (uses learner) | `attrhc/cache/tier2_lookup.py` |
 | Tier-2 v5 lookup (τ(e,q) formula, no learner) | `attrhc/cache/tier2_lookup_v5.py` |
 | τ(e,q) computation (explicit conflict + volatility) | `attrhc/cache/tau_v5.py` |
-| Per-type φ_τ, ω (typed skyline) | `attrhc/cache/skyline/typed_skyline.py` |
-| Pareto HV dropout | `attrhc/cache/skyline/maintainer.py`, `greedy_hv.py` |
-| Eviction policy | `attrhc/cache/eviction.py` |
+| Eviction policy (lookup-aligned utility/recency/diversity score) | `attrhc/cache/eviction.py` |
 | Sub-goal schema | `attrhc/decompose/schema.py` |
 | RuleBasedDecomposer | `attrhc/decompose/rule_based.py` |
 | Document enrichment | `attrhc/retrieval/doc_enricher.py` |
@@ -1029,7 +1016,7 @@ enforced; the only degree of freedom is the threshold source.
 | CRAG balanced experiment | `experiments/exp_crag_main.py` |
 | MS MARCO balanced experiment | `experiments/exp_msmarco_balanced.py` |
 
-**Removed (no longer in code):** `AttrHC.lookup_three_signal()` method, the
+**Removed (no longer in code):** `AttrSC.lookup_three_signal()` method, the
 Pareto-only path it implemented, and the `lookup_mode = "three_signal"`
 option in `attrhc/rag/pipeline.py`. Tests that referenced these
 (`tests/test_attrhc_three_signal.py`, the `three_signal`-specific cases

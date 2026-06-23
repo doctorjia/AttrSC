@@ -87,8 +87,11 @@ def test_high_cosine_different_year():
 
 
 def test_exp_motive_fp_importable():
+    """exp_motive_fp.py was moved to deprecated/experiments/ on 2026-06-12
+    (consolidation: v5 + cache_eviction_theory + retrieval_theory are
+    source of truth). The import path is updated accordingly."""
     import importlib
-    mod = importlib.import_module("experiments.exp_motive_fp")
+    mod = importlib.import_module("deprecated.experiments.exp_motive_fp")
     assert hasattr(mod, "classify_mismatch")
     assert hasattr(mod, "run_fp_analysis")
     assert hasattr(mod, "main")

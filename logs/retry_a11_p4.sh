@@ -1,5 +1,5 @@
 #!/bin/bash
-cd /root/AttrHC
+cd /root/AttrSC
 echo "[$(date +%H:%M:%S)] Starting A11/P4 retry"
 
 JOBS=(

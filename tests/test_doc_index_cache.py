@@ -3,7 +3,7 @@ import numpy as np
 from unittest.mock import MagicMock, patch
 from attrhc.cache.attrhc import LookupResult, LookupState
 from attrhc.decompose.schema import Decomposition, SemanticSubGoal
-from attrhc.rag.pipeline import AttrHCPipeline, CacheMode
+from attrhc.rag.pipeline import AttrSCPipeline, CacheMode
 
 
 def test_cache_mode_no_answer_modes():
@@ -22,7 +22,7 @@ def test_prompt_renders_without_memory_section():
     assert "[0] doc text" in rendered
 
 
-def _make_pipeline(cache_mode: CacheMode) -> AttrHCPipeline:
+def _make_pipeline(cache_mode: CacheMode) -> AttrSCPipeline:
     """Minimal pipeline with all dependencies mocked."""
     decomposer = MagicMock()
     decomp = Decomposition(
@@ -59,7 +59,7 @@ def _make_pipeline(cache_mode: CacheMode) -> AttrHCPipeline:
     text_encoder = MagicMock()
     text_encoder.encode.return_value = [np.zeros(128, dtype=np.float32)]
 
-    pipeline = AttrHCPipeline(
+    pipeline = AttrSCPipeline(
         decomposer=decomposer,
         cache=cache,
         retriever=retriever,
@@ -116,7 +116,7 @@ def test_disabled_never_calls_cache_lookup():
 # Task 3: TIME / NUMERIC _covers_subgoal metric tests
 # ---------------------------------------------------------------------------
 
-from attrhc.cache.attrhc import AttrHC
+from attrhc.cache.attrhc import AttrSC
 from attrhc.cache.entry import AttrPayload, CacheEntry
 from attrhc.decompose.schema import AttrType, TimeSubGoal, NumericSubGoal
 
@@ -153,7 +153,7 @@ def _make_numeric_entry(val: float) -> CacheEntry:
 
 def test_time_matching_overlapping_intervals():
     """Goal interval fully within cached interval → Jaccard = 6/10 = 0.6 ≥ 0.5."""
-    cache = AttrHC()
+    cache = AttrSC()
     entry = _make_time_entry("2010-01-01", "2020-12-31")
     goal = TimeSubGoal(start="2012-01-01", end="2018-12-31", confidence=1.0)
     result = cache._covers_subgoal(entry, goal, None)
@@ -162,7 +162,7 @@ def test_time_matching_overlapping_intervals():
 
 def test_time_matching_non_overlapping_intervals():
     """Non-overlapping time intervals should not match."""
-    cache = AttrHC()
+    cache = AttrSC()
     entry = _make_time_entry("1990-01-01", "1999-12-31")
     goal = TimeSubGoal(start="2010-01-01", end="2020-12-31", confidence=1.0)
     result = cache._covers_subgoal(entry, goal, None)
@@ -171,7 +171,7 @@ def test_time_matching_non_overlapping_intervals():
 
 def test_numeric_matching_close_values():
     """|Δ|=0.5 → proximity=0.67 ≥ 0.5."""
-    cache = AttrHC()
+    cache = AttrSC()
     entry = _make_numeric_entry(42.0)
     goal = NumericSubGoal(value=42.5, unit="", confidence=1.0)
     result = cache._covers_subgoal(entry, goal, None)
@@ -180,7 +180,7 @@ def test_numeric_matching_close_values():
 
 def test_numeric_matching_far_values():
     """|Δ|=58 → proximity≈0.017 < 0.5."""
-    cache = AttrHC()
+    cache = AttrSC()
     entry = _make_numeric_entry(42.0)
     goal = NumericSubGoal(value=100.0, unit="", confidence=1.0)
     result = cache._covers_subgoal(entry, goal, None)
@@ -189,7 +189,7 @@ def test_numeric_matching_far_values():
 
 def test_time_matching_point_goal_contained():
     """Point goal (start == end) contained within cached interval → True."""
-    cache = AttrHC()
+    cache = AttrSC()
     entry = _make_time_entry("2010-01-01", "2020-12-31")
     # Point goal: same start and end
     goal = TimeSubGoal(start="2015-06-01", end="2015-06-01", confidence=1.0)
@@ -199,8 +199,8 @@ def test_time_matching_point_goal_contained():
 
 def test_numeric_matching_with_scale():
     """Proximity with scale=10: |Δ|=5, proximity=1/(1+5/10)=0.67 ≥ 0.5 → True."""
-    from attrhc.cache.attrhc import AttrHC
-    cache = AttrHC(numeric_scale=10.0)
+    from attrhc.cache.attrhc import AttrSC
+    cache = AttrSC(numeric_scale=10.0)
     entry = _make_numeric_entry(100.0)
     goal = NumericSubGoal(value=105.0, unit="", confidence=1.0)
     # Without scale: 1/(1+5) = 0.17 < 0.5 → False
@@ -210,8 +210,13 @@ def test_numeric_matching_with_scale():
 
 
 def test_exp_cache_modes_configs_are_valid():
-    """All CONFIGS in exp_cache_modes use valid CacheMode values."""
-    from experiments.exp_cache_modes import CONFIGS
+    """All CONFIGS in exp_cache_modes use valid CacheMode values.
+
+    exp_cache_modes.py was moved to deprecated/experiments/ on 2026-06-12
+    (consolidation: v5 + cache_eviction_theory + retrieval_theory are source
+    of truth). The import path is updated accordingly.
+    """
+    from deprecated.experiments.exp_cache_modes import CONFIGS
     from attrhc.rag.pipeline import CacheMode
     valid_modes = {m.value for m in CacheMode}
     for cfg in CONFIGS:

@@ -1,8 +1,8 @@
-"""Offline synthetic QA generation for AttrHC cache warmup.
+"""Offline synthetic QA generation for AttrSC cache warmup.
 
 For each enriched document in ContentDB, prompts an LLM to produce
 n_questions (question, answer) pairs whose answers are contained in
-the document text. Each pair is decomposed and inserted into AttrHC.
+the document text. Each pair is decomposed and inserted into AttrSC.
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ def warmup_cache_from_db(
     n_questions_per_doc: int = 3,
     max_docs: int | None = None,
 ) -> int:
-    """Generate synthetic QA from enriched docs and insert into AttrHC cache.
+    """Generate synthetic QA from enriched docs and insert into AttrSC cache.
 
     Returns the number of entries successfully inserted.
     """

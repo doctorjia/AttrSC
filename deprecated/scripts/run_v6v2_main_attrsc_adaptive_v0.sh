@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Plan B: re-run ONLY attrhc_adaptive after Fix 1+2 are applied.
+# Plan B: re-run ONLY deprecated attrsc_adaptive_v0 after Fix 1+2 are applied.
 # Pre-existing per_query.jsonl has been removed; other 11 systems are
 # untouched (their per_query.jsonl + summary.json still exist).
 #
 # Expected wall time: ~12 min (1 system × 954 test queries, 1983 warmup).
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 OUT_DIR="results/v6_v2_main"
 LOG_DIR="logs/v6_v2_main"
 mkdir -p "$LOG_DIR"
 
-LOG="$LOG_DIR/attrhc_adaptive_rerun.log"
-PID_FILE="$LOG_DIR/attrhc_adaptive_rerun.pid"
-echo "Output: $OUT_DIR/attrhc_adaptive_per_query.jsonl"
+LOG="$LOG_DIR/attrsc_adaptive_v0_rerun.log"
+PID_FILE="$LOG_DIR/attrsc_adaptive_v0_rerun.pid"
+echo "Output: $OUT_DIR/attrsc_adaptive_v0_per_query.jsonl"
 echo "Log:    $LOG"
 
 # Pre-flight: confirm A+B are applied (cheap grep)
@@ -27,7 +27,7 @@ if ! grep -q 'clip_hi' attrhc/cache/online_learner.py; then
   exit 1
 fi
 
-# Launch: only attrhc_adaptive
+# Launch: only deprecated attrsc_adaptive_v0
 nohup python -m experiments.exp_v7_main \
   --warmup-file cache/crag_balanced/warmup.jsonl \
   --warmup-paraphrase-file cache/crag_balanced_v2/warmup/calibration_paras.jsonl \
@@ -44,7 +44,7 @@ nohup python -m experiments.exp_v7_main \
   --model gpt-4.1-mini \
   --judge-model gpt-4.1-mini \
   --out "$OUT_DIR" \
-  --systems attrhc_adaptive \
+  --systems attrsc_adaptive_v0 \
   > "$LOG" 2>&1 &
 PID=$!
 echo "$PID" > "$PID_FILE"

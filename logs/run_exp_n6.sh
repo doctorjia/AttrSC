@@ -5,7 +5,7 @@
 # Single process amortises LLM client + DB + encoder init.
 #
 # NOTE: no `set -e` — harness manages its own skip-existing via per-cell summary.json.
-cd /root/AttrHC
+cd /root/AttrSC
 LOG_DIR=logs
 RES_DIR=results/exp_n6_aej_weight_grid
 LOG="${LOG_DIR}/exp_n6_aej_weight_grid.log"

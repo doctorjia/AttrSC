@@ -1,8 +1,22 @@
-"""Tier 2 adaptive lookup — wraps AttrHC._passes_hard_gate with per-entry
+"""DEPRECATED — demoted to ablation-only by AttrSC v5
+(`docs/AttrSC_design_v5.md` §2.2 / §2.2.6).
+
+Reason: `lookup_tier2_adaptive` is the per-entry logistic learner path
+that v5 demotes to ablation. The production lookup is
+`lookup_tier2_v5` (closed-form τ(e, q)).
+
+Kept in place because `experiments/exp_v7_main.py` and
+`experiments/exp_crag_adaptive_demo.py` (now under `deprecated/experiments/`)
+still call `lookup_tier2_adaptive` for ablation comparison. Do not use
+in new code.
+
+---
+
+Tier 2 adaptive lookup — wraps AttrSC._passes_hard_gate with per-entry
 online-learned threshold from PerEntryOnlineLearner (3-signal version).
 
 This module is a thin coordination layer:
-  - Tier 1 hard gate lives in AttrHC._passes_hard_gate (entity/geo/time/numeric)
+  - Tier 1 hard gate lives in AttrSC._passes_hard_gate (entity/geo/time/numeric)
   - Tier 2 threshold comes from PerEntryOnlineLearner.threshold(entry, phi_attr, phi_pres)
     conditioned on the three signals (ω, φ_attr, φ_pres) for the current query;
     the per-entry model lives on entry.learner_coefs (set during fit)
@@ -10,15 +24,23 @@ This module is a thin coordination layer:
 """
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
+
+warnings.warn(
+    "attrhc.cache.tier2_lookup is DEPRECATED for production — use "
+    "attrhc.cache.tier2_lookup_v5 instead (per docs/AttrSC_design_v5.md).",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 import numpy as np
 
 from .attrhc import LookupResult, LookupState
 
 if TYPE_CHECKING:
-    from .attrhc import AttrHC
+    from .attrhc import AttrSC
     from .entry import CacheEntry
     from .online_learner import PerEntryOnlineLearner
     from ..decompose.schema import SubGoal
@@ -49,7 +71,7 @@ def _cosine(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def lookup_tier2_adaptive(
-    cache: "AttrHC",
+    cache: "AttrSC",
     sub_goals: list["SubGoal"],
     query_emb: np.ndarray,
     learner: "PerEntryOnlineLearner",

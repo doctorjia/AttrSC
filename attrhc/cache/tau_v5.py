@@ -1,4 +1,4 @@
-"""Closed-form Tier 2 threshold τ(e, q) for AttrHC v5.
+"""Closed-form Tier 2 threshold τ(e, q) for AttrSC v5.
 
 τ(e, q) = clip(τ_base + α·Ψ_exp(e,q) + β·V(e)·(1−A_exp(q)) + γ·Ψ_struct(e,q),
                τ_min, τ_max)
@@ -23,7 +23,7 @@ Theoretical grounding:
   literature). V(e) values from temporal knowledge graph fact-volatility research.
   Ψ_struct grounded in query-type taxonomy (LOOKUP / RANKING / COMPARISON /
   AGGREGATION) standard in NLP question-answering literature.
-  See docs/AttrHC_design_v5.md §2.2.2–2.2.3 for derivation and interpretation.
+  See docs/AttrSC_design_v5.md §2.2.2–2.2.3 for derivation and interpretation.
 """
 from __future__ import annotations
 

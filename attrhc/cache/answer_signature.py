@@ -1,9 +1,21 @@
-"""Answer signature extraction for AttrHC.
+"""DEPRECATED — answer signature is ablation-only in AttrSC v5.
+
+Reason: `extract_answer_signature` is part of the AEJ escalation /
+FPR-decouple ablation paths. v5's production hard gate
+(`AttrSC._passes_hard_gate` in `attrhc.cache.attrhc`) does NOT consume
+`AnswerSignature`; it uses the typed sub-goal bucket match from v5 §2.1.
+
+Kept in place because `deprecated/experiments/exp_fpr_decouple.py` and the
+`attrsc_adaptive_v0` ablation paths still import it. Do not use in new code.
+
+---
+
+Answer signature extraction for AttrSC (historical reference).
 
 Purpose
 -------
-AttrHC's hard gate currently checks that the cached entry's *typed buckets*
-cover the test query's sub-goals. That alone fails on a class of FPs where
+AttrSC's hard gate originally checked that the cached entry's *typed buckets*
+covered the test query's sub-goals. That alone fails on a class of FPs where
 the cached answer is *structurally incomplete* for what the test query asks
 (e.g., warmup cached "taylor swift" for "what is taylor swift?"; test
 "which year did taylor swift release her first album?" hits the cache
@@ -38,6 +50,14 @@ from __future__ import annotations
 
 import logging
 import re
+import warnings
+
+warnings.warn(
+    "attrhc.cache.answer_signature is DEPRECATED — answer signature is "
+    "ablation-only in AttrSC v5.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 import threading
 from dataclasses import dataclass, field
 from typing import Optional

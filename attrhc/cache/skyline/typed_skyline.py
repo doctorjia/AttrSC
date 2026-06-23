@@ -1,4 +1,21 @@
-"""Per-type attribute presence (φ_τ) and semantic (ω) scoring for v2 skyline retrieval.
+"""DEPRECATED for per-insert path — kept for v5 §3.2 bulk capacity management.
+
+Reason: `compute_omega`, `phi_per_type`, etc. are the per-type attribute
+scoring primitives for the pre-v5/v6v2 3-signal Pareto skyline. v5's
+production lookup path uses the closed-form τ(e, q) from
+`attrhc.cache.tau_v5`; v5's per-insert path uses
+`attrhc.cache.eviction`. The typed-skyline functions are still used
+for bulk capacity (v5 §3.2) and by `attrhc.cache.three_signal` for the
+plateau-binned ω.
+
+Kept in place because `attrhc/cache/three_signal.py` (lazy import) and
+the bulk capacity path still call `compute_omega`. Do not use in new
+per-insert / per-lookup code.
+
+---
+
+Per-type attribute presence (φ_τ) and semantic (ω) scoring for v2 skyline
+retrieval — historical reference.
 
 For each AttrType, φ_τ ∈ [0,1] has a type-specific definition:
   ENTITY / GEO / CATEGORY : max cosine similarity to payloads in that bucket, mapped to [0,1]
@@ -10,9 +27,18 @@ then discretized into B bins (score plateau) to retain near-ties.
 """
 from __future__ import annotations
 
+import warnings
 from typing import Any, TYPE_CHECKING
 
 import numpy as np
+
+warnings.warn(
+    "attrhc.cache.skyline.typed_skyline is DEPRECATED for the per-insert "
+    "/ per-lookup path — kept for v5 §3.2 bulk capacity management only "
+    "(see docs/AttrSC_design_v5.md).",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 from ...decompose.schema import AttrType
 

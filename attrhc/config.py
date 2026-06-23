@@ -1,4 +1,4 @@
-"""Global configuration & default hyper-parameters for AttrHC."""
+"""Global configuration & default hyper-parameters for AttrSC."""
 
 from __future__ import annotations
 
@@ -100,7 +100,7 @@ class LLMConfig:
 
 
 @dataclass
-class AttrHCConfig:
+class AttrSCConfig:
     encoder: EncoderConfig = field(default_factory=EncoderConfig)
     decomposer: DecomposerConfig = field(default_factory=DecomposerConfig)
     cache: CacheConfig = field(default_factory=CacheConfig)
@@ -110,5 +110,5 @@ class AttrHCConfig:
     seed: int = 42
 
 
-def default_config() -> AttrHCConfig:
-    return AttrHCConfig()
+def default_config() -> AttrSCConfig:
+    return AttrSCConfig()

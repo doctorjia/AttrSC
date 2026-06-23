@@ -131,7 +131,7 @@ class ContentDB:
 
         Baselines (GPTCache, vCache, CacheCraft) only use doc.text and doc.embedding.
         They must call search_basic() instead of search() to keep the attribute layer
-        inaccessible, ensuring clean separation between baseline and AttrHC pipelines.
+        inaccessible, ensuring clean separation between baseline and AttrSC pipelines.
         """
         hits = self.search(q_emb, top_k=top_k)
         stripped = []

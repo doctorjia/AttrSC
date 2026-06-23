@@ -1,4 +1,19 @@
-"""Attribute-Enhanced Judge (AEJ) — zero-LLM correctness oracle for RAG cache.
+"""DEPRECATED for production — AEJ is ablation-only in AttrSC v5
+(`docs/AttrSC_design_v5.md` §2.2.6).
+
+Reason: AEJ is a zero-LLM correctness oracle used to generate training
+labels for the v4 online learner (PerEntryOnlineLearner). v5 removes the
+online learner; the production τ(e, q) threshold is closed-form and does
+not need AEJ labels.
+
+Kept in place because `experiments/exp_v7_main.py` (Path 1 / Path 2
+ablation paths) and `attrhc.cache.online_learner` (warmup calibration)
+still call `AttributeEnhancedJudge`. Do not use in new code.
+
+---
+
+Attribute-Enhanced Judge (AEJ) — zero-LLM correctness oracle for RAG cache
+(historical reference).
 
 Uses spaCy NER + fuzzy noun-chunk matching against retrieved documents to
 determine whether a cached answer is well-supported for a new query.
@@ -14,7 +29,15 @@ from __future__ import annotations
 
 import logging
 import re
+import warnings
 from typing import TYPE_CHECKING
+
+warnings.warn(
+    "attrhc.cache.aej is DEPRECATED for production — AEJ is ablation-only "
+    "in AttrSC v5 (see docs/AttrSC_design_v5.md §2.2.6).",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 from rapidfuzz import fuzz
 

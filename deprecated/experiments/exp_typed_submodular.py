@@ -54,7 +54,7 @@ from attrhc.utils import ensure_dir, set_seed, write_jsonl
 
 from data_pipeline.common import QAExample, build_loader, take
 from experiments.common import build_pipeline, seed_db_from_examples
-from experiments.exp_motivation import (
+from deprecated.experiments.exp_motivation import (
     STRATA_ORDER,
     N_DIMS,
     label_constraints,

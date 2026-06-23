@@ -1,4 +1,4 @@
-"""AttrHC: three-state attribute-aware cache lookup (PDF slide 12-13).
+"""AttrSC: three-state attribute-aware cache lookup (PDF slide 12-13).
 
 States:
     LOOKUP_ALL     — sub-goals fully covered; can answer from cache directly
@@ -22,6 +22,7 @@ import re
 import threading
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
 
 import numpy as np
 from rapidfuzz import fuzz as _rfuzz
@@ -106,7 +107,7 @@ class BatchLookupResult:
     uncovered_subgoal_idxs: list = field(default_factory=list)
 
 
-class AttrHC:
+class AttrSC:
     def __init__(
         self,
         max_capacity: int = 1000,
@@ -135,6 +136,39 @@ class AttrHC:
         # to reset and `get_insert_timings()` to read back a copy.
         self._insert_timings_ms: list[float] = []
         self._measure_insert_timing: bool = False
+
+    # ── Pickle support (Task 6 / VLDB warmup state) ──────────────────
+    # The `_lock` is a `_thread.lock` and cannot be pickled; everything
+    # else (entries, PlanIndex, counters) is plain picklable state.
+    # We drop the lock on pickle and re-create it on load — the lock is
+    # transient, not part of the persistent state.
+    def __getstate__(self) -> dict:
+        state = self.__dict__.copy()
+        state.pop("_lock", None)
+        return state
+
+    def __setstate__(self, state: dict) -> None:
+        self.__dict__.update(state)
+        self._lock = threading.Lock()
+
+    def save_state(self, path: str | Path) -> None:
+        """Serialize the entire cache (entries + PlanIndex + counters) to disk.
+
+        Pickles the whole `AttrSC` instance (after `__getstate__` strips the
+        lock). Subsequent experiments can use `AttrSC.load_state(path)` to
+        skip warmup-injection (~5-10 min per run).
+        """
+        import pickle
+        with open(path, "wb") as f:
+            pickle.dump(self, f, protocol=pickle.HIGHEST_PROTOCOL)
+
+    @classmethod
+    def load_state(cls, path: str | Path) -> "AttrSC":
+        """Load a previously-saved `AttrSC` instance from a pickle."""
+        import pickle
+        with open(path, "rb") as f:
+            cache = pickle.load(f)
+        return cache
 
     # EXP-N4: turn on/off per-insert wall-clock timing collection.
     def enable_insert_timing(self) -> None:

@@ -1,4 +1,18 @@
-"""Sub-goal-aware Skyline Retriever — three-signal Pareto skyline scoring.
+"""DEPRECATED — superseded by `attrhc.retrieval.AttrRetriever` per
+`docs/retrieval_theory.md` (the production retriever in AttrSC v5).
+
+Reason: the 3-D φ Pareto skyline (ω, φ_attr, φ_pres) is replaced by the
+typed AND-filter pipeline: BLAS pre-filter → typed AND-filter →
+cosine re-rank with backfill.
+
+Kept in place because historical experiment scripts (under
+`deprecated/experiments/`) still import from this module. Do not use in
+new code.
+
+---
+
+Sub-goal-aware Skyline Retriever — three-signal Pareto skyline scoring
+(historical reference).
 
 For each query with sub-goals, assigns each document three scalar signals:
 
@@ -24,7 +38,16 @@ DocumentSkylineCache building uses φ_attr (type richness 0–4) for FPS seeding
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
+
+warnings.warn(
+    "attrhc.retrieval.skyline_retriever is DEPRECATED — use "
+    "attrhc.retrieval.AttrRetriever instead (per docs/retrieval_theory.md).",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 from ..decompose.schema import (
     EntitySubGoal,

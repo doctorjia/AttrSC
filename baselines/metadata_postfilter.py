@@ -7,7 +7,7 @@ match the query's typed sub-goals.
 
 Reference: LangChain's "Self-querying retriever" with a manual filter step.
 
-Comparison target: how much does the typed-attribute hard-gate in AttrHC
+Comparison target: how much does the typed-attribute hard-gate in AttrSC
 help over a "retrieve-then-filter" pipeline that has the SAME information
 (typed sub-goals) but applies it as a post-hoc filter rather than as
 retrieval-time guidance.

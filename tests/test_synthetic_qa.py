@@ -43,13 +43,13 @@ def test_generate_synthetic_qa_invalid_json_returns_empty():
 
 
 def test_warmup_cache_from_db_inserts_entries():
-    from attrhc.cache.attrhc import AttrHC
+    from attrhc.cache.attrhc import AttrSC
     from attrhc.decompose.schema import Decomposition, EntitySubGoal, AttrType
 
     db = ContentDB(dim=4)
     db.add_attributed(_make_doc("d1", "Apple was founded by Steve Jobs."))
 
-    cache = AttrHC()
+    cache = AttrSC()
     assert len(cache.entries) == 0
 
     decomposer = MagicMock()

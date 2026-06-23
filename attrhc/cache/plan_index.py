@@ -1,4 +1,18 @@
-"""Plan-side index over cache entries (PDF slide 18-19).
+"""DEPRECATED — `PlanIndex` is not used by AttrSC v5.
+
+Reason: `PlanIndex` is a pre-v5 candidate-generation index based on
+typed buckets + PMI-based query expansion. v5's production lookup
+(`AttrSC._passes_hard_gate` + `lookup_two_tier`) operates over the
+flat `cache.entries` dict with typed sub-goal checks directly — no
+`PlanIndex` candidate generator in the hot path.
+
+Kept in place because some pre-v5 experiment scripts (in
+`deprecated/experiments/`) still construct it. Do not use in new code.
+
+---
+
+Plan-side index over cache entries (PDF slide 18-19) — historical
+reference.
 
 Maps:
 - M_attr: AttrType -> list[entry_id] for fast type-filtered candidate lookup
@@ -12,7 +26,15 @@ the buckets of the active types in the query.
 
 from __future__ import annotations
 
+import warnings
 from collections import defaultdict
+
+warnings.warn(
+    "attrhc.cache.plan_index is DEPRECATED — PlanIndex is not used by "
+    "AttrSC v5.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 from ..decompose.schema import AttrType
 from .entry import CacheEntry

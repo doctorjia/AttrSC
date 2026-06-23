@@ -1,4 +1,27 @@
-"""Canonical three-signal helpers for AttrHC Pareto scoring.
+"""PARTIALLY DEPRECATED — `three_signal` is the bulk-capacity scorer in
+AttrSC v5, NOT the per-insert path.
+
+Per AttrSC v5 §3.2 (`docs/AttrSC_design_v5.md`), the per-insert path is
+`attrhc.cache.eviction` (lookup-aligned score σ(e) = utility·recency +
+γ·rarity + δ·priority). The three-signal Pareto functions in this module
+are still used by `attrhc/cache/skyline/*` for *bulk capacity management*
+(bulk drop-in of low-value entries), but they are NOT used by the
+production `lookup_two_tier` path — that path uses the closed-form
+τ(e, q) from `attrhc.cache.tau_v5`.
+
+Kept in place because:
+  - `attrhc/cache/skyline/*` imports the static proxies (φ_attr_static, φ_pres_static)
+    for offline bulk-dropout.
+  - `experiments/exp_v7_main.py` ablation path still imports `phi_attr`, `phi_pres`,
+    `compute_omega` for the per-entry learner ablation.
+
+Do not use these signals in new per-insert / per-lookup code. Use
+`attrhc.cache.eviction` and `attrhc.cache.tau_v5` instead.
+
+---
+
+Canonical three-signal helpers for AttrSC Pareto scoring (historical
+reference — bulk capacity only in v5).
 
 Every sub-system (lookup, dropout, retrieval ranking) uses the same three scalars:
   ω      — plateau-binned cosine(entry.query_emb, query_emb) ∈ [0, 1]
@@ -13,12 +36,25 @@ Static proxies (used when no live query is available, e.g. dropout):
 from __future__ import annotations
 
 import re
+import warnings
 from typing import TYPE_CHECKING
 
 import numpy as np
 
+warnings.warn(
+    "attrhc.cache.three_signal is DEPRECATED for the per-insert / "
+    "per-lookup path. In AttrSC v5 it is only used by "
+    "attrhc.cache.skyline for bulk capacity management. Use "
+    "attrhc.cache.eviction and attrhc.cache.tau_v5 for the per-insert / "
+    "per-lookup path (see docs/AttrSC_design_v5.md §3.2).",
+    DeprecationWarning,
+    stacklevel=2,
+)
+
 from ..decompose.schema import AttrType, EntitySubGoal, TimeSubGoal, NumericSubGoal, GeoSubGoal
-from .skyline.typed_skyline import compute_omega
+def _compute_omega_lazy(entry, query_emb, B):
+    from .skyline.typed_skyline import compute_omega  # lazy to break skyline ↔ three_signal cycle
+    return compute_omega(entry, query_emb, B=B)
 
 if TYPE_CHECKING:
     from .entry import CacheEntry
@@ -40,7 +76,7 @@ _STOP_WORDS = frozenset({
 
 def omega(entry: "CacheEntry", query_emb: np.ndarray, B: int = 10) -> float:
     """Plateau-binned cosine(entry.query_emb, query_emb) ∈ [0, 1]."""
-    return compute_omega(entry, query_emb, B=B)
+    return _compute_omega_lazy(entry, query_emb, B)
 
 
 def phi_attr(entry: "CacheEntry", sub_goals: list["SubGoal"]) -> float:

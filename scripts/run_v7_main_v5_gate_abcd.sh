@@ -23,7 +23,7 @@ nohup python -m experiments.exp_v7_main \
   --test-hn cache/crag_balanced_v2/test/test_hn.jsonl \
   --test-novel cache/crag_balanced_v2/test/test_novel.jsonl \
   --out "$OUT_DIR" \
-  --systems attrhc_adaptive_v5 \
+  --systems attrsc_adaptive \
   > "$LOG" 2>&1 &
 PID=$!
 echo "Launched PID $PID"

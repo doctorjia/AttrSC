@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run all 4 stages of v6-v2 data pipeline sequentially via nohup.
+# Run the CRAG Repeat v2 / VLDB data pipeline sequentially via nohup.
 # Each stage writes its own log; re-runs are idempotent (skip-done by stage).
 set -euo pipefail
 
@@ -11,9 +11,11 @@ mkdir -p "$OUT_BASE" "$LOG_BASE"
 echo "PIDs and logs in $LOG_BASE"
 
 # Stage 0: decompose warmup
-if [[ ! -f cache/crag_balanced_v2/warmup_attrs.jsonl ]]; then
+if [[ ! -f cache/crag_repeat_v2/warmup_attrs.jsonl ]]; then
   echo "=== Stage 0: decompose warmup ==="
   nohup python -m scripts.build_v6v2_attrs \
+    --warmup cache/crag_repeat_v2/warmup_620.jsonl \
+    --out cache/crag_repeat_v2/warmup_attrs.jsonl \
     > "$LOG_BASE/stage0.log" 2>&1 &
   wait $!
   echo "Stage 0 PID was $!"
@@ -22,9 +24,12 @@ else
 fi
 
 # Stage 1: build content DB
-if [[ ! -f cache/crag_balanced_v2/content_db.pkl ]]; then
+if [[ ! -f cache/crag_repeat_v2/content_db.pkl ]]; then
   echo "=== Stage 1: build content DB ==="
   nohup python -m scripts.build_v6v2_content_db \
+    --warmup cache/crag_repeat_v2/warmup_620.jsonl \
+    --corpus-glob 'cache/crag_task3_raw/crag_task_3_dev_v4/*.jsonl' \
+    --out cache/crag_repeat_v2/content_db.pkl \
     > "$LOG_BASE/stage1.log" 2>&1 &
   wait $!
   echo "Stage 1 PID was $!"
@@ -35,7 +40,11 @@ fi
 # Stage 2+3: data generation (one big run, all 5 modes)
 echo "=== Stage 2+3: generate all 5 modes ==="
 nohup python -m scripts.gen_v6v2_data \
-  --out-dir cache/crag_balanced_v2 \
+  --warmup cache/crag_repeat_v2/warmup_620.jsonl \
+  --attrs cache/crag_repeat_v2/warmup_attrs.jsonl \
+  --content-db cache/crag_repeat_v2/content_db.pkl \
+  --out-dir cache/crag_repeat_v2 \
+  --model gpt-4.1-mini \
   --rpm 30 --sleep-s 2 \
   > "$LOG_BASE/stage23.log" 2>&1 &
 GEN_PID=$!

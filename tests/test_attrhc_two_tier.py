@@ -1,10 +1,10 @@
-"""Tests for AttrHC.lookup_two_tier() and _passes_hard_gate()."""
+"""Tests for AttrSC.lookup_two_tier() and _passes_hard_gate()."""
 from __future__ import annotations
 
 import numpy as np
 import pytest
 
-from attrhc.cache.attrhc import AttrHC, LookupState, _normalize_entity
+from attrhc.cache.attrhc import AttrSC, LookupState, _normalize_entity
 from attrhc.cache.entry import AttrPayload, CacheEntry
 from attrhc.decompose.schema import (
     AttrType, EntitySubGoal, GeoSubGoal, NumericSubGoal,
@@ -14,8 +14,8 @@ from attrhc.decompose.schema import (
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
-def _make_cache() -> AttrHC:
-    return AttrHC(max_capacity=100)
+def _make_cache() -> AttrSC:
+    return AttrSC(max_capacity=100)
 
 
 def _make_entry(

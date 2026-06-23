@@ -42,7 +42,7 @@ The p95/p99 spread widens dramatically at large |C|: at |C|=9592, p95=51s vs p50
 
 The dataset pool (200 warmup + 9702 enriched docs) totals 9902 entries. The requested cap=50000 was auto-capped to 9592 (actual usable pool after deduplication). This means EXP-N-Scale's largest cell is effectively "cache holds the entire dataset" — no eviction occurs at steady state for the lookup phase.
 
-This confirms that CRAG's effective operating range for AttrHC is **|C| ≤ 1000** in production use, since warmup is only 200 entries.
+This confirms that CRAG's effective operating range for AttrSC is **|C| ≤ 1000** in production use, since warmup is only 200 entries.
 
 ### Lookup latency also degrades at full-pool scale
 
@@ -56,7 +56,7 @@ EXP-N4 showed LRU insert p50 = 4.82ms at |C|=5000 vs Pareto 3712ms — a **770×
 
 ## Conclusion
 
-**For AttrHC's actual CRAG use case** (warmup |C|=200, offline warmup, no online write-back), Pareto eviction is the correct policy and remains acceptable: EXP-N4 measured p50=38ms at |C|=200.
+**For AttrSC's actual CRAG use case** (warmup |C|=200, offline warmup, no online write-back), Pareto eviction is the correct policy and remains acceptable: EXP-N4 measured p50=38ms at |C|=200.
 
 **If a future deployment required online write-back at |C|>500**, Pareto would become infeasible: the O(n²) skyline recomputation grows to 20+ seconds at pool-scale, far exceeding any reasonable SLA. In that hypothetical scenario, switching to `RecencyWeightedSkylineMaintainer` (LRU, `skyline_mode="lru"`) would be necessary — it is already implemented in `attrhc/cache/skyline/lru_fifo.py`. No code changes are needed for the current setup.
 

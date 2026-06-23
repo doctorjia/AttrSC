@@ -9,7 +9,7 @@ def test_stage0_writes_5_attr_records(tmp_path):
     out = tmp_path / "warmup_attrs.jsonl"
     result = subprocess.run(
         [sys.executable, "-m", "scripts.build_v6v2_attrs",
-         "--warmup", "/root/AttrHC/cache/crag_warmup_gold.jsonl",
+         "--warmup", "/root/AttrSC/cache/crag_warmup_gold.jsonl",
          "--out", str(out),
          "--limit", "5"],
         capture_output=True, text=True, timeout=180,

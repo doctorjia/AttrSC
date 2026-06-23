@@ -1,4 +1,4 @@
-"""EXP-N6 — AEJ weight grid sweep on attrhc_adaptive [REVIEW m5].
+"""DEPRECATED EXP-N6 — AEJ weight grid sweep on attrsc_adaptive_v0.
 
 method.tex:174 says the default weights (0.45, 0.30, 0.25) were
 "selected by a small grid search." EXP-N6 is the empirical evidence for
@@ -14,12 +14,12 @@ Plus 2 corner configs (entity-only and attr-only) for the ablation context:
   (0.0, 0.0, 1.0)  — attr-only baseline
 = 27 cells total.
 
-Each cell is a fresh attrhc_adaptive run on CRAG balanced (n=700 test) with
+Each cell is a fresh deprecated attrsc_adaptive_v0 run on CRAG balanced (n=700 test) with
 gold warmup. We measure F1, hit rate, FP rate, by_type, AEJ intercept rate,
 and per-weight config.
 
 CLI:
-    python -m experiments.exp_aej_weight_grid \\
+    python -m deprecated.experiments.exp_aej_weight_grid \\
         --crag-dir  cache/crag_balanced \\
         --db-cache  cache/crag_enriched_local.pkl \\
         --capacity  200 \\
@@ -42,7 +42,7 @@ import sys
 import time
 from pathlib import Path
 
-from attrhc.cache import AttrHC
+from attrhc.cache import AttrSC
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose.rule_based import RuleBasedDecomposer
 from attrhc.retrieval import ContentDB, DenseRetriever
@@ -57,7 +57,7 @@ from experiments.exp_crag_main import (
     load_crag_dataset,
 )
 from experiments.exp_msmarco_balanced import (
-    AttrHCAdaptiveRunner,
+    AttrSCAdaptiveRunner,
     _inject_warmup_attrhc,
     evaluate_attrhc,
 )
@@ -129,12 +129,12 @@ def _evaluate_cell(
     t0 = time.perf_counter()
 
     # Fresh cache for each cell
-    cell_cache = AttrHC(max_capacity=capacity)
+    cell_cache = AttrSC(max_capacity=capacity)
     n_inj = _inject_warmup_attrhc(
         cell_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
     )
 
-    runner = AttrHCAdaptiveRunner(
+    runner = AttrSCAdaptiveRunner(
         bundle.retriever, bundle.pipeline.gen_llm,
         cache=cell_cache,
         decomposer=attrhc_decomposer,

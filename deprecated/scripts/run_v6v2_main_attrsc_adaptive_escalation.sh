@@ -1,36 +1,36 @@
 #!/usr/bin/env bash
-# Plan B (Path 2): re-run ONLY attrhc_adaptive_path2 after the
-# Path 2 LLM escalation feature is added.
+# Plan B (Path 1): re-run ONLY deprecated attrsc_adaptive_escalation after the
+# selective LLM escalation feature is added.
 #
 # Same warmup + test files as the adaptive re-run so the warmup-derived
 # learner statistics are comparable.
 #
-# Expected wall time: ~15 min (1 system × 954 test queries, ~100-150 LLM
-# calls for the high-cos risk zone).
+# Expected wall time: ~10 min (1 system × 954 test queries, ~100-150 LLM
+# calls for the borderline zone).
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 OUT_DIR="results/v6_v2_main"
 LOG_DIR="logs/v6_v2_main"
 mkdir -p "$LOG_DIR"
 
-LOG="$LOG_DIR/attrhc_adaptive_path2_rerun.log"
-PID_FILE="$LOG_DIR/attrhc_adaptive_path2_rerun.pid"
-echo "Output: $OUT_DIR/attrhc_adaptive_path2_per_query.jsonl"
+LOG="$LOG_DIR/attrsc_adaptive_escalation_rerun.log"
+PID_FILE="$LOG_DIR/attrsc_adaptive_escalation_rerun.pid"
+echo "Output: $OUT_DIR/attrsc_adaptive_escalation_per_query.jsonl"
 echo "Log:    $LOG"
 
-# Pre-flight: confirm Path 2 is wired in
-if ! grep -q '_path2_verifier_active' experiments/exp_msmarco_balanced.py; then
-  echo "ERROR: _path2_verifier_active not found in exp_msmarco_balanced.py" >&2
+# Pre-flight: confirm SelectiveLLMVerifier is wired in
+if ! grep -q 'class SelectiveLLMVerifier' attrhc/verifier/aej.py; then
+  echo "ERROR: SelectiveLLMVerifier not found in attrhc/verifier/aej.py" >&2
   exit 1
 fi
-if ! grep -q 'attrhc_adaptive_path2' experiments/exp_v7_main.py; then
-  echo "ERROR: attrhc_adaptive_path2 not wired in exp_v7_main.py" >&2
+if ! grep -q 'attrsc_adaptive_escalation' experiments/exp_v7_main.py; then
+  echo "ERROR: attrsc_adaptive_escalation not wired in exp_v7_main.py" >&2
   exit 1
 fi
 
-# Launch: only attrhc_adaptive_path2
+# Launch: only attrsc_adaptive_escalation
 nohup python -m experiments.exp_v7_main \
   --warmup-file cache/crag_balanced/warmup.jsonl \
   --warmup-paraphrase-file cache/crag_balanced_v2/warmup/calibration_paras.jsonl \
@@ -47,8 +47,11 @@ nohup python -m experiments.exp_v7_main \
   --model gpt-4.1-mini \
   --judge-model gpt-4.1-mini \
   --out "$OUT_DIR" \
-  --systems attrhc_adaptive_path2 \
-  --path2-cos-min 0.93 \
+  --systems attrsc_adaptive_escalation \
+  --escalation-cos-min 0.85 \
+  --escalation-cos-max 0.95 \
+  --escalation-phi-attr-min 0.3 \
+  --escalation-phi-attr-max 0.6 \
   > "$LOG" 2>&1 &
 PID=$!
 echo "$PID" > "$PID_FILE"
@@ -56,4 +59,4 @@ echo "Launched PID $PID"
 echo "Monitor: tail -f $LOG"
 echo "Stop:    kill -TERM $PID  (or kill \$(cat $PID_FILE))"
 echo ""
-echo "Expected wall time: ~15 min"
+echo "Expected wall time: ~10 min"

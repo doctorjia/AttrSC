@@ -1,4 +1,19 @@
-"""DocumentSkylineCache — static attribute-aware document fast-path layer.
+"""DEPRECATED — pre-v5 offline document fast-path layer. Not part of
+the AttrSC v5 production pipeline (`docs/AttrSC_design_v5.md`).
+
+Reason: a static document-skyline cache (Farthest-Point Sampling by
+attribute richness) is superseded by typed AND-filtered retrieval
+(`attrhc.retrieval.AttrRetriever`), which evaluates typed constraints
+against the full ContentDB at query time.
+
+Kept in place because historical experiment scripts (under
+`deprecated/experiments/`) still import from this module. Do not use
+in new code.
+
+---
+
+DocumentSkylineCache — static attribute-aware document fast-path layer
+(historical reference).
 
 Selects K representative documents from a ContentDB via greedy Farthest-Point
 Sampling (FPS) weighted by attribute richness, then exposes them as a mini
@@ -12,9 +27,17 @@ from the retrieved context, so there is no false-positive answer risk.
 from __future__ import annotations
 
 import logging
+import warnings
 from dataclasses import dataclass
 
 import numpy as np
+
+warnings.warn(
+    "attrhc.retrieval.doc_skyline_cache is DEPRECATED — not part of "
+    "AttrSC v5. Use attrhc.retrieval.AttrRetriever instead.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 from .content_db import ContentDB, Document
 from .skyline_retriever import SkylineRetriever

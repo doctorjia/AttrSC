@@ -1,6 +1,6 @@
 """Shared scaffolding for experiments.
 
-Builds the AttrHC pipeline + a ContentDB seeded from per-example contexts
+Builds the AttrSC pipeline + a ContentDB seeded from per-example contexts
 (used for HotpotQA / TimeQA / Loong) or from raw passages on disk (CRAG).
 """
 
@@ -11,7 +11,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Iterable
 
-from attrhc.cache import AttrHC, AttrPayload, CacheEntry
+from attrhc.cache import AttrSC, AttrPayload, CacheEntry
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose import Decomposer
 from attrhc.decompose.schema import AttrType, EntitySubGoal, GeoSubGoal, NumericSubGoal, TimeSubGoal
@@ -21,7 +21,7 @@ from attrhc.encoders.text_encoder import TextEncoder, OpenAIEmbedding
 from attrhc.encoders.time_encoder import TimeEncoder
 from attrhc.evaluator import Evaluator
 from attrhc.llm.base import build_llm
-from attrhc.rag.pipeline import AttrHCPipeline
+from attrhc.rag.pipeline import AttrSCPipeline
 from attrhc.retrieval import AttrRetriever, ContentDB, DocEnricher
 from attrhc.retrieval.attr_retriever import _parse_iso_to_ts
 
@@ -32,8 +32,8 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class PipelineBundle:
-    pipeline: AttrHCPipeline
-    cache: AttrHC
+    pipeline: AttrSCPipeline
+    cache: AttrSC
     retriever: AttrRetriever
     db: ContentDB
     text_enc: TextEncoder
@@ -82,7 +82,7 @@ def build_pipeline(
     db = ContentDB(dim=actual_dim)
     retr = AttrRetriever(db=db, encoder=text_enc)
 
-    cache = AttrHC(
+    cache = AttrSC(
         max_capacity=cache_cfg.max_capacity,
         sim_threshold=cache_cfg.similarity_threshold,
         decay_lambda=cache_cfg.decay_lambda,
@@ -95,7 +95,7 @@ def build_pipeline(
     decomposer = Decomposer(llm=decomp_llm)
     evaluator = Evaluator(llm=gen_llm)
 
-    pipeline = AttrHCPipeline(
+    pipeline = AttrSCPipeline(
         decomposer=decomposer,
         cache=cache,
         retriever=retr,
@@ -112,7 +112,7 @@ def build_pipeline(
 
 
 def warmup_cache(
-    pipeline: AttrHCPipeline,
+    pipeline: AttrSCPipeline,
     examples: list[QAExample],
     warmup_queries: int = 50,
 ) -> None:
@@ -130,7 +130,7 @@ def warmup_cache(
 
 
 def direct_inject_warmup(
-    pipeline: AttrHCPipeline,
+    pipeline: AttrSCPipeline,
     examples: list[QAExample],
     inject_count: int | None = None,
     confidence: float = 0.85,
@@ -276,12 +276,12 @@ def generate_warmup_answers(
 
 
 def inject_llm_warmup(
-    pipeline: "AttrHCPipeline",
+    pipeline: "AttrSCPipeline",
     examples: list["QAExample"],
     llm_answers: dict[str, str],
     confidence: float = 0.85,
 ) -> int:
-    """Inject pre-computed LLM answers into AttrHC cache.
+    """Inject pre-computed LLM answers into AttrSC cache.
 
     Like direct_inject_warmup() but uses llm_answers[ex.qid] instead of gold.
     Skips examples with no answer. Returns number of successfully injected entries.
@@ -343,7 +343,7 @@ def inject_llm_warmup(
 
 
 def direct_inject_warmup_with_retrieval(
-    pipeline: "AttrHCPipeline",
+    pipeline: "AttrSCPipeline",
     examples: list,
     inject_count: int | None = None,
     confidence: float = 0.85,

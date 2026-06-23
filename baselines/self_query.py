@@ -15,7 +15,7 @@ sub_goals + a rule-based filter (since our LLM Decomposer already does
 sub-goal extraction in 1 LLM call, vs SelfQueryRetriever's pattern of
 requiring a second structured-query LLM call).
 
-Comparison target: how much does AttrHC's hard-gate design outperform
+Comparison target: how much does AttrSC's hard-gate design outperform
 "LLM-extract-subgoals + filter" pipelines that have the SAME information?
 """
 from __future__ import annotations

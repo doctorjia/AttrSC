@@ -9,7 +9,7 @@
 
 ## 目标
 
-实证验证 Theorem III.1（完成性定理）：对每种 sub-goal 维度的不匹配，AttrHC v5 应在 ≥90% 的 hard-neg 上正确 reject。
+实证验证 Theorem III.1（完成性定理）：对每种 sub-goal 维度的不匹配，AttrSC v5 应在 ≥90% 的 hard-neg 上正确 reject。
 
 8 个 case（对应 Theorem III.1 的 8 个维度）：
 1. entity_mismatch：不同人名（Taylor Swift vs Beyoncé）

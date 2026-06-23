@@ -11,7 +11,7 @@ import logging
 import sys
 from pathlib import Path
 
-sys.path.insert(0, '/root/AttrHC')
+sys.path.insert(0, '/root/AttrSC')
 from scripts.attr_verify import extract_attrs_from_query
 
 log = logging.getLogger(__name__)

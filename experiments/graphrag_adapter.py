@@ -89,7 +89,7 @@ def _make_config(
 
     We also pin vector_store.db_uri inside output_dir so each experiment
     run is self-contained and doesn't share the default
-    /root/AttrHC/output/lancedb location.
+    /root/AttrSC/output/lancedb location.
     """
     from graphrag.config.models.graph_rag_config import GraphRagConfig
     from graphrag_llm.config import ModelConfig

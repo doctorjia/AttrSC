@@ -1,4 +1,15 @@
-"""Per-signal stacking verified learner (v8).
+"""DEPRECATED — v8 stacking learner is not in AttrSC v5.
+
+Reason: AttrSC v5 (`docs/AttrSC_design_v5.md`) replaces the per-entry
+learner with the closed-form τ(e, q) formula. v8 is only kept for the
+`attrsc_adaptive_v8` ablation path in `experiments/exp_v7_main.py`.
+
+Kept in place because the v7 main experiment still imports
+`PerEntryOnlineLearnerV8` and `lookup_tier2_v8`. Do not use in new code.
+
+---
+
+Per-signal stacking verified learner (v8) — historical reference.
 
 Three independent 1-feature logistic learners — one each for cosine (ω),
 attribute coverage (φ_attr), and key-term presence (φ_pres).
@@ -19,8 +30,16 @@ from __future__ import annotations
 
 import logging
 import random
+import warnings
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
+
+warnings.warn(
+    "attrhc.cache.online_learner_v8 is DEPRECATED — v8 stacking is not "
+    "in AttrSC v5. Use attrhc.cache.tau_v5 instead.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 import numpy as np
 from scipy.special import expit
@@ -48,7 +67,7 @@ _N_REFIT_EVERY = 3  # amortise sklearn fit cost
 
 if TYPE_CHECKING:
     from .entry import CacheEntry
-    from .attrhc import AttrHC
+    from .attrhc import AttrSC
 
 
 def _compute_var_t(
@@ -217,7 +236,7 @@ class PerEntryOnlineLearnerV8:
         entry.learner_v8_attr.observations.append((round(phi_attr, 3), label))
         entry.learner_v8_pres.observations.append((round(phi_pres, 3), label))
 
-    def fit_all_after_warmup(self, cache: "AttrHC") -> None:
+    def fit_all_after_warmup(self, cache: "AttrSC") -> None:
         """Refit per-entry learners for entries with >= _N_MIN_FIT obs; then fit population."""
         fitted = 0
         for entry in cache.entries.values():
@@ -249,7 +268,7 @@ class PerEntryOnlineLearnerV8:
             f"{self._pop_pres.t_hat:.3f}" if self._pop_pres.t_hat else "None",
         )
 
-    def stats(self, cache: "AttrHC") -> dict:
+    def stats(self, cache: "AttrSC") -> dict:
         fitted = sum(
             1 for e in cache.entries.values()
             if e.learner_v8_cos.t_hat is not None

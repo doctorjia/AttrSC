@@ -6,7 +6,7 @@ review_0609 W2 is (1 - r_τ)², where r_τ is the per-type recall; this
 experiment provides empirical validation.
 
 For each drop_prob ∈ {0, 0.1, 0.2}:
-  - Run attrhc_static on 200 CRAG test queries.
+  - Run attrsc_static on 200 CRAG test queries.
   - Each query's typed sub-goals (Entity / Geo / Time / Numeric) are
     independently dropped with probability p.  SemanticSubGoal is never
     dropped (it acts as fallback).
@@ -35,7 +35,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from attrhc.cache.attrhc import AttrHC
+from attrhc.cache.attrhc import AttrSC
 from attrhc.cache import AttrPayload
 from attrhc.cache.entry import CacheEntry
 from attrhc.cache.skyline.typed_skyline import _parse_iso_to_ts
@@ -109,8 +109,8 @@ def _build_entry(
     return entry
 
 
-def _load_warmup(path: str, enc: TextEncoder, decomp: RuleBasedDecomposer) -> AttrHC:
-    cache = AttrHC(max_capacity=500)
+def _load_warmup(path: str, enc: TextEncoder, decomp: RuleBasedDecomposer) -> AttrSC:
+    cache = AttrSC(max_capacity=500)
     rows: list[tuple[str, str]] = []
     with open(path) as f:
         for line in f:
@@ -148,7 +148,7 @@ def _eval_stratum(
     label: str,
     path: Path,
     q_field: str,
-    cache: AttrHC,
+    cache: AttrSC,
     enc: TextEncoder,
     decomp: RuleBasedDecomposer,
     drop_prob: float,

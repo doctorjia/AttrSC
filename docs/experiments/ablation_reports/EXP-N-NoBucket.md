@@ -11,7 +11,7 @@ Validate the theoretical safety bound when the rule-based decomposer has imperfe
 
 Theoretical bound from REVIEW W2: FPR increase ≤ (1 − r_τ)², where r_τ = per-type recall = 1 − p.
 
-System: `attrhc_static` at τ=0.85. Dataset: CRAG balanced v2 (n=200/stratum).
+System: `attrsc_static` at τ=0.85. Dataset: CRAG balanced v2 (n=200/stratum).
 
 ## Results
 
@@ -47,4 +47,4 @@ Novel hit rate = 0.000 across all drop_prob levels. This is expected: novel quer
 
 ## Conclusion
 
-AttrHC's correctness guarantee is **robust to realistic extractor noise** (p ≤ 0.2). EHR changes are within noise. FPR does not increase under sub-goal dropout because the cosine threshold provides an independent backstop. This addresses REVIEW W2/Q4.
+AttrSC's correctness guarantee is **robust to realistic extractor noise** (p ≤ 0.2). EHR changes are within noise. FPR does not increase under sub-goal dropout because the cosine threshold provides an independent backstop. This addresses REVIEW W2/Q4.

@@ -1,6 +1,21 @@
-"""Per-entry online logistic regression threshold learner — 3-signal version.
+"""DEPRECATED — demoted to ablation-only by AttrSC v5
+(`docs/AttrSC_design_v5.md` §2.2 / §2.2.6).
 
-Follows vCache's MLE + delta-method CI approach but uses the three AttrHC
+Reason: the per-entry online logistic learner is infeasible at CRAG data
+density (median 3.8 queries per warmup entry → ≥86.5% of entries fall back
+to τ_pop=0.925, causing 161 paraphrase regressions). v5 replaces it with
+the closed-form τ(e, q) formula in `attrhc.cache.tau_v5`.
+
+Kept in place because `experiments/exp_v7_main.py` still uses the
+`attrsc_adaptive` ablation path that depends on this learner. Do not use
+in new code.
+
+---
+
+Per-entry online logistic regression threshold learner — 3-signal version
+(historical reference).
+
+Follows vCache's MLE + delta-method CI approach but uses the three AttrSC
 signals as features instead of cosine alone, and uses AEJ-derived labels
 instead of LLM-as-judge to eliminate extra LLM overhead.
 
@@ -33,6 +48,15 @@ Cold-start elimination:
 """
 from __future__ import annotations
 
+import warnings
+
+warnings.warn(
+    "attrhc.cache.online_learner is DEPRECATED for production — use "
+    "attrhc.cache.tau_v5 instead (per docs/AttrSC_design_v5.md §2.2).",
+    DeprecationWarning,
+    stacklevel=2,
+)
+
 import logging
 from typing import TYPE_CHECKING
 
@@ -51,7 +75,7 @@ Features = tuple[float, float, float]  # (omega, phi_attr, phi_pres)
 
 if TYPE_CHECKING:
     from .entry import CacheEntry
-    from .attrhc import AttrHC
+    from .attrhc import AttrSC
 
 
 def _fit_logistic_2d(
@@ -188,7 +212,7 @@ class PerEntryOnlineLearner:
 
     # ── bulk ops (iterate the cache) ──────────────────────────────────────────
 
-    def fit_all_after_warmup(self, cache: "AttrHC") -> None:
+    def fit_all_after_warmup(self, cache: "AttrSC") -> None:
         """Fit per-entry models for entries with >= N_MIN obs, then fit population.
 
         Iterates cache.entries.values() — caller passes the cache.
@@ -208,7 +232,7 @@ class PerEntryOnlineLearner:
             st["population_threshold"], st["has_pop_model"],
         )
 
-    def stats(self, cache: "AttrHC") -> dict:
+    def stats(self, cache: "AttrSC") -> dict:
         """Diagnostic summary — iterates cache.entries."""
         fitted = sum(1 for e in cache.entries.values() if e.learner_coefs is not None)
         with_data = sum(1 for e in cache.entries.values() if e.learner_observations)

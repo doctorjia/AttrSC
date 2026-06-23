@@ -1,4 +1,20 @@
-"""LRU-K (recency-weighted) and FIFO eviction maintainers (A10 ablation).
+"""DEPRECATED for per-insert path — kept for v5 §3.2 bulk capacity
+management (A10 ablation baselines).
+
+Reason: LRU-K and FIFO maintainers are pre-v5/v6v2 simple baselines
+used by A10 ablation. v5's production per-insert path is
+`attrhc.cache.eviction` (lookup-aligned score σ(e) = utility·recency +
+γ·rarity + δ·priority). The LRU/FIFO maintainers are still used as
+*ablation baselines* alongside the bulk capacity path (v5 §3.2).
+
+Kept in place because `experiments/exp_v7_main.py` and other ablation
+paths still construct `RecencyWeightedSkylineMaintainer` /
+`FIFOSkylineMaintainer`. Do not use in new per-insert code.
+
+---
+
+LRU-K (recency-weighted) and FIFO eviction maintainers (A10 ablation) —
+historical reference.
 
 Skyline (Pareto) is the v6 default. A10 compares with simpler baselines:
   - lru-k : evict the entry with smallest recency-weighted hit score
@@ -13,7 +29,16 @@ as SkylineMaintainer.
 from __future__ import annotations
 
 import time
+import warnings
 from typing import TYPE_CHECKING
+
+warnings.warn(
+    "attrhc.cache.skyline.lru_fifo is DEPRECATED for the per-insert "
+    "path — kept for v5 §3.2 bulk capacity management and A10 ablation "
+    "baselines only (see docs/AttrSC_design_v5.md).",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 from .maintainer import SkylineMaintainer
 

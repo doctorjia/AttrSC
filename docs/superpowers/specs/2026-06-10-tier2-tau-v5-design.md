@@ -1,9 +1,9 @@
-# AttrHC Tier 2 τ(e, q) — v5 Adaptive Threshold Spec
+# AttrSC Tier 2 τ(e, q) — v5 Adaptive Threshold Spec
 
 > **Status:** Implementation spec  
 > **Date:** 2026-06-10  
 > **Supersedes:** `PerEntryOnlineLearner` (v4-revised §2.2 Strategy B)  
-> **Design doc:** `docs/AttrHC_design_v4.md` §2.2 Strategy B (v5 section)
+> **Design doc:** `docs/AttrSC_design_v4.md` §2.2 Strategy B (v5 section)
 
 ---
 
@@ -61,11 +61,11 @@ knowledge (temporal volatility, update frequency), not surface form.
 | `RawSubGoal` | Implicit | Unknown domain; conservative default |
 
 This taxonomy is **complete**: the union covers all six SubGoal types in the
-AttrHC schema.
+AttrSC schema.
 
 ### 2.2 Claim
 
-AttrHC's core claim over pure-cosine caches is: **"semantics alone is
+AttrSC's core claim over pure-cosine caches is: **"semantics alone is
 insufficient"**. The v5 τ function makes this claim formally expressible:
 
 - For entries with low domain volatility (encyclopedic facts), τ ≈ τ_base —
@@ -87,7 +87,7 @@ insufficient"**. The v5 τ function makes this claim formally expressible:
 
 | Param | Default | Meaning |
 |---|---|---|
-| `τ_base` | 0.85 | Static threshold (same as AttrHC-static) |
+| `τ_base` | 0.85 | Static threshold (same as AttrSC-static) |
 | `α` | 0.07 | Weight on explicit conflict signal |
 | `β` | 0.07 | Weight on implicit volatility signal |
 | `τ_min` | 0.75 | Lower clip (prevents degenerate low thresholds) |
@@ -172,7 +172,7 @@ where `T_exp = {Time_abs, Entity, Numeric_val, Geo}`.
 ### 4.1 New: `attrhc/cache/tau_v5.py`
 
 ```python
-"""Closed-form Tier 2 threshold τ(e, q) for AttrHC v5.
+"""Closed-form Tier 2 threshold τ(e, q) for AttrSC v5.
 
 τ(e, q) = τ_base + α·Ψ_exp(e,q) + β·V(e)·(1-A_exp(q))
 
@@ -230,7 +230,7 @@ class Tier2V5Result:
     answer: str
 
 def lookup_tier2_v5(
-    cache: AttrHC,
+    cache: AttrSC,
     sub_goals: list[SubGoal],
     query_emb: np.ndarray,
     *,
@@ -244,10 +244,10 @@ def lookup_tier2_v5(
 
 ### 4.3 Modify: `experiments/exp_v7_main.py`
 
-- Add `"attrhc_adaptive_v5"` to `all_systems`
-- Add `AttrHCAdaptiveV5Runner` (thin wrapper using `lookup_tier2_v5`)
+- Add `"attrsc_adaptive_v5"` to `all_systems`
+- Add `AttrSCAdaptiveV5Runner` (thin wrapper using `lookup_tier2_v5`)
 - Add `evaluate_attrhc_v5` function
-- Add `if "attrhc_adaptive_v5" in active:` block
+- Add `if "attrsc_adaptive_v5" in active:` block
 
 ### 4.4 Modify: `experiments/exp_msmarco_balanced.py`
 
@@ -280,10 +280,10 @@ def lookup_tier2_v5(
 
 | Metric | Target |
 |---|---|
-| EHR | ≥ attrhc_static (0.1468) |
+| EHR | ≥ attrsc_static (0.1468) |
 | Paraphrase hit rate | ≥ 0.96 (≈ static, no regression) |
-| High-cos HN FP rate | < attrhc_static (0.615) — at least some of the 84 implicit-time FPs blocked |
-| Hard neg FP | ≤ attrhc_static (0.109) |
+| High-cos HN FP rate | < attrsc_static (0.615) — at least some of the 84 implicit-time FPs blocked |
+| Hard neg FP | ≤ attrsc_static (0.109) |
 
 ---
 

@@ -14,7 +14,7 @@ Configs supported:
   gptcache_off   — dense RAG, no cache (baseline)
   gptcache_on    — GPTCache threshold cache + RAG on miss
   vcache_static  — vCache HNSW + static threshold + RAG on miss; no online learning
-  attrhc_on      — AttrHC two-tier lookup + AttrRetriever RAG on miss (add later)
+  attrhc_on      — AttrSC two-tier lookup + AttrRetriever RAG on miss (add later)
 
 Usage:
     python -m experiments.exp_msmarco_balanced \\
@@ -36,7 +36,7 @@ from pathlib import Path
 
 import numpy as np
 
-from attrhc.cache import AttrHC, AttrPayload, CacheEntry, LookupState
+from attrhc.cache import AttrSC, AttrPayload, CacheEntry, LookupState
 from attrhc.cache.online_learner import PerEntryOnlineLearner
 from attrhc.retrieval.attr_retriever import _parse_iso_to_ts
 from attrhc.cache.tier2_lookup import Tier2Result, lookup_tier2_adaptive
@@ -46,6 +46,7 @@ from attrhc.cache.tier2_lookup_v5 import Tier2V5Result, lookup_tier2_v5
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose.rule_based import RuleBasedDecomposer
 from attrhc.decompose.schema import AttrType, EntitySubGoal, GeoSubGoal, NumericSubGoal, TimeSubGoal, SemanticSubGoal
+from attrhc.evaluator import Evaluator
 from attrhc.metrics import exact_match, f1_score
 from attrhc.rag.pipeline import CacheMode
 from attrhc.rag.prompts import GEN_SYSTEM, GEN_USER_TMPL
@@ -247,7 +248,10 @@ class GPTCacheRunner:
         )
         generate_ms = (time.time() - t_gen) * 1000.0
         usage = resp.usage or {}
-        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+        answer = resp.text.strip()
+        if self.cache is not None and answer:
+            self.cache.insert(query, answer)
+        return {"answer": answer, "hit": False, "hit_score": 0.0,
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": True,
                 "retrieve_ms": round(retrieve_ms, 1),
@@ -334,7 +338,10 @@ class GenCacheRunner:
         )
         generate_ms = (time.time() - t_gen) * 1000.0
         usage = resp.usage or {}
-        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+        answer = resp.text.strip()
+        if self.cache is not None and answer:
+            self.cache.insert(query, answer)
+        return {"answer": answer, "hit": False, "hit_score": 0.0,
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": True,
                 "retrieve_ms": round(retrieve_ms, 1),
@@ -386,14 +393,10 @@ def evaluate_gencache(
 class VCacheStaticRunner:
     """vCache static-threshold runner — static policy, no online learning.
 
-    Cache lookup happens first. On hit: return cached gold answer (fast path).
-    On miss: call RAG+LLM, pass LLM answer to vCache's inference engine so
-    vCache caches real output rather than gold labels.
-
-    Passes gold_answer="" on first lookup so vCache's internal inference
-    engine is pre-loaded with an empty string. The static policy never
-    exploits entries created from test queries (it only exploits warmup
-    entries), so the stored empty string never affects accuracy.
+    Cache lookup happens first. On hit: return cached answer (fast path).
+    On miss: call RAG+LLM, then force-insert the generated answer so the
+    static-policy baseline participates in the same write-back protocol as
+    the other caches.
     """
 
     def __init__(self, retriever, llm, cache: VCacheWrapper, top_k: int = 8):
@@ -405,9 +408,8 @@ class VCacheStaticRunner:
     def run(self, query: str) -> dict:
         t0 = time.time()
 
-        # lookup_clean(): read-only HNSW query — does NOT store the test query
-        # in the vector DB on miss (prevents test-time cache contamination).
-        # Also returns the real cosine score instead of the sentinel 1.0.
+        # lookup_clean(): read-only HNSW query. On miss we write back only after
+        # the real RAG+LLM answer has been generated.
         cached = self.cache.lookup_clean(query)
         if cached is not None:
             answer, score = cached
@@ -429,7 +431,10 @@ class VCacheStaticRunner:
         )
         generate_ms = (time.time() - t_gen) * 1000.0
         usage = resp.usage or {}
-        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+        answer = resp.text.strip()
+        if answer:
+            self.cache.force_insert(query, answer)
+        return {"answer": answer, "hit": False, "hit_score": 0.0,
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": True,
                 "retrieve_ms": round(retrieve_ms, 1),
@@ -443,9 +448,9 @@ class VCacheStaticRunner:
 class VCacheVerifiedRunner:
     """vCache verified runner — VerifiedDecisionPolicy with online sigmoid learning.
 
-    Passes gold_answer to lookup() so the verified policy updates its per-entry
-    sigmoid model on exploration. On exploitation returns the cached answer.
-    On miss: runs RAG+LLM for the actual answer.
+    Uses vCache's learned per-entry decision boundary for hit/miss. On miss,
+    runs RAG+LLM, applies the verified observation update, and writes back
+    the generated answer only when vCache's own update rule calls for it.
     """
 
     def __init__(self, retriever, llm, cache: VCacheWrapper, top_k: int = 8):
@@ -457,7 +462,7 @@ class VCacheVerifiedRunner:
     def run(self, query: str, gold_answer: str = "") -> dict:
         t0 = time.time()
 
-        cached = self.cache.lookup(query, gold_answer=gold_answer)
+        cached = self.cache.lookup_verified_readonly(query)
         if cached is not None:
             answer, score = cached
             return {"answer": answer, "hit": True, "hit_score": round(score, 4),
@@ -478,7 +483,10 @@ class VCacheVerifiedRunner:
         )
         generate_ms = (time.time() - t_gen) * 1000.0
         usage = resp.usage or {}
-        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+        answer = resp.text.strip()
+        if answer:
+            self.cache.write_back_verified_feedback(query, answer)
+        return {"answer": answer, "hit": False, "hit_score": 0.0,
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": True,
                 "retrieve_ms": round(retrieve_ms, 1),
@@ -561,7 +569,7 @@ def evaluate_vcache_verified(
     return rows, _aggregate(rows)
 
 
-# ── AttrHC cache entry builder + warmup injection ────────────────────────────
+# ── AttrSC cache entry builder + warmup injection ────────────────────────────
 
 def _build_attrhc_entry(
     query: str,
@@ -646,12 +654,12 @@ def _build_attrhc_entry(
 
 
 def _inject_warmup_attrhc(
-    cache: AttrHC,
+    cache: AttrSC,
     decomposer: RuleBasedDecomposer,
     text_enc,
     examples: list[QAExample],
 ) -> int:
-    """Inject gold answers into AttrHC via rule-based decomposition (no LLM).
+    """Inject gold answers into AttrSC via rule-based decomposition (no LLM).
 
     Batch-encodes all query + attribute texts in a single text_enc.encode()
     call to avoid per-item forward-pass overhead on CPU.
@@ -709,7 +717,7 @@ def _inject_warmup_attrhc(
 
 
 def _inject_warmup_with_calibration(
-    cache: "AttrHC",
+    cache: "AttrSC",
     decomposer: RuleBasedDecomposer,
     text_enc,
     warmup_set: list[dict],
@@ -729,7 +737,7 @@ def _inject_warmup_with_calibration(
     lookups use calibrated per-entry thresholds from the first query.
 
     Args:
-        cache: AttrHC cache (cap=200) — receives all warmup insertions.
+        cache: AttrSC cache (cap=200) — receives all warmup insertions.
         decomposer: RuleBasedDecomposer (spaCy NER + regex).
         text_enc: BGE text encoder (BAAI/bge-base-en-v1.5).
         warmup_set: list of dicts with keys {qid, question, answer, type, src_qid,
@@ -902,17 +910,17 @@ def _inject_warmup_with_calibration_v8(
     return qid_to_entry_id
 
 
-# ── AttrHC runners ────────────────────────────────────────────────────────────
+# ── AttrSC runners ────────────────────────────────────────────────────────────
 
-class AttrHCOffRunner:
-    """AttrHC-off: RuleBasedDecomposer + typed AND-filter retrieval, no cache.
+class AttrSCOffRunner:
+    """AttrSC-off: RuleBasedDecomposer + typed AND-filter retrieval, no cache.
 
-    Uses the same AttrRetriever and encoder pipeline as AttrHC-static/adaptive,
+    Uses the same AttrRetriever and encoder pipeline as AttrSC-static/adaptive,
     so retrieval quality is identical; only the cache lookup is absent.
     """
 
     def __init__(self, pipeline, decomposer: RuleBasedDecomposer, top_k: int = 8) -> None:
-        self.pipeline = pipeline   # AttrHCPipeline (for retriever + encoders + gen_llm)
+        self.pipeline = pipeline   # AttrSCPipeline (for retriever + encoders + gen_llm)
         self.decomposer = decomposer
         self.top_k = top_k
 
@@ -953,11 +961,11 @@ class AttrHCOffRunner:
         }
 
 
-class AttrHCStaticRunner:
-    """AttrHC-static: RuleBasedDecomposer + two-tier (hard gate + static cosine threshold).
+class AttrSCStaticRunner:
+    """AttrSC-static: RuleBasedDecomposer + two-tier (hard gate + static cosine threshold).
 
     On cache miss, falls back to **AttrRetriever.retrieve_for_subgoals** —
-    typed AND-filter retrieval. This is what differentiates AttrHC from the other
+    typed AND-filter retrieval. This is what differentiates AttrSC from the other
     baselines (which all use plain dense cosine top-k).
     """
 
@@ -965,7 +973,7 @@ class AttrHCStaticRunner:
         self,
         retriever: "AttrRetriever",
         llm,
-        cache: AttrHC,
+        cache: AttrSC,
         decomposer: RuleBasedDecomposer,
         text_enc,
         time_enc=None,
@@ -985,7 +993,7 @@ class AttrHCStaticRunner:
         self.text_enc = text_enc
         # Optional sub-goal encoders; if provided, sub-goals are encoded
         # with type-specific encoders and passed to retrieve_for_subgoals
-        # (the same path AttrHCOffRunner uses, with the same typed AND-filter
+        # (the same path AttrSCOffRunner uses, with the same typed AND-filter
         # retrieval). If absent, we fall back to text-only
         # encoding.
         from attrhc.encoders import TimeEncoder, NumericEncoder, GeoEncoder
@@ -1000,7 +1008,7 @@ class AttrHCStaticRunner:
     def _encode_sub_goals(self, sub_goals):
         """Encode sub-goals with type-specific encoders for AttrRetriever.
 
-        Mirrors `AttrHCPipeline._encode_sub_goals` so the cache-miss
+        Mirrors `AttrSCPipeline._encode_sub_goals` so the cache-miss
         retrieval uses the same typed AND-filter scoring as the cache-side
         phi computation.
         """
@@ -1077,9 +1085,9 @@ class AttrHCStaticRunner:
             }
 
         # MISS → AttrRetriever with typed AND-filter retrieval. This is the
-        # same retrieval path as AttrHCOffRunner — the difference is that
-        # AttrHCStatic first runs the cache hard gate, so on HIT we skip
-        # retrieval entirely (the cache value of AttrHC). On MISS we fall
+        # same retrieval path as AttrSCOffRunner — the difference is that
+        # AttrSCStatic first runs the cache hard gate, so on HIT we skip
+        # retrieval entirely (the cache value of AttrSC). On MISS we fall
         # back to typed AND-filter RAG instead of plain dense cosine top-k
         # (which is what every other baseline uses).
         t_ret = time.time()
@@ -1131,8 +1139,8 @@ class AttrHCStaticRunner:
         }
 
 
-class AttrHCAdaptiveRunner:
-    """AttrHC-adaptive: hard gate + PerEntryOnlineLearner per-entry threshold + AEJ feedback.
+class AttrSCAdaptiveRunner:
+    """AttrSC-adaptive: hard gate + PerEntryOnlineLearner per-entry threshold + AEJ feedback.
 
     Online learning loop:
       HIT  → phi-gated pseudo-positive: if phi_attr >= PHI_POS and phi_pres >= PHI_PRES_POS
@@ -1160,7 +1168,7 @@ class AttrHCAdaptiveRunner:
         self,
         retriever: "AttrRetriever",
         llm,
-        cache: AttrHC,
+        cache: AttrSC,
         decomposer: RuleBasedDecomposer,
         text_enc,
         time_enc=None,
@@ -1256,7 +1264,7 @@ class AttrHCAdaptiveRunner:
     def _encode_sub_goals(self, sub_goals):
         """Encode sub-goals with type-specific encoders for AttrRetriever.
 
-        Mirrors `AttrHCPipeline._encode_sub_goals` so the cache-miss
+        Mirrors `AttrSCPipeline._encode_sub_goals` so the cache-miss
         retrieval uses the same typed AND-filter scoring as the cache-side
         phi computation.
         """
@@ -1476,7 +1484,7 @@ class AttrHCAdaptiveRunner:
 
         t_ret = time.time()
         # Cache miss → AttrRetriever with typed AND-filter retrieval.
-        # Same path as AttrHCOffRunner.
+        # Same path as AttrSCOffRunner.
         decomp_for_retrieval = self.decomposer(query)
         sg_emb = self._encode_sub_goals(decomp_for_retrieval.sub_goals)
         doc_hits = self.retriever.retrieve_for_subgoals(
@@ -1541,7 +1549,7 @@ def evaluate_attrhc(
     *,
     use_feedback: bool = False,
 ) -> tuple[list[dict], dict]:
-    """Evaluate an AttrHC runner (static or adaptive) on a list of examples."""
+    """Evaluate an AttrSC runner (static or adaptive) on a list of examples."""
     rows: list[dict] = []
     for ex in examples:
         gold = ex.answers[0] if ex.answers else ""
@@ -1579,10 +1587,10 @@ def evaluate_attrhc(
     return rows, _aggregate(rows)
 
 
-# ── AttrHC v8 runner ──────────────────────────────────────────────────────────
+# ── AttrSC v8 runner ──────────────────────────────────────────────────────────
 
-class AttrHCAdaptiveV8Runner:
-    """AttrHC adaptive v8: per-signal stacking EXPLORE/EXPLOIT (vCache-verified style)."""
+class AttrSCAdaptiveV8Runner:
+    """AttrSC adaptive v8: per-signal stacking EXPLORE/EXPLOIT (vCache-verified style)."""
 
     def __init__(
         self,
@@ -1702,11 +1710,11 @@ class AttrHCAdaptiveV8Runner:
 
 
 def evaluate_attrhc_v8(
-    runner: AttrHCAdaptiveV8Runner,
+    runner: AttrSCAdaptiveV8Runner,
     examples: list,
     config_name: str,
 ) -> tuple[list[dict], dict]:
-    """Evaluate AttrHCAdaptiveV8Runner on a list of examples."""
+    """Evaluate AttrSCAdaptiveV8Runner on a list of examples."""
     rows: list[dict] = []
     for ex in examples:
         gold = ex.answers[0] if ex.answers else ""
@@ -1736,10 +1744,10 @@ def evaluate_attrhc_v8(
     return rows, _aggregate(rows)
 
 
-# ── AttrHC adaptive v5 runner (τ(e,q) closed-form threshold) ─────────────────
+# ── AttrSC adaptive v5 runner (τ(e,q) closed-form threshold) ─────────────────
 
-class AttrHCAdaptiveV5Runner:
-    """AttrHC adaptive v5: closed-form τ(e,q) Tier 2 threshold.
+class AttrSCAdaptiveV5Runner:
+    """AttrSC adaptive v5: closed-form τ(e,q) Tier 2 threshold.
 
     No online learning — threshold is computed analytically from:
       τ(e, q) = τ_base + α·Ψ_exp(e,q) + β·V(e)·(1−A_exp(q))
@@ -1757,9 +1765,12 @@ class AttrHCAdaptiveV5Runner:
         retriever,
         llm,
         *,
-        cache: AttrHC,
+        cache: AttrSC,
         decomposer: RuleBasedDecomposer,
         text_enc,
+        time_enc=None,
+        num_enc=None,
+        geo_enc=None,
         tau_base: float = 0.85,
         alpha: float = 0.07,
         beta: float = 0.07,
@@ -1767,12 +1778,18 @@ class AttrHCAdaptiveV5Runner:
         tau_max: float = 0.97,
         top_k: int = 8,
         enabled_checks: "set[str] | None" = None,
+        write_back: bool = False,
+        write_back_threshold: float = 0.7,
     ) -> None:
         self.retriever = retriever
         self.llm = llm
         self.cache = cache
         self.decomposer = decomposer
         self.text_enc = text_enc
+        from attrhc.encoders import TimeEncoder, NumericEncoder, GeoEncoder
+        self.time_enc = time_enc or TimeEncoder()
+        self.num_enc = num_enc or NumericEncoder()
+        self.geo_enc = geo_enc or GeoEncoder()
         self.tau_base = tau_base
         self.alpha = alpha
         self.beta = beta
@@ -1780,6 +1797,58 @@ class AttrHCAdaptiveV5Runner:
         self.tau_max = tau_max
         self.top_k = top_k
         self.enabled_checks = enabled_checks  # None = all checks (C1.1–C1.6)
+        self.write_back = write_back
+        self.write_back_threshold = write_back_threshold
+        self.evaluator = Evaluator(llm) if write_back else None
+
+    def _encode_sub_goals(self, sub_goals):
+        """Encode sub-goals with the same typed encoders used by AttrSC static."""
+        out: dict[int, np.ndarray] = {}
+        entity_texts: list[tuple[int, str]] = []
+        time_goals: list[tuple[int, "TimeSubGoal"]] = []
+        numeric_goals: list[tuple[int, "NumericSubGoal"]] = []
+        geo_goals: list[tuple[int, "GeoSubGoal"]] = []
+        raw_texts: list[tuple[int, str]] = []
+        for i, g in enumerate(sub_goals):
+            if isinstance(g, EntitySubGoal):
+                txt = str(g.value or "")
+                if txt:
+                    entity_texts.append((i, txt))
+            elif isinstance(g, TimeSubGoal):
+                time_goals.append((i, g))
+            elif isinstance(g, NumericSubGoal):
+                numeric_goals.append((i, g))
+            elif isinstance(g, GeoSubGoal):
+                geo_goals.append((i, g))
+            elif isinstance(g, SemanticSubGoal):
+                txt = g.description or ""
+                if txt:
+                    raw_texts.append((i, txt))
+        if entity_texts:
+            embs = self.text_enc.encode([t for _, t in entity_texts])
+            for (i, _), e in zip(entity_texts, embs):
+                out[i] = e.astype(np.float32)
+        if geo_goals:
+            names = [g.name for _, g in geo_goals if g.name]
+            embs = self.text_enc.encode(names) if names else []
+            j = 0
+            for i, g in geo_goals:
+                if g.name:
+                    out[i] = embs[j].astype(np.float32)
+                    j += 1
+        if time_goals:
+            embs = np.stack([self.time_enc.encode(g.start, g.end) for _, g in time_goals])
+            for (i, _), e in zip(time_goals, embs):
+                out[i] = e.astype(np.float32)
+        if numeric_goals:
+            embs = np.stack([self.num_enc.encode(g.value) for _, g in numeric_goals])
+            for (i, _), e in zip(numeric_goals, embs):
+                out[i] = e.astype(np.float32)
+        if raw_texts:
+            embs = self.text_enc.encode([t for _, t in raw_texts])
+            for (i, _), e in zip(raw_texts, embs):
+                out[i] = e.astype(np.float32)
+        return out
 
     def run(self, query: str) -> dict:
         t0 = time.time()
@@ -1809,18 +1878,48 @@ class AttrHCAdaptiveV5Runner:
                 "psi_struct": t2.psi_struct,
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": False,
+                "retrieve_ms": 0.0,
+                "generate_ms": 0.0,
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "pre_gen_prompt_tokens": 0,
+                "pre_gen_completion_tokens": 0,
             }
 
-        # MISS: RAG + LLM
-        try:
-            results = self.retriever.retrieve(query, top_k=self.top_k)
-            doc_texts = [d.text for d, _ in results]
-        except Exception:
-            doc_texts = []
-        context = "\n".join(doc_texts)
-        answer = self.llm.generate(
-            f"Answer the question based on the context.\nContext: {context}\nQuestion: {query}\nAnswer:"
-        ).text
+        # MISS → AttrRetriever with typed AND-filter retrieval, matching
+        # AttrSCStaticRunner and AttrSCOffRunner.
+        t_ret = time.time()
+        decomp_for_retrieval = self.decomposer(query)
+        sg_emb = self._encode_sub_goals(decomp_for_retrieval.sub_goals)
+        doc_hits = self.retriever.retrieve_for_subgoals(
+            list(decomp_for_retrieval.sub_goals), sg_emb, q_emb,
+            top_k=self.top_k,
+        )
+        retrieve_ms = (time.time() - t_ret) * 1000.0
+        doc_texts = [d.text for d, _ in doc_hits]
+        evidence = "\n".join(f"[{i}] {d.text}" for i, (d, _) in enumerate(doc_hits))
+        t_gen = time.time()
+        resp = self.llm.generate(
+            GEN_USER_TMPL.format(query=query, evidence=evidence or "(none)"),
+            system=GEN_SYSTEM,
+        )
+        generate_ms = (time.time() - t_gen) * 1000.0
+        usage = resp.usage or {}
+        answer = resp.text.strip()
+        eval_usage = {}
+        if self.write_back and answer:
+            try:
+                report = self.evaluator.evaluate(query, decomp_for_retrieval, answer, doc_texts)
+                eval_usage = self.evaluator._last_usage or {}
+                quality = float(report.asr.overall)
+                if quality >= self.write_back_threshold:
+                    entry = _build_attrhc_entry(
+                        query, answer, q_emb, decomp_for_retrieval,
+                        self.text_enc, confidence=quality,
+                    )
+                    self.cache.insert(entry)
+            except Exception as exc:
+                log.warning("adaptive_v5 write_back insert failed: %s", exc)
         return {
             "answer": answer,
             "hit": False,
@@ -1832,15 +1931,21 @@ class AttrHCAdaptiveV5Runner:
             "psi_struct": t2.psi_struct,
             "latency_ms": (time.time() - t0) * 1000.0,
             "llm_called": True,
+            "retrieve_ms": round(retrieve_ms, 1),
+            "generate_ms": round(generate_ms, 1),
+            "prompt_tokens": usage.get("prompt_tokens", 0),
+            "completion_tokens": usage.get("completion_tokens", 0),
+            "pre_gen_prompt_tokens": eval_usage.get("prompt_tokens", 0),
+            "pre_gen_completion_tokens": eval_usage.get("completion_tokens", 0),
         }
 
 
 def evaluate_attrhc_v5(
-    runner: AttrHCAdaptiveV5Runner,
+    runner: AttrSCAdaptiveV5Runner,
     examples: list,
     config_name: str,
 ) -> tuple[list[dict], dict]:
-    """Evaluate AttrHCAdaptiveV5Runner."""
+    """Evaluate AttrSCAdaptiveV5Runner."""
     rows: list[dict] = []
     for ex in examples:
         gold = ex.answers[0] if ex.answers else ""
@@ -1861,6 +1966,12 @@ def evaluate_attrhc_v5(
                 "f1": f1,
                 "latency_ms": round(result.get("latency_ms", 0.0), 1),
                 "llm_called": result.get("llm_called", False),
+                "retrieve_ms": result.get("retrieve_ms", 0.0),
+                "generate_ms": result.get("generate_ms", 0.0),
+                "prompt_tokens": result.get("prompt_tokens", 0),
+                "completion_tokens": result.get("completion_tokens", 0),
+                "pre_gen_prompt_tokens": result.get("pre_gen_prompt_tokens", 0),
+                "pre_gen_completion_tokens": result.get("pre_gen_completion_tokens", 0),
                 "tau": round(result.get("tau", 0.0), 4),
                 "psi_exp": round(result.get("psi_exp", 0.0), 4),
                 "v_e": round(result.get("v_e", 0.0), 4),
@@ -1878,7 +1989,7 @@ def evaluate_attrhc_v5(
 class CategoryCacheRunner:
     """Category-aware semantic cache: per-domain cosine lookup (arXiv:2510.26835).
 
-    Write-back on miss is disabled; cache size is fixed at warmup.
+    On miss, generated answers are written back into the matching category.
     """
 
     def __init__(self, retriever, llm, cache: CategoryCacheWrapper, top_k: int = 8):
@@ -1909,7 +2020,10 @@ class CategoryCacheRunner:
         )
         generate_ms = (time.time() - t_gen) * 1000.0
         usage = resp.usage or {}
-        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+        answer = resp.text.strip()
+        if answer:
+            self.cache.insert(query, answer, category=domain)
+        return {"answer": answer, "hit": False, "hit_score": 0.0,
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": True,
                 "retrieve_ms": round(retrieve_ms, 1),
@@ -1962,7 +2076,7 @@ def evaluate_category_cache(
 class ContextCacheRunner:
     """Single-turn ContextCache runner (degenerate flat cosine, no history).
 
-    Write-back on miss is disabled; cache size is fixed at warmup.
+    On miss, generated answers are written back into the cache.
     """
 
     def __init__(self, retriever, llm, cache: ContextCacheWrapper, top_k: int = 8):
@@ -1993,7 +2107,10 @@ class ContextCacheRunner:
         )
         generate_ms = (time.time() - t_gen) * 1000.0
         usage = resp.usage or {}
-        return {"answer": resp.text.strip(), "hit": False, "hit_score": 0.0,
+        answer = resp.text.strip()
+        if answer:
+            self.cache.insert(query, answer)
+        return {"answer": answer, "hit": False, "hit_score": 0.0,
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": True,
                 "retrieve_ms": round(retrieve_ms, 1),
@@ -2092,7 +2209,10 @@ class CortexRunner:
         )
         generate_ms = (time.time() - t_gen) * 1000.0
         usage = resp.usage or {}
-        return {"answer": resp.text.strip(), "hit": False,
+        answer = resp.text.strip()
+        if answer:
+            self.cache.insert(query, answer)
+        return {"answer": answer, "hit": False,
                 "hit_score": round(stage1_sim, 4),  # Stage-1 sim preserved; 0.0 on pure miss
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": True,
@@ -2459,7 +2579,11 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--db-cache", default=None)
     p.add_argument("--out", default="results/exp_msmarco_balanced_v1")
     p.add_argument("--configs", nargs="*", default=None,
-                   help="Configs to run: gptcache_off gptcache_on vcache_static vcache_verified attrhc_static attrhc_adaptive attrhc_adaptive_nowarmup attrhc_adaptive_v8")
+                   help="Configs to run: gptcache_off gptcache_on vcache_static "
+                        "vcache_verified attrsc_off attrsc_static attrsc_adaptive. "
+                        "Deprecated ablations: attrsc_adaptive_v0 "
+                        "attrsc_adaptive_nowarmup attrsc_adaptive_v8. "
+                        "Deprecated alias: attrsc_adaptive_v5→attrsc_adaptive.")
     p.add_argument("--phi-easy", type=float, default=0.85,
                    help="(deprecated, ignored) was phi_attr threshold for old adaptive mode")
     p.add_argument("--t-low", type=float, default=0.60,
@@ -2482,9 +2606,16 @@ def main() -> None:
     warmup_examples, test_examples = load_balanced_dataset(args.balanced_dir)
 
     all_configs = ["gptcache_off", "gptcache_on", "vcache_static", "vcache_verified",
-                   "attrhc_off", "attrhc_static", "attrhc_adaptive", "attrhc_adaptive_nowarmup",
-                   "attrhc_adaptive_v8", "attrhc_adaptive_v5"]
-    active = set(args.configs) if args.configs else set(all_configs)
+                   "attrsc_off", "attrsc_static", "attrsc_adaptive",
+                   "attrsc_adaptive_v0", "attrsc_adaptive_nowarmup",
+                   "attrsc_adaptive_v8"]
+    default_configs = ["gptcache_off", "gptcache_on", "vcache_static", "vcache_verified",
+                       "attrsc_off", "attrsc_static", "attrsc_adaptive"]
+    config_aliases = {"attrsc_adaptive_v5": "attrsc_adaptive"}
+    if args.configs:
+        active = {config_aliases.get(c, c) for c in args.configs}
+    else:
+        active = set(default_configs)
     log.info("Active configs: %s", sorted(active))
 
     # Build encoder + DB bundle
@@ -2568,16 +2699,16 @@ def main() -> None:
         log.info("vCache verified: %d warmup entries (delta=0.02)",
                  vcache_verified.size)
 
-    # AttrHC (static and adaptive share the same cache + decomposer)
-    attrhc_cache: AttrHC | None = None
+    # AttrSC (static and adaptive share the same cache + decomposer)
+    attrsc_cache: AttrSC | None = None
     attrhc_decomposer: RuleBasedDecomposer | None = None
-    if "attrhc_static" in active or "attrhc_adaptive" in active:
-        attrhc_cache = AttrHC(max_capacity=args.capacity)
+    if "attrsc_static" in active or "attrsc_adaptive_v0" in active:
+        attrsc_cache = AttrSC(max_capacity=args.capacity)
         attrhc_decomposer = RuleBasedDecomposer()
         n_injected = _inject_warmup_attrhc(
-            attrhc_cache, attrhc_decomposer, bundle.text_enc, warmup_examples,
+            attrsc_cache, attrhc_decomposer, bundle.text_enc, warmup_examples,
         )
-        log.info("AttrHC: %d warmup entries injected", n_injected)
+        log.info("AttrSC: %d warmup entries injected", n_injected)
 
     # ── Run experiments ───────────────────────────────────────────────────────
     summary: dict[str, dict] = {}
@@ -2616,26 +2747,26 @@ def main() -> None:
         summary["vcache_verified"] = agg
         _print_summary("vcache_verified", agg)
 
-    if "attrhc_off" in active:
-        log.info("=== attrhc_off ===")
+    if "attrsc_off" in active:
+        log.info("=== attrsc_off ===")
         if attrhc_decomposer is None:
             attrhc_decomposer = RuleBasedDecomposer()
-        runner = AttrHCOffRunner(
+        runner = AttrSCOffRunner(
             pipeline=bundle.pipeline,
             decomposer=attrhc_decomposer,
             top_k=args.top_k,
         )
         rows, agg = _run_with_checkpoint(
-            evaluate_attrhc, runner, test_examples, "attrhc_off", out_dir,
+            evaluate_attrhc, runner, test_examples, "attrsc_off", out_dir,
         )
-        summary["attrhc_off"] = agg
-        _print_summary("attrhc_off", agg)
+        summary["attrsc_off"] = agg
+        _print_summary("attrsc_off", agg)
 
-    if "attrhc_static" in active:
-        log.info("=== attrhc_static ===")
-        runner = AttrHCStaticRunner(
+    if "attrsc_static" in active:
+        log.info("=== attrsc_static ===")
+        runner = AttrSCStaticRunner(
             dense_retriever, gen_llm,
-            cache=attrhc_cache,
+            cache=attrsc_cache,
             decomposer=attrhc_decomposer,
             text_enc=bundle.text_enc,
             cosine_threshold=args.gptcache_threshold,
@@ -2643,21 +2774,21 @@ def main() -> None:
         )
         rows, agg = _run_with_checkpoint(
             lambda r, exs, cfg: evaluate_attrhc(r, exs, cfg),
-            runner, test_examples, "attrhc_static", out_dir,
+            runner, test_examples, "attrsc_static", out_dir,
         )
-        summary["attrhc_static"] = agg
-        _print_summary("attrhc_static", agg)
+        summary["attrsc_static"] = agg
+        _print_summary("attrsc_static", agg)
 
-    if "attrhc_adaptive" in active:
-        log.info("=== attrhc_adaptive ===")
+    if "attrsc_adaptive_v0" in active:
+        log.info("=== attrsc_adaptive_v0 (DEPRECATED: online learner + AEJ) ===")
         if attrhc_decomposer is None:
             attrhc_decomposer = RuleBasedDecomposer()
-        adaptive_cache = AttrHC(max_capacity=args.capacity)
+        adaptive_cache = AttrSC(max_capacity=args.capacity)
         n_inj = _inject_warmup_attrhc(
             adaptive_cache, attrhc_decomposer, bundle.text_enc, warmup_examples,
         )
-        log.info("AttrHC-adaptive: %d warmup entries injected", n_inj)
-        runner = AttrHCAdaptiveRunner(
+        log.info("AttrSC-adaptive: %d warmup entries injected", n_inj)
+        runner = AttrSCAdaptiveRunner(
             dense_retriever, gen_llm,
             cache=adaptive_cache,
             decomposer=attrhc_decomposer,
@@ -2666,17 +2797,17 @@ def main() -> None:
             top_k=args.top_k,
         )
         rows, agg = _run_with_checkpoint(
-            evaluate_attrhc, runner, test_examples, "attrhc_adaptive", out_dir,
+            evaluate_attrhc, runner, test_examples, "attrsc_adaptive_v0", out_dir,
         )
-        summary["attrhc_adaptive"] = agg
-        _print_summary("attrhc_adaptive", agg)
+        summary["attrsc_adaptive_v0"] = agg
+        _print_summary("attrsc_adaptive_v0", agg)
 
-    if "attrhc_adaptive_nowarmup" in active:
-        log.info("=== attrhc_adaptive_nowarmup ===")
+    if "attrsc_adaptive_nowarmup" in active:
+        log.info("=== attrsc_adaptive_nowarmup ===")
         if attrhc_decomposer is None:
             attrhc_decomposer = RuleBasedDecomposer()
-        adaptive_nw_cache = AttrHC(max_capacity=args.capacity)
-        runner = AttrHCAdaptiveRunner(
+        adaptive_nw_cache = AttrSC(max_capacity=args.capacity)
+        runner = AttrSCAdaptiveRunner(
             dense_retriever, gen_llm,
             cache=adaptive_nw_cache,
             decomposer=attrhc_decomposer,
@@ -2686,23 +2817,23 @@ def main() -> None:
             write_back=True,
         )
         rows, agg = _run_with_checkpoint(
-            evaluate_attrhc, runner, test_examples, "attrhc_adaptive_nowarmup", out_dir,
+            evaluate_attrhc, runner, test_examples, "attrsc_adaptive_nowarmup", out_dir,
         )
-        summary["attrhc_adaptive_nowarmup"] = agg
-        _print_summary("attrhc_adaptive_nowarmup", agg)
+        summary["attrsc_adaptive_nowarmup"] = agg
+        _print_summary("attrsc_adaptive_nowarmup", agg)
 
-    if "attrhc_adaptive_v8" in active:
-        log.info("=== attrhc_adaptive_v8 ===")
+    if "attrsc_adaptive_v8" in active:
+        log.info("=== attrsc_adaptive_v8 ===")
         if attrhc_decomposer is None:
             attrhc_decomposer = RuleBasedDecomposer()
-        v8_cache = AttrHC(max_capacity=args.capacity)
+        v8_cache = AttrSC(max_capacity=args.capacity)
         v8_learner = PerEntryOnlineLearnerV8()
         _inject_warmup_with_calibration_v8(
             v8_cache, attrhc_decomposer, bundle.text_enc,
             warmup_examples, v8_learner,
         )
-        log.info("AttrHC-adaptive-v8: %d warmup entries injected", len(v8_cache.entries))
-        runner = AttrHCAdaptiveV8Runner(
+        log.info("AttrSC-adaptive-v8: %d warmup entries injected", len(v8_cache.entries))
+        runner = AttrSCAdaptiveV8Runner(
             dense_retriever, gen_llm,
             cache=v8_cache,
             decomposer=attrhc_decomposer,
@@ -2712,21 +2843,21 @@ def main() -> None:
             learner=v8_learner,
         )
         rows, agg = _run_with_checkpoint(
-            evaluate_attrhc_v8, runner, test_examples, "attrhc_adaptive_v8", out_dir,
+            evaluate_attrhc_v8, runner, test_examples, "attrsc_adaptive_v8", out_dir,
         )
-        summary["attrhc_adaptive_v8"] = agg
-        _print_summary("attrhc_adaptive_v8", agg)
+        summary["attrsc_adaptive_v8"] = agg
+        _print_summary("attrsc_adaptive_v8", agg)
 
-    if "attrhc_adaptive_v5" in active:
-        log.info("=== attrhc_adaptive_v5 (closed-form τ(e,q)) ===")
+    if "attrsc_adaptive" in active:
+        log.info("=== attrsc_adaptive (closed-form τ(e,q); v5 primary) ===")
         if attrhc_decomposer is None:
             attrhc_decomposer = RuleBasedDecomposer()
-        v5_cache = AttrHC(max_capacity=args.capacity)
+        v5_cache = AttrSC(max_capacity=args.capacity)
         n_inj = _inject_warmup_attrhc(
             v5_cache, attrhc_decomposer, bundle.text_enc, warmup_examples,
         )
-        log.info("AttrHC-adaptive-v5: %d warmup entries injected", n_inj)
-        runner_v5 = AttrHCAdaptiveV5Runner(
+        log.info("AttrSC-adaptive: %d warmup entries injected", n_inj)
+        runner_v5 = AttrSCAdaptiveV5Runner(
             dense_retriever, gen_llm,
             cache=v5_cache,
             decomposer=attrhc_decomposer,
@@ -2734,10 +2865,10 @@ def main() -> None:
             top_k=args.top_k,
         )
         rows, agg = _run_with_checkpoint(
-            evaluate_attrhc_v5, runner_v5, test_examples, "attrhc_adaptive_v5", out_dir,
+            evaluate_attrhc_v5, runner_v5, test_examples, "attrsc_adaptive", out_dir,
         )
-        summary["attrhc_adaptive_v5"] = agg
-        _print_summary("attrhc_adaptive_v5", agg)
+        summary["attrsc_adaptive"] = agg
+        _print_summary("attrsc_adaptive", agg)
 
     # ── Save summary ──────────────────────────────────────────────────────────
     (out_dir / "summary.json").write_text(

@@ -6,7 +6,7 @@ For each (capacity, eviction policy) cell, this harness:
    (200 warmup + (pool_size - 200) ContentDB doc titles as synthetic
    "queries"). Encoding is the bottleneck (~30s for 5500 docs on BGE-base).
 
-2. Instantiates an AttrHC cache with the chosen `max_capacity` and
+2. Instantiates an AttrSC cache with the chosen `max_capacity` and
    `skyline_mode` (Pareto or LRU).
 
 3. Pre-fills the cache to `min(capacity, pool_size - timed_inserts)`
@@ -67,7 +67,7 @@ from pathlib import Path
 
 import numpy as np
 
-from attrhc.cache import AttrHC
+from attrhc.cache import AttrSC
 from attrhc.cache.entry import CacheEntry
 from attrhc.decompose.rule_based import RuleBasedDecomposer
 from attrhc.encoders.text_encoder import TextEncoder
@@ -154,7 +154,7 @@ def _measure_cell(
     """Run a single (capacity, policy) cell and return the summary dict."""
     log.info("=== cell cap=%d policy=%s ===", capacity, policy)
 
-    cache = AttrHC(max_capacity=capacity, skyline_mode=policy)
+    cache = AttrSC(max_capacity=capacity, skyline_mode=policy)
     cache.enable_insert_timing()
     cache.clear_insert_timing()
 

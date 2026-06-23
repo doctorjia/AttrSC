@@ -3,14 +3,27 @@
 **Date:** 2026-06-08
 **Status:** Complete (2464 items across 5 modes)
 **Owner:** sc branch
-**Related:** [v6 main Redesign Plan](2026-06-08-v6-main-redesign-plan.md)
+**Related:**
+- [v6 main Redesign Plan](2026-06-08-v6-main-redesign-plan.md)
+- [VLDB-scale scale-up (2026-06-15/16, 8,533 items)](2026-06-15-vldb-data-gen-full-results.md) — 3.5× this pilot, `cache/crag_repeat_v2/`. **Use this for new runs.**
+
+> **Addendum (2026-06-15/16):** This 200-warmup run was scaled to 620 warmup
+> (5-domain balanced) on 2026-06-15/16 as part of the VLDB-scale dataset
+> construction. See
+> [2026-06-15-vldb-data-gen-full-results.md](2026-06-15-vldb-data-gen-full-results.md)
+> for the full-scale run results (3.5× dataset: 8,533 entries, 29,689 docs,
+> $0.84 LLM cost with gpt-4.1-mini, hn yield jumped 30% → 75%). The
+> `cache/crag_repeat_v2/` directory is the canonical VLDB dataset; this
+> 200-warmup pilot at `cache/crag_balanced_v2/` is preserved for
+> reproducibility of the v5 production numbers only.
+
 
 ## Purpose
 
 Generate a 2400-entry warmup calibration set + 681-entry 3-stratum test set for
 the redesigned v6 main experiment. The data must be **attribute-constrained**
 (typed-attr schema: entity / time / numeric / geo) so that per-entry adaptive
-thresholding in `attrhc_adaptive` has a meaningful calibration signal.
+thresholding in `attrsc_adaptive` has a meaningful calibration signal.
 
 ## Pipeline (5 stages)
 

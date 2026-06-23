@@ -20,7 +20,7 @@ from .attrhc import LookupState
 from .tau_v5 import TAU_BASE, ALPHA, BETA, GAMMA, TAU_MIN, TAU_MAX, compute_tau_v5
 
 if TYPE_CHECKING:
-    from .attrhc import AttrHC
+    from .attrhc import AttrSC
     from .entry import CacheEntry
     from ..decompose.schema import SubGoal
 
@@ -53,7 +53,7 @@ def _cosine(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def lookup_tier2_v5(
-    cache: "AttrHC",
+    cache: "AttrSC",
     sub_goals: "list[SubGoal]",
     query_emb: np.ndarray,
     query: str = "",
@@ -67,7 +67,7 @@ def lookup_tier2_v5(
     test_content_tokens: set[str] | None = None,
     enabled_checks: "set[str] | None" = None,
 ) -> Tier2V5Result:
-    """Two-tier lookup with closed-form τ(e, q) threshold (AttrHC v5).
+    """Two-tier lookup with closed-form τ(e, q) threshold (AttrSC v5).
 
     Tier 1: same hard gate as lookup_tier2_adaptive.
     Tier 2: HIT iff cos(q, e_best) >= τ(e_best, q)

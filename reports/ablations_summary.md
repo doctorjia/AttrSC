@@ -9,9 +9,9 @@
 **v6 基线（`results/exp_crag_goldwarmup_v6/`）：**
 | Config | F1 | para F1 | hn F1 | novel F1 |
 |--------|----|----|----|----|
-| `attrhc_off` (Skyline RAG, no cache) | 0.2603 | 0.2310 | 0.2383 | 0.3653 |
-| `attrhc_static` (cache, θ=0.85) | 0.6890 | 0.9885 | 0.2454 | 0.3341 |
-| `attrhc_adaptive` (cache + learner) | 0.6896 | 0.9885 | 0.2466 | 0.3352 |
+| `attrsc_off` (Skyline RAG, no cache) | 0.2603 | 0.2310 | 0.2383 | 0.3653 |
+| `attrsc_static` (cache, θ=0.85) | 0.6890 | 0.9885 | 0.2454 | 0.3341 |
+| `attrsc_adaptive` (cache + learner) | 0.6896 | 0.9885 | 0.2466 | 0.3352 |
 
 ---
 
@@ -19,27 +19,27 @@
 
 | Ablation | 跑的是什么 | 变体数 | 跑在哪个 config | 主要回答的问题 |
 |----------|----------|------|----------------|---------------|
-| **A1** | Skyline ω 语义信号（plateau-cosine / 常数 / 无 plateau）| 3 | `attrhc_off` | ω 是不是主导信号？plateau 离散化是 3-D Pareto 的关键吗？ |
-| **A2** | Skyline φ_attr 信号（typed-cosine / range / ±5% 数值） | 3 | `attrhc_off` | typed-attribute 对 multi-attr 检索是否关键？ |
-| **A3** | Skyline φ_pres 信号（substring + 软 cosine） | 2 | `attrhc_off` | 查询关键词字面出现对 precision 有没有帮助？ |
-| **A4** | Score mode（Pareto / dense top-k / 加权和） | 3 | `attrhc_off` | 3-D Pareto 融合 vs 单维度排序哪个更好？ |
+| **A1** | Skyline ω 语义信号（plateau-cosine / 常数 / 无 plateau）| 3 | `attrsc_off` | ω 是不是主导信号？plateau 离散化是 3-D Pareto 的关键吗？ |
+| **A2** | Skyline φ_attr 信号（typed-cosine / range / ±5% 数值） | 3 | `attrsc_off` | typed-attribute 对 multi-attr 检索是否关键？ |
+| **A3** | Skyline φ_pres 信号（substring + 软 cosine） | 2 | `attrsc_off` | 查询关键词字面出现对 precision 有没有帮助？ |
+| **A4** | Score mode（Pareto / dense top-k / 加权和） | 3 | `attrsc_off` | 3-D Pareto 融合 vs 单维度排序哪个更好？ |
 | **A8** | PerEntryOnlineLearner 学习策略 | 4 (adaptive / fixed-0.85 / fixed-0.90 / pop-prior) | `attrhc_*` | per-entry 学习 vs 固定阈值 vs 群体先验？ |
-| **A9** | Warmup 校准（AEJ 在线反馈）| 1 (calibrated) | `attrhc_adaptive` | 校准 flow 是否正常工作？ |
-| **A11** | 查询分解 LLM vs 规则 | 2 (rule / llm) | `attrhc_off` | LLM decomposer 提升是否值 2x LLM 成本？ |
-| **P1** | AttrHCStatic 缓存 cosine 阈值 θ_ω | 8 (0.50–0.90) | `attrhc_static` | 阈值对 recall/precision 怎么 trade-off？ |
-| **P2** | Score plateau B 扫描 | 5 (2 / 5 / 10 / 20 / 50) | `attrhc_off` | plateau bin count 是不是关键旋钮？ |
-| **P4** | 缓存容量 max_capacity | 5 (50 / 100 / 200 / 400 / 800) | `attrhc_static` | 容量如何影响 hit rate / F1？ |
-| **P5** | AEJ grounding threshold | 7 (0.20–0.80) | `attrhc_adaptive` | AEJ 需不需要调参？zero-LLM 替代 vCache LLM-judge 效果？ |
-| **P6** | PerEntryOnlineLearner δ (CI) | 5 (0.01–0.20) | `attrhc_adaptive` | per-entry CI 宽度是不是关键？ |
-| **P7** | Recency decay λ | 6 (1e-5 to 1e-2) | `attrhc_static` | recency 是不是关键淘汰信号？ |
-| **P10** | Warmup 题数 | 4 (50 / 100 / 200 / 400) | `attrhc_static` | cold-start 敏感性？多少 warmup 才够？ |
-| **P10** | Warmup 题数 | 4 (50 / 100 / 200 / 400) | `attrhc_static` | cold-start 敏感性？多少 warmup 才够？ |
+| **A9** | Warmup 校准（AEJ 在线反馈）| 1 (calibrated) | `attrsc_adaptive` | 校准 flow 是否正常工作？ |
+| **A11** | 查询分解 LLM vs 规则 | 2 (rule / llm) | `attrsc_off` | LLM decomposer 提升是否值 2x LLM 成本？ |
+| **P1** | AttrSCStatic 缓存 cosine 阈值 θ_ω | 8 (0.50–0.90) | `attrsc_static` | 阈值对 recall/precision 怎么 trade-off？ |
+| **P2** | Score plateau B 扫描 | 5 (2 / 5 / 10 / 20 / 50) | `attrsc_off` | plateau bin count 是不是关键旋钮？ |
+| **P4** | 缓存容量 max_capacity | 5 (50 / 100 / 200 / 400 / 800) | `attrsc_static` | 容量如何影响 hit rate / F1？ |
+| **P5** | AEJ grounding threshold | 7 (0.20–0.80) | `attrsc_adaptive` | AEJ 需不需要调参？zero-LLM 替代 vCache LLM-judge 效果？ |
+| **P6** | PerEntryOnlineLearner δ (CI) | 5 (0.01–0.20) | `attrsc_adaptive` | per-entry CI 宽度是不是关键？ |
+| **P7** | Recency decay λ | 6 (1e-5 to 1e-2) | `attrsc_static` | recency 是不是关键淘汰信号？ |
+| **P10** | Warmup 题数 | 4 (50 / 100 / 200 / 400) | `attrsc_static` | cold-start 敏感性？多少 warmup 才够？ |
+| **P10** | Warmup 题数 | 4 (50 / 100 / 200 / 400) | `attrsc_static` | cold-start 敏感性？多少 warmup 才够？ |
 
 每跑次只动 1 个旋钮，其它保持 v6 不变 → 归因干净。
 
 ---
 
-## A1 — ω 语义信号 ablation（Skyline RAG, attrhc_off）
+## A1 — ω 语义信号 ablation（Skyline RAG, attrsc_off）
 
 **核心问题：** 语义信号 ω 在 3-D Pareto 里是不是关键？score plateau 离散化（B=10）是不是 3-D 设计能不能 work 的开关？
 
@@ -68,7 +68,7 @@ A1-no-plateau  (-0.2pp)   → plateau 离散化是 nice-to-have，不是关键
 
 ---
 
-## A2 — φ_attr ablation（Skyline RAG, attrhc_off）
+## A2 — φ_attr ablation（Skyline RAG, attrsc_off）
 
 **核心问题：** typed-attribute（entity typed-cosine, geo typed-cosine, time range-overlap, numeric ±5%）对检索有没有边际贡献？
 
@@ -88,7 +88,7 @@ A1-no-plateau  (-0.2pp)   → plateau 离散化是 nice-to-have，不是关键
 
 ---
 
-## A3 — φ_pres ablation（Skyline RAG, attrhc_off）
+## A3 — φ_pres ablation（Skyline RAG, attrsc_off）
 
 **核心问题：** 查询关键词的字面 substring 出现 + SemanticSubGoal 软 cosine，对 precision 有没有帮助？
 
@@ -105,7 +105,7 @@ A1-no-plateau  (-0.2pp)   → plateau 离散化是 nice-to-have，不是关键
 
 ---
 
-## A4 — Score mode ablation（Skyline RAG, attrhc_off）
+## A4 — Score mode ablation（Skyline RAG, attrsc_off）
 
 **核心问题：** 3-D Pareto(ω, φ_attr, φ_pres) 融合 vs 纯 dense top-k vs 加权求和，哪个更强？
 
@@ -127,7 +127,7 @@ A1-no-plateau  (-0.2pp)   → plateau 离散化是 nice-to-have，不是关键
 
 ---
 
-## P1 — θ_ω 阈值扫描（attrhc_static）
+## P1 — θ_ω 阈值扫描（attrsc_static）
 
 **核心问题：** 缓存 lookup 的 cosine 阈值对 recall/precision 的 trade-off 是什么？
 
@@ -159,8 +159,8 @@ A1-no-plateau  (-0.2pp)   → plateau 离散化是 nice-to-have，不是关键
 | 变体 | 实现 | F1 | hit | FP | para F1 | hn F1 | novel F1 |
 |------|-----|----|----|----|----|----|----|
 | **adaptive**（v6） | per-entry logistic + CI + warmup 校准 | 0.6863 | 0.566 | 0.005 | 0.9885 | 0.2395 | 0.3270 |
-| **fixed-0.85** | AttrHCStaticRunner, threshold=0.85 | **0.6870** | 0.564 | 0.003 | 0.9885 | 0.2395 | 0.3306 |
-| fixed-0.90 | AttrHCStaticRunner, threshold=0.90 | 0.6592 | 0.520 | 0.000 | 0.9361 | 0.2447 | 0.3351 |
+| **fixed-0.85** | AttrSCStaticRunner, threshold=0.85 | **0.6870** | 0.564 | 0.003 | 0.9885 | 0.2395 | 0.3306 |
+| fixed-0.90 | AttrSCStaticRunner, threshold=0.90 | 0.6592 | 0.520 | 0.000 | 0.9361 | 0.2447 | 0.3351 |
 | pop-prior | 跳过 per-entry update；τ_pop=0.95 来自 warmup 模型 | **0.5780** | 0.441 | 0.032 | 0.8032 | 0.2286 | 0.3269 |
 
 **结果与解读：**
@@ -175,7 +175,7 @@ A1-no-plateau  (-0.2pp)   → plateau 离散化是 nice-to-have，不是关键
 
 ---
 
-## A11 — 查询分解 LLM vs 规则（Skyline RAG, attrhc_off）
+## A11 — 查询分解 LLM vs 规则（Skyline RAG, attrsc_off）
 
 **核心问题：** 用 LLM 做 query decomposition 比 spaCy+regex rule-based 分解能否提升 F1？是否值 2x LLM 成本？
 
@@ -198,7 +198,7 @@ A1-no-plateau  (-0.2pp)   → plateau 离散化是 nice-to-have，不是关键
 
 ---
 
-## P4 — 缓存容量扫描（attrhc_static）
+## P4 — 缓存容量扫描（attrsc_static）
 
 **核心问题：** 缓存容量对 hit rate / F1 的影响？200 是甜点还是过低/过高？
 
@@ -222,7 +222,7 @@ A1-no-plateau  (-0.2pp)   → plateau 离散化是 nice-to-have，不是关键
 
 ---
 
-## P10 — Warmup 题数扫描（cold-start, attrhc_static）
+## P10 — Warmup 题数扫描（cold-start, attrsc_static）
 
 **核心问题：** warmup 多少题才够？400 题是不是比 200 更好？
 
@@ -273,7 +273,7 @@ F1 ≈ f(effective_capacity)  # 0.36 / 0.47 / 0.69 for 50 / 100 / 200
 
 ---
 
-## A9 — Warmup 校准（AEJ 在线反馈, attrhc_adaptive）
+## A9 — Warmup 校准（AEJ 在线反馈, attrsc_adaptive）
 
 **核心问题：** WarmupCalibrator 走通后，per-entry learner 是否能拟合出数据驱动的阈值？
 
@@ -291,7 +291,7 @@ F1 ≈ f(effective_capacity)  # 0.36 / 0.47 / 0.69 for 50 / 100 / 200
 
 ---
 
-## P2 — Score Plateau B 扫描（Skyline RAG, attrhc_off）
+## P2 — Score Plateau B 扫描（Skyline RAG, attrsc_off）
 
 **核心问题：** score plateau 离散化的 bin 数 B 对 Pareto 边界有什么影响？
 
@@ -313,7 +313,7 @@ F1 ≈ f(effective_capacity)  # 0.36 / 0.47 / 0.69 for 50 / 100 / 200
 
 ---
 
-## P5 — AEJ Grounding Threshold 扫描（zero-LLM 评判, attrhc_adaptive）
+## P5 — AEJ Grounding Threshold 扫描（zero-LLM 评判, attrsc_adaptive）
 
 **核心问题：** AEJ 的 grounding threshold 是不是需要仔细调？**AEJ 的设计动机是替代 vCache 的 LLM-as-judge**——在 vCache 中每个 cache 决策需要一次 LLM 调用来给 per-entry sigmoid 更新 label，CRAG balanced 上 vCache-verified F1=0.2505（永远 explore，≥6 obs/entry ramp-up cost 不收敛）。AEJ 用 spaCy NER + fuzzy matching 给 zero-LLM 反馈。
 
@@ -330,7 +330,7 @@ F1 ≈ f(effective_capacity)  # 0.36 / 0.47 / 0.69 for 50 / 100 / 200
 **结果与解读：**
 
 - 7 个 threshold 全部 F1 在 0.685-0.688 范围（差 0.3pp）—— **AEJ threshold robust**
-- **对比 vCache-verified (F1=0.2505)**：在 CRAG balanced 上 AEJ 让 AttrHC 跑到 0.687，而 vCache 永远 0.25。AEJ 替代 LLM-as-judge 完美 work。
+- **对比 vCache-verified (F1=0.2505)**：在 CRAG balanced 上 AEJ 让 AttrSC 跑到 0.687，而 vCache 永远 0.25。AEJ 替代 LLM-as-judge 完美 work。
 - **重要解读**：F1 一致 ≠ AEJ 无用，而是**AEJ 不需要 prompt/调参**——vCache 的 LLM judge 对 prompt 极度敏感，AEJ 任意 threshold 都给等价结果。**这是设计鲁棒性的证据**。
 - 0.50 是 design default（v6），实际任何值都 OK
 
@@ -341,7 +341,7 @@ F1 ≈ f(effective_capacity)  # 0.36 / 0.47 / 0.69 for 50 / 100 / 200
 
 ---
 
-## P6 — PerEntryOnlineLearner δ（CI 显著性水平）扫描（attrhc_adaptive）
+## P6 — PerEntryOnlineLearner δ（CI 显著性水平）扫描（attrsc_adaptive）
 
 **核心问题：** per-entry logistic 的 CI 显著性水平 δ 对最终 F1 的影响？
 
@@ -365,7 +365,7 @@ F1 ≈ f(effective_capacity)  # 0.36 / 0.47 / 0.69 for 50 / 100 / 200
 
 ---
 
-## P7 — Recency Decay λ 扫描（CacheConfig, attrhc_static）
+## P7 — Recency Decay λ 扫描（CacheConfig, attrsc_static）
 
 **核心问题：** entry recency score 的指数衰减率对 evict 决策和最终 F1 的影响？
 
@@ -400,7 +400,7 @@ F1 ≈ f(effective_capacity)  # 0.36 / 0.47 / 0.69 for 50 / 100 / 200
 | **P6** | δ 0.01-0.20 全在 0.686-0.688 | per-entry CI 不是关键（gold warmup）|
 | **P7** | λ 1e-5-1e-2 全在 0.684-0.687 | recency 不是关键淘汰信号 |
 
-**核心 takeaway**：Phase 2 的 5 个 ablation 全部是**参数扫描**，结果显示这些参数在当前数据集上**没有真正的甜蜜点**（不像 P1 θ_ω 有清晰 0.80 峰值）。这**反向证明 AttrHC 的默认配置已经接近最优**——0.85 / B=10 / grounding=0.5 / δ=0.05 / λ=1e-4 都不需要重新 tune。
+**核心 takeaway**：Phase 2 的 5 个 ablation 全部是**参数扫描**，结果显示这些参数在当前数据集上**没有真正的甜蜜点**（不像 P1 θ_ω 有清晰 0.80 峰值）。这**反向证明 AttrSC 的默认配置已经接近最优**——0.85 / B=10 / grounding=0.5 / δ=0.05 / λ=1e-4 都不需要重新 tune。
 
 **唯一显出趋势的 P5 grounding threshold**：0.70 略高（0.6876 vs 0.6851）—— 可能 0.70 是更稳健的 default，但差 0.3pp 在 noise 内。
 
@@ -444,7 +444,7 @@ F1 ≈ f(effective_capacity)  # 50/100/200 → 0.36/0.47/0.69
 → **P10-400 反例**：多加 200 entries 反而跌 5.5pp（数据分布错位 → para F1 跌 9.4pp）—— **数据质量 > 数量**。
 → **cold-start 经验法则**：warmup 至少 200 entries 且与目标 query **同源**。
 
-### 7. AttrHC 的核心 moat 复盘（结合 A1 + A11 + P4/P10）
+### 7. AttrSC 的核心 moat 复盘（结合 A1 + A11 + P4/P10）
 
 | 组件 | 价值 | 证据 |
 |----|----|----|

@@ -1,4 +1,4 @@
-"""Main experiment: AttrHC vs baselines on CRAG balanced dataset.
+"""Main experiment: AttrSC vs baselines on CRAG balanced dataset.
 
 Reuses all runner classes and evaluation helpers from exp_msmarco_balanced;
 only overrides data loading, pre-built ContentDB injection, and stratum names.
@@ -16,9 +16,9 @@ Configs:
   gptcache_on        — GPTCache semantic threshold + RAG on miss
   vcache_static      — vCache HNSW + static threshold + RAG on miss
   vcache_verified    — vCache HNSW + online sigmoid + RAG on miss
-  attrhc_off         — Pareto skyline RAG, no cache
-  attrhc_static      — AttrHC two-tier, fixed cosine threshold
-  attrhc_adaptive    — AttrHC two-tier + PerEntryOnlineLearner + AEJ feedback
+  attrsc_off         — Pareto skyline RAG, no cache
+  attrsc_static      — AttrSC two-tier, fixed cosine threshold
+  attrsc_adaptive    — AttrSC two-tier + PerEntryOnlineLearner + AEJ feedback
 
 Usage:
     python -m experiments.exp_crag_main \\
@@ -38,7 +38,7 @@ from pathlib import Path
 from attrhc.config import CacheConfig, EncoderConfig, LLMConfig
 from attrhc.decompose.rule_based import RuleBasedDecomposer
 from attrhc.retrieval import ContentDB, DenseRetriever
-from attrhc.cache import AttrHC
+from attrhc.cache import AttrSC
 from attrhc.utils import ensure_dir, set_seed
 
 from data_pipeline.common import QAExample
@@ -55,9 +55,9 @@ from experiments.exp_msmarco_balanced import (
     _inject_warmup_attrhc,
     _load_checkpoint,
     _print_summary,
-    AttrHCAdaptiveRunner,
-    AttrHCOffRunner,
-    AttrHCStaticRunner,
+    AttrSCAdaptiveRunner,
+    AttrSCOffRunner,
+    AttrSCStaticRunner,
     CategoryCacheRunner,
     ContextCacheRunner,
     CortexRunner,
@@ -150,23 +150,54 @@ def _aggregate_crag(rows: list[dict]) -> dict:
         # downstream code can read whichever it wants.
         sub_agg["primary"] = CACHE_PRIMARY_METRICS.get(t, "F1")
         by_type[t] = sub_agg
+    # EHR = (2*para_hits − total_hits) / n_total
+    # Effective Hit Rate: rewards correct hits (paraphrase), penalises wrong hits (hn/novel).
+    def _stratum_hits(t: str) -> int:
+        return sum(1 for r in valid if r.get("type") == t and r.get("hit", False))
+    para_hits = _stratum_hits("paraphrase")
+    total_hits_all = sum(1 for r in valid if r.get("hit", False))
+    ehr = round((2 * para_hits - total_hits_all) / nv, 4) if nv else 0.0
+    cache_hit_rate = round(len(hits) / nv, 4)
+    false_positive_rate = round(len(fps) / max(len(hits), 1), 4) if hits else 0.0
+    llm_gen_calls = sum(1 for r in valid if r.get("llm_called", True))
+    llm_judge_calls = sum(
+        1 for r in valid
+        if (r.get("pre_gen_prompt_tokens", 0) + r.get("pre_gen_completion_tokens", 0)) > 0
+    )
+    latency_p50_ms = _percentile(lats, 50)
+    latency_p95_ms = _percentile(lats, 95)
+    para_hit_rate = by_type.get("paraphrase", {}).get("hit_rate", 0.0)
+    f1 = round(sum(r.get("f1", 0) for r in valid) / nv, 4)
+
     return {
         "n": len(rows),
         "n_valid": len(valid),
         "em": round(sum(r.get("em", 0) for r in valid) / nv, 4),
-        "f1": round(sum(r.get("f1", 0) for r in valid) / nv, 4),
-        "cache_hit_rate": round(len(hits) / nv, 4),
-        "false_positive_rate": round(len(fps) / max(len(hits), 1), 4) if hits else 0.0,
+        "f1": f1,
+        "cache_hit_rate": cache_hit_rate,
+        "false_positive_rate": false_positive_rate,
+        "ehr": ehr,
         "n_aej_rejected": n_aej_rejected,
         "aej_intercept_rate": round(n_aej_rejected / max(len(hits), 1), 4) if hits else 0.0,
         "cache_answer_f1": round(sum(hit_f1s) / max(len(hit_f1s), 1), 4) if hit_f1s else 0.0,
-        "latency_p50_ms": _percentile(lats, 50),
-        "latency_p95_ms": _percentile(lats, 95),
-        "llm_calls": sum(1 for r in valid if r.get("llm_called", True)),
+        "latency_p50_ms": latency_p50_ms,
+        "latency_p95_ms": latency_p95_ms,
+        "llm_calls": llm_gen_calls,
+        "llm_judge_calls": llm_judge_calls,
         "total_prompt_tokens": sum(r.get("prompt_tokens", 0) for r in valid),
         "total_completion_tokens": sum(r.get("completion_tokens", 0) for r in valid),
         "total_pre_gen_prompt_tokens": sum(r.get("pre_gen_prompt_tokens", 0) for r in valid),
         "total_pre_gen_completion_tokens": sum(r.get("pre_gen_completion_tokens", 0) for r in valid),
+        "report": {
+            "EHR": ehr,
+            "Hit": cache_hit_rate,
+            "Para Hit": para_hit_rate,
+            "FP": false_positive_rate,
+            "F1": f1,
+            "LLM gen": llm_gen_calls,
+            "LLM judge": llm_judge_calls,
+            "p50(ms)": latency_p50_ms,
+        },
         "by_type": by_type,
     }
 
@@ -174,9 +205,9 @@ def _aggregate_crag(rows: list[dict]) -> dict:
 def _print_summary_crag(name: str, agg: dict) -> None:
     bt = agg.get("by_type", {})
     log.info(
-        "%s → F1=%.3f  hit=%.3f  FP=%.3f  p50=%.0fms  llm=%d",
+        "%s → F1=%.3f  hit=%.3f  FP=%.3f  EHR=%+.4f  p50=%.0fms  llm=%d",
         name, agg["f1"], agg["cache_hit_rate"], agg["false_positive_rate"],
-        agg["latency_p50_ms"], agg["llm_calls"],
+        agg.get("ehr", 0.0), agg["latency_p50_ms"], agg["llm_calls"],
     )
     # Print stratum-aware primary metric (per CACHE_PRIMARY_METRICS).
     # For paraphrase: F1 of served vs gold (cache precision@HIT).
@@ -342,7 +373,7 @@ def _run_with_checkpoint(evaluate_fn, runner, examples, config_name, out_dir):
 # ── CLI ───────────────────────────────────────────────────────────────────────
 
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="AttrHC main experiment on CRAG balanced dataset")
+    p = argparse.ArgumentParser(description="AttrSC main experiment on CRAG balanced dataset")
     p.add_argument("--crag-dir",  default="cache/crag_balanced",
                    help="Directory containing warmup.jsonl and test.jsonl")
     p.add_argument("--db-cache",  default="cache/crag_enriched_local.pkl",
@@ -350,7 +381,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--capacity",  type=int,   default=200)
     p.add_argument("--top-k",     type=int,   default=8)
     p.add_argument("--threshold", type=float, default=0.85,
-                   help="Cosine threshold for GPTCache / vCache / AttrHC-static")
+                   help="Cosine threshold for GPTCache / vCache / AttrSC-static")
     p.add_argument("--seed",      type=int,   default=42)
     p.add_argument("--backend",   default="openai_compat")
     p.add_argument("--model",     default="gpt-4.1-mini")
@@ -361,7 +392,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--configs",   nargs="*", default=None,
                    help="Subset of configs to run (default: all). Choices: "
                         "gptcache_off gptcache_on vcache_static vcache_verified "
-                        "attrhc_off attrhc_static attrhc_adaptive gencache")
+                        "attrsc_off attrsc_static attrsc_adaptive gencache")
     p.add_argument("--gencache-prompt-sim", type=float, default=0.8,
                    help="GenCache prompt similarity threshold (default 0.8)")
     p.add_argument("--gencache-output-sim", type=float, default=0.75,
@@ -398,7 +429,7 @@ def main() -> None:
     all_configs = [
         "gptcache_off", "gptcache_on",
         "vcache_static", "vcache_verified",
-        "attrhc_off", "attrhc_static", "attrhc_adaptive",
+        "attrsc_off", "attrsc_static", "attrsc_adaptive",
         "gencache", "category_cache", "context_cache", "cortex", "krites",
         "metadata_postfilter", "hybrid_search", "self_query",
     ]
@@ -504,18 +535,18 @@ def main() -> None:
             gencache_inst.size, gencache_inst._db.n_clusters,
         )
 
-    attrhc_cache: AttrHC | None = None
-    if any(c in active for c in ("attrhc_static", "attrhc_adaptive", "attrhc_off")):
-        attrhc_cache = AttrHC(max_capacity=args.capacity)
+    attrsc_cache: AttrSC | None = None
+    if any(c in active for c in ("attrsc_static", "attrsc_adaptive", "attrsc_off")):
+        attrsc_cache = AttrSC(max_capacity=args.capacity)
         warmup_with_gen = [
             QAExample(qid=ex.qid, question=q, answers=[a], meta=ex.meta)
             for (q, a), ex in zip(warmup_pairs, warmup_examples)
             if a
         ]
         n_inj = _inject_warmup_attrhc(
-            attrhc_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
+            attrsc_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
         )
-        log.info("AttrHC: %d warmup entries injected", n_inj)
+        log.info("AttrSC: %d warmup entries injected", n_inj)
 
     category_cache_inst: CategoryCacheWrapper | None = None
     if "category_cache" in active:
@@ -602,40 +633,40 @@ def main() -> None:
         summary["vcache_verified"] = agg
         _print_summary_crag("vcache_verified", agg)
 
-    if "attrhc_off" in active:
-        log.info("=== attrhc_off ===")
-        runner = AttrHCOffRunner(
+    if "attrsc_off" in active:
+        log.info("=== attrsc_off ===")
+        runner = AttrSCOffRunner(
             pipeline=bundle.pipeline, decomposer=attrhc_decomposer, top_k=args.top_k,
         )
         rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
-                                          "attrhc_off", out_dir)
-        summary["attrhc_off"] = agg
-        _print_summary_crag("attrhc_off", agg)
+                                          "attrsc_off", out_dir)
+        summary["attrsc_off"] = agg
+        _print_summary_crag("attrsc_off", agg)
 
-    if "attrhc_static" in active:
-        log.info("=== attrhc_static ===")
-        runner = AttrHCStaticRunner(
+    if "attrsc_static" in active:
+        log.info("=== attrsc_static ===")
+        runner = AttrSCStaticRunner(
             bundle.retriever, gen_llm,  # AttrRetriever (typed AND-filter)
-            cache=attrhc_cache,
+            cache=attrsc_cache,
             decomposer=attrhc_decomposer,
             text_enc=bundle.text_enc,
             cosine_threshold=args.threshold,
             top_k=args.top_k,
         )
         rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
-                                          "attrhc_static", out_dir)
-        summary["attrhc_static"] = agg
-        _print_summary_crag("attrhc_static", agg)
+                                          "attrsc_static", out_dir)
+        summary["attrsc_static"] = agg
+        _print_summary_crag("attrsc_static", agg)
 
-    if "attrhc_adaptive" in active:
-        log.info("=== attrhc_adaptive ===")
-        # Fresh cache + fresh learner (no threshold sharing with attrhc_static)
-        adaptive_cache = AttrHC(max_capacity=args.capacity)
+    if "attrsc_adaptive" in active:
+        log.info("=== attrsc_adaptive ===")
+        # Fresh cache + fresh learner (no threshold sharing with attrsc_static)
+        adaptive_cache = AttrSC(max_capacity=args.capacity)
         n_inj = _inject_warmup_attrhc(
             adaptive_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
         )
-        log.info("AttrHC-adaptive: %d warmup entries injected", n_inj)
-        runner = AttrHCAdaptiveRunner(
+        log.info("AttrSC-adaptive: %d warmup entries injected", n_inj)
+        runner = AttrSCAdaptiveRunner(
             bundle.retriever, gen_llm,  # AttrRetriever (typed AND-filter)
             cache=adaptive_cache,
             decomposer=attrhc_decomposer,
@@ -644,9 +675,9 @@ def main() -> None:
             top_k=args.top_k,
         )
         rows, agg = _run_with_checkpoint(evaluate_attrhc, runner, test_examples,
-                                          "attrhc_adaptive", out_dir)
-        summary["attrhc_adaptive"] = agg
-        _print_summary_crag("attrhc_adaptive", agg)
+                                          "attrsc_adaptive", out_dir)
+        summary["attrsc_adaptive"] = agg
+        _print_summary_crag("attrsc_adaptive", agg)
 
     if "gencache" in active:
         log.info("=== gencache ===")
