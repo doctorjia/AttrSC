@@ -177,6 +177,29 @@ def parse_args() -> argparse.Namespace:
                    help="AttrSC: insert LLM-generated answers on miss (default)")
     p.add_argument("--no-write-back", dest="write_back", action="store_false",
                    help="Disable AttrSC test-time write-back for ablation/debug runs")
+    p.add_argument("--attrsc-tau-base", type=float, default=0.85,
+                   help="AttrSC v5 tau_base for attrsc_adaptive")
+    p.add_argument("--attrsc-alpha", type=float, default=0.07,
+                   help="AttrSC v5 alpha for attrsc_adaptive")
+    p.add_argument("--attrsc-beta", type=float, default=0.07,
+                   help="AttrSC v5 beta for attrsc_adaptive")
+    p.add_argument("--attrsc-gamma", type=float, default=0.0,
+                   help="AttrSC v5 gamma for attrsc_adaptive")
+    p.add_argument("--attrsc-tau-min", type=float, default=0.75,
+                   help="AttrSC v5 tau_min for attrsc_adaptive")
+    p.add_argument("--attrsc-tau-max", type=float, default=0.97,
+                   help="AttrSC v5 tau_max for attrsc_adaptive")
+    p.add_argument("--attrsc-enabled-checks", default="all",
+                   help="Comma-separated hard-gate checks for attrsc_adaptive, "
+                        "or 'all' for production default. Example: C1.1,C1.2,C1.3,C1.4,C1.6")
+    p.add_argument("--attrsc-write-back-threshold", type=float, default=0.70,
+                   help="ASR threshold for AttrSC v5 write-back insertion")
+    p.add_argument("--attrsc-write-back-mode", choices=["asr", "all"], default="asr",
+                   help="AttrSC write-back policy on miss: ASR-gated or insert all generated answers")
+    p.add_argument("--attrsc-eviction-policy",
+                   choices=["lookup_aligned", "fifo", "lru", "lfu", "random"],
+                   default="lookup_aligned",
+                   help="AttrSC eviction policy used when write-back exceeds capacity")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--backend", default="openai_compat")
     p.add_argument("--model", default="gpt-4.1-mini")
@@ -216,6 +239,20 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--path2-cos-min", type=float, default=0.93,
                    help="Lower bound of cos for Path 2 LLM escalation (default 0.93)")
     return p.parse_args()
+
+
+def _parse_attrsc_enabled_checks(value: str | None) -> set[str] | None:
+    if value is None:
+        return None
+    text = value.strip()
+    if not text or text.lower() == "all":
+        return None
+    checks = {part.strip() for part in text.split(",") if part.strip()}
+    valid = {"C1.1", "C1.2", "C1.3", "C1.4", "C1.5", "C1.6"}
+    unknown = checks - valid
+    if unknown:
+        raise ValueError(f"Unknown AttrSC hard-gate checks: {sorted(unknown)}")
+    return checks
 
 
 def _load_warmup_pairs(path: str) -> list[tuple[str, str]]:
@@ -451,6 +488,7 @@ def main() -> None:
     dense_retriever = DenseRetriever(db=bundle.db, encoder=bundle.text_enc)
     gen_llm = bundle.pipeline.gen_llm
     attrhc_decomposer = RuleBasedDecomposer()
+    attrsc_enabled_checks = _parse_attrsc_enabled_checks(args.attrsc_enabled_checks)
 
     # ── Load warmup pairs (gold) ───────────────────────────────────────────
     warmup_examples = _load_warmup_examples(args.warmup_file)
@@ -971,18 +1009,31 @@ def main() -> None:
             log.info("v5: loaded warmup state from %s: entries=%d",
                      args.warmup_state, len(v5_cache.entries))
         else:
-            v5_cache = AttrSC(max_capacity=args.capacity)
+            v5_cache = AttrSC(
+                max_capacity=args.capacity,
+                eviction_policy=args.attrsc_eviction_policy,
+            )
             n_inj = _inject_warmup_attrhc(
                 v5_cache, attrhc_decomposer, bundle.text_enc, warmup_with_gen,
             )
             log.info("v5: %d warmup entries injected", n_inj)
+        v5_cache.eviction_policy = args.attrsc_eviction_policy
         runner_v5 = AttrSCAdaptiveV5Runner(
             bundle.retriever, gen_llm,
             cache=v5_cache,
             decomposer=attrhc_decomposer,
             text_enc=bundle.text_enc,
+            tau_base=args.attrsc_tau_base,
+            alpha=args.attrsc_alpha,
+            beta=args.attrsc_beta,
+            gamma=args.attrsc_gamma,
+            tau_min=args.attrsc_tau_min,
+            tau_max=args.attrsc_tau_max,
+            enabled_checks=attrsc_enabled_checks,
             top_k=args.top_k,
             write_back=args.write_back,
+            write_back_threshold=args.attrsc_write_back_threshold,
+            write_back_mode=args.attrsc_write_back_mode,
         )
         rows_v5, agg_v5 = _run_with_checkpoint(
             evaluate_attrhc_v5, runner_v5, test_examples, "attrsc_adaptive", out_dir,
@@ -1041,6 +1092,19 @@ def main() -> None:
         "n_hn_test": len(test_examples),
         "capacity": args.capacity,
         "threshold": args.threshold,
+        "attrsc_v5": {
+            "tau_base": args.attrsc_tau_base,
+            "alpha": args.attrsc_alpha,
+            "beta": args.attrsc_beta,
+            "gamma": args.attrsc_gamma,
+            "tau_min": args.attrsc_tau_min,
+            "tau_max": args.attrsc_tau_max,
+            "enabled_checks": sorted(attrsc_enabled_checks) if attrsc_enabled_checks is not None else None,
+            "write_back": args.write_back,
+            "write_back_mode": args.attrsc_write_back_mode,
+            "write_back_threshold": args.attrsc_write_back_threshold,
+            "eviction_policy": args.attrsc_eviction_policy,
+        },
         "hn_cosines": {
             "min": min(ex.meta.get("cosine", 0.0) for ex in test_examples) if test_examples else 0,
             "median": sorted(ex.meta.get("cosine", 0.0) for ex in test_examples)[len(test_examples)//2] if test_examples else 0,

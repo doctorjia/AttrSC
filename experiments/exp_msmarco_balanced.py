@@ -1774,12 +1774,14 @@ class AttrSCAdaptiveV5Runner:
         tau_base: float = 0.85,
         alpha: float = 0.07,
         beta: float = 0.07,
+        gamma: float = 0.0,
         tau_min: float = 0.75,
         tau_max: float = 0.97,
         top_k: int = 8,
         enabled_checks: "set[str] | None" = None,
         write_back: bool = False,
         write_back_threshold: float = 0.7,
+        write_back_mode: str = "asr",
     ) -> None:
         self.retriever = retriever
         self.llm = llm
@@ -1793,13 +1795,17 @@ class AttrSCAdaptiveV5Runner:
         self.tau_base = tau_base
         self.alpha = alpha
         self.beta = beta
+        self.gamma = gamma
         self.tau_min = tau_min
         self.tau_max = tau_max
         self.top_k = top_k
         self.enabled_checks = enabled_checks  # None = all checks (C1.1–C1.6)
         self.write_back = write_back
         self.write_back_threshold = write_back_threshold
-        self.evaluator = Evaluator(llm) if write_back else None
+        self.write_back_mode = write_back_mode.replace("-", "_").lower()
+        if self.write_back_mode not in {"asr", "all"}:
+            raise ValueError("write_back_mode must be 'asr' or 'all'")
+        self.evaluator = Evaluator(llm) if write_back and self.write_back_mode == "asr" else None
 
     def _encode_sub_goals(self, sub_goals):
         """Encode sub-goals with the same typed encoders used by AttrSC static."""
@@ -1861,6 +1867,7 @@ class AttrSCAdaptiveV5Runner:
             tau_base=self.tau_base,
             alpha=self.alpha,
             beta=self.beta,
+            gamma=self.gamma,
             tau_min=self.tau_min,
             tau_max=self.tau_max,
             enabled_checks=self.enabled_checks,
@@ -1909,10 +1916,13 @@ class AttrSCAdaptiveV5Runner:
         eval_usage = {}
         if self.write_back and answer:
             try:
-                report = self.evaluator.evaluate(query, decomp_for_retrieval, answer, doc_texts)
-                eval_usage = self.evaluator._last_usage or {}
-                quality = float(report.asr.overall)
-                if quality >= self.write_back_threshold:
+                if self.write_back_mode == "all":
+                    quality = 1.0
+                else:
+                    report = self.evaluator.evaluate(query, decomp_for_retrieval, answer, doc_texts)
+                    eval_usage = self.evaluator._last_usage or {}
+                    quality = float(report.asr.overall)
+                if self.write_back_mode == "all" or quality >= self.write_back_threshold:
                     entry = _build_attrhc_entry(
                         query, answer, q_emb, decomp_for_retrieval,
                         self.text_enc, confidence=quality,

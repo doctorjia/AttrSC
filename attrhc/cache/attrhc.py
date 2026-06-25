@@ -117,6 +117,7 @@ class AttrSC:
         evidence_norm: float = 50.0,
         min_serve_confidence: float = 0.0,
         eviction_alpha: float = 0.3,
+        eviction_policy: str = "lookup_aligned",
         numeric_scale: float = 1.0,
     ) -> None:
         self.max_capacity = max_capacity
@@ -124,6 +125,7 @@ class AttrSC:
         self.ewma_beta = ewma_beta
         self.min_serve_confidence = min_serve_confidence
         self._decay_lambda = decay_lambda
+        self.eviction_policy = eviction_policy
         self._numeric_scale = numeric_scale
         self.entries: dict[str, CacheEntry] = {}
         self.index = PlanIndex()
@@ -150,6 +152,8 @@ class AttrSC:
     def __setstate__(self, state: dict) -> None:
         self.__dict__.update(state)
         self._lock = threading.Lock()
+        if not hasattr(self, "eviction_policy"):
+            self.eviction_policy = "lookup_aligned"
 
     def save_state(self, path: str | Path) -> None:
         """Serialize the entire cache (entries + PlanIndex + counters) to disk.
@@ -208,6 +212,7 @@ class AttrSC:
             gamma=0.2,
             delta=1.0,
             decay_lambda=self._decay_lambda,
+            policy=self.eviction_policy,
         )
         for eid in to_remove:
             self.index.remove(self.entries[eid])

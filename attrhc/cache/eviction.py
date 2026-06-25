@@ -12,6 +12,7 @@ Lower score → evicted first.
 from __future__ import annotations
 
 import math
+import random
 import time
 
 from .entry import CacheEntry
@@ -64,11 +65,34 @@ def evict_to_capacity(
     gamma: float = 0.2,
     delta: float = 1.0,
     decay_lambda: float = 1e-4,
+    policy: str = "lookup_aligned",
 ) -> set[str]:
     """Return entry_ids to remove so len(entries) - |removed| <= max_capacity."""
     n_excess = len(entries) - max_capacity
     if n_excess <= 0:
         return set()
+
+    policy = policy.replace("-", "_").lower()
+    if policy in {"lookup", "lookup_aligned", "attrsc"}:
+        policy = "lookup_aligned"
+    valid = {"lookup_aligned", "fifo", "lru", "lfu", "random"}
+    if policy not in valid:
+        raise ValueError(f"Unknown eviction policy: {policy!r}; expected one of {sorted(valid)}")
+
+    if policy == "fifo":
+        ranked = sorted(entries.values(), key=lambda e: (e.created_at, e.entry_id))
+        return {e.entry_id for e in ranked[:n_excess]}
+    if policy == "lru":
+        ranked = sorted(entries.values(), key=lambda e: (e.last_hit_at, e.created_at, e.entry_id))
+        return {e.entry_id for e in ranked[:n_excess]}
+    if policy == "lfu":
+        ranked = sorted(entries.values(), key=lambda e: (e.hit_count, e.last_hit_at, e.created_at, e.entry_id))
+        return {e.entry_id for e in ranked[:n_excess]}
+    if policy == "random":
+        ids = sorted(entries)
+        rng = random.Random(global_lookup_count + len(entries))
+        return set(rng.sample(ids, n_excess))
+
     now = time.time()
     cache_type_counts: dict = {}
     for e in entries.values():
