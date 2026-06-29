@@ -140,6 +140,38 @@ def load_v6v2_stratum(path: str, type_label: str) -> list[QAExample]:
     return out
 
 
+def load_v6v2_order_file(path: str) -> list[QAExample]:
+    """Load a mixed-order v6-v2 test stream."""
+    out: list[QAExample] = []
+    with open(path) as f:
+        for i, line in enumerate(f):
+            if not line.strip():
+                continue
+            d = json.loads(line)
+            meta = dict(d.get("meta") or {})
+            type_label = d.get("type") or meta.get("type") or d.get("mode") or "unknown"
+            if type_label == "hn":
+                type_label = "hard_neg"
+            q = d.get("question") or d.get("q") or ""
+            a = d.get("answer") or d.get("a") or ""
+            if not q:
+                continue
+            answers = d.get("answers") or ([a] if a else [])
+            meta.update({
+                "type": type_label,
+                "src_qid": d.get("src_qid") or d.get("original_qid") or meta.get("src_qid", ""),
+                "cosine": d.get("cosine") or d.get("cos_to_src") or d.get("cos_to_doc") or meta.get("cosine", 0.0),
+                "order_index": i,
+            })
+            out.append(QAExample(
+                qid=d.get("qid", f"{type_label}_{i}"),
+                question=q,
+                answers=answers,
+                meta=meta,
+            ))
+    return out
+
+
 # --------------------------------------------------------------------------- #
 # Main                                                                         #
 # --------------------------------------------------------------------------- #
@@ -162,6 +194,10 @@ def parse_args() -> argparse.Namespace:
                    help="v6-v2 test hard_neg JSONL")
     p.add_argument("--test-novel", default=None,
                    help="v6-v2 test novel JSONL (no warmup overlap)")
+    p.add_argument("--test-order-file", default=None,
+                   help="Optional mixed-order v6-v2 JSONL. When provided, "
+                        "this file defines the exact test stream order and "
+                        "--test-paraphrase/--test-hn/--test-novel are ignored.")
     p.add_argument("--crag-dir", default="cache/crag_balanced")
     p.add_argument("--db-cache", default="cache/crag_enriched_local.pkl")
     p.add_argument("--warmup-file", default="cache/crag_warmup_gold.jsonl",
@@ -431,7 +467,7 @@ def main() -> None:
     ensure_dir(out_dir)
 
     # ── Load hn test set ───────────────────────────────────────────────────
-    has_stratum_files = any([args.test_paraphrase, args.test_hn, args.test_novel])
+    has_stratum_files = any([args.test_order_file, args.test_paraphrase, args.test_hn, args.test_novel])
     hn_set = args.hn_set
     if hn_set is None and not has_stratum_files:
         hn_set = "cache/crag_balanced/v7_test.jsonl"
@@ -451,14 +487,19 @@ def main() -> None:
     else:
         log.info("No --hn-set loaded; using only explicit test strata.")
 
-    # ── v6-v2: extend test set with 3 strata (paraphrase + hn + novel) ──────
+    # ── v6-v2: extend test set with strata or an exact mixed stream order ───
     v6v2_extra: list[QAExample] = []
-    if args.test_paraphrase and Path(args.test_paraphrase).exists():
-        v6v2_extra += load_v6v2_stratum(args.test_paraphrase, "paraphrase")
-    if args.test_hn and Path(args.test_hn).exists():
-        v6v2_extra += load_v6v2_stratum(args.test_hn, "hard_neg")
-    if args.test_novel and Path(args.test_novel).exists():
-        v6v2_extra += load_v6v2_stratum(args.test_novel, "novel")
+    if args.test_order_file:
+        if not Path(args.test_order_file).exists():
+            raise FileNotFoundError(f"--test-order-file not found: {args.test_order_file}")
+        v6v2_extra = load_v6v2_order_file(args.test_order_file)
+    else:
+        if args.test_paraphrase and Path(args.test_paraphrase).exists():
+            v6v2_extra += load_v6v2_stratum(args.test_paraphrase, "paraphrase")
+        if args.test_hn and Path(args.test_hn).exists():
+            v6v2_extra += load_v6v2_stratum(args.test_hn, "hard_neg")
+        if args.test_novel and Path(args.test_novel).exists():
+            v6v2_extra += load_v6v2_stratum(args.test_novel, "novel")
     if v6v2_extra:
         # Concatenate and re-tag type in meta (the per-stratum evaluation
         # already keys on meta['type'])
