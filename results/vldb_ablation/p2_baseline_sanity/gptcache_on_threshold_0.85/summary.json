@@ -1,0 +1,96 @@
+{
+  "gptcache_on": {
+    "n": 2202,
+    "n_valid": 2202,
+    "em": 0.4042,
+    "f1": 0.5246,
+    "cache_hit_rate": 0.5595,
+    "false_positive_rate": 0.2606,
+    "ehr": 0.2534,
+    "n_aej_rejected": 0,
+    "aej_intercept_rate": 0.0,
+    "cache_answer_f1": 0.7459,
+    "latency_p50_ms": 199.1,
+    "latency_p95_ms": 1722.9,
+    "llm_calls": 970,
+    "llm_judge_calls": 0,
+    "total_prompt_tokens": 3197949,
+    "total_completion_tokens": 18531,
+    "total_pre_gen_prompt_tokens": 0,
+    "total_pre_gen_completion_tokens": 0,
+    "report": {
+      "EHR": 0.2534,
+      "Hit": 0.5595,
+      "Para Hit": 0.8396,
+      "FP": 0.2606,
+      "F1": 0.5246,
+      "LLM gen": 970,
+      "LLM judge": 0,
+      "p50(ms)": 199.1
+    },
+    "by_type": {
+      "novel": {
+        "n": 200,
+        "hit_rate": 0.035,
+        "fp_rate": 0.5714,
+        "f1": 0.444,
+        "em": 0.09,
+        "latency_p50_ms": 1217.9,
+        "primary": "FP"
+      },
+      "paraphrase": {
+        "n": 1066,
+        "hit_rate": 0.8396,
+        "fp_rate": 0.0425,
+        "f1": 0.8372,
+        "em": 0.8058,
+        "latency_p50_ms": 183.3,
+        "primary": "F1"
+      },
+      "hard_neg": {
+        "n": 936,
+        "hit_rate": 0.3526,
+        "fp_rate": 0.8455,
+        "f1": 0.1859,
+        "em": 0.0139,
+        "latency_p50_ms": 1155.6,
+        "primary": "FP"
+      }
+    }
+  },
+  "_meta": {
+    "n_hn_test": 2202,
+    "capacity": 620,
+    "threshold": 0.85,
+    "attrsc_v5": {
+      "tau_base": 0.85,
+      "alpha": 0.07,
+      "beta": 0.07,
+      "gamma": 0.0,
+      "tau_min": 0.75,
+      "tau_max": 0.97,
+      "enabled_checks": null,
+      "write_back": true,
+      "write_back_mode": "asr",
+      "write_back_threshold": 0.7,
+      "eviction_policy": "lookup_aligned"
+    },
+    "hn_cosines": {
+      "min": 0.0,
+      "median": 0.0,
+      "max": 0.0
+    }
+  },
+  "_report_table": {
+    "gptcache_on": {
+      "EHR": 0.2534,
+      "Hit": 0.5595,
+      "Para Hit": 0.8396,
+      "FP": 0.2606,
+      "F1": 0.5246,
+      "LLM gen": 970,
+      "LLM judge": 0,
+      "p50(ms)": 199.1
+    }
+  }
+}

@@ -1,0 +1,2550 @@
+{
+  "inputs": [
+    "results/vldb_ablation/full_gpt_writeback/G1_without_C1_5_predicate/attrsc_adaptive_per_query.jsonl",
+    "results/vldb_ablation/p0_full_gpt/P0_WB_asr_0_70_fifo_no_C15/attrsc_adaptive_per_query.jsonl",
+    "results/vldb_ablation/p0_full_gpt/P0_WB_all_fifo_no_C15/attrsc_adaptive_per_query.jsonl",
+    "results/vldb_main/context_cache_per_query.jsonl",
+    "results/vldb_main/cortex_per_query.jsonl"
+  ],
+  "reports": [
+    {
+      "file": "results/vldb_ablation/full_gpt_writeback/G1_without_C1_5_predicate/attrsc_adaptive_per_query.jsonl",
+      "overall": {
+        "n": 2202,
+        "ehr": 0.3083560399636694,
+        "hit_rate": 0.5544959128065395,
+        "paraphrase_hit_rate": 0.8911819887429644,
+        "false_positive_rate": 0.16298116298116297,
+        "nonparaphrase_hit_rate_among_hits": 0.22194922194922195,
+        "mean_f1": 0.5681548380192036,
+        "llm_calls": 981
+      },
+      "by_type": {
+        "paraphrase": {
+          "n": 1066,
+          "ehr": 0.8911819887429644,
+          "hit_rate": 0.8911819887429644,
+          "paraphrase_hit_rate": 0.8911819887429644,
+          "false_positive_rate": 0.0,
+          "nonparaphrase_hit_rate_among_hits": 0.0,
+          "mean_f1": 0.9147515134459651,
+          "llm_calls": 116
+        },
+        "hard_neg": {
+          "n": 936,
+          "ehr": -0.27884615384615385,
+          "hit_rate": 0.27884615384615385,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.7394636015325671,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.20368047809119533,
+          "llm_calls": 675
+        },
+        "novel": {
+          "n": 200,
+          "ehr": -0.05,
+          "hit_rate": 0.05,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.6,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.4265345624576406,
+          "llm_calls": 190
+        }
+      },
+      "by_stream_bucket": {
+        "early_25": {
+          "n": 551,
+          "ehr": 0.8947368421052632,
+          "hit_rate": 0.8947368421052632,
+          "paraphrase_hit_rate": 0.8947368421052632,
+          "false_positive_rate": 0.0,
+          "nonparaphrase_hit_rate_among_hits": 0.0,
+          "mean_f1": 0.917804638475534,
+          "llm_calls": 58
+        },
+        "middle_50": {
+          "n": 1101,
+          "ehr": 0.2724795640326976,
+          "hit_rate": 0.5576748410535877,
+          "paraphrase_hit_rate": 0.887378640776699,
+          "false_positive_rate": 0.20846905537459284,
+          "nonparaphrase_hit_rate_among_hits": 0.255700325732899,
+          "mean_f1": 0.5335833975447649,
+          "llm_calls": 487
+        },
+        "late_25": {
+          "n": 550,
+          "ehr": -0.20727272727272728,
+          "hit_rate": 0.20727272727272728,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.6228070175438597,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.2870750487663273,
+          "llm_calls": 436
+        }
+      },
+      "dynamic_current": {
+        "matched_queries": 371,
+        "summary": {
+          "n": 371,
+          "ehr": 0.29380053908355797,
+          "hit_rate": 0.601078167115903,
+          "paraphrase_hit_rate": 0.9325842696629213,
+          "false_positive_rate": 0.23318385650224216,
+          "nonparaphrase_hit_rate_among_hits": 0.2556053811659193,
+          "mean_f1": 0.5009965788342297,
+          "llm_calls": 148
+        },
+        "non_dynamic_summary": {
+          "n": 1831,
+          "ehr": 0.3113052976515565,
+          "hit_rate": 0.5450573457127252,
+          "paraphrase_hit_rate": 0.8828828828828829,
+          "false_positive_rate": 0.14729458917835672,
+          "nonparaphrase_hit_rate_among_hits": 0.21442885771543085,
+          "mean_f1": 0.5817625464613787,
+          "llm_calls": 833
+        }
+      },
+      "missed_paraphrase_reasons": {
+        "score_below_tau": 89,
+        "no_or_zero_candidate": 27
+      },
+      "false_positive_samples": [
+        {
+          "qid": "hard_neg_0",
+          "type": "hard_neg",
+          "query": "Can you name the film that received the Best Animated Feature Film Oscar in 2012?",
+          "gold": "Brave",
+          "answer": "rango",
+          "hit_score": 0.9246978759765625,
+          "tau": 0.85,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_1",
+          "type": "hard_neg",
+          "query": "Can you name the film that received the Best Animated Feature Film Oscar in 2012?",
+          "gold": "Brave",
+          "answer": "rango",
+          "hit_score": 0.9246978759765625,
+          "tau": 0.85,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_12",
+          "type": "hard_neg",
+          "query": "what was the outcome of mallorca's last game in esp-la liga?",
+          "gold": "w",
+          "answer": "l",
+          "hit_score": 1.0,
+          "tau": 0.857,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_13",
+          "type": "hard_neg",
+          "query": "what was the result of mallorca's most recent match in esp-la liga?",
+          "gold": "d",
+          "answer": "l",
+          "hit_score": 0.9335370063781738,
+          "tau": 0.857,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_29",
+          "type": "hard_neg",
+          "query": "In which year was Mel Brooks born?",
+          "gold": "1927",
+          "answer": "1926-06-28",
+          "hit_score": 0.8803726434707642,
+          "tau": 0.8658,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_30",
+          "type": "hard_neg",
+          "query": "On what date was Mel Brooks born?",
+          "gold": "1927-06-28",
+          "answer": "1926-06-28",
+          "hit_score": 0.9379335045814514,
+          "tau": 0.8658,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_41",
+          "type": "hard_neg",
+          "query": "who won the oscar for best visual effects in 2016?",
+          "gold": "the martian",
+          "answer": "ex machina",
+          "hit_score": 0.8855489492416382,
+          "tau": 0.85,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_49",
+          "type": "hard_neg",
+          "query": "in eng-premier league, who was the captain for chelsea in their last match?",
+          "gold": "reece james",
+          "answer": "conor gallagher",
+          "hit_score": 0.9161198139190674,
+          "tau": 0.857,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_50",
+          "type": "hard_neg",
+          "query": "in eng-premier league, which player wore the captain's armband for chelsea in their most recent game?",
+          "gold": "marc cucurella",
+          "answer": "conor gallagher",
+          "hit_score": 0.8648102879524231,
+          "tau": 0.857,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_55",
+          "type": "hard_neg",
+          "query": "What was the domestic box office gross for the movie Clueless?",
+          "gold": "39400000",
+          "answer": "56631572",
+          "hit_score": 0.8843969106674194,
+          "tau": 0.8552,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_56",
+          "type": "hard_neg",
+          "query": "How much did Clueless earn in its opening weekend at the box office?",
+          "gold": "7000000",
+          "answer": "56631572",
+          "hit_score": 0.879854142665863,
+          "tau": 0.857,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_66",
+          "type": "hard_neg",
+          "query": "Which film received the Academy Award for visual effects in 2016?",
+          "gold": "The Jungle Book",
+          "answer": "ex machina",
+          "hit_score": 0.9261302351951599,
+          "tau": 0.85,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_80",
+          "type": "hard_neg",
+          "query": "At the Oscars, who won Best Actor in 2001?",
+          "gold": "Denzel Washington",
+          "answer": "russell crowe",
+          "hit_score": 0.9449261426925659,
+          "tau": 0.85,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_89",
+          "type": "hard_neg",
+          "query": "Which UFC fighter holds the record for the most career wins without ever capturing a title?",
+          "gold": "Donald Cerrone holds the record for the most career UFC wins without ever becoming a champion, with 36.",
+          "answer": "jim miller has the most career ufc wins among fighters who have never been ufc champions, with 43.",
+          "hit_score": 0.9303871989250183,
+          "tau": 0.8552,
+          "f1": 0.3125
+        },
+        {
+          "qid": "hard_neg_93",
+          "type": "hard_neg",
+          "query": "how many professional football teams play in a dome?",
+          "gold": "7",
+          "answer": "11",
+          "hit_score": 0.9736649990081787,
+          "tau": 0.871,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_94",
+          "type": "hard_neg",
+          "query": "how many teams in the major football league play in a dome stadium?",
+          "gold": "9",
+          "answer": "11",
+          "hit_score": 0.9406753778457642,
+          "tau": 0.871,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_102",
+          "type": "hard_neg",
+          "query": "who is alavés scheduled to face in their upcoming esp-la liga match?",
+          "gold": "real betis",
+          "answer": "athletic club",
+          "hit_score": 0.9478967785835266,
+          "tau": 0.857,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_103",
+          "type": "hard_neg",
+          "query": "which team will alavés compete against in their next esp-la liga fixture?",
+          "gold": "real sociedad",
+          "answer": "athletic club",
+          "hit_score": 0.9544456005096436,
+          "tau": 0.857,
+          "f1": 0.0
+        },
+        {
+          "qid": "hard_neg_107",
+          "type": "hard_neg",
+          "query": "Who holds the record for the most career home runs without ever winning a home run title?",
+          "gold": "Eddie Murray holds the record for the most career home runs without ever winning a home run title, with 504 home runs.",
+          "answer": "rafael palmeiro has the most career home runs in major league baseball among players who have never won a home run title, with 569 home runs.",
+          "hit_score": 0.900536298751831,
+          "tau": 0.871,
+          "f1": 0.46511627906976744
+        },
+        {
+          "qid": "hard_neg_121",
+          "type": "hard_neg",
+          "query": "what is the heaviest reptile?",
+          "gold": "green anaconda",
+          "answer": "saltwater crocodile",
+          "hit_score": 0.8753064274787903,
+          "tau": 0.857,
+          "f1": 0.0
+        }
+      ],
+      "missed_paraphrase_samples": [
+        {
+          "qid": "paraphrase_9",
+          "type": "paraphrase",
+          "query": "In total, how often has Meryl Streep been nominated for an Academy Award for Best Actress?",
+          "gold": "meryl streep has been nominated for an academy award for best actress 17 times, winning twice for her performances in \"sophie's choice\" and \"the iron lady.\"",
+          "answer": "Meryl Streep has been nominated 17 times for the Academy Award for Best Actress.",
+          "hit_score": 0.4293473958969116,
+          "tau": 0.8552,
+          "f1": 0.7027027027027027
+        },
+        {
+          "qid": "paraphrase_25",
+          "type": "paraphrase",
+          "query": "How was the war of 1812 concluded in the year 1812?",
+          "gold": "on february 16, 1815, the day president james madison sent the treaty of ghent to the senate, senators approved it unanimously. with ratification of this treaty, the war of 1812 came to an end.",
+          "answer": "The War of 1812 was not concluded in the year 1812; it ended with the signing of the Treaty of Ghent on December 24, 1814, and the treaty was ratified by the U.S. Senate in February 1815.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.4666666666666667
+        },
+        {
+          "qid": "paraphrase_30",
+          "type": "paraphrase",
+          "query": "On 2022-10-13T00:00:00+00:00, which team did oklahoma city face in their game on 2022-10-13T00:00:00+00:00?",
+          "gold": "san antonio spurs",
+          "answer": "Oklahoma City faced the Minnesota Timberwolves on 2022-10-13.",
+          "hit_score": 0.8519473075866699,
+          "tau": 0.8535,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_31",
+          "type": "paraphrase",
+          "query": "On 2022-10-13T00:00:00+00:00, which team did oklahoma city face in their game on 2022-10-13T00:00:00+00:00?",
+          "gold": "san antonio spurs",
+          "answer": "Oklahoma City faced the Minnesota Timberwolves on 2022-10-13.",
+          "hit_score": 0.8519473075866699,
+          "tau": 0.8535,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_41",
+          "type": "paraphrase",
+          "query": "In the NBA, who has accumulated the highest number of career steals among players that have never secured a steals title?",
+          "gold": "jason kidd has the most career steals in the nba among players who have never won a steals title, with 2,580 steals.",
+          "answer": "Hakeem Olajuwon has accumulated the highest number of career steals (2,162) among players who have never secured a steals title.",
+          "hit_score": 0.6380519866943359,
+          "tau": 0.8762,
+          "f1": 0.5405405405405405
+        },
+        {
+          "qid": "paraphrase_50",
+          "type": "paraphrase",
+          "query": "Is it allowed to carry fewer than the maximum 14 clubs during a round of golf?",
+          "gold": "yes, you can carry fewer than the maximum 14 clubs in a match",
+          "answer": "Yes, it is allowed to carry fewer than the maximum 14 clubs during a round of golf. There is no minimum number of clubs required.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.411764705882353
+        },
+        {
+          "qid": "paraphrase_60",
+          "type": "paraphrase",
+          "query": "Which film was recognized for its visual effects at the Oscars in 2015, 2015?",
+          "gold": "interstellar",
+          "answer": "Interstellar was recognized for its visual effects at the Oscars in 2015.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.16666666666666669
+        },
+        {
+          "qid": "paraphrase_65",
+          "type": "paraphrase",
+          "query": "What is the name of a polygon that has 18.0 sides?",
+          "gold": "octadecagon",
+          "answer": "An 18-sided polygon is called an octadecagon.",
+          "hit_score": 0.8613695502281189,
+          "tau": 0.871,
+          "f1": 0.33333333333333337
+        },
+        {
+          "qid": "paraphrase_75",
+          "type": "paraphrase",
+          "query": "In the year 2000, 2000, who received the best actor award at the Oscars?",
+          "gold": "kevin spacey",
+          "answer": "Kevin Spacey received the Best Actor Oscar in the year 2000.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.3636363636363636
+        },
+        {
+          "qid": "paraphrase_76",
+          "type": "paraphrase",
+          "query": "Which Resident Evil movie contains the highest number of deaths?",
+          "gold": "the 2010 film resident evil: afterlife, inspired by capcom's enduring zombie franchise, features a total of 347 deaths",
+          "answer": "I don't know.",
+          "hit_score": 0.5004377961158752,
+          "tau": 0.857,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_85",
+          "type": "paraphrase",
+          "query": "Among fighters who have never been UFC champions, who has achieved the highest number of career UFC wins?",
+          "gold": "jim miller has the most career ufc wins among fighters who have never been ufc champions, with 43.",
+          "answer": "Jim Miller has achieved the highest number of career UFC wins among fighters who have never been UFC champions, with 25 wins.",
+          "hit_score": 0.7236117720603943,
+          "tau": 0.8552,
+          "f1": 0.7894736842105262
+        },
+        {
+          "qid": "paraphrase_94",
+          "type": "paraphrase",
+          "query": "Who was awarded the Oscar for best actor in 2019 2019?",
+          "gold": "rami malek",
+          "answer": "Rami Malek was awarded the Oscar for Best Actor in 2019.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.33333333333333337
+        },
+        {
+          "qid": "paraphrase_95",
+          "type": "paraphrase",
+          "query": "In 2019 2019, who received the Oscar for best actor?",
+          "gold": "rami malek",
+          "answer": "Rami Malek received the Oscar for Best Actor in 2019.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.3636363636363636
+        },
+        {
+          "qid": "paraphrase_150",
+          "type": "paraphrase",
+          "query": "What was the total amount of assets under management (aum) by hedge funds in the united states as of 2017-11-15T00:00:00+00:00?",
+          "gold": "the total aum by hedge funds in the united states was $2.63 trillion as of november 2017.",
+          "answer": "The total amount of assets under management (AUM) by hedge funds in the United States as of November 15, 2017, is not explicitly stated in the provided evidence. The closest relevant information is that in 2019, hedge fund managers based in the United States had assets under management worth around 2.7 trillion U.S. dollars.",
+          "hit_score": 0.34624478220939636,
+          "tau": 0.85,
+          "f1": 0.40625
+        },
+        {
+          "qid": "paraphrase_151",
+          "type": "paraphrase",
+          "query": "As of 2017-11-15T00:00:00+00:00, what was the total aum held by hedge funds in the united states?",
+          "gold": "the total aum by hedge funds in the united states was $2.63 trillion as of november 2017.",
+          "answer": "As of 2017-11-15, the total assets under management (AUM) held by hedge funds in the United States was around $2.7 trillion.",
+          "hit_score": 0.35788318514823914,
+          "tau": 0.85,
+          "f1": 0.7058823529411765
+        },
+        {
+          "qid": "paraphrase_155",
+          "type": "paraphrase",
+          "query": "In which original language did extortion first appear?",
+          "gold": "en",
+          "answer": "Extortion first appeared in the Latin language.",
+          "hit_score": 0.5274075269699097,
+          "tau": 0.871,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_173",
+          "type": "paraphrase",
+          "query": "In what year was Praise Band: The Movie first released to the public?",
+          "gold": 2008,
+          "answer": "Praise Band: The Movie was first released to the public in 2008.",
+          "hit_score": 0.5745115280151367,
+          "tau": 0.864,
+          "f1": 0.18181818181818182
+        },
+        {
+          "qid": "paraphrase_179",
+          "type": "paraphrase",
+          "query": "In what year did Julia Roberts receive her first Oscar 1.0?",
+          "gold": "2001",
+          "answer": "Julia Roberts received her first Oscar in 2001.",
+          "hit_score": 0.8556481599807739,
+          "tau": 0.864,
+          "f1": 0.2222222222222222
+        },
+        {
+          "qid": "paraphrase_181",
+          "type": "paraphrase",
+          "query": "Does Bernie the Dolphin 2.0 have an original title preceding it?",
+          "gold": "no",
+          "answer": "Yes, Bernie the Dolphin 2.0 is preceded by the original film titled \"Bernie the Dolphin\" (2018).",
+          "hit_score": 0.60474693775177,
+          "tau": 0.8552,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_182",
+          "type": "paraphrase",
+          "query": "Does Bernie the Dolphin 2.0 have an original title preceding it?",
+          "gold": "no",
+          "answer": "Yes, Bernie the Dolphin 2.0 is a sequel to the original film titled \"Bernie the Dolphin\" (2018).",
+          "hit_score": 0.60474693775177,
+          "tau": 0.8552,
+          "f1": 0.0
+        }
+      ]
+    },
+    {
+      "file": "results/vldb_ablation/p0_full_gpt/P0_WB_asr_0_70_fifo_no_C15/attrsc_adaptive_per_query.jsonl",
+      "overall": {
+        "n": 2202,
+        "ehr": 0.31743869209809267,
+        "hit_rate": 0.5608537693006358,
+        "paraphrase_hit_rate": 0.9071294559099438,
+        "false_positive_rate": 0.18461538461538463,
+        "nonparaphrase_hit_rate_among_hits": 0.21700404858299596,
+        "mean_f1": 0.5643700061763561,
+        "llm_calls": 967
+      },
+      "by_type": {
+        "paraphrase": {
+          "n": 1066,
+          "ehr": 0.9071294559099438,
+          "hit_rate": 0.9071294559099438,
+          "paraphrase_hit_rate": 0.9071294559099438,
+          "false_positive_rate": 0.020682523267838676,
+          "nonparaphrase_hit_rate_among_hits": 0.0,
+          "mean_f1": 0.910890551823077,
+          "llm_calls": 99
+        },
+        "hard_neg": {
+          "n": 936,
+          "ehr": -0.2799145299145299,
+          "hit_rate": 0.2799145299145299,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.7786259541984732,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.1988492125135796,
+          "llm_calls": 674
+        },
+        "novel": {
+          "n": 200,
+          "ehr": -0.03,
+          "hit_rate": 0.03,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.6666666666666666,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.4280528122211246,
+          "llm_calls": 194
+        }
+      },
+      "by_stream_bucket": {
+        "early_25": {
+          "n": 551,
+          "ehr": 0.911070780399274,
+          "hit_rate": 0.911070780399274,
+          "paraphrase_hit_rate": 0.911070780399274,
+          "false_positive_rate": 0.021912350597609563,
+          "nonparaphrase_hit_rate_among_hits": 0.0,
+          "mean_f1": 0.9131317569575041,
+          "llm_calls": 49
+        },
+        "middle_50": {
+          "n": 1101,
+          "ehr": 0.3178928247048138,
+          "hit_rate": 0.5267938237965486,
+          "paraphrase_hit_rate": 0.9029126213592233,
+          "false_positive_rate": 0.18620689655172415,
+          "nonparaphrase_hit_rate_among_hits": 0.19827586206896552,
+          "mean_f1": 0.5303400671698116,
+          "llm_calls": 521
+        },
+        "late_25": {
+          "n": 550,
+          "ehr": -0.2781818181818182,
+          "hit_rate": 0.2781818181818182,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.7124183006535948,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.28309589375052285,
+          "llm_calls": 397
+        }
+      },
+      "dynamic_current": {
+        "matched_queries": 371,
+        "summary": {
+          "n": 371,
+          "ehr": 0.30997304582210244,
+          "hit_rate": 0.5795148247978437,
+          "paraphrase_hit_rate": 0.9269662921348315,
+          "false_positive_rate": 0.23255813953488372,
+          "nonparaphrase_hit_rate_among_hits": 0.23255813953488372,
+          "mean_f1": 0.4894519574343553,
+          "llm_calls": 156
+        },
+        "non_dynamic_summary": {
+          "n": 1831,
+          "ehr": 0.3189513926815948,
+          "hit_rate": 0.5570726379027854,
+          "paraphrase_hit_rate": 0.9031531531531531,
+          "false_positive_rate": 0.17450980392156862,
+          "nonparaphrase_hit_rate_among_hits": 0.21372549019607842,
+          "mean_f1": 0.5795500149602336,
+          "llm_calls": 811
+        }
+      },
+      "missed_paraphrase_reasons": {
+        "score_below_tau": 80,
+        "no_or_zero_candidate": 19
+      },
+      "false_positive_samples": [
+        {
+          "qid": "paraphrase_31",
+          "type": "paraphrase",
+          "query": "On 2022-10-13T00:00:00+00:00, which team did oklahoma city face in their game on 2022-10-13T00:00:00+00:00?",
+          "gold": "san antonio spurs",
+          "answer": "Oklahoma City faced the Minnesota Timberwolves on 2022-10-13.",
+          "hit_score": 1.0,
+          "tau": 0.8535,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_95",
+          "type": "paraphrase",
+          "query": "In 2019 2019, who received the Oscar for best actor?",
+          "gold": "rami malek",
+          "answer": "Rami Malek was awarded the Oscar for Best Actor in 2019.",
+          "hit_score": 0.983008623123169,
+          "tau": 0.8675,
+          "f1": 0.33333333333333337
+        },
+        {
+          "qid": "paraphrase_180",
+          "type": "paraphrase",
+          "query": "When was Julia Roberts awarded her first Oscar 1.0?",
+          "gold": "2001",
+          "answer": "Julia Roberts received her first Oscar in 2001.",
+          "hit_score": 0.976591944694519,
+          "tau": 0.864,
+          "f1": 0.2222222222222222
+        },
+        {
+          "qid": "paraphrase_182",
+          "type": "paraphrase",
+          "query": "Does Bernie the Dolphin 2.0 have an original title preceding it?",
+          "gold": "no",
+          "answer": "Yes, Bernie the Dolphin 2.0 is a sequel to the original film titled \"Bernie the Dolphin\" (2018).",
+          "hit_score": 1.0000001192092896,
+          "tau": 0.8658,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_240",
+          "type": "paraphrase",
+          "query": "On Wednesday, what amount of trading volume did polypid have?",
+          "gold": "2,500",
+          "answer": "The trading volume of PolyPid on Wednesday was approximately 94,833 shares.",
+          "hit_score": 0.9692068099975586,
+          "tau": 0.85,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_266",
+          "type": "paraphrase",
+          "query": "What was manchester city's tally of wins and losses on their last game day in the English Premier League?",
+          "gold": "d",
+          "answer": "Manchester City's win-loss record on the final matchday of the English Premier League was a win, as they secured a 1-0 victory at Southampton.",
+          "hit_score": 0.9208666086196899,
+          "tau": 0.8605,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_304",
+          "type": "paraphrase",
+          "query": "In 1994, 1994, which alternative rock band came out with their breakthrough album titled \"dookie\"?",
+          "gold": "dookie is the third studio album by the american rock band green day",
+          "answer": "Green Day released their breakthrough album \"Dookie\" in 1994.",
+          "hit_score": 0.9885621070861816,
+          "tau": 0.85,
+          "f1": 0.39999999999999997
+        },
+        {
+          "qid": "paraphrase_322",
+          "type": "paraphrase",
+          "query": "When did One For All first start performing together?",
+          "gold": "1993",
+          "answer": "One For All began performing as a group in 2010.",
+          "hit_score": 0.9194095134735107,
+          "tau": 0.871,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_448",
+          "type": "paraphrase",
+          "query": "How tall is the observatory inside Shanghai Tower measured vertically?",
+          "gold": "562 m",
+          "answer": "The vertical height of the observatory located in Shanghai Tower is 546 meters.",
+          "hit_score": 0.9347641468048096,
+          "tau": 0.8658,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_454",
+          "type": "paraphrase",
+          "query": "What is the release date of justin's latest project?",
+          "gold": "2022-08-30",
+          "answer": "Justin Bieber's latest project, his seventh studio album JB7, is speculated to be released in 2024.",
+          "hit_score": 1.0,
+          "tau": 0.8658,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_512",
+          "type": "paraphrase",
+          "query": "During the timeframe from 2011-01-01T00:00:00+00:00 to 2012-01-01T00:00:00+00:00, at which location was the initial 1.0 race of the 2011 F1 season held?",
+          "gold": "australia",
+          "answer": "The first race with a 1.0 rating in the 2011 F1 season took place at the Australian Grand Prix, Albert Park, Melbourne, Australia.",
+          "hit_score": 0.9104688167572021,
+          "tau": 0.864,
+          "f1": 0.1
+        },
+        {
+          "qid": "paraphrase_648",
+          "type": "paraphrase",
+          "query": "At the 2001, 2001 Oscars, who was honored as best actor?",
+          "gold": "russell crowe",
+          "answer": "Russell Crowe received praise for Best Actor at the Oscars in 2001 for his performance in \"Gladiator.\"",
+          "hit_score": 0.9439364075660706,
+          "tau": 0.8658,
+          "f1": 0.2222222222222222
+        },
+        {
+          "qid": "paraphrase_736",
+          "type": "paraphrase",
+          "query": "What was the total number of goals Cádiz achieved in their last ESP-La Liga appearance?",
+          "gold": "2",
+          "answer": "Cádiz scored 2 goals in their most recent match in ESP-La Liga.",
+          "hit_score": 0.9306427836418152,
+          "tau": 0.8605,
+          "f1": 0.15384615384615385
+        },
+        {
+          "qid": "paraphrase_829",
+          "type": "paraphrase",
+          "query": "Can you list the songs by steve miller from 2019 2019?",
+          "gold": "recoil therapy",
+          "answer": "Steve Miller released the box set \"Welcome to the Vault\" in 2019, but there is no information about any new songs released by him in 2019.",
+          "hit_score": 0.9376157522201538,
+          "tau": 0.8605,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_851",
+          "type": "paraphrase",
+          "query": "On what date did after 7 release their last song or album?",
+          "gold": "1997-03-11",
+          "answer": "After 7's final album, \"Unfinished Business,\" was released in August 2021.",
+          "hit_score": 0.9637568593025208,
+          "tau": 0.871,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_863",
+          "type": "paraphrase",
+          "query": "On the previous Friday, what did rmco open at?",
+          "gold": "$1.24",
+          "answer": "The opening price of RMCO last Friday was $3.83.",
+          "hit_score": 0.8848952054977417,
+          "tau": 0.85,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_867",
+          "type": "paraphrase",
+          "query": "In the NHL, who is the player with the highest number of career hat tricks without ever winning a scoring title?",
+          "gold": "marcel dionne has the most career hat tricks in the nhl among players who have never won a scoring title, with 28 hat tricks.",
+          "answer": "Ron Francis is the NHL player with the highest number of career assists (1,249) without ever winning a scoring title.",
+          "hit_score": 0.8830363154411316,
+          "tau": 0.8762,
+          "f1": 0.2631578947368421
+        },
+        {
+          "qid": "paraphrase_945",
+          "type": "paraphrase",
+          "query": "When is taylor's birthday?",
+          "gold": "1989-12-13",
+          "answer": "December 13, 1989",
+          "hit_score": 1.0000001192092896,
+          "tau": 0.8658,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_967",
+          "type": "paraphrase",
+          "query": "In 2019, 2019, who took on the role of hosting the Grammy Awards?",
+          "gold": "alicia keys",
+          "answer": "Alicia Keys was the host of the Grammy Awards in 2019.",
+          "hit_score": 0.9460330009460449,
+          "tau": 0.8675,
+          "f1": 0.3636363636363636
+        },
+        {
+          "qid": "paraphrase_1029",
+          "type": "paraphrase",
+          "query": "In the NBA, who is the player with the highest number of career assists without ever being named to an all-star game?",
+          "gold": "andre miller has the most career assists in the nba among players who have never been named to an all-star game, with 8,524 assists.",
+          "answer": "Clyde Drexler has the highest number of career assists (6,125) among NBA players who have never secured an assist title.",
+          "hit_score": 0.8990796804428101,
+          "tau": 0.8762,
+          "f1": 0.4615384615384615
+        }
+      ],
+      "missed_paraphrase_samples": [
+        {
+          "qid": "paraphrase_9",
+          "type": "paraphrase",
+          "query": "In total, how often has Meryl Streep been nominated for an Academy Award for Best Actress?",
+          "gold": "meryl streep has been nominated for an academy award for best actress 17 times, winning twice for her performances in \"sophie's choice\" and \"the iron lady.\"",
+          "answer": "Meryl Streep has been nominated 17 times for the Academy Award for Best Actress.",
+          "hit_score": 0.4293473958969116,
+          "tau": 0.8552,
+          "f1": 0.7027027027027027
+        },
+        {
+          "qid": "paraphrase_25",
+          "type": "paraphrase",
+          "query": "How was the war of 1812 concluded in the year 1812?",
+          "gold": "on february 16, 1815, the day president james madison sent the treaty of ghent to the senate, senators approved it unanimously. with ratification of this treaty, the war of 1812 came to an end.",
+          "answer": "The War of 1812 was not concluded in the year 1812. It officially ended with the signing of the Treaty of Ghent on December 24, 1814, and the treaty was ratified by the U.S. Senate in February 1815.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.4590163934426229
+        },
+        {
+          "qid": "paraphrase_30",
+          "type": "paraphrase",
+          "query": "On 2022-10-13T00:00:00+00:00, which team did oklahoma city face in their game on 2022-10-13T00:00:00+00:00?",
+          "gold": "san antonio spurs",
+          "answer": "Oklahoma City faced the Minnesota Timberwolves on 2022-10-13.",
+          "hit_score": 0.8519473075866699,
+          "tau": 0.8535,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_41",
+          "type": "paraphrase",
+          "query": "In the NBA, who has accumulated the highest number of career steals among players that have never secured a steals title?",
+          "gold": "jason kidd has the most career steals in the nba among players who have never won a steals title, with 2,580 steals.",
+          "answer": "Hakeem Olajuwon has accumulated the highest number of career steals (2,162) among players who have never secured a steals title.",
+          "hit_score": 0.6380519866943359,
+          "tau": 0.8762,
+          "f1": 0.5405405405405405
+        },
+        {
+          "qid": "paraphrase_50",
+          "type": "paraphrase",
+          "query": "Is it allowed to carry fewer than the maximum 14 clubs during a round of golf?",
+          "gold": "yes, you can carry fewer than the maximum 14 clubs in a match",
+          "answer": "Yes, it is allowed to carry fewer than the maximum 14 clubs during a round of golf. There is no minimum number of clubs required, only a maximum limit of 14.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.358974358974359
+        },
+        {
+          "qid": "paraphrase_60",
+          "type": "paraphrase",
+          "query": "Which film was recognized for its visual effects at the Oscars in 2015, 2015?",
+          "gold": "interstellar",
+          "answer": "Interstellar was recognized for its visual effects at the Oscars in 2015.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.16666666666666669
+        },
+        {
+          "qid": "paraphrase_65",
+          "type": "paraphrase",
+          "query": "What is the name of a polygon that has 18.0 sides?",
+          "gold": "octadecagon",
+          "answer": "An 18-sided polygon is called an octadecagon.",
+          "hit_score": 0.8613695502281189,
+          "tau": 0.871,
+          "f1": 0.33333333333333337
+        },
+        {
+          "qid": "paraphrase_75",
+          "type": "paraphrase",
+          "query": "In the year 2000, 2000, who received the best actor award at the Oscars?",
+          "gold": "kevin spacey",
+          "answer": "Kevin Spacey received the Best Actor award at the Oscars in the year 2000.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.3076923076923077
+        },
+        {
+          "qid": "paraphrase_76",
+          "type": "paraphrase",
+          "query": "Which Resident Evil movie contains the highest number of deaths?",
+          "gold": "the 2010 film resident evil: afterlife, inspired by capcom's enduring zombie franchise, features a total of 347 deaths",
+          "answer": "I don't know.",
+          "hit_score": 0.5004377961158752,
+          "tau": 0.857,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_85",
+          "type": "paraphrase",
+          "query": "Among fighters who have never been UFC champions, who has achieved the highest number of career UFC wins?",
+          "gold": "jim miller has the most career ufc wins among fighters who have never been ufc champions, with 43.",
+          "answer": "Jim Miller has achieved the highest number of career UFC wins among fighters who have never been UFC champions, with 25 wins.",
+          "hit_score": 0.7236117720603943,
+          "tau": 0.8552,
+          "f1": 0.7894736842105262
+        },
+        {
+          "qid": "paraphrase_94",
+          "type": "paraphrase",
+          "query": "Who was awarded the Oscar for best actor in 2019 2019?",
+          "gold": "rami malek",
+          "answer": "Rami Malek was awarded the Oscar for Best Actor in 2019.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.33333333333333337
+        },
+        {
+          "qid": "paraphrase_150",
+          "type": "paraphrase",
+          "query": "What was the total amount of assets under management (aum) by hedge funds in the united states as of 2017-11-15T00:00:00+00:00?",
+          "gold": "the total aum by hedge funds in the united states was $2.63 trillion as of november 2017.",
+          "answer": "The total amount of assets under management (AUM) by hedge funds in the United States as of November 15, 2017, is not explicitly stated in the evidence. However, in 2019, U.S. hedge funds had around $2.7 trillion in AUM.",
+          "hit_score": 0.34624478220939636,
+          "tau": 0.85,
+          "f1": 0.5098039215686274
+        },
+        {
+          "qid": "paraphrase_151",
+          "type": "paraphrase",
+          "query": "As of 2017-11-15T00:00:00+00:00, what was the total aum held by hedge funds in the united states?",
+          "gold": "the total aum by hedge funds in the united states was $2.63 trillion as of november 2017.",
+          "answer": "As of 2017-11-15, the total assets under management (AUM) held by hedge funds in the United States was approximately $2.7 trillion.",
+          "hit_score": 0.35788318514823914,
+          "tau": 0.85,
+          "f1": 0.7058823529411765
+        },
+        {
+          "qid": "paraphrase_155",
+          "type": "paraphrase",
+          "query": "In which original language did extortion first appear?",
+          "gold": "en",
+          "answer": "Extortion first appeared in the Latin language.",
+          "hit_score": 0.5274075269699097,
+          "tau": 0.871,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_173",
+          "type": "paraphrase",
+          "query": "In what year was Praise Band: The Movie first released to the public?",
+          "gold": 2008,
+          "answer": "Praise Band: The Movie was first released to the public in 2008.",
+          "hit_score": 0.5745115280151367,
+          "tau": 0.864,
+          "f1": 0.18181818181818182
+        },
+        {
+          "qid": "paraphrase_179",
+          "type": "paraphrase",
+          "query": "In what year did Julia Roberts receive her first Oscar 1.0?",
+          "gold": "2001",
+          "answer": "Julia Roberts received her first Oscar in 2001.",
+          "hit_score": 0.8556481599807739,
+          "tau": 0.864,
+          "f1": 0.2222222222222222
+        },
+        {
+          "qid": "paraphrase_181",
+          "type": "paraphrase",
+          "query": "Does Bernie the Dolphin 2.0 have an original title preceding it?",
+          "gold": "no",
+          "answer": "Yes, Bernie the Dolphin 2.0 is a sequel to the original film titled \"Bernie the Dolphin\" (2018).",
+          "hit_score": 0.60474693775177,
+          "tau": 0.8552,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_183",
+          "type": "paraphrase",
+          "query": "What is the only song by the Eagles to reach the top 10 in the united kingdom?",
+          "gold": "hotel california",
+          "answer": "\"Hotel California\" is the only song by the Eagles to reach the top 10 in the United Kingdom.",
+          "hit_score": 0.4517122805118561,
+          "tau": 0.864,
+          "f1": 0.25
+        },
+        {
+          "qid": "paraphrase_211",
+          "type": "paraphrase",
+          "query": "Which movie received the Oscar for best documentary feature film in 2004, 2004?",
+          "gold": "the fog of war",
+          "answer": "The movie that received the Oscar for Best Documentary Feature Film in 2004 is \"The Fog of War.\"",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.33333333333333337
+        },
+        {
+          "qid": "paraphrase_235",
+          "type": "paraphrase",
+          "query": "What is the title of taylor swift's first album that came out in the 2000s?",
+          "gold": "taylor swift",
+          "answer": "Taylor Swift's first album that came out in the 2000s is titled \"Taylor Swift.\"",
+          "hit_score": 0.6403367519378662,
+          "tau": 0.864,
+          "f1": 0.2666666666666667
+        }
+      ]
+    },
+    {
+      "file": "results/vldb_ablation/p0_full_gpt/P0_WB_all_fifo_no_C15/attrsc_adaptive_per_query.jsonl",
+      "overall": {
+        "n": 2202,
+        "ehr": 0.3201634877384196,
+        "hit_rate": 0.567211625794732,
+        "paraphrase_hit_rate": 0.9165103189493433,
+        "false_positive_rate": 0.21136909527622097,
+        "nonparaphrase_hit_rate_among_hits": 0.2177742193755004,
+        "mean_f1": 0.5619419195768287,
+        "llm_calls": 953
+      },
+      "by_type": {
+        "paraphrase": {
+          "n": 1066,
+          "ehr": 0.9165103189493433,
+          "hit_rate": 0.9165103189493433,
+          "paraphrase_hit_rate": 0.9165103189493433,
+          "false_positive_rate": 0.030706243602865915,
+          "nonparaphrase_hit_rate_among_hits": 0.0,
+          "mean_f1": 0.9109246921378789,
+          "llm_calls": 89
+        },
+        "hard_neg": {
+          "n": 936,
+          "ehr": -0.2841880341880342,
+          "hit_rate": 0.2841880341880342,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.868421052631579,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.19187802723837222,
+          "llm_calls": 670
+        },
+        "novel": {
+          "n": 200,
+          "ehr": -0.03,
+          "hit_rate": 0.03,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.5,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.4337627579704026,
+          "llm_calls": 194
+        }
+      },
+      "by_stream_bucket": {
+        "early_25": {
+          "n": 551,
+          "ehr": 0.9183303085299456,
+          "hit_rate": 0.9183303085299456,
+          "paraphrase_hit_rate": 0.9183303085299456,
+          "false_positive_rate": 0.029644268774703556,
+          "nonparaphrase_hit_rate_among_hits": 0.0,
+          "mean_f1": 0.9113244099197009,
+          "llm_calls": 45
+        },
+        "middle_50": {
+          "n": 1101,
+          "ehr": 0.28065395095367845,
+          "hit_rate": 0.5749318801089919,
+          "paraphrase_hit_rate": 0.9145631067961165,
+          "false_positive_rate": 0.24960505529225907,
+          "nonparaphrase_hit_rate_among_hits": 0.2559241706161137,
+          "mean_f1": 0.5300188724913045,
+          "llm_calls": 468
+        },
+        "late_25": {
+          "n": 550,
+          "ehr": -0.2,
+          "hit_rate": 0.2,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.8272727272727273,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.2758283244172614,
+          "llm_calls": 440
+        }
+      },
+      "dynamic_current": {
+        "matched_queries": 371,
+        "summary": {
+          "n": 371,
+          "ehr": 0.29110512129380056,
+          "hit_rate": 0.6037735849056604,
+          "paraphrase_hit_rate": 0.9325842696629213,
+          "false_positive_rate": 0.26785714285714285,
+          "nonparaphrase_hit_rate_among_hits": 0.25892857142857145,
+          "mean_f1": 0.48743744939977507,
+          "llm_calls": 147
+        },
+        "non_dynamic_summary": {
+          "n": 1831,
+          "ehr": 0.3260513380666303,
+          "hit_rate": 0.559803386127799,
+          "paraphrase_hit_rate": 0.9132882882882883,
+          "false_positive_rate": 0.19902439024390245,
+          "nonparaphrase_hit_rate_among_hits": 0.20878048780487804,
+          "mean_f1": 0.5770381284439418,
+          "llm_calls": 806
+        }
+      },
+      "missed_paraphrase_reasons": {
+        "score_below_tau": 72,
+        "no_or_zero_candidate": 17
+      },
+      "false_positive_samples": [
+        {
+          "qid": "paraphrase_31",
+          "type": "paraphrase",
+          "query": "On 2022-10-13T00:00:00+00:00, which team did oklahoma city face in their game on 2022-10-13T00:00:00+00:00?",
+          "gold": "san antonio spurs",
+          "answer": "Oklahoma City faced the Minnesota Timberwolves on 2022-10-13.",
+          "hit_score": 1.0,
+          "tau": 0.8535,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_95",
+          "type": "paraphrase",
+          "query": "In 2019 2019, who received the Oscar for best actor?",
+          "gold": "rami malek",
+          "answer": "Rami Malek was awarded the Oscar for Best Actor in 2019.",
+          "hit_score": 0.983008623123169,
+          "tau": 0.8675,
+          "f1": 0.33333333333333337
+        },
+        {
+          "qid": "paraphrase_151",
+          "type": "paraphrase",
+          "query": "As of 2017-11-15T00:00:00+00:00, what was the total aum held by hedge funds in the united states?",
+          "gold": "the total aum by hedge funds in the united states was $2.63 trillion as of november 2017.",
+          "answer": "The total amount of assets under management (AUM) by hedge funds in the United States as of November 15, 2017, is not explicitly stated in the provided evidence. The closest relevant information is that in 2019, U.S. hedge fund managers had around $2.7 trillion in AUM.",
+          "hit_score": 0.9403907656669617,
+          "tau": 0.8535,
+          "f1": 0.45614035087719296
+        },
+        {
+          "qid": "paraphrase_180",
+          "type": "paraphrase",
+          "query": "When was Julia Roberts awarded her first Oscar 1.0?",
+          "gold": "2001",
+          "answer": "Julia Roberts received her first Oscar in 2001.",
+          "hit_score": 0.976591944694519,
+          "tau": 0.864,
+          "f1": 0.2222222222222222
+        },
+        {
+          "qid": "paraphrase_182",
+          "type": "paraphrase",
+          "query": "Does Bernie the Dolphin 2.0 have an original title preceding it?",
+          "gold": "no",
+          "answer": "Yes, Bernie the Dolphin 2.0 is a sequel to the original film titled \"Bernie the Dolphin.\"",
+          "hit_score": 1.0000001192092896,
+          "tau": 0.8658,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_240",
+          "type": "paraphrase",
+          "query": "On Wednesday, what amount of trading volume did polypid have?",
+          "gold": "2,500",
+          "answer": "The trading volume of PolyPid on Wednesday was approximately 94,833 shares.",
+          "hit_score": 0.9692068099975586,
+          "tau": 0.85,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_266",
+          "type": "paraphrase",
+          "query": "What was manchester city's tally of wins and losses on their last game day in the English Premier League?",
+          "gold": "d",
+          "answer": "Manchester City's win-loss record on the final matchday of the English Premier League was a win.",
+          "hit_score": 0.9208666086196899,
+          "tau": 0.8605,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_304",
+          "type": "paraphrase",
+          "query": "In 1994, 1994, which alternative rock band came out with their breakthrough album titled \"dookie\"?",
+          "gold": "dookie is the third studio album by the american rock band green day",
+          "answer": "Green Day released their breakthrough album \"Dookie\" in 1994.",
+          "hit_score": 0.9885621070861816,
+          "tau": 0.85,
+          "f1": 0.39999999999999997
+        },
+        {
+          "qid": "paraphrase_322",
+          "type": "paraphrase",
+          "query": "When did One For All first start performing together?",
+          "gold": "1993",
+          "answer": "One For All began performing as a group in 2010.",
+          "hit_score": 0.9194095134735107,
+          "tau": 0.871,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_352",
+          "type": "paraphrase",
+          "query": "Which songs did the Earthlings publish in 2001, 2001?",
+          "gold": "dues paid",
+          "answer": "I don't know.",
+          "hit_score": 0.9299357533454895,
+          "tau": 0.8605,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_427",
+          "type": "paraphrase",
+          "query": "Who was the winner of the Super Bowl in 2019, 2019?",
+          "gold": "new england patriots",
+          "answer": "The New England Patriots claimed victory in the Super Bowl in 2019.",
+          "hit_score": 0.9101555347442627,
+          "tau": 0.8605,
+          "f1": 0.4615384615384615
+        },
+        {
+          "qid": "paraphrase_441",
+          "type": "paraphrase",
+          "query": "When was Liverpool's final fixture in the English Premier League scheduled?",
+          "gold": "2024-03-10",
+          "answer": "I don't know.",
+          "hit_score": 0.9320961236953735,
+          "tau": 0.8658,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_448",
+          "type": "paraphrase",
+          "query": "How tall is the observatory inside Shanghai Tower measured vertically?",
+          "gold": "562 m",
+          "answer": "The vertical height of the observatory located in Shanghai Tower is 546 meters.",
+          "hit_score": 0.9347641468048096,
+          "tau": 0.8658,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_454",
+          "type": "paraphrase",
+          "query": "What is the release date of justin's latest project?",
+          "gold": "2022-08-30",
+          "answer": "Justin Bieber's latest project, his seventh studio album JB7, is speculated to be released in 2024.",
+          "hit_score": 1.0,
+          "tau": 0.8658,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_512",
+          "type": "paraphrase",
+          "query": "During the timeframe from 2011-01-01T00:00:00+00:00 to 2012-01-01T00:00:00+00:00, at which location was the initial 1.0 race of the 2011 F1 season held?",
+          "gold": "australia",
+          "answer": "I don't know.",
+          "hit_score": 0.9104688167572021,
+          "tau": 0.864,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_648",
+          "type": "paraphrase",
+          "query": "At the 2001, 2001 Oscars, who was honored as best actor?",
+          "gold": "russell crowe",
+          "answer": "Russell Crowe received praise for Best Actor at the Oscars in 2001 for his performance in \"Gladiator.\"",
+          "hit_score": 0.9439364075660706,
+          "tau": 0.8658,
+          "f1": 0.2222222222222222
+        },
+        {
+          "qid": "paraphrase_680",
+          "type": "paraphrase",
+          "query": "What was the total number of goals las palmas achieved in their last esp-la liga game?",
+          "gold": "0",
+          "answer": "Las Palmas scored 1 goal in their most recent La Liga match against Real Madrid, which ended with a result of Real Madrid 2:1 Las Palmas.",
+          "hit_score": 0.9415456056594849,
+          "tau": 0.8552,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_700",
+          "type": "paraphrase",
+          "query": "How much did Die Hard 2.0 gross globally at the box office?",
+          "gold": "240031094",
+          "answer": "Die Hard 2 earned approximately $122.49 million worldwide at the box office.",
+          "hit_score": 0.9344921112060547,
+          "tau": 0.8658,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_704",
+          "type": "paraphrase",
+          "query": "On the last Tuesday, during the period from 2026-06-09T00:00:00+00:00 to 2026-06-10T00:00:00+00:00, what was the opening price of gladz stock?",
+          "gold": "$25.10",
+          "answer": "I don't know.",
+          "hit_score": 0.98441481590271,
+          "tau": 0.85,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_736",
+          "type": "paraphrase",
+          "query": "What was the total number of goals Cádiz achieved in their last ESP-La Liga appearance?",
+          "gold": "2",
+          "answer": "Cádiz scored 2 goals in their most recent match in ESP-La Liga.",
+          "hit_score": 0.9306427836418152,
+          "tau": 0.8605,
+          "f1": 0.15384615384615385
+        }
+      ],
+      "missed_paraphrase_samples": [
+        {
+          "qid": "paraphrase_9",
+          "type": "paraphrase",
+          "query": "In total, how often has Meryl Streep been nominated for an Academy Award for Best Actress?",
+          "gold": "meryl streep has been nominated for an academy award for best actress 17 times, winning twice for her performances in \"sophie's choice\" and \"the iron lady.\"",
+          "answer": "Meryl Streep has been nominated 17 times for the Academy Award for Best Actress.",
+          "hit_score": 0.4293473958969116,
+          "tau": 0.8552,
+          "f1": 0.7027027027027027
+        },
+        {
+          "qid": "paraphrase_25",
+          "type": "paraphrase",
+          "query": "How was the war of 1812 concluded in the year 1812?",
+          "gold": "on february 16, 1815, the day president james madison sent the treaty of ghent to the senate, senators approved it unanimously. with ratification of this treaty, the war of 1812 came to an end.",
+          "answer": "The War of 1812 was not concluded in the year 1812. It officially ended with the signing of the Treaty of Ghent on December 24, 1814, and the treaty was ratified by the U.S. Senate in February 1815.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.4590163934426229
+        },
+        {
+          "qid": "paraphrase_30",
+          "type": "paraphrase",
+          "query": "On 2022-10-13T00:00:00+00:00, which team did oklahoma city face in their game on 2022-10-13T00:00:00+00:00?",
+          "gold": "san antonio spurs",
+          "answer": "Oklahoma City faced the Minnesota Timberwolves on 2022-10-13.",
+          "hit_score": 0.8519473075866699,
+          "tau": 0.8535,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_41",
+          "type": "paraphrase",
+          "query": "In the NBA, who has accumulated the highest number of career steals among players that have never secured a steals title?",
+          "gold": "jason kidd has the most career steals in the nba among players who have never won a steals title, with 2,580 steals.",
+          "answer": "Hakeem Olajuwon has accumulated the highest number of career steals (2,162) among players who have never secured a steals title.",
+          "hit_score": 0.6380519866943359,
+          "tau": 0.8762,
+          "f1": 0.5405405405405405
+        },
+        {
+          "qid": "paraphrase_50",
+          "type": "paraphrase",
+          "query": "Is it allowed to carry fewer than the maximum 14 clubs during a round of golf?",
+          "gold": "yes, you can carry fewer than the maximum 14 clubs in a match",
+          "answer": "Yes, it is allowed to carry fewer than the maximum 14 clubs during a round of golf. There is no minimum number of clubs required, only a maximum limit of 14.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.358974358974359
+        },
+        {
+          "qid": "paraphrase_60",
+          "type": "paraphrase",
+          "query": "Which film was recognized for its visual effects at the Oscars in 2015, 2015?",
+          "gold": "interstellar",
+          "answer": "Interstellar was recognized for its visual effects at the Oscars in 2015.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.16666666666666669
+        },
+        {
+          "qid": "paraphrase_65",
+          "type": "paraphrase",
+          "query": "What is the name of a polygon that has 18.0 sides?",
+          "gold": "octadecagon",
+          "answer": "An 18-sided polygon is called an octadecagon.",
+          "hit_score": 0.8613695502281189,
+          "tau": 0.871,
+          "f1": 0.33333333333333337
+        },
+        {
+          "qid": "paraphrase_75",
+          "type": "paraphrase",
+          "query": "In the year 2000, 2000, who received the best actor award at the Oscars?",
+          "gold": "kevin spacey",
+          "answer": "Kevin Spacey received the Best Actor award at the Oscars in the year 2000.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.3076923076923077
+        },
+        {
+          "qid": "paraphrase_76",
+          "type": "paraphrase",
+          "query": "Which Resident Evil movie contains the highest number of deaths?",
+          "gold": "the 2010 film resident evil: afterlife, inspired by capcom's enduring zombie franchise, features a total of 347 deaths",
+          "answer": "I don't know.",
+          "hit_score": 0.5004377961158752,
+          "tau": 0.857,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_85",
+          "type": "paraphrase",
+          "query": "Among fighters who have never been UFC champions, who has achieved the highest number of career UFC wins?",
+          "gold": "jim miller has the most career ufc wins among fighters who have never been ufc champions, with 43.",
+          "answer": "Donald Cerrone has achieved the highest number of career UFC wins among fighters who have never been UFC champions, with 23 wins.",
+          "hit_score": 0.7236117720603943,
+          "tau": 0.8552,
+          "f1": 0.6842105263157895
+        },
+        {
+          "qid": "paraphrase_94",
+          "type": "paraphrase",
+          "query": "Who was awarded the Oscar for best actor in 2019 2019?",
+          "gold": "rami malek",
+          "answer": "Rami Malek was awarded the Oscar for Best Actor in 2019.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.33333333333333337
+        },
+        {
+          "qid": "paraphrase_150",
+          "type": "paraphrase",
+          "query": "What was the total amount of assets under management (aum) by hedge funds in the united states as of 2017-11-15T00:00:00+00:00?",
+          "gold": "the total aum by hedge funds in the united states was $2.63 trillion as of november 2017.",
+          "answer": "The total amount of assets under management (AUM) by hedge funds in the United States as of November 15, 2017, is not explicitly stated in the provided evidence. The closest relevant information is that in 2019, U.S. hedge fund managers had around $2.7 trillion in AUM.",
+          "hit_score": 0.34624478220939636,
+          "tau": 0.85,
+          "f1": 0.45614035087719296
+        },
+        {
+          "qid": "paraphrase_155",
+          "type": "paraphrase",
+          "query": "In which original language did extortion first appear?",
+          "gold": "en",
+          "answer": "Extortion first appeared in the Latin language.",
+          "hit_score": 0.5274075269699097,
+          "tau": 0.871,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_173",
+          "type": "paraphrase",
+          "query": "In what year was Praise Band: The Movie first released to the public?",
+          "gold": 2008,
+          "answer": "Praise Band: The Movie was first released to the public in 2008.",
+          "hit_score": 0.5745115280151367,
+          "tau": 0.864,
+          "f1": 0.18181818181818182
+        },
+        {
+          "qid": "paraphrase_179",
+          "type": "paraphrase",
+          "query": "In what year did Julia Roberts receive her first Oscar 1.0?",
+          "gold": "2001",
+          "answer": "Julia Roberts received her first Oscar in 2001.",
+          "hit_score": 0.8556481599807739,
+          "tau": 0.864,
+          "f1": 0.2222222222222222
+        },
+        {
+          "qid": "paraphrase_181",
+          "type": "paraphrase",
+          "query": "Does Bernie the Dolphin 2.0 have an original title preceding it?",
+          "gold": "no",
+          "answer": "Yes, Bernie the Dolphin 2.0 is a sequel to the original film titled \"Bernie the Dolphin.\"",
+          "hit_score": 0.60474693775177,
+          "tau": 0.8552,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_183",
+          "type": "paraphrase",
+          "query": "What is the only song by the Eagles to reach the top 10 in the united kingdom?",
+          "gold": "hotel california",
+          "answer": "\"Hotel California\" is the only song by the Eagles to reach the top 10 in the United Kingdom.",
+          "hit_score": 0.4517122805118561,
+          "tau": 0.864,
+          "f1": 0.25
+        },
+        {
+          "qid": "paraphrase_211",
+          "type": "paraphrase",
+          "query": "Which movie received the Oscar for best documentary feature film in 2004, 2004?",
+          "gold": "the fog of war",
+          "answer": "The evidence does not contain the information about which movie received the Oscar for Best Documentary Feature Film in 2004.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_235",
+          "type": "paraphrase",
+          "query": "What is the title of taylor swift's first album that came out in the 2000s?",
+          "gold": "taylor swift",
+          "answer": "Taylor Swift's first album that came out in the 2000s is titled \"Taylor Swift.\"",
+          "hit_score": 0.6403367519378662,
+          "tau": 0.864,
+          "f1": 0.2666666666666667
+        },
+        {
+          "qid": "paraphrase_239",
+          "type": "paraphrase",
+          "query": "What was the trading volume of polypid on Wednesday?",
+          "gold": "2,500",
+          "answer": "The trading volume of PolyPid on Wednesday was approximately 94,833 shares.",
+          "hit_score": 0.0,
+          "tau": 0.97,
+          "f1": 0.0
+        }
+      ]
+    },
+    {
+      "file": "results/vldb_main/context_cache_per_query.jsonl",
+      "overall": {
+        "n": 2202,
+        "ehr": 0.2847411444141689,
+        "hit_rate": 0.6307901907356949,
+        "paraphrase_hit_rate": 0.9455909943714822,
+        "false_positive_rate": 0.24910007199424047,
+        "nonparaphrase_hit_rate_among_hits": 0.27429805615550756,
+        "mean_f1": 0.5694791512439286,
+        "llm_calls": 813
+      },
+      "by_type": {
+        "paraphrase": {
+          "n": 1066,
+          "ehr": 0.9455909943714822,
+          "hit_rate": 0.9455909943714822,
+          "paraphrase_hit_rate": 0.9455909943714822,
+          "false_positive_rate": 0.018849206349206348,
+          "nonparaphrase_hit_rate_among_hits": 0.0,
+          "mean_f1": 0.9389296334133429,
+          "llm_calls": 58
+        },
+        "hard_neg": {
+          "n": 936,
+          "ehr": -0.3920940170940171,
+          "hit_rate": 0.3920940170940171,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.8610354223433242,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.17777615035652905,
+          "llm_calls": 569
+        },
+        "novel": {
+          "n": 200,
+          "ehr": -0.07,
+          "hit_rate": 0.07,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.7857142857142857,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.4334781254339809,
+          "llm_calls": 186
+        }
+      },
+      "by_stream_bucket": {
+        "early_25": {
+          "n": 551,
+          "ehr": 0.9509981851179673,
+          "hit_rate": 0.9509981851179673,
+          "paraphrase_hit_rate": 0.9509981851179673,
+          "false_positive_rate": 0.022900763358778626,
+          "nonparaphrase_hit_rate_among_hits": 0.0,
+          "mean_f1": 0.9383883433462108,
+          "llm_calls": 27
+        },
+        "middle_50": {
+          "n": 1101,
+          "ehr": 0.23978201634877383,
+          "hit_rate": 0.6394187102633969,
+          "paraphrase_hit_rate": 0.9398058252427185,
+          "false_positive_rate": 0.28125,
+          "nonparaphrase_hit_rate_among_hits": 0.3125,
+          "mean_f1": 0.5344686478012961,
+          "llm_calls": 397
+        },
+        "late_25": {
+          "n": 550,
+          "ehr": -0.2927272727272727,
+          "hit_rate": 0.2927272727272727,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.84472049689441,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.26998387750207326,
+          "llm_calls": 389
+        }
+      },
+      "dynamic_current": {
+        "matched_queries": 371,
+        "summary": {
+          "n": 371,
+          "ehr": 0.2722371967654987,
+          "hit_rate": 0.6172506738544474,
+          "paraphrase_hit_rate": 0.9269662921348315,
+          "false_positive_rate": 0.2838427947598253,
+          "nonparaphrase_hit_rate_among_hits": 0.2794759825327511,
+          "mean_f1": 0.48675329860746236,
+          "llm_calls": 142
+        },
+        "non_dynamic_summary": {
+          "n": 1831,
+          "ehr": 0.2872747132714364,
+          "hit_rate": 0.6335335882031676,
+          "paraphrase_hit_rate": 0.9493243243243243,
+          "false_positive_rate": 0.24224137931034484,
+          "nonparaphrase_hit_rate_among_hits": 0.27327586206896554,
+          "mean_f1": 0.5862411891074608,
+          "llm_calls": 671
+        }
+      },
+      "missed_paraphrase_reasons": {
+        "no_or_zero_candidate": 58
+      },
+      "false_positive_samples": [
+        {
+          "qid": "paraphrase_31",
+          "type": "paraphrase",
+          "query": "On 2022-10-13T00:00:00+00:00, which team did oklahoma city face in their game on 2022-10-13T00:00:00+00:00?",
+          "gold": "san antonio spurs",
+          "answer": "On 2022-10-13, Oklahoma City faced the Minnesota Timberwolves.",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_67",
+          "type": "paraphrase",
+          "query": "Can you tell me the minimum Meta stock price recorded on 2024-02-14T00:00:00+00:00 for the date 2024-02-14T00:00:00+00:00?",
+          "gold": "meta low stock price on feb 14 2024 is 466.09",
+          "answer": "I don't know.",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_115",
+          "type": "paraphrase",
+          "query": "In how many movies has johnson played the role of a demigod?",
+          "gold": "dwayne \"the rock\" johnson has appeared in four films as a demigod, playing maui in \"moana\" and \"once upon a studio\", the scorpion king in \"the mummy returns\" and \"the scorpion king\", and hercules in \"hercules.\"",
+          "answer": "Dwayne Johnson has played the role of a demigod in two movies: \"Hercules\" (2014) and as the voice of Maui in Disney's \"Moana.\"",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.43999999999999995
+        },
+        {
+          "qid": "paraphrase_121",
+          "type": "paraphrase",
+          "query": "On 2024-02-14T00:00:00+00:00, 2024-02-14T00:00:00+00:00, what did Tesla's stock reach as its high price?",
+          "gold": "tesla stock high price on feb 14 2024 is 188.89",
+          "answer": "I don't know.",
+          "hit_score": 0.8781,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_170",
+          "type": "paraphrase",
+          "query": "On 2022-10-14T00:00:00+00:00, who were the Pelicans matched up with in their head-to-head game on 2022-10-14T00:00:00+00:00?",
+          "gold": "atlanta hawks",
+          "answer": "I don't know.",
+          "hit_score": 0.9602,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_391",
+          "type": "paraphrase",
+          "query": "How many points did the Warriors score on 2023-05-12T00:00:00+00:00, specifically on 2023-05-12T00:00:00+00:00?",
+          "gold": "101",
+          "answer": "I don't know.",
+          "hit_score": 0.9711,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_454",
+          "type": "paraphrase",
+          "query": "What is the release date of justin's latest project?",
+          "gold": "2022-08-30",
+          "answer": "Justin Bieber's latest project, his seventh studio album JB7, is speculated to be released in 2024.",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_458",
+          "type": "paraphrase",
+          "query": "To which label is taylor currently signed?",
+          "gold": "republic records",
+          "answer": "Taylor Swift is signed with Republic Records and Universal Music Group.",
+          "hit_score": 0.9252,
+          "tau": null,
+          "f1": 0.3076923076923077
+        },
+        {
+          "qid": "paraphrase_468",
+          "type": "paraphrase",
+          "query": "On 2023-04-25T00:00:00+00:00, how many points did the timberwolves score on 2023-04-25T00:00:00+00:00?",
+          "gold": "109",
+          "answer": "I don't know.",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_500",
+          "type": "paraphrase",
+          "query": "Which is taylor's newest song or album?",
+          "gold": "1989 (taylor's version)",
+          "answer": "The latest album announced by Taylor Swift is \"The Tortured Poets Department,\" set to be released on April 19, 2024.",
+          "hit_score": 0.9492,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_512",
+          "type": "paraphrase",
+          "query": "During the timeframe from 2011-01-01T00:00:00+00:00 to 2012-01-01T00:00:00+00:00, at which location was the initial 1.0 race of the 2011 F1 season held?",
+          "gold": "australia",
+          "answer": "The first race with a 1.0 rating in the 2011 F1 season took place at the Australian Grand Prix in Melbourne, Australia.",
+          "hit_score": 0.8952,
+          "tau": null,
+          "f1": 0.10526315789473684
+        },
+        {
+          "qid": "paraphrase_532",
+          "type": "paraphrase",
+          "query": "What was the total worldwide box office revenue for Get Out?",
+          "gold": "255407969",
+          "answer": "Get Out earned $255 million globally at the box office.",
+          "hit_score": 0.8707,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_600",
+          "type": "paraphrase",
+          "query": "On 2022-10-14T00:00:00+00:00, which team did the Rockets compete against on 2022-10-14T00:00:00+00:00?",
+          "gold": "indiana pacers",
+          "answer": "I don't know.",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_697",
+          "type": "paraphrase",
+          "query": "How many tracks does Taylor's newest album contain?",
+          "gold": "13",
+          "answer": "The latest album announced by Taylor Swift is \"The Tortured Poets Department,\" set to be released on April 19, 2024.",
+          "hit_score": 0.8704,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_748",
+          "type": "paraphrase",
+          "query": "What field of study did Donald Trump pursue to obtain his Bachelor of Science degree?",
+          "gold": "economics",
+          "answer": "Donald Trump pursued a Bachelor of Science degree in Economics.",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.19999999999999998
+        },
+        {
+          "qid": "paraphrase_853",
+          "type": "paraphrase",
+          "query": "On 2022-10-11T00:00:00+00:00, what total points did the Portland Trail Blazers score at 2022-10-11T00:00:00+00:00?",
+          "gold": "98",
+          "answer": "I don't know.",
+          "hit_score": 0.9996,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_891",
+          "type": "paraphrase",
+          "query": "During the period from 2024-01-01T00:00:00+00:00 to 2025-01-01T00:00:00+00:00, which day saw dividends distributed by freightcar america?",
+          "gold": "none of the days",
+          "answer": "FreightCar America did not distribute any dividends between 2024-01-01 and 2025-01-01.",
+          "hit_score": 0.8892,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_945",
+          "type": "paraphrase",
+          "query": "When is taylor's birthday?",
+          "gold": "1989-12-13",
+          "answer": "December 13, 1989",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_1057",
+          "type": "paraphrase",
+          "query": "On 2023-05-12T00:00:00+00:00, how many points did the Knicks score on 2023-05-12T00:00:00+00:00?",
+          "gold": "92",
+          "answer": "The Knicks scored 92 points on 2023-05-12.",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.2857142857142857
+        },
+        {
+          "qid": "hard_neg_0",
+          "type": "hard_neg",
+          "query": "Can you name the film that received the Best Animated Feature Film Oscar in 2012?",
+          "gold": "Brave",
+          "answer": "rango",
+          "hit_score": 0.9364,
+          "tau": null,
+          "f1": 0.0
+        }
+      ],
+      "missed_paraphrase_samples": [
+        {
+          "qid": "paraphrase_24",
+          "type": "paraphrase",
+          "query": "What event brought the war of 1812 to a close in 1812?",
+          "gold": "on february 16, 1815, the day president james madison sent the treaty of ghent to the senate, senators approved it unanimously. with ratification of this treaty, the war of 1812 came to an end.",
+          "answer": "The War of 1812 was brought to a close by the signing of the Treaty of Ghent on December 24, 1814.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.391304347826087
+        },
+        {
+          "qid": "paraphrase_30",
+          "type": "paraphrase",
+          "query": "On 2022-10-13T00:00:00+00:00, which team did oklahoma city face in their game on 2022-10-13T00:00:00+00:00?",
+          "gold": "san antonio spurs",
+          "answer": "On 2022-10-13, Oklahoma City faced the Minnesota Timberwolves.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_65",
+          "type": "paraphrase",
+          "query": "What is the name of a polygon that has 18.0 sides?",
+          "gold": "octadecagon",
+          "answer": "Octadecagon",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 1.0
+        },
+        {
+          "qid": "paraphrase_66",
+          "type": "paraphrase",
+          "query": "Can you tell me the minimum Meta stock price recorded on 2024-02-14T00:00:00+00:00 for the date 2024-02-14T00:00:00+00:00?",
+          "gold": "meta low stock price on feb 14 2024 is 466.09",
+          "answer": "I don't know.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_114",
+          "type": "paraphrase",
+          "query": "In how many movies has johnson played the role of a demigod?",
+          "gold": "dwayne \"the rock\" johnson has appeared in four films as a demigod, playing maui in \"moana\" and \"once upon a studio\", the scorpion king in \"the mummy returns\" and \"the scorpion king\", and hercules in \"hercules.\"",
+          "answer": "Dwayne Johnson has played the role of a demigod in two movies: \"Hercules\" (2014) and as the voice of Maui in Disney's \"Moana.\"",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.43999999999999995
+        },
+        {
+          "qid": "paraphrase_120",
+          "type": "paraphrase",
+          "query": "What was the highest price of Tesla stock on 2024-02-14T00:00:00+00:00, 2024-02-14T00:00:00+00:00?",
+          "gold": "tesla stock high price on feb 14 2024 is 188.89",
+          "answer": "I don't know.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_138",
+          "type": "paraphrase",
+          "query": "In which country was the FIFA 2006 World Cup held in 2006?",
+          "gold": "germany",
+          "answer": "Germany",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 1.0
+        },
+        {
+          "qid": "paraphrase_143",
+          "type": "paraphrase",
+          "query": "Which track is leading Apple Music charts in the USA right now?",
+          "gold": "carnival by ¥$, kanye west & ty dolla $ign",
+          "answer": "The track leading the Apple Music charts in the USA right now is \"CARNIVAL\" by ¥$, Kanye West, Ty Dolla $ign & Rich The Kid.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.5714285714285715
+        },
+        {
+          "qid": "paraphrase_169",
+          "type": "paraphrase",
+          "query": "On 2022-10-14T00:00:00+00:00, who were the pelicans' opponents in their matchup on 2022-10-14T00:00:00+00:00?",
+          "gold": "atlanta hawks",
+          "answer": "I don't know.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_224",
+          "type": "paraphrase",
+          "query": "On 2024-02-28T00:00:00+00:00, 2024-02-28T00:00:00+00:00, what was the top song on Billboard?",
+          "gold": "texas hold 'em",
+          "answer": "The top song on Billboard on 2024-02-28 was \"Flowers\" by Miley Cyrus.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_272",
+          "type": "paraphrase",
+          "query": "Who directed the movie Life or Something Like It?",
+          "gold": "stephen herek",
+          "answer": "I don't know.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_279",
+          "type": "paraphrase",
+          "query": "Who are the lyricists of \"Go Crazy\"?",
+          "gold": "chris brown, jeffery williams, tre samuels, omari akinlolu",
+          "answer": "The lyricists of \"Go Crazy\" by MEDASIN are MEDASIN, DUCKWRTH, and Ian Ascolese.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_289",
+          "type": "paraphrase",
+          "query": "Who are all the individuals that have been in the Beach Boys band?",
+          "gold": "al jardine, carl wilson, dennis wilson, brian wilson, mike love, david marks, al jardine, glen campbell, bruce johnston, blondie chaplin, ricky fataar, bruce johnston, carl wilson, david marks",
+          "answer": "Brian Wilson, Dennis Wilson, Carl Wilson, Mike Love, Al Jardine, David Marks, Bruce Johnston.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.6666666666666666
+        },
+        {
+          "qid": "paraphrase_321",
+          "type": "paraphrase",
+          "query": "In what year did One For All begin performing as a group?",
+          "gold": "1993",
+          "answer": "One For All began performing as a group in 1997.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_329",
+          "type": "paraphrase",
+          "query": "How many individuals are part of the weeknd?",
+          "gold": "0",
+          "answer": "Just one individual, Abel Makkonen Tesfaye, is The Weeknd.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_340",
+          "type": "paraphrase",
+          "query": "During the period from 1999-01-01T00:00:00+00:00 to 2000-01-01T00:00:00+00:00, which film won the Academy Award Oscar for the best documentary feature film?",
+          "gold": "the last days",
+          "answer": "The film that won the Academy Award Oscar for Best Documentary Feature Film during the period from 1999-01-01 to 2000-01-01 was \"One Day in September\" (1999).",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_390",
+          "type": "paraphrase",
+          "query": "How many points did the Warriors score on 2023-05-12T00:00:00+00:00 in the match dated 2023-05-12T00:00:00+00:00?",
+          "gold": "101",
+          "answer": "I don't know.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_442",
+          "type": "paraphrase",
+          "query": "On 2022-10-14T00:00:00+00:00, who was Magic's opponent in the contest held on 2022-10-14T00:00:00+00:00?",
+          "gold": "cleveland cavaliers",
+          "answer": "I don't know.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_449",
+          "type": "paraphrase",
+          "query": "Which nation is the natural habitat of pandas?",
+          "gold": "the panda is a bear species endemic to china.",
+          "answer": "China",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.25
+        },
+        {
+          "qid": "paraphrase_453",
+          "type": "paraphrase",
+          "query": "What is the release date of justin's latest project?",
+          "gold": "2022-08-30",
+          "answer": "Justin Bieber's latest project, his seventh studio album JB7, is speculated to be released in 2024.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        }
+      ]
+    },
+    {
+      "file": "results/vldb_main/cortex_per_query.jsonl",
+      "overall": {
+        "n": 2202,
+        "ehr": 0.2815622161671208,
+        "hit_rate": 0.45231607629427795,
+        "paraphrase_hit_rate": 0.7579737335834896,
+        "false_positive_rate": 0.21586345381526104,
+        "nonparaphrase_hit_rate_among_hits": 0.18875502008032127,
+        "mean_f1": 0.48749313431858976,
+        "llm_calls": 1206
+      },
+      "by_type": {
+        "paraphrase": {
+          "n": 1066,
+          "ehr": 0.7579737335834896,
+          "hit_rate": 0.7579737335834896,
+          "paraphrase_hit_rate": 0.7579737335834896,
+          "false_positive_rate": 0.06806930693069307,
+          "nonparaphrase_hit_rate_among_hits": 0.0,
+          "mean_f1": 0.7514682901541428,
+          "llm_calls": 258
+        },
+        "hard_neg": {
+          "n": 936,
+          "ehr": -0.1955128205128205,
+          "hit_rate": 0.1955128205128205,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.8579234972677595,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.19505147370582027,
+          "llm_calls": 753
+        },
+        "novel": {
+          "n": 200,
+          "ehr": -0.025,
+          "hit_rate": 0.025,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.6,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.4491325253828642,
+          "llm_calls": 195
+        }
+      },
+      "by_stream_bucket": {
+        "early_25": {
+          "n": 551,
+          "ehr": 0.764065335753176,
+          "hit_rate": 0.764065335753176,
+          "paraphrase_hit_rate": 0.764065335753176,
+          "false_positive_rate": 0.052256532066508314,
+          "nonparaphrase_hit_rate_among_hits": 0.0,
+          "mean_f1": 0.7621170145437942,
+          "llm_calls": 130
+        },
+        "middle_50": {
+          "n": 1101,
+          "ehr": 0.2524977293369664,
+          "hit_rate": 0.45049954586739327,
+          "paraphrase_hit_rate": 0.7514563106796116,
+          "false_positive_rate": 0.2620967741935484,
+          "nonparaphrase_hit_rate_among_hits": 0.21975806451612903,
+          "mean_f1": 0.45062335447601054,
+          "llm_calls": 605
+        },
+        "late_25": {
+          "n": 550,
+          "ehr": -0.14363636363636365,
+          "hit_rate": 0.14363636363636365,
+          "paraphrase_hit_rate": 0.0,
+          "false_positive_rate": 0.7974683544303798,
+          "nonparaphrase_hit_rate_among_hits": 1.0,
+          "mean_f1": 0.2861765335960336,
+          "llm_calls": 471
+        }
+      },
+      "dynamic_current": {
+        "matched_queries": 371,
+        "summary": {
+          "n": 371,
+          "ehr": 0.18867924528301888,
+          "hit_rate": 0.41509433962264153,
+          "paraphrase_hit_rate": 0.6292134831460674,
+          "false_positive_rate": 0.36363636363636365,
+          "nonparaphrase_hit_rate_among_hits": 0.2727272727272727,
+          "mean_f1": 0.3289841366352402,
+          "llm_calls": 217
+        },
+        "non_dynamic_summary": {
+          "n": 1831,
+          "ehr": 0.3003823047515019,
+          "hit_rate": 0.4598580010922993,
+          "paraphrase_hit_rate": 0.7837837837837838,
+          "false_positive_rate": 0.18883610451306412,
+          "nonparaphrase_hit_rate_among_hits": 0.17339667458432304,
+          "mean_f1": 0.5196104680927691,
+          "llm_calls": 989
+        }
+      },
+      "missed_paraphrase_reasons": {
+        "other_or_gate_reject": 83,
+        "no_or_zero_candidate": 175
+      },
+      "false_positive_samples": [
+        {
+          "qid": "paraphrase_27",
+          "type": "paraphrase",
+          "query": "At the 2016 Oscars, which movie was honored for its visual effects in 2016?",
+          "gold": "ex machina",
+          "answer": "The film \"Ex Machina\" earned recognition for its visual effects at the Oscars in 2016.",
+          "hit_score": 0.9584,
+          "tau": null,
+          "f1": 0.2666666666666667
+        },
+        {
+          "qid": "paraphrase_31",
+          "type": "paraphrase",
+          "query": "On 2022-10-13T00:00:00+00:00, which team did oklahoma city face in their game on 2022-10-13T00:00:00+00:00?",
+          "gold": "san antonio spurs",
+          "answer": "On 2022-10-13, Oklahoma City faced the Minnesota Timberwolves.",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_43",
+          "type": "paraphrase",
+          "query": "Was the movie initially titled in darkness how that movie was officially named at first 1.0?",
+          "gold": "yes",
+          "answer": "I don't know.",
+          "hit_score": 0.9145,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_49",
+          "type": "paraphrase",
+          "query": "Could you specify the original language in which the pact was written?",
+          "gold": "en",
+          "answer": "The original language of the pact was Latin.",
+          "hit_score": 0.94,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_67",
+          "type": "paraphrase",
+          "query": "Can you tell me the minimum Meta stock price recorded on 2024-02-14T00:00:00+00:00 for the date 2024-02-14T00:00:00+00:00?",
+          "gold": "meta low stock price on feb 14 2024 is 466.09",
+          "answer": "I don't know. The evidence does not provide the minimum Meta stock price recorded on 2024-02-14.",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.3333333333333333
+        },
+        {
+          "qid": "paraphrase_97",
+          "type": "paraphrase",
+          "query": "As of the period from 2024-01-01T00:00:00+00:00 to 2025-01-01T00:00:00+00:00, which NBA player has accumulated the highest total career rebounds without ever receiving the Defensive Player of the Year honor?",
+          "gold": "wilt chamberlain has the most career rebounds in the nba among players who have never been named defensive player of the year, with 23,924 rebounds.",
+          "answer": "I don't know.",
+          "hit_score": 0.9383,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_115",
+          "type": "paraphrase",
+          "query": "In how many movies has johnson played the role of a demigod?",
+          "gold": "dwayne \"the rock\" johnson has appeared in four films as a demigod, playing maui in \"moana\" and \"once upon a studio\", the scorpion king in \"the mummy returns\" and \"the scorpion king\", and hercules in \"hercules.\"",
+          "answer": "Dwayne Johnson has played the role of a demigod in two movies: \"Hercules\" (2014) and as the voice of Maui in Disney's \"Moana.\"",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.43999999999999995
+        },
+        {
+          "qid": "paraphrase_125",
+          "type": "paraphrase",
+          "query": "On 2023-04-22T00:00:00+00:00, which team did the Nets face in their game on 2023-04-22T00:00:00+00:00?",
+          "gold": "philadelphia 76ers",
+          "answer": "I don't know.",
+          "hit_score": 0.9865,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_170",
+          "type": "paraphrase",
+          "query": "On 2022-10-14T00:00:00+00:00, who were the Pelicans matched up with in their head-to-head game on 2022-10-14T00:00:00+00:00?",
+          "gold": "atlanta hawks",
+          "answer": "I don't know.",
+          "hit_score": 0.9602,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_240",
+          "type": "paraphrase",
+          "query": "On Wednesday, what amount of trading volume did polypid have?",
+          "gold": "2,500",
+          "answer": "The trading volume of PolyPid on Wednesday was approximately 94,833 shares.",
+          "hit_score": 0.9686,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_272",
+          "type": "paraphrase",
+          "query": "Who directed the movie Life or Something Like It?",
+          "gold": "stephen herek",
+          "answer": "I don't know.",
+          "hit_score": 0.9261,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_300",
+          "type": "paraphrase",
+          "query": "When was Bournemouth's latest appearance on the field in the English Premier League?",
+          "gold": "2024-03-13",
+          "answer": "The most recent date Bournemouth played in the English Premier League was Saturday, August 27, 2022.",
+          "hit_score": 0.9127,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_377",
+          "type": "paraphrase",
+          "query": "On 2022-10-11T00:00:00+00:00, 2022-10-11T00:00:00+00:00, what was the total number of points put up by the bulls in their game?",
+          "gold": "127",
+          "answer": "I don't know.",
+          "hit_score": 0.9192,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_391",
+          "type": "paraphrase",
+          "query": "How many points did the Warriors score on 2023-05-12T00:00:00+00:00, specifically on 2023-05-12T00:00:00+00:00?",
+          "gold": "101",
+          "answer": "I don't know.",
+          "hit_score": 0.9711,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_421",
+          "type": "paraphrase",
+          "query": "In their latest fra-ligue 1 game, what was strasbourg's record of wins and losses?",
+          "gold": "l",
+          "answer": "Strasbourg's record in their latest Ligue 1 games was 2 wins and 1 loss in their last three matches.",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_431",
+          "type": "paraphrase",
+          "query": "What film with an R rating has achieved the highest box office gross?",
+          "gold": "joker",
+          "answer": "The highest-grossing R-rated film is \"Joker\" (2019), which earned approximately $1.074 billion worldwide.",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.15384615384615385
+        },
+        {
+          "qid": "paraphrase_454",
+          "type": "paraphrase",
+          "query": "What is the release date of justin's latest project?",
+          "gold": "2022-08-30",
+          "answer": "Justin Bieber's latest project, his seventh studio album JB7, is speculated to be released in 2024.",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_458",
+          "type": "paraphrase",
+          "query": "To which label is taylor currently signed?",
+          "gold": "republic records",
+          "answer": "Taylor Swift is signed with Republic Records and Universal Music Group.",
+          "hit_score": 0.9252,
+          "tau": null,
+          "f1": 0.3076923076923077
+        },
+        {
+          "qid": "paraphrase_464",
+          "type": "paraphrase",
+          "query": "Could you tell me the title of lady gaga's first released song 1.0?",
+          "gold": "red and blue",
+          "answer": "\"Just Dance\"",
+          "hit_score": 0.9524,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_468",
+          "type": "paraphrase",
+          "query": "On 2023-04-25T00:00:00+00:00, how many points did the timberwolves score on 2023-04-25T00:00:00+00:00?",
+          "gold": "109",
+          "answer": "I don't know.",
+          "hit_score": 1.0,
+          "tau": null,
+          "f1": 0.0
+        }
+      ],
+      "missed_paraphrase_samples": [
+        {
+          "qid": "paraphrase_6",
+          "type": "paraphrase",
+          "query": "Which iconic guitarist is famous for his rendition of \"the star-spangled banner\" at woodstock in 2020?",
+          "gold": "on aug. 18, 1969 not 2020, legendary guitarist jimi hendrix stepped onto the stage at the woodstock",
+          "answer": "Jimi Hendrix",
+          "hit_score": 0.9825,
+          "tau": null,
+          "f1": 0.23529411764705882
+        },
+        {
+          "qid": "paraphrase_7",
+          "type": "paraphrase",
+          "query": "Who is the iconic guitarist recognized for performing \"the star-spangled banner\" at woodstock in 2020?",
+          "gold": "on aug. 18, 1969 not 2020, legendary guitarist jimi hendrix stepped onto the stage at the woodstock",
+          "answer": "Jimi Hendrix",
+          "hit_score": 0.9629,
+          "tau": null,
+          "f1": 0.23529411764705882
+        },
+        {
+          "qid": "paraphrase_14",
+          "type": "paraphrase",
+          "query": "What result did Mallorca achieve in their most recent match in ESP-La Liga?",
+          "gold": "l",
+          "answer": "I don't know.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_15",
+          "type": "paraphrase",
+          "query": "How did Mallorca fare in their last ESP-La Liga game?",
+          "gold": "l",
+          "answer": "Mallorca lost their last La Liga game against Barcelona 1-0.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_16",
+          "type": "paraphrase",
+          "query": "What is the original home country of marem ladson's?",
+          "gold": "es",
+          "answer": "Marem Ladson's original home country is Spain.",
+          "hit_score": 0.9465,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_17",
+          "type": "paraphrase",
+          "query": "From which country does marem ladson's original home originate?",
+          "gold": "es",
+          "answer": "Marem Ladson's original home originates from Spain.",
+          "hit_score": 0.9106,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_24",
+          "type": "paraphrase",
+          "query": "What event brought the war of 1812 to a close in 1812?",
+          "gold": "on february 16, 1815, the day president james madison sent the treaty of ghent to the senate, senators approved it unanimously. with ratification of this treaty, the war of 1812 came to an end.",
+          "answer": "The Treaty of Ghent, signed on December 24, 1814, brought the War of 1812 to a close.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.37209302325581395
+        },
+        {
+          "qid": "paraphrase_25",
+          "type": "paraphrase",
+          "query": "How was the war of 1812 concluded in the year 1812?",
+          "gold": "on february 16, 1815, the day president james madison sent the treaty of ghent to the senate, senators approved it unanimously. with ratification of this treaty, the war of 1812 came to an end.",
+          "answer": "The War of 1812 was not concluded in the year 1812. It ended inconclusively after three years of fighting, officially concluding with the signing of the Treaty of Ghent on December 24, 1814, and its ratification by the U.S. Senate on February 16, 1815.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.4411764705882353
+        },
+        {
+          "qid": "paraphrase_26",
+          "type": "paraphrase",
+          "query": "In 2016, which film earned recognition for its visual effects at the Oscars in 2016?",
+          "gold": "ex machina",
+          "answer": "The film \"Ex Machina\" earned recognition for its visual effects at the Oscars in 2016.",
+          "hit_score": 0.942,
+          "tau": null,
+          "f1": 0.2666666666666667
+        },
+        {
+          "qid": "paraphrase_30",
+          "type": "paraphrase",
+          "query": "On 2022-10-13T00:00:00+00:00, which team did oklahoma city face in their game on 2022-10-13T00:00:00+00:00?",
+          "gold": "san antonio spurs",
+          "answer": "On 2022-10-13, Oklahoma City faced the Minnesota Timberwolves.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_38",
+          "type": "paraphrase",
+          "query": "Which film won the Oscar for best visual effects in 2017, 2017?",
+          "gold": "the jungle book",
+          "answer": "The film that won the Oscar for Best Visual Effects in 2017 was \"The Jungle Book.\"",
+          "hit_score": 0.9325,
+          "tau": null,
+          "f1": 0.2666666666666667
+        },
+        {
+          "qid": "paraphrase_42",
+          "type": "paraphrase",
+          "query": "Did the movie initially have the official name \"is in darkness\" 1.0?",
+          "gold": "yes",
+          "answer": "I don't know.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_46",
+          "type": "paraphrase",
+          "query": "Who was the captain for Chelsea in their last match in the English Premier League?",
+          "gold": "conor gallagher",
+          "answer": "Reece James was the captain for Chelsea in their last match in the English Premier League.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_48",
+          "type": "paraphrase",
+          "query": "What was the original language of the pact?",
+          "gold": "en",
+          "answer": "The original language of the pact was Latin.",
+          "hit_score": 0.9376,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_52",
+          "type": "paraphrase",
+          "query": "What was the total global box office revenue for Clueless?",
+          "gold": "56631572",
+          "answer": "The total global box office revenue for Clueless was $56.6 million in the United States and Canada; the exact worldwide total is not specified.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        },
+        {
+          "qid": "paraphrase_58",
+          "type": "paraphrase",
+          "query": "What are the primary components found on a balance sheet?",
+          "gold": "assets, liabilities, and equity",
+          "answer": "The primary components found on a balance sheet are Assets, Liabilities, and Owner's Equity (or Equity).",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.4444444444444445
+        },
+        {
+          "qid": "paraphrase_65",
+          "type": "paraphrase",
+          "query": "What is the name of a polygon that has 18.0 sides?",
+          "gold": "octadecagon",
+          "answer": "An octadecagon (or octakaidecagon).",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.5
+        },
+        {
+          "qid": "paraphrase_66",
+          "type": "paraphrase",
+          "query": "Can you tell me the minimum Meta stock price recorded on 2024-02-14T00:00:00+00:00 for the date 2024-02-14T00:00:00+00:00?",
+          "gold": "meta low stock price on feb 14 2024 is 466.09",
+          "answer": "I don't know. The evidence does not provide the minimum Meta stock price recorded on 2024-02-14.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.3333333333333333
+        },
+        {
+          "qid": "paraphrase_81",
+          "type": "paraphrase",
+          "query": "Which film features a character who has the ability to transform into any animal they desire?",
+          "gold": "a movie that features a person who can shape-shift into any animal they desire was \"dungeons and dragons\" in 2023, which starred sophia lillis as a druid that can shape shift into anything she wants.",
+          "answer": "The film featuring a character who has the ability to transform into any animal they desire is about a suave and elegant university professor who can shapeshift into any animal and fights crime along with a female New York detective and his right-hand man (Evidence [2]). The exact title is not provided in the evidence.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.27499999999999997
+        },
+        {
+          "qid": "paraphrase_96",
+          "type": "paraphrase",
+          "query": "Who holds the record for the most career rebounds in the NBA between 2024-01-01T00:00:00+00:00 and 2025-01-01T00:00:00+00:00 among players never awarded Defensive Player of the Year?",
+          "gold": "wilt chamberlain has the most career rebounds in the nba among players who have never been named defensive player of the year, with 23,924 rebounds.",
+          "answer": "I don't know.",
+          "hit_score": 0.0,
+          "tau": null,
+          "f1": 0.0
+        }
+      ]
+    }
+  ]
+}

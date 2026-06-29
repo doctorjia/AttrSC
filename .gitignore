@@ -12,7 +12,6 @@ venv/
 # data + artefacts
 data/
 datasets/
-results/
 cache_store/
 *.pkl
 *.npy

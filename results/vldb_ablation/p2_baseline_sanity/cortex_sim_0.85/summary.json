@@ -1,0 +1,96 @@
+{
+  "cortex": {
+    "n": 2202,
+    "n_valid": 2202,
+    "em": 0.4119,
+    "f1": 0.5309,
+    "cache_hit_rate": 0.5168,
+    "false_positive_rate": 0.2039,
+    "ehr": 0.3097,
+    "n_aej_rejected": 0,
+    "aej_intercept_rate": 0.0,
+    "cache_answer_f1": 0.8043,
+    "latency_p50_ms": 1002.9,
+    "latency_p95_ms": 2522.0,
+    "llm_calls": 1064,
+    "llm_judge_calls": 1433,
+    "total_prompt_tokens": 3499993,
+    "total_completion_tokens": 20070,
+    "total_pre_gen_prompt_tokens": 147141,
+    "total_pre_gen_completion_tokens": 1433,
+    "report": {
+      "EHR": 0.3097,
+      "Hit": 0.5168,
+      "Para Hit": 0.8537,
+      "FP": 0.2039,
+      "F1": 0.5309,
+      "LLM gen": 1064,
+      "LLM judge": 1433,
+      "p50(ms)": 1002.9
+    },
+    "by_type": {
+      "novel": {
+        "n": 200,
+        "hit_rate": 0.035,
+        "fp_rate": 0.5714,
+        "f1": 0.448,
+        "em": 0.095,
+        "latency_p50_ms": 1126.3,
+        "primary": "FP"
+      },
+      "hard_neg": {
+        "n": 936,
+        "hit_rate": 0.2361,
+        "fp_rate": 0.8507,
+        "f1": 0.1951,
+        "em": 0.0182,
+        "latency_p50_ms": 1145.8,
+        "primary": "FP"
+      },
+      "paraphrase": {
+        "n": 1066,
+        "hit_rate": 0.8537,
+        "fp_rate": 0.044,
+        "f1": 0.8413,
+        "em": 0.8171,
+        "latency_p50_ms": 853.8,
+        "primary": "F1"
+      }
+    }
+  },
+  "_meta": {
+    "n_hn_test": 2202,
+    "capacity": 620,
+    "threshold": 0.85,
+    "attrsc_v5": {
+      "tau_base": 0.85,
+      "alpha": 0.07,
+      "beta": 0.07,
+      "gamma": 0.0,
+      "tau_min": 0.75,
+      "tau_max": 0.97,
+      "enabled_checks": null,
+      "write_back": true,
+      "write_back_mode": "asr",
+      "write_back_threshold": 0.7,
+      "eviction_policy": "lookup_aligned"
+    },
+    "hn_cosines": {
+      "min": 0.0,
+      "median": 0.0,
+      "max": 0.0
+    }
+  },
+  "_report_table": {
+    "cortex": {
+      "EHR": 0.3097,
+      "Hit": 0.5168,
+      "Para Hit": 0.8537,
+      "FP": 0.2039,
+      "F1": 0.5309,
+      "LLM gen": 1064,
+      "LLM judge": 1433,
+      "p50(ms)": 1002.9
+    }
+  }
+}
