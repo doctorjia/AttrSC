@@ -1,0 +1,226 @@
+{
+  "gptcache_off": {
+    "n": 500,
+    "f1": 0.119,
+    "em": 0.002,
+    "cache_hit_rate": 0.0,
+    "false_positive_rate": 0.0,
+    "latency_p50_ms": 1015.6,
+    "llm_calls": 500,
+    "by_type": {
+      "paraphrase": {
+        "n": 200,
+        "hit_rate": 0.0,
+        "fp_rate": 0.0,
+        "f1": 0.1263,
+        "em": 0.0
+      },
+      "hard_negative": {
+        "n": 150,
+        "hit_rate": 0.0,
+        "fp_rate": 0.0,
+        "f1": 0.1034,
+        "em": 0.0067
+      },
+      "novel": {
+        "n": 150,
+        "hit_rate": 0.0,
+        "fp_rate": 0.0,
+        "f1": 0.1248,
+        "em": 0.0
+      }
+    }
+  },
+  "gptcache_on": {
+    "n": 500,
+    "f1": 0.3577,
+    "em": 0.276,
+    "cache_hit_rate": 0.274,
+    "false_positive_rate": 0.0,
+    "latency_p50_ms": 903.7,
+    "llm_calls": 363,
+    "by_type": {
+      "paraphrase": {
+        "n": 200,
+        "hit_rate": 0.685,
+        "fp_rate": 0.0,
+        "f1": 0.7231,
+        "em": 0.685
+      },
+      "hard_negative": {
+        "n": 150,
+        "hit_rate": 0.0,
+        "fp_rate": 0.0,
+        "f1": 0.1027,
+        "em": 0.0067
+      },
+      "novel": {
+        "n": 150,
+        "hit_rate": 0.0,
+        "fp_rate": 0.0,
+        "f1": 0.1254,
+        "em": 0.0
+      }
+    }
+  },
+  "vcache_static": {
+    "n": 500,
+    "f1": 0.4576,
+    "em": 0.388,
+    "cache_hit_rate": 0.386,
+    "false_positive_rate": 0.0,
+    "latency_p50_ms": 719.3,
+    "llm_calls": 307,
+    "by_type": {
+      "paraphrase": {
+        "n": 200,
+        "hit_rate": 0.965,
+        "fp_rate": 0.0,
+        "f1": 0.9694,
+        "em": 0.965
+      },
+      "hard_negative": {
+        "n": 150,
+        "hit_rate": 0.0,
+        "fp_rate": 0.0,
+        "f1": 0.1055,
+        "em": 0.0067
+      },
+      "novel": {
+        "n": 150,
+        "hit_rate": 0.0,
+        "fp_rate": 0.0,
+        "f1": 0.1273,
+        "em": 0.0
+      }
+    }
+  },
+  "vcache_verified": {
+    "n": 500,
+    "f1": 0.1371,
+    "em": 0.022,
+    "cache_hit_rate": 0.028,
+    "false_positive_rate": 0.2857,
+    "latency_p50_ms": 1023.0,
+    "llm_calls": 486,
+    "by_type": {
+      "paraphrase": {
+        "n": 200,
+        "hit_rate": 0.045,
+        "fp_rate": 0.0,
+        "f1": 0.1707,
+        "em": 0.045
+      },
+      "hard_negative": {
+        "n": 150,
+        "hit_rate": 0.0267,
+        "fp_rate": 0.75,
+        "f1": 0.1065,
+        "em": 0.0133
+      },
+      "novel": {
+        "n": 150,
+        "hit_rate": 0.0067,
+        "fp_rate": 1.0,
+        "f1": 0.123,
+        "em": 0.0
+      }
+    }
+  },
+  "attrhc_static": {
+    "n": 500,
+    "f1": 0.4367,
+    "em": 0.368,
+    "cache_hit_rate": 0.372,
+    "false_positive_rate": 0.0161,
+    "latency_p50_ms": 706.3,
+    "llm_calls": 314,
+    "by_type": {
+      "paraphrase": {
+        "n": 200,
+        "hit_rate": 0.91,
+        "fp_rate": 0.0,
+        "f1": 0.926,
+        "em": 0.91
+      },
+      "hard_negative": {
+        "n": 150,
+        "hit_rate": 0.0267,
+        "fp_rate": 0.75,
+        "f1": 0.0973,
+        "em": 0.0133
+      },
+      "novel": {
+        "n": 150,
+        "hit_rate": 0.0,
+        "fp_rate": 0.0,
+        "f1": 0.1236,
+        "em": 0.0
+      }
+    }
+  },
+  "attrhc_adaptive": {
+    "n": 500,
+    "f1": 0.4383,
+    "em": 0.368,
+    "cache_hit_rate": 0.374,
+    "false_positive_rate": 0.0214,
+    "latency_p50_ms": 701.5,
+    "llm_calls": 313,
+    "by_type": {
+      "paraphrase": {
+        "n": 200,
+        "hit_rate": 0.91,
+        "fp_rate": 0.0,
+        "f1": 0.9249,
+        "em": 0.91
+      },
+      "hard_negative": {
+        "n": 150,
+        "hit_rate": 0.0267,
+        "fp_rate": 0.75,
+        "f1": 0.1012,
+        "em": 0.0133
+      },
+      "novel": {
+        "n": 150,
+        "hit_rate": 0.0067,
+        "fp_rate": 1.0,
+        "f1": 0.1267,
+        "em": 0.0
+      }
+    }
+  },
+  "attrhc_adaptive_nowarmup": {
+    "n": 500,
+    "f1": 0.1226,
+    "em": 0.002,
+    "cache_hit_rate": 0.22,
+    "false_positive_rate": 0.9364,
+    "latency_p50_ms": 963.4,
+    "llm_calls": 390,
+    "by_type": {
+      "paraphrase": {
+        "n": 200,
+        "hit_rate": 0.475,
+        "fp_rate": 0.9263,
+        "f1": 0.1336,
+        "em": 0.0
+      },
+      "hard_negative": {
+        "n": 150,
+        "hit_rate": 0.0267,
+        "fp_rate": 1.0,
+        "f1": 0.1015,
+        "em": 0.0067
+      },
+      "novel": {
+        "n": 150,
+        "hit_rate": 0.0733,
+        "fp_rate": 1.0,
+        "f1": 0.129,
+        "em": 0.0
+      }
+    }
+  }
+}

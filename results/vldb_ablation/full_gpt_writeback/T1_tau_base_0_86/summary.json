@@ -1,0 +1,94 @@
+{
+  "attrsc_adaptive": {
+    "n": 2202,
+    "n_valid": 2202,
+    "em": 0.3383,
+    "f1": 0.4835,
+    "cache_hit_rate": 0.4042,
+    "false_positive_rate": 0.1697,
+    "ehr": 0.2243,
+    "n_aej_rejected": 0,
+    "aej_intercept_rate": 0.0,
+    "cache_answer_f1": 0.8227,
+    "latency_p50_ms": 1993.1,
+    "latency_p95_ms": 5152.8,
+    "llm_calls": 1312,
+    "llm_judge_calls": 1312,
+    "total_prompt_tokens": 4198461,
+    "total_completion_tokens": 26403,
+    "total_pre_gen_prompt_tokens": 4346853,
+    "total_pre_gen_completion_tokens": 45841,
+    "report": {
+      "EHR": 0.2243,
+      "Hit": 0.4042,
+      "Para Hit": 0.6492,
+      "FP": 0.1697,
+      "F1": 0.4835,
+      "LLM gen": 1312,
+      "LLM judge": 1312,
+      "p50(ms)": 1993.1
+    },
+    "by_type": {
+      "hard_neg": {
+        "n": 936,
+        "hit_rate": 0.2051,
+        "fp_rate": 0.7708,
+        "f1": 0.2011,
+        "em": 0.0235,
+        "latency_p50_ms": 2177.5,
+        "primary": "FP"
+      },
+      "paraphrase": {
+        "n": 1066,
+        "hit_rate": 0.6492,
+        "fp_rate": 0.0,
+        "f1": 0.7408,
+        "em": 0.6623,
+        "latency_p50_ms": 58.7,
+        "primary": "F1"
+      },
+      "novel": {
+        "n": 200,
+        "hit_rate": 0.03,
+        "fp_rate": 0.5,
+        "f1": 0.4338,
+        "em": 0.085,
+        "latency_p50_ms": 2364.6,
+        "primary": "FP"
+      }
+    }
+  },
+  "_meta": {
+    "n_hn_test": 2202,
+    "capacity": 620,
+    "threshold": 0.85,
+    "attrsc_v5": {
+      "tau_base": 0.86,
+      "alpha": 0.07,
+      "beta": 0.07,
+      "gamma": 0.0,
+      "tau_min": 0.75,
+      "tau_max": 0.97,
+      "enabled_checks": null,
+      "write_back": true,
+      "write_back_threshold": 0.7
+    },
+    "hn_cosines": {
+      "min": 0.0,
+      "median": 0.0,
+      "max": 0.0
+    }
+  },
+  "_report_table": {
+    "attrsc_adaptive": {
+      "EHR": 0.2243,
+      "Hit": 0.4042,
+      "Para Hit": 0.6492,
+      "FP": 0.1697,
+      "F1": 0.4835,
+      "LLM gen": 1312,
+      "LLM judge": 1312,
+      "p50(ms)": 1993.1
+    }
+  }
+}

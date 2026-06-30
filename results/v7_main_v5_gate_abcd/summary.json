@@ -1,0 +1,68 @@
+{
+  "attrhc_adaptive_v5": {
+    "n": 954,
+    "n_valid": 954,
+    "em": 0.1604,
+    "f1": 0.3036,
+    "cache_hit_rate": 0.2547,
+    "false_positive_rate": 0.3374,
+    "n_aej_rejected": 0,
+    "aej_intercept_rate": 0.0,
+    "cache_answer_f1": 0.6773,
+    "latency_p50_ms": 1854.9,
+    "latency_p95_ms": 4414.8,
+    "llm_calls": 711,
+    "total_prompt_tokens": 0,
+    "total_completion_tokens": 0,
+    "total_pre_gen_prompt_tokens": 0,
+    "total_pre_gen_completion_tokens": 0,
+    "by_type": {
+      "hard_neg": {
+        "n": 119,
+        "hit_rate": 0.2689,
+        "fp_rate": 0.7188,
+        "f1": 0.2359,
+        "em": 0.0168,
+        "latency_p50_ms": 1548.1,
+        "primary": "FP"
+      },
+      "novel": {
+        "n": 200,
+        "hit_rate": 0.0,
+        "fp_rate": 0.0,
+        "f1": 0.0903,
+        "em": 0.0,
+        "latency_p50_ms": 2410.0,
+        "primary": "FP"
+      },
+      "high_cos_hn": {
+        "n": 273,
+        "hit_rate": 0.2454,
+        "fp_rate": 0.8806,
+        "f1": 0.212,
+        "em": 0.0256,
+        "latency_p50_ms": 1669.2,
+        "primary": "FP"
+      },
+      "paraphrase": {
+        "n": 362,
+        "hit_rate": 0.3978,
+        "fp_rate": 0.0,
+        "f1": 0.5129,
+        "em": 0.3978,
+        "latency_p50_ms": 1510.3,
+        "primary": "F1"
+      }
+    }
+  },
+  "_meta": {
+    "n_hn_test": 954,
+    "capacity": 200,
+    "threshold": 0.85,
+    "hn_cosines": {
+      "min": 0.0,
+      "median": 0.0,
+      "max": 0.9969
+    }
+  }
+}

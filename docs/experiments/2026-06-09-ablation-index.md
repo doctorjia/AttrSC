@@ -67,7 +67,7 @@ For selecting the final AttrSC configuration, use:
 | `vcache_verified` | 0.0032 | 0.0032 | 0.0066 | 0.1429 | 0.2470 | 2195 | 0 | too conservative |
 | `attrsc_off` | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.2430 | 2202 | 0 | typed RAG, no cache |
 | `attrsc_static` | 0.2116 | 0.4450 | 0.6782 | 0.1990 | 0.4939 | 1222 | 0 | static threshold |
-| `attrsc_adaptive` | 0.3084 | 0.5545 | 0.8912 | 0.1630 | 0.5682 | 981 | 981 | promoted G1: C1.5 predicate gate disabled; ASR-gated write-back |
+| `attrsc_adaptive` | 0.3074 | 0.5536 | 0.8893 | 0.1632 | 0.5667 | 983 | 0 | promoted G1: C1.5 predicate gate disabled; no test-time write-back / no LLM judge |
 | `gencache` | 0.1258 | 0.8252 | 0.9822 | 0.3374 | 0.5886 | 385 | 0 | high hit, high FP |
 | `category_cache` | -0.0377 | 0.4909 | 0.4681 | 0.8353 | 0.2305 | 1121 | 0 | unsafe under EHR |
 | `context_cache` | 0.2847 | 0.6308 | 0.9456 | 0.2491 | 0.5695 | 813 | 0 | high EHR, higher FP |
@@ -76,16 +76,17 @@ For selecting the final AttrSC configuration, use:
 
 ### 1.4 Current Diagnosis
 
-`attrsc_adaptive` now uses the full GPT write-back result from
-`G1_without_C1.5_predicate`, which disables the C1.5 predicate gate while
-keeping C1.1, C1.2, C1.3, C1.4, and C1.6 enabled. This promoted configuration
-has the highest EHR in the current main table: 0.3084 versus 0.2847 for
-`context_cache` and 0.2816 for `cortex`, while also keeping FP below the
-0.22 AttrSC safety guardrail.
+`attrsc_adaptive` now uses the no-write-back result from
+`P0_WB_off_no_C15`, which disables the C1.5 predicate gate while keeping C1.1,
+C1.2, C1.3, C1.4, and C1.6 enabled. This promoted configuration has the
+highest EHR in the current main table: 0.3074 versus 0.2847 for `context_cache`
+and 0.2816 for `cortex`, while also keeping FP below the 0.22 AttrSC safety
+guardrail and using no LLM judge.
 
 Relative to the previous v5 main row, the promoted setting improves EHR by
-+0.0909, hit rate by +0.1272, paraphrase hit rate by +0.2252, F1 by +0.0793,
-and reduces LLM generation calls by 280. FP also drops from 0.1828 to 0.1630.
++0.0899, hit rate by +0.1263, paraphrase hit rate by +0.2233, F1 by +0.0778,
+and reduces LLM generation calls by 278. FP also drops from 0.1828 to 0.1632,
+and LLM judge calls drop from 1261 to 0.
 
 The remaining comparison is no longer "AttrSC trails context/cortex on EHR";
 it is now about confirming robustness and explaining the remaining recall/FP
@@ -93,8 +94,8 @@ trade-off:
 
 | Comparison | Baseline hits where AttrSC misses | Paraphrase hits among those |
 |---|---:|---:|
-| `context_cache` vs `attrsc_adaptive` | 387 | 105 |
-| `cortex` vs `attrsc_adaptive` | 208 | 84 |
+| `context_cache` vs `attrsc_adaptive` | 389 | 107 |
+| `cortex` vs `attrsc_adaptive` | 210 | 86 |
 
 The promoted AttrSC configuration also has misses that the baselines do not:
 
@@ -104,9 +105,9 @@ The promoted AttrSC configuration also has misses that the baselines do not:
 | `attrsc_adaptive` vs `cortex` | 433 | 226 |
 
 The best current default candidate is therefore the C1.5-disabled Tier-1 gate
-plus the existing adaptive threshold and ASR-gated write-back. The next checks
-should focus on order/seed robustness, dynamic-current false positives, and
-baseline parameter sanity rather than broad threshold recovery.
+plus the existing adaptive threshold, with test-time write-back disabled for
+the main result. The ASR-gated write-back variant is kept as an ablation because
+its marginal EHR gain is negligible relative to its LLM-judge cost.
 
 ---
 
@@ -164,8 +165,9 @@ cache lookup policy.
 
 ### 2.4 Write-Back and Eviction
 
-All fair cache experiments should assume test-time write-back. Differences
-between systems may come from:
+The current main `attrsc_adaptive` result disables test-time write-back so that
+AttrSC cache admission and serving require no LLM judge. Write-back remains an
+ablation dimension. Differences between write-back variants may come from:
 
 - when write-back is triggered
 - what entry is written back
@@ -189,10 +191,10 @@ Current default knobs:
 Eviction ablations should not revive the old Pareto/HV dropout as the main
 design. That path is historical only.
 
-Current `attrsc_adaptive` write-back is ASR-gated: on a cache miss, the runner
-generates an answer, calls the Evaluator, and inserts the generated answer only
-when `ASR >= 0.70`. This is why the current main run reports 1,261 judge calls
-for `attrsc_adaptive`.
+The ASR-gated write-back ablation generates an answer on a miss, calls the
+Evaluator, and inserts the generated answer only when `ASR >= 0.70`. The main
+no-write-back setting skips this step, so `attrsc_adaptive` reports zero LLM
+judge calls in the VLDB main table.
 
 ---
 
@@ -317,7 +319,7 @@ artist", and "most streamed artist" queries.
 | ID | Priority | Variant | Expected question answered |
 |---|---|---|---|
 | W1.1 | P0 | write-back off | Pure lookup behavior without cache evolution |
-| W1.2 | P0 | ASR-gated write-back, threshold 0.70 | current AttrSC v5 control |
+| W1.2 | P0 | ASR-gated write-back, threshold 0.70 | Optional write-back control; not the no-judge main row |
 | W1.3 | P0 | write-back all misses | Does removing quality filtering improve recall or contaminate the cache? |
 | W1.4 | P0 | ASR threshold sweep | Best quality/recall tradeoff for generated entries |
 | W1.5 | P1 | no write-back for dynamic-intent queries | Does this reduce stale-current FPs later? |

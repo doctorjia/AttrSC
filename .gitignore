@@ -30,3 +30,6 @@ models/
 /output/
 /logs/
 baselines/semantic_caching/
+
+# historical / archived experiment outputs (not part of the paper repo)
+deprecated/results/

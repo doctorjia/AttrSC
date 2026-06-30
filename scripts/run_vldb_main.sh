@@ -31,6 +31,7 @@ JUDGE_MODEL="${JUDGE_MODEL:-gpt-4.1-mini}"
 BASE_URL="${BASE_URL:-https://api.openai.com/v1}"
 API_KEY_ENV="${API_KEY_ENV:-OPENAI_API_KEY}"
 TEXT_MODEL="${TEXT_MODEL:-BAAI/bge-base-en-v1.5}"
+ATTRSC_WRITE_BACK="${ATTRSC_WRITE_BACK:-0}"
 
 mkdir -p "$OUT_DIR" "$LOG_DIR"
 
@@ -95,6 +96,12 @@ if [[ ${#SYSTEM_LIST[@]} -eq 0 ]]; then
 fi
 
 SYSTEM_ARGS=(--systems "${SYSTEM_LIST[@]}")
+WRITE_BACK_ARGS=()
+if [[ "$ATTRSC_WRITE_BACK" == "1" || "$ATTRSC_WRITE_BACK" == "true" ]]; then
+  WRITE_BACK_ARGS=(--write-back)
+else
+  WRITE_BACK_ARGS=(--no-write-back)
+fi
 
 LOG="$LOG_DIR/main.log"
 PID_FILE="$LOG_DIR/main.pid"
@@ -103,6 +110,7 @@ echo "Dataset: $DATA_DIR"
 echo "Output:  $OUT_DIR"
 echo "Log:     $LOG"
 echo "Systems: ${SYSTEM_LIST[*]}"
+echo "AttrSC write-back: $ATTRSC_WRITE_BACK"
 
 nohup python -m experiments.exp_v7_main \
   --hn-set /dev/null \
@@ -126,6 +134,7 @@ nohup python -m experiments.exp_v7_main \
   --text-model "$TEXT_MODEL" \
   --out "$OUT_DIR" \
   "${SYSTEM_ARGS[@]}" \
+  "${WRITE_BACK_ARGS[@]}" \
   "$@" \
   > "$LOG" 2>&1 &
 
