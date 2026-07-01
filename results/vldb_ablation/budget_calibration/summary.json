@@ -1,0 +1,408 @@
+{
+  "_meta": {
+    "stage": "budget_calibration_track_A_no_llm",
+    "data_dir": "cache/crag_repeat_v2",
+    "warmup_state": "cache/attrsc_warmup_v5_cap620_original_only.pkl",
+    "capacity": 620,
+    "text_model": "BAAI/bge-base-en-v1.5",
+    "source_split": "by-src-qid",
+    "n_source_ids": 588,
+    "n_calib_source_ids": 294,
+    "n_test_source_ids": 304,
+    "n_reused_test_source_ids": 294,
+    "calib_source_frac": 0.5,
+    "seed": 42,
+    "calibration_counts": {
+      "n": 3186,
+      "positive": 2735,
+      "negative": 451
+    },
+    "test_counts": {
+      "n": 1110,
+      "positive": 528,
+      "negative": 582
+    }
+  },
+  "results": [
+    {
+      "method": "tuned_global_threshold_nogate",
+      "params": {
+        "alpha_sys": 0.01,
+        "derived_threshold": 0.989331
+      },
+      "n": 1110,
+      "hits": 48,
+      "hit_rate": 0.043243,
+      "para_hits": 40,
+      "para_hit_rate": 0.075758,
+      "negative_accepts": 8,
+      "negative_accept_rate": 0.013746,
+      "wrong_return_probability": 0.007207,
+      "cache_decision_precision": 0.833333,
+      "ehr": 0.028829
+    },
+    {
+      "method": "typed_gate_fixed_tier2",
+      "params": {
+        "alpha_sys": 0.01,
+        "fixed_threshold": 0.85
+      },
+      "n": 1110,
+      "hits": 601,
+      "hit_rate": 0.541441,
+      "para_hits": 450,
+      "para_hit_rate": 0.852273,
+      "negative_accepts": 151,
+      "negative_accept_rate": 0.25945,
+      "wrong_return_probability": 0.136036,
+      "cache_decision_precision": 0.748752,
+      "ehr": 0.269369
+    },
+    {
+      "method": "budget_attrsc_typed",
+      "params": {
+        "alpha_sys": 0.01,
+        "derived_tau_base": 0.994751,
+        "alpha": 0.07,
+        "beta": 0.07,
+        "gamma": 0.0,
+        "enabled_checks": [
+          "C1.1",
+          "C1.2",
+          "C1.3",
+          "C1.4",
+          "C1.6"
+        ]
+      },
+      "n": 1110,
+      "hits": 2,
+      "hit_rate": 0.001802,
+      "para_hits": 2,
+      "para_hit_rate": 0.003788,
+      "negative_accepts": 0,
+      "negative_accept_rate": 0.0,
+      "wrong_return_probability": 0.0,
+      "cache_decision_precision": 1.0,
+      "ehr": 0.001802
+    },
+    {
+      "method": "no_typed_gate_same_residual_estimator",
+      "params": {
+        "alpha_sys": 0.01,
+        "derived_tau_base": 0.984921
+      },
+      "n": 1110,
+      "hits": 36,
+      "hit_rate": 0.032432,
+      "para_hits": 28,
+      "para_hit_rate": 0.05303,
+      "negative_accepts": 8,
+      "negative_accept_rate": 0.013746,
+      "wrong_return_probability": 0.007207,
+      "cache_decision_precision": 0.777778,
+      "ehr": 0.018018
+    },
+    {
+      "method": "supervised_logreg_gate",
+      "params": {
+        "alpha_sys": 0.01,
+        "derived_prob_threshold": 0.862493
+      },
+      "n": 1110,
+      "hits": 91,
+      "hit_rate": 0.081982,
+      "para_hits": 84,
+      "para_hit_rate": 0.159091,
+      "negative_accepts": 7,
+      "negative_accept_rate": 0.012027,
+      "wrong_return_probability": 0.006306,
+      "cache_decision_precision": 0.923077,
+      "ehr": 0.069369
+    },
+    {
+      "method": "tuned_global_threshold_nogate",
+      "params": {
+        "alpha_sys": 0.03,
+        "derived_threshold": 0.973963
+      },
+      "n": 1110,
+      "hits": 128,
+      "hit_rate": 0.115315,
+      "para_hits": 110,
+      "para_hit_rate": 0.208333,
+      "negative_accepts": 18,
+      "negative_accept_rate": 0.030928,
+      "wrong_return_probability": 0.016216,
+      "cache_decision_precision": 0.859375,
+      "ehr": 0.082883
+    },
+    {
+      "method": "typed_gate_fixed_tier2",
+      "params": {
+        "alpha_sys": 0.03,
+        "fixed_threshold": 0.85
+      },
+      "n": 1110,
+      "hits": 601,
+      "hit_rate": 0.541441,
+      "para_hits": 450,
+      "para_hit_rate": 0.852273,
+      "negative_accepts": 151,
+      "negative_accept_rate": 0.25945,
+      "wrong_return_probability": 0.136036,
+      "cache_decision_precision": 0.748752,
+      "ehr": 0.269369
+    },
+    {
+      "method": "budget_attrsc_typed",
+      "params": {
+        "alpha_sys": 0.03,
+        "derived_tau_base": 0.978448,
+        "alpha": 0.07,
+        "beta": 0.07,
+        "gamma": 0.0,
+        "enabled_checks": [
+          "C1.1",
+          "C1.2",
+          "C1.3",
+          "C1.4",
+          "C1.6"
+        ]
+      },
+      "n": 1110,
+      "hits": 57,
+      "hit_rate": 0.051351,
+      "para_hits": 50,
+      "para_hit_rate": 0.094697,
+      "negative_accepts": 7,
+      "negative_accept_rate": 0.012027,
+      "wrong_return_probability": 0.006306,
+      "cache_decision_precision": 0.877193,
+      "ehr": 0.038739
+    },
+    {
+      "method": "no_typed_gate_same_residual_estimator",
+      "params": {
+        "alpha_sys": 0.03,
+        "derived_tau_base": 0.967274
+      },
+      "n": 1110,
+      "hits": 118,
+      "hit_rate": 0.106306,
+      "para_hits": 101,
+      "para_hit_rate": 0.191288,
+      "negative_accepts": 17,
+      "negative_accept_rate": 0.02921,
+      "wrong_return_probability": 0.015315,
+      "cache_decision_precision": 0.855932,
+      "ehr": 0.075676
+    },
+    {
+      "method": "supervised_logreg_gate",
+      "params": {
+        "alpha_sys": 0.03,
+        "derived_prob_threshold": 0.834969
+      },
+      "n": 1110,
+      "hits": 133,
+      "hit_rate": 0.11982,
+      "para_hits": 117,
+      "para_hit_rate": 0.221591,
+      "negative_accepts": 16,
+      "negative_accept_rate": 0.027491,
+      "wrong_return_probability": 0.014414,
+      "cache_decision_precision": 0.879699,
+      "ehr": 0.090991
+    },
+    {
+      "method": "tuned_global_threshold_nogate",
+      "params": {
+        "alpha_sys": 0.05,
+        "derived_threshold": 0.967853
+      },
+      "n": 1110,
+      "hits": 161,
+      "hit_rate": 0.145045,
+      "para_hits": 135,
+      "para_hit_rate": 0.255682,
+      "negative_accepts": 26,
+      "negative_accept_rate": 0.044674,
+      "wrong_return_probability": 0.023423,
+      "cache_decision_precision": 0.838509,
+      "ehr": 0.098198
+    },
+    {
+      "method": "typed_gate_fixed_tier2",
+      "params": {
+        "alpha_sys": 0.05,
+        "fixed_threshold": 0.85
+      },
+      "n": 1110,
+      "hits": 601,
+      "hit_rate": 0.541441,
+      "para_hits": 450,
+      "para_hit_rate": 0.852273,
+      "negative_accepts": 151,
+      "negative_accept_rate": 0.25945,
+      "wrong_return_probability": 0.136036,
+      "cache_decision_precision": 0.748752,
+      "ehr": 0.269369
+    },
+    {
+      "method": "budget_attrsc_typed",
+      "params": {
+        "alpha_sys": 0.05,
+        "derived_tau_base": 0.966087,
+        "alpha": 0.07,
+        "beta": 0.07,
+        "gamma": 0.0,
+        "enabled_checks": [
+          "C1.1",
+          "C1.2",
+          "C1.3",
+          "C1.4",
+          "C1.6"
+        ]
+      },
+      "n": 1110,
+      "hits": 116,
+      "hit_rate": 0.104505,
+      "para_hits": 106,
+      "para_hit_rate": 0.200758,
+      "negative_accepts": 10,
+      "negative_accept_rate": 0.017182,
+      "wrong_return_probability": 0.009009,
+      "cache_decision_precision": 0.913793,
+      "ehr": 0.086486
+    },
+    {
+      "method": "no_typed_gate_same_residual_estimator",
+      "params": {
+        "alpha_sys": 0.05,
+        "derived_tau_base": 0.96321
+      },
+      "n": 1110,
+      "hits": 145,
+      "hit_rate": 0.130631,
+      "para_hits": 123,
+      "para_hit_rate": 0.232955,
+      "negative_accepts": 22,
+      "negative_accept_rate": 0.037801,
+      "wrong_return_probability": 0.01982,
+      "cache_decision_precision": 0.848276,
+      "ehr": 0.090991
+    },
+    {
+      "method": "supervised_logreg_gate",
+      "params": {
+        "alpha_sys": 0.05,
+        "derived_prob_threshold": 0.771301
+      },
+      "n": 1110,
+      "hits": 246,
+      "hit_rate": 0.221622,
+      "para_hits": 215,
+      "para_hit_rate": 0.407197,
+      "negative_accepts": 31,
+      "negative_accept_rate": 0.053265,
+      "wrong_return_probability": 0.027928,
+      "cache_decision_precision": 0.873984,
+      "ehr": 0.165766
+    },
+    {
+      "method": "tuned_global_threshold_nogate",
+      "params": {
+        "alpha_sys": 0.1,
+        "derived_threshold": 0.947082
+      },
+      "n": 1110,
+      "hits": 326,
+      "hit_rate": 0.293694,
+      "para_hits": 247,
+      "para_hit_rate": 0.467803,
+      "negative_accepts": 79,
+      "negative_accept_rate": 0.135739,
+      "wrong_return_probability": 0.071171,
+      "cache_decision_precision": 0.757669,
+      "ehr": 0.151351
+    },
+    {
+      "method": "typed_gate_fixed_tier2",
+      "params": {
+        "alpha_sys": 0.1,
+        "fixed_threshold": 0.85
+      },
+      "n": 1110,
+      "hits": 601,
+      "hit_rate": 0.541441,
+      "para_hits": 450,
+      "para_hit_rate": 0.852273,
+      "negative_accepts": 151,
+      "negative_accept_rate": 0.25945,
+      "wrong_return_probability": 0.136036,
+      "cache_decision_precision": 0.748752,
+      "ehr": 0.269369
+    },
+    {
+      "method": "budget_attrsc_typed",
+      "params": {
+        "alpha_sys": 0.1,
+        "derived_tau_base": 0.941832,
+        "alpha": 0.07,
+        "beta": 0.07,
+        "gamma": 0.0,
+        "enabled_checks": [
+          "C1.1",
+          "C1.2",
+          "C1.3",
+          "C1.4",
+          "C1.6"
+        ]
+      },
+      "n": 1110,
+      "hits": 247,
+      "hit_rate": 0.222523,
+      "para_hits": 215,
+      "para_hit_rate": 0.407197,
+      "negative_accepts": 32,
+      "negative_accept_rate": 0.054983,
+      "wrong_return_probability": 0.028829,
+      "cache_decision_precision": 0.870445,
+      "ehr": 0.164865
+    },
+    {
+      "method": "no_typed_gate_same_residual_estimator",
+      "params": {
+        "alpha_sys": 0.1,
+        "derived_tau_base": 0.94097
+      },
+      "n": 1110,
+      "hits": 312,
+      "hit_rate": 0.281081,
+      "para_hits": 240,
+      "para_hit_rate": 0.454545,
+      "negative_accepts": 72,
+      "negative_accept_rate": 0.123711,
+      "wrong_return_probability": 0.064865,
+      "cache_decision_precision": 0.769231,
+      "ehr": 0.151351
+    },
+    {
+      "method": "supervised_logreg_gate",
+      "params": {
+        "alpha_sys": 0.1,
+        "derived_prob_threshold": 0.697722
+      },
+      "n": 1110,
+      "hits": 374,
+      "hit_rate": 0.336937,
+      "para_hits": 316,
+      "para_hit_rate": 0.598485,
+      "negative_accepts": 58,
+      "negative_accept_rate": 0.099656,
+      "wrong_return_probability": 0.052252,
+      "cache_decision_precision": 0.84492,
+      "ehr": 0.232432
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "warmup_state": "cache/vldb_scale_states/attrsc_synthetic_scale_1000.pkl",
+  "cache_entries": 1000,
+  "n_queries": 500,
+  "hit_rate": 0.0,
+  "latency_ms": {
+    "mean": 11.89189244247973,
+    "p50": 13.374996837228537,
+    "p95": 23.166070226579905,
+    "p99": 32.23881917074323,
+    "max": 48.571697901934385
+  }
+}

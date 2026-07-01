@@ -1,0 +1,102 @@
+{
+  "attrsc_adaptive": {
+    "n": 2202,
+    "n_valid": 2202,
+    "em": 0.4809,
+    "f1": 0.5915,
+    "cache_hit_rate": 0.6453,
+    "false_positive_rate": 0.2196,
+    "ehr": 0.2466,
+    "n_aej_rejected": 0,
+    "aej_intercept_rate": 0.0,
+    "cache_answer_f1": 0.7755,
+    "latency_p50_ms": 276.3,
+    "latency_p95_ms": 5117.6,
+    "llm_calls": 781,
+    "llm_judge_calls": 781,
+    "total_prompt_tokens": 2536214,
+    "total_completion_tokens": 15136,
+    "total_pre_gen_prompt_tokens": 2623845,
+    "total_pre_gen_completion_tokens": 27251,
+    "report": {
+      "EHR": 0.2466,
+      "Hit": 0.6453,
+      "Para Hit": 0.9212,
+      "FP": 0.2196,
+      "F1": 0.5915,
+      "LLM gen": 781,
+      "LLM judge": 781,
+      "p50(ms)": 276.3
+    },
+    "by_type": {
+      "hard_neg": {
+        "n": 936,
+        "hit_rate": 0.4583,
+        "fp_rate": 0.648,
+        "f1": 0.2561,
+        "em": 0.0908,
+        "latency_p50_ms": 2170.8,
+        "primary": "FP"
+      },
+      "paraphrase": {
+        "n": 1066,
+        "hit_rate": 0.9212,
+        "fp_rate": 0.0285,
+        "f1": 0.9168,
+        "em": 0.8987,
+        "latency_p50_ms": 49.5,
+        "primary": "F1"
+      },
+      "novel": {
+        "n": 200,
+        "hit_rate": 0.05,
+        "fp_rate": 0.6,
+        "f1": 0.427,
+        "em": 0.08,
+        "latency_p50_ms": 2609.2,
+        "primary": "FP"
+      }
+    }
+  },
+  "_meta": {
+    "n_hn_test": 2202,
+    "capacity": 1000,
+    "threshold": 0.85,
+    "attrsc_v5": {
+      "tau_base": 0.85,
+      "alpha": 0.07,
+      "beta": 0.07,
+      "gamma": 0.0,
+      "tau_min": 0.75,
+      "tau_max": 0.97,
+      "enabled_checks": [
+        "C1.1",
+        "C1.2",
+        "C1.3",
+        "C1.4",
+        "C1.6"
+      ],
+      "write_back": true,
+      "write_back_mode": "asr",
+      "write_back_threshold": 0.7,
+      "eviction_policy": "lookup_aligned"
+    },
+    "hn_cosines": {
+      "min": 0.0,
+      "median": 0.0,
+      "max": 0.0
+    }
+  },
+  "_report_table": {
+    "attrsc_adaptive": {
+      "EHR": 0.2466,
+      "Hit": 0.6453,
+      "Para Hit": 0.9212,
+      "FP": 0.2196,
+      "F1": 0.5915,
+      "LLM gen": 781,
+      "LLM judge": 781,
+      "p50(ms)": 276.3
+    }
+  }
+}

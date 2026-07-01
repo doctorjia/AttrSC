@@ -203,10 +203,17 @@ judge calls in the VLDB main table.
 ### 3.1 P0: Must Run Before Claiming Best AttrSC Setting
 
 These experiments directly determine the best EHR configuration for current
-AttrSC v5.
+AttrSC v5 and close the paper-level reviewer concern that the method is claimed
+as budget-driven but the experiments look threshold-driven.
 
 | ID | Experiment | Why it is needed | Primary metric |
 |---|---|---|---|
+| BUD1 | `alpha_sys` budget calibration | Shows Eq. 18-style user budget -> derived threshold flow | observed error <= budget |
+| BUD2 | budget-derived vs hand-set thresholds | Separates budget-driven calibration from manually tuned constants | negative acceptance, recall |
+| HG1 | hard-gate threshold source/sensitivity | Explains whether entity/time/numeric gates are fixed or calibrated | precision/recall trade-off |
+| MB1 | matched baseline controls | Direct fair comparison under same encoder/capacity/eviction/validation split | cache precision, EHR |
+| TRK1 | oracle-answer cache-decision track | Gold injection, no write-back; isolates cache decision quality | wrong-return probability |
+| TRK2 | end-to-end stream track | Generated answers, online write-back, time-order stream | QA F1, stale/error propagation |
 | T1 | `tau_base` sweep | Current v5 may be too strict; most missed wins are paraphrase rejects | EHR, FP |
 | T2 | `alpha` / `beta` grid | Separates explicitness and volatility penalties | EHR, FP, para hit |
 | T3 | `tau_min` / `tau_max` clip sweep | High `tau_max=0.97` may overblock good paraphrases | EHR, para hit |
@@ -228,6 +235,9 @@ Recommended first-pass ranges:
 | eviction `gamma` | 0.00, 0.10, 0.20, 0.40 |
 | eviction `delta` | 0.00, 0.50, 1.00, 2.00 |
 | write-back ASR threshold | none, 0.50, 0.60, 0.70, 0.80 |
+| larger capacity | 620, 800, 1000, 1240, 1983, 4000 |
+| extractor | rule, LLM, hybrid, noisy-drop p=0.10/0.20/0.30 |
+| injection source | gold, GPT-4.1-mini original-only, GPT-4.1-mini full-calibration, GPT-4.1-mini ASR-gated |
 
 The full Cartesian product is too large for live GPT runs. Use the staged
 search plan in Section 5.
@@ -240,11 +250,17 @@ the likely best configuration.
 | ID | Experiment | Why it matters | Suggested values |
 |---|---|---|---|
 | CAP1 | cache capacity sensitivity | Shows AttrSC is not tuned only for cap620 | 200, 420, 620, 800, 1000 |
+| CAP2 | larger cache capacity sensitivity | Tests whether write-back/calibration are capacity-limited | 620, 800, 1000, 1240, 1983, 4000 |
+| SCALE1 | cache-entry scale stress | VLDB scale concern: lookup/memory at 1e3/1e4/1e5 entries | 1e3, 1e4, 1e5 synthetic cache entries |
 | WARM1 | warmup size sensitivity | Separates capacity from warmup-query count | 200, 420, 620 |
 | ORDER1 | test-order sensitivity | Write-back makes order a hidden variable | 3 shuffled orders |
 | SEED1 | decomposition/retrieval seed sensitivity | Guards against one-run noise | 3 seeds for top configs |
 | B1 | baseline parameter sanity | Prevents strawman baseline comparison | context/cortex/krites threshold grids |
 | R1 | per-query-type breakdown | Explains EHR instead of only reporting it | paraphrase, hard-neg, novel |
+| DS1 | domain-shift sensitivity | Tests whether warmup-domain coverage is driving gains | leave-one-domain-out, pairwise domain transfer |
+| EXT1 | alternative extractor sensitivity | Tests dependence on the current rule-based extractor | rule, LLM, hybrid, noisy-drop |
+| INJ1 | LLM-based warmup injection | Replaces benchmark gold answer injection with GPT-4.1-mini generated answers | gold, LLM-original, LLM-full, LLM-gated |
+| ENC2 | matched encoder results | Reviewer asks ALBERT and BGE under the same tuned baseline protocol | BGE, ALBERT |
 
 ### 3.3 P2: Diagnostic and Optional Support
 
@@ -255,7 +271,7 @@ block the first ablation batch.
 |---|---|---|
 | DIAG1 | bad-case taxonomy | missed paraphrase: no candidate vs score below tau vs Tier-1 reject |
 | DIAG2 | dynamic-current FP audit | sports/current/latest/upcoming/date-sensitive categories |
-| DIAG3 | per-domain EHR | sports, music, movies, geography, finance, general |
+| DIAG3 | per-domain EHR | movie, music, open, finance, sports |
 | COST1 | latency/token/cost report | LLM calls, judge calls, wall time |
 | ENC1 | encoder sensitivity | BGE vs alternate local encoders, if time permits |
 
@@ -268,6 +284,63 @@ block the first ablation batch.
 | ID | Status | Command / source | Keep as reference? |
 |---|---|---|---|
 | M0 | done | `results/vldb_main/summary.json` | yes |
+
+### 4.1.1 Reviewer-Critical Budget and Track Experiments
+
+These experiments directly answer the comment that the paper claims a
+budget-driven method while the experiments appear to use manually chosen
+thresholds.
+
+| ID | Priority | Variant | Expected question answered |
+|---|---|---|---|
+| BUD1.1 | P0 | `alpha_sys` sweep: 0.01, 0.03, 0.05, 0.10 | Does user error budget map to a derived threshold? |
+| BUD1.2 | P0 | calibration split -> derived threshold -> held-out test | Is the observed negative acceptance rate below budget? |
+| BUD2.1 | P0 | budget-derived AttrSC threshold vs fixed `tau_base=0.85` | Is Eq. 18 operational or just a hand-set threshold? |
+| HG1.1 | P0 | entity fuzzy threshold sweep: 80, 85, 90, 95 | Is RapidFuzz >=90 justified? |
+| HG1.2 | P0 | time overlap sweep: 0.25, 0.50, 0.75, exact | Is time overlap threshold calibrated or fixed? |
+| HG1.3 | P0 | numeric relative tolerance sweep: 5%, 10%, 20% | Is numeric tolerance calibrated or fixed? |
+| MB1.1 | P0 | same encoder/capacity/eviction tuned global-threshold cache | Direct matched global threshold baseline |
+| MB1.2 | P0 | typed Tier-1 gate + fixed Tier-2 threshold | Is the typed gate alone responsible? |
+| MB1.3 | P0 | no typed gate + same residual-risk estimator | Does residual-risk estimation work without typing? |
+| MB1.4 | P0 | supervised logistic gate on same features | Is budget AttrSC better than a generic classifier? |
+| TRK1.1 | P0 | oracle-answer cache-decision evaluation | Gold injection, no write-back; report cache decision metrics only |
+| TRK2.1 | P0 | generated-answer stream evaluation | LLM answers, write-back, time order, cost and error propagation |
+| ENC2.1 | P1 | BGE matched baseline grid | Main encoder matched comparison |
+| ENC2.2 | P1 | ALBERT matched baseline grid | Encoder robustness under the same tuning protocol |
+
+Required reporting for BUD/HG/MB:
+
+- `alpha_sys`, calibration set size, derived threshold, and observed test error
+- cache decision precision, paraphrase recall, negative acceptance rate, and
+  wrong-return probability
+- whether the threshold is derived from validation data or fixed by design
+- confidence interval for observed negative acceptance when preparing the paper
+
+Implementation entry points:
+
+```bash
+bash scripts/run_vldb_budget_calibration.sh
+bash scripts/run_vldb_hard_gate_sweep.sh
+bash scripts/run_vldb_matched_baselines.sh
+bash scripts/run_vldb_tracks.sh
+```
+
+To materialize only Track A without GPT/API calls, run:
+
+```bash
+RUN_TRACK_B=0 bash scripts/run_vldb_tracks.sh
+```
+
+For these experiments, use an original-only warmup state so validation rows are
+not pre-inserted into cache:
+
+```bash
+python -m scripts.build_attrsc_warmup_state \
+  --warmup-base cache/crag_repeat_v2/warmup_620.jsonl \
+  --original-only \
+  --capacity 620 \
+  --out cache/attrsc_warmup_v5_cap620_original_only.pkl
+```
 
 ### 4.2 Threshold and Formula Ablations
 
@@ -352,6 +425,9 @@ production eviction method.
 | CAP1.2 | P1 | capacity 420 | static/dynamic split comparison point |
 | CAP1.3 | P1 | capacity 620 | current main setting |
 | CAP1.4 | P1 | capacity 800 / 1000 | whether EHR is capacity-limited |
+| CAP2.1 | P1 | capacity 1240 | 2x original warmup budget; tests reduced eviction under write-back |
+| CAP2.2 | P1 | capacity 1983 | enough room for original warmup plus common generated write-backs |
+| CAP2.3 | P1 | capacity 4000 | large-cache stress point below the 6,951-row calibration pool |
 | WARM1.1 | P1 | warmup 200 with cap620 | warmup coverage sensitivity |
 | WARM1.2 | P1 | warmup 420 with cap620 | warmup coverage sensitivity |
 | WARM1.3 | P1 | warmup 620 with cap620 | current main setting |
@@ -360,7 +436,153 @@ When varying warmup size, rebuild the warmup pickle instead of truncating a
 post-hoc cache state. Otherwise age, priority, and eviction history may leak
 from the cap620 state.
 
-### 4.8 Baseline Sanity Checks
+For CAP2, rebuild a matching warmup state for every capacity:
+
+```bash
+python -m scripts.build_attrsc_warmup_state \
+  --warmup-base cache/crag_repeat_v2/warmup_620.jsonl \
+  --calib-paras cache/crag_repeat_v2/warmup/calibration_paras.jsonl \
+  --calib-hn cache/crag_repeat_v2/warmup/calibration_hn.jsonl \
+  --capacity <CAP> \
+  --out cache/attrsc_warmup_v5_cap<CAP>.pkl
+```
+
+To prebuild all CAP2 states without starting GPT evaluation:
+
+```bash
+BUILD_ONLY=1 bash scripts/run_vldb_cap2_ablation.sh
+```
+
+Capacity above 620 is most meaningful when test-time write-back is enabled or
+when the warmup builder admits more derived calibration entries. A no-write-back
+run that loads only the 620 original entries is expected to be nearly identical
+for cap620, cap800, cap1000, and larger caps; report it as a sanity control, not
+as the main capacity result.
+
+### 4.8 Cache-Entry Scale Stress
+
+SCALE1 answers the VLDB scale concern. It is intentionally separate from CAP2:
+CAP2 varies budget/capacity on the real VLDB cache; SCALE1 builds synthetic
+large cache states to measure lookup latency, memory pressure, and hard-gate
+behavior at larger entry counts.
+
+| ID | Priority | Variant | Expected question answered |
+|---|---|---|---|
+| SCALE1.1 | P1 | 1e3 cache entries | Lower VLDB-scale control |
+| SCALE1.2 | P1 | 1e4 cache entries | Mid-scale cache lookup behavior |
+| SCALE1.3 | P1 | 1e5 cache entries | Stress test for lookup latency and memory |
+
+The current real corpus has 29,689 documents, so 1e5 cache entries require
+synthetic cache-entry construction or a larger corpus. Do not report SCALE1 as
+QA quality unless the synthetic entries are replaced by real QA pairs. For now,
+report p50/p95/p99 lookup latency, memory footprint, build time, and hit rate
+diagnostics.
+
+Implementation entry point:
+
+```bash
+bash scripts/run_vldb_scale_ablation.sh
+```
+
+### 4.9 Domain-Shift Sensitivity
+
+The VLDB warmup source is balanced across five domains, 124 questions each:
+`movie`, `music`, `open`, `finance`, and `sports`. Test paraphrase and hard-neg
+rows do not store `domain` directly, but they contain `src_qid`, so the domain
+can be recovered from `warmup_620.jsonl`. Novel rows should be mapped by
+`src_qid` when present and otherwise by the selected document/source metadata.
+
+| ID | Priority | Variant | Expected question answered |
+|---|---|---|---|
+| DS1.0 | P1 | five-domain balanced control | Current cap620 main setting |
+| DS1.1 | P1 | leave-one-domain-out warmup, target-domain test | How much does AttrSC rely on same-domain warmup coverage? |
+| DS1.2 | P1 | in-domain upper bound, one run per domain | Best case when warmup and test domain match |
+| DS1.3 | P1 | low-volatility to high-volatility shift | Does movie/music/open warmup transfer to finance/sports? |
+| DS1.4 | P2 | 5x5 pairwise source-domain to target-domain matrix | Which domain pairs transfer or fail? |
+
+For DS1.1, build five warmup states, each excluding one target domain, then
+evaluate only the target-domain test rows. For DS1.2, build five domain-only
+warmup states and evaluate the matching domain's test rows. Always report both
+macro-average across domains and micro-average over examples; the paper table
+should use macro-average so large domains do not hide a brittle domain.
+
+To materialize domain splits and prebuild DS1 warmup states without GPT
+evaluation:
+
+```bash
+BUILD_ONLY=1 bash scripts/run_vldb_domain_shift.sh
+```
+
+### 4.10 Alternative Extractor Sensitivity
+
+Extractor sensitivity should rebuild the warmup state with the same extractor
+used at lookup time. A mismatch run is useful diagnostically, but it should not
+be the main result because warmup and test typed fields would come from
+different distributions.
+
+| ID | Priority | Variant | Expected question answered |
+|---|---|---|---|
+| EXT1.0 | P1 | `RuleBasedDecomposer` | Current production control; no extractor LLM calls |
+| EXT1.1 | P1 | schema-constrained LLM extractor, `gpt-4.1-mini` | Does richer extraction recover valid paraphrases or reduce FPs? |
+| EXT1.2 | P1 | hybrid rule-first, LLM fallback | Can we get most LLM-extractor gains with fewer calls? |
+| EXT1.3 | P1 | noisy-drop simulation, p=0.10/0.20/0.30 | Robustness to extractor recall loss, matching the old NoBucket study |
+| EXT1.4 | P2 | extractor mismatch: rule warmup, LLM test and LLM warmup, rule test | Deployment-risk diagnostic |
+
+For EXT1.1, cache decompositions to disk before the main run, for example
+`cache/crag_repeat_v2/decomp/gpt41mini/{warmup,test}.jsonl`, and reuse them
+across all capacity/threshold cells. Report extractor LLM calls, token cost,
+parse-failure rate, average sub-goal count, and per-type recall/proxy coverage
+in addition to EHR, FP, F1, and latency. The hybrid fallback should trigger only
+when the rule extractor returns no typed goals, low confidence, or a Tier-1
+`no_candidate` miss in offline replay.
+
+### 4.11 LLM-Based Warmup Injection
+
+Current warmup injection stores benchmark gold answers in the cache. INJ1 tests
+the more realistic setting where the warmup questions are known but the cached
+answer text is generated by `gpt-4.1-mini` through the same RAG path used at
+test time. This isolates whether AttrSC's gains depend on gold answer text
+rather than cache lookup policy.
+
+| ID | Priority | Variant | Expected question answered |
+|---|---|---|---|
+| INJ1.0 | P1 | gold injection control | Current `cache/attrsc_warmup_v5_cap620.pkl` behavior |
+| INJ1.1 | P1 | LLM-original injection | Replace the 620 original warmup answers with GPT-4.1-mini answers |
+| INJ1.2 | P1 | LLM-full-calibration injection | Replace original, warmup paraphrase, and warmup hard-neg answer text with GPT-4.1-mini generations |
+| INJ1.3 | P1 | LLM-original plus ASR gate | Insert generated warmup answers only when `ASR >= 0.70` |
+| INJ1.4 | P2 | LLM-full plus ASR threshold sweep | Sensitivity to injection quality threshold: 0.50/0.60/0.70/0.80 |
+
+Use the same question sets as the gold control, but do not copy benchmark gold
+answer text into cache entries for INJ1.1-INJ1.4. Store generated warmup answers
+under a stable path such as:
+
+```text
+cache/crag_repeat_v2/warmup_llm/gpt-4.1-mini/original_answers.jsonl
+cache/crag_repeat_v2/warmup_llm/gpt-4.1-mini/calibration_answers.jsonl
+cache/attrsc_warmup_v5_cap620_llm_original.pkl
+cache/attrsc_warmup_v5_cap620_llm_full.pkl
+```
+
+For `INJ1_llm_full` and ASR-gated full variants, treat missing generated-answer
+rows as an error so gold answer text cannot silently leak into the no-gold
+condition. To generate/build the LLM warmup states without running downstream
+evaluation yet:
+
+```bash
+BUILD_ONLY=1 GENERATE=1 bash scripts/run_vldb_inj1_ablation.sh
+```
+
+Report two layers of quality:
+
+- injection quality: warmup answer F1/EM/ASR against the hidden benchmark answer
+- downstream quality: EHR, FP, paraphrase hit, final F1, generation calls, judge
+  calls, and late-stream degradation
+
+If INJ1.1 loses F1 but keeps similar EHR, the cache policy is robust but answer
+generation quality is the bottleneck. If EHR also drops, gold injection was
+helping cache lookup or admission through cleaner answer/attribute fields.
+
+### 4.12 Baseline Sanity Checks
 
 | ID | Priority | Variant | Expected question answered |
 |---|---|---|---|
@@ -378,6 +600,84 @@ a 200-entry dynamic tier, for a total budget of 620.
 ---
 
 ## 5. Recommended Search Plan
+
+### Stage 0: Sequential Queue for Current VLDB Batch
+
+Use `scripts/run_vldb_sequential_queue.sh` as the current end-to-end driver.
+It launches one stage at a time and does not start the next stage until the
+previous command exits. The default behavior stops at the first failed stage;
+set `CONTINUE_ON_ERROR=1` only for diagnostic sweeps where partial results are
+acceptable.
+
+Overall goals for this queue:
+
+1. Establish the budget-driven calibration story: `alpha_sys` -> derived
+   threshold -> held-out observed error.
+2. Separate oracle-answer cache-decision evaluation from generated-answer
+   end-to-end stream behavior.
+3. Run matched baselines under the same encoder, capacity, and validation split.
+4. Cover the requested VLDB sensitivities: domain shift, larger capacities,
+   alternative extractors, LLM-based injection, and 1e3/1e4/1e5 scale stress.
+
+Default sequential order:
+
+| Order | Stage | Script | Main target |
+|---:|---|---|---|
+| 00 | data validation | `python -m scripts.validate_vldb_data` | dataset sanity |
+| 01 | alternative extractor artifacts | `bash scripts/run_vldb_ext1_cache.sh` | rule/noisy/LLM/hybrid decomposition caches |
+| 02 | budget calibration | `bash scripts/run_vldb_budget_calibration.sh` | BUD1/BUD2 |
+| 03 | hard-gate calibration/sweep | `bash scripts/run_vldb_hard_gate_sweep.sh` | HG1 |
+| 04 | matched baselines | `bash scripts/run_vldb_matched_baselines.sh` | MB1/ENC2 |
+| 05 | LLM-based injection | `bash scripts/run_vldb_inj1_ablation.sh` | INJ1 |
+| 06 | Track A/B split | `bash scripts/run_vldb_tracks.sh` | TRK1/TRK2 |
+| 07 | larger capacities | `bash scripts/run_vldb_cap2_ablation.sh` | CAP2 |
+| 08 | domain shift | `bash scripts/run_vldb_domain_shift.sh` | DS1 |
+| 09 | scale stress | `bash scripts/run_vldb_scale_ablation.sh` | SCALE1 |
+
+Background launch command:
+
+```bash
+nohup bash scripts/run_vldb_sequential_queue.sh \
+  > logs/vldb_ablation/sequential_queue.nohup.out 2>&1 &
+```
+
+Offline/no-API resume mode is allowed for local artifact preparation. It skips
+GPT-dependent INJ1 and Track B evaluation, but still preserves the queue order
+by running Track A, CAP2 build-only, DS1 build-only, and then SCALE1:
+
+```bash
+RUN_API_STAGES=0 RUN_EXT_LLM=0 bash scripts/run_vldb_sequential_queue.sh
+```
+
+Refresh a lightweight artifact/status audit without running experiments:
+
+```bash
+python -m scripts.audit_vldb_queue_status
+```
+
+The audit writes `logs/vldb_ablation/queue_audit/latest.json` and
+`logs/vldb_ablation/queue_audit/latest.md`.
+
+### Stage A0: Reviewer-Critical Calibration Layer
+
+Before further tuning AttrSC for best EHR, run the experiments that establish
+the paper's claimed method:
+
+1. `BUD1/BUD2`: derive thresholds from `alpha_sys` on validation rows and test
+   whether held-out negative acceptance obeys the budget.
+2. `HG1`: sweep or calibrate hard-gate thresholds so RapidFuzz/time/numeric
+   thresholds are reported as either derived values or explicit fixed constants.
+3. `MB1`: run matched offline baselines under the same encoder, capacity,
+   eviction policy, and validation split.
+4. `TRK1/TRK2`: split oracle-answer cache-decision evaluation from full
+   end-to-end stream evaluation.
+
+Output:
+
+- `results/vldb_ablation/budget_calibration/summary.json`
+- `results/vldb_ablation/hard_gate_sweep/summary.json`
+- `results/vldb_ablation/matched_baselines/*/summary.json`
+- `results/vldb_ablation/tracks/{trackA,trackB}/summary.json`
 
 ### Stage A: Offline Lookup Replay
 
@@ -414,7 +714,32 @@ For the best three configurations, run order/seed sensitivity:
 
 The selected default should not be a one-order artifact.
 
-### Stage D: Final Fair Comparison
+### Stage D: VLDB Extensions Requested from Prior MS MARCO Ablations
+
+After the P0 default is fixed, run the transferred ablation families in the
+same dependency order as the sequential queue:
+
+1. EXT1 extractor sensitivity. Rule/noisy artifacts can be prepared offline;
+   only promote the LLM and hybrid extractors to full GPT runs if replay changes
+   EHR/FP enough to justify the calls.
+2. INJ1 LLM-based injection. This is the most expensive extension because it
+   requires generating and validating a new warmup state before evaluation.
+3. TRK1/TRK2 split evaluation. Track A remains oracle-answer cache-decision
+   evaluation; Track B is the generated-answer, online write-back stream.
+4. CAP2 larger capacities for the selected AttrSC setting, first with
+   write-back off as a sanity control, then with the best ASR-gated write-back
+   policy.
+5. DS1 domain shift using the selected capacity. Domain filtering and state
+   building are offline; the full evaluation still needs GPT calls.
+6. SCALE1 cache-entry scale stress at 1e3/1e4/1e5 entries. Keep this as a
+   scale/latency table unless real QA pairs are generated at those sizes.
+7. ENC2 matched encoder reruns for BGE and ALBERT after the final matched
+   baseline protocol is fixed.
+
+Do not combine all four dimensions into one Cartesian product. The publishable
+table should vary one dimension at a time against the selected AttrSC default.
+
+### Stage E: Final Fair Comparison
 
 Compare the selected AttrSC configuration against the best fair setting of
 `context_cache`, `cortex`, `krites`, `gptcache_on`, `vcache_static`,
@@ -461,12 +786,44 @@ by the current `experiments/exp_v7_main.py` CLI yet:
    `results/vldb_ablation/<experiment_id>/`.
 5. A summary script that ranks configurations by EHR, then FP, then paraphrase
    hit, then LLM calls.
+6. Domain-filtered warmup/test materialization for DS1:
+   - map `src_qid -> domain` from `warmup_620.jsonl`
+   - emit leave-one-domain-out warmup files
+   - emit per-domain test files for paraphrase, hard-neg, and novel
+7. Capacity-aware warmup-state builder for CAP2:
+   - `cache/attrsc_warmup_v5_cap<CAP>.pkl`
+   - matching `--capacity <CAP>` in every run
+8. Decomposer selector/cache for EXT1:
+   - rule, LLM, hybrid, noisy-drop
+   - cached decomposition JSONL to avoid repeated extractor calls
+9. LLM warmup-answer generator for INJ1:
+   - GPT-4.1-mini generated answers for original and calibration rows
+   - optional ASR gating and warmup answer-quality report
+10. Budget-calibration runner for BUD/MB/TRK1:
+    - original-only warmup state
+    - validation-derived thresholds for each `alpha_sys`
+    - held-out observed error and wrong-return probability
+11. Hard-gate sweep runner for HG1:
+    - entity fuzzy threshold
+    - time-overlap threshold
+    - numeric relative tolerance
+12. Matched-baseline and encoder queue for MB1/ENC2:
+    - BGE and ALBERT
+    - same capacity, warmup protocol, validation split, and threshold grid
+13. Scale-state builder for SCALE1:
+    - synthetic 1e3/1e4/1e5 cache states
+    - lookup latency replay and memory/build metadata
 
 Suggested future scripts:
 
 ```bash
 bash scripts/run_vldb_attrsc_ablation.sh
 python -m experiments.exp_vldb_attrsc_ablation --help
+bash scripts/run_vldb_budget_calibration.sh
+bash scripts/run_vldb_hard_gate_sweep.sh
+bash scripts/run_vldb_matched_baselines.sh
+bash scripts/run_vldb_tracks.sh
+bash scripts/run_vldb_scale_ablation.sh
 ```
 
 These scripts are not required by the current main experiment, but they should
