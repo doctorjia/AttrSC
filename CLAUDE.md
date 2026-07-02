@@ -62,15 +62,6 @@ original casing.
 
 ## Datasets
 
-- **CRAG balanced** (`cache/crag_balanced/`): 200 warmup + 700 test.
-  - 3 strata (`_CRAG_STRATA` in `experiments/exp_crag_main.py:97`):
-    `paraphrase`=400 / `typed_hard_neg`=150 / `novel`=150.
-  - paraphrases have `original_qid` linking back to a warmup qid.
-  - hard_negs include `condition_swap` / `comparison_neg` / `false_premise`.
-- **CRAG v6v2** (`cache/crag_balanced_v2/`): **200-warmup pilot** — 1,983
-  warmup entries (originals + paras + hn) plus 681 test queries. Same 5-file
-  schema. The historical pilot for `experiments/exp_v7_main.py` v5 production
-  numbers. **Deprecated** for new runs — use CRAG Repeat v2 below.
 - **CRAG Repeat v2** (`cache/crag_repeat_v2/`): **620-warmup VLDB dataset —
   BUILT 2026-06-15/16** — 5-domain balanced (124 qids × 5 domains, music
   caps). Same 5-file schema, **8,533 total entries** (5,390 calibration_paras
@@ -81,32 +72,44 @@ original casing.
   `cache/crag_repeat_v2/validation_report.md`. Plan:
   `docs/VLDB_dataset_construction.md`. Build report:
   `docs/experiments/2026-06-15-vldb-data-gen-full-results.md`.
-- **CRAG v7 main hn** (`cache/crag_balanced/v7_test.jsonl`): high-cos hn
-  set (BGE cos > 0.85 with warmup) produced by `gen_v7_hn.py` +
-  `filter_v7_hn.py`. Isolates the hard-gate contribution.
-- **MS MARCO balanced**: separate, in `experiments/exp_msmarco_balanced.py`.
-  Same schema: paraphrase / typed_hard_neg / novel.
+
+The previous CRAG datasets (200-warmup `crag_balanced/`, 200-warmup v6v2
+pilot `crag_balanced_v2/`, MS MARCO balanced, HotpotQA) and their
+build / generation scripts were moved to `deprecated/cache/` and
+`deprecated/experiments/` on 2026-07-02. Do not use them for new runs.
+
+- **CRAG v7 main hn** (generated on-the-fly from `crag_repeat_v2` warmup
+  via `gen_v7_hn.py` + `filter_v7_hn.py`): high-cos hn set (BGE cos > 0.85
+  with warmup). Isolates the hard-gate contribution.
 
 ## Experiment harness
 
 - `experiments/exp_v7_main.py` — **production entry**. Runs the 12-system
-  comparison on the v7 main high_cos_hn set under the v5 AttrRetriever.
-- `experiments/exp_crag_main.py` — main entry on the original CRAG balanced
-  set. Same 12 configs.
-- Key flags: `--warmup-mode [llm|gold]`, `--threshold 0.85`, `--crag-dir`,
-  `--db-cache`, `--out`, `--configs`, `--capacity`.
-- `experiments/exp_msmarco_balanced.py` — MS MARCO variant. Hosts
-  `AttrSCAdaptiveV5Runner` (production v5 path) and the other 11 runner
-  classes.
-- `experiments/exp_crag_ablations.py` — Tier-1 / Tier-2 ablations.
+  comparison on the VLDB CRAG Repeat v2 dataset under the v5 AttrRetriever.
+  Wired into `scripts/run_vldb_main.sh`.
+- `experiments/exp_vldb_*.py` (4 files: `attrsc_ablation`,
+  `budget_calibration`, `hard_gate_sweep`, `scale_lookup`) — VLDB-specific
+  scripts.
+- `experiments/exp_crag_main.py`, `experiments/exp_msmarco_balanced.py`,
+  `experiments/exp_crag_ablations.py`, `experiments/common.py`,
+  `experiments/gptcache_wrapper.py` — **kept in place** because
+  `exp_v7_main.py` (and the A12/A13/A14 ablations) import runner classes /
+  helpers from them. `exp_crag_main.py` and `exp_msmarco_balanced.py`
+  are no longer standalone entry points; they are utility / runner modules
+  for `exp_v7_main.py`.
+- `experiments/analyze/` — result-analysis utilities.
+- Key flags: `--threshold 0.85`, `--crag-dir`, `--db-cache`, `--out`,
+  `--capacity`.
 - Runner classes (12 systems): `gptcache_off`, `gptcache_on`, `vcache_static`,
   `vcache_verified`, `attrsc_off`, `attrsc_static`, `attrsc_adaptive`,
   `gencache`, `category_cache`, `context_cache`, `cortex`, `krites`. Most
-  live in `experiments/common.py`; `AttrSCAdaptiveV5Runner` lives in
-  `experiments/exp_msmarco_balanced.py` (re-imported by `exp_v7_main.py`).
-- Adapters (still in `experiments/`): `gptcache_wrapper.py`,
-  `graphrag_adapter.py`, `hipporag_adapter.py`, `lightrag_adapter.py`,
-  `raptor_adapter.py`, `residual_retriever.py`.
+  live in `experiments/exp_msmarco_balanced.py`; re-imported by
+  `exp_v7_main.py`.
+- Baseline wrappers (still in `experiments/`): `gptcache_wrapper.py`.
+  Graph-RAG adapters (`graphrag_adapter.py`, `hipporag_adapter.py`,
+  `lightrag_adapter.py`, `raptor_adapter.py`, `residual_retriever.py`)
+  were moved to `deprecated/experiments/` on 2026-07-02; they were only
+  used by deprecated experiments.
 
 ## API surface
 
@@ -137,24 +140,31 @@ for each).
 
 ## Background experiment pattern
 
-```bash
-# Launch a v7 main run (production numbers)
-nohup python -m experiments.exp_v7_main \
-    --hn-set cache/crag_balanced/v7_test.jsonl \
-    --crag-dir cache/crag_balanced \
-    --db-cache cache/crag_enriched_local.pkl \
-    --threshold 0.85 \
-    --capacity 200 \
-    --backend openai_compat --model gpt-4.1-mini \
-    --out results/v7_main_v5 \
-    > logs/v7_main_v5.log 2>&1 &
+The single source of truth for VLDB reproduction is `scripts/run_vldb_main.sh`.
+Override `OUT_DIR`, `CAPACITY`, `TOP_K`, etc. via env vars; see the script
+header for the full list.
 
-# Launch an original CRAG balanced run
-nohup python -m experiments.exp_crag_main \
-    --crag-dir cache/crag_balanced \
-    --db-cache cache/crag_enriched_local.pkl \
-    --out results/<name> \
-    > logs/<name>.log 2>&1 &
+```bash
+# Launch the VLDB CRAG Repeat v2 main run (production numbers)
+bash scripts/run_vldb_main.sh
+
+# Launch only the attrsc_adaptive standalone run on VLDB CRAG Repeat v2
+nohup python -m experiments.exp_v7_main \
+    --warmup-file cache/crag_repeat_v2/warmup_620.jsonl \
+    --warmup-paraphrase-file cache/crag_repeat_v2/warmup/calibration_paras.jsonl \
+    --warmup-hn-file cache/crag_repeat_v2/warmup/calibration_hn.jsonl \
+    --test-paraphrase cache/crag_repeat_v2/test/test_paraphrase.jsonl \
+    --test-hn cache/crag_repeat_v2/test/test_hn.jsonl \
+    --test-novel cache/crag_repeat_v2/test/test_novel.jsonl \
+    --crag-dir cache/crag_repeat_v2 \
+    --db-cache cache/crag_repeat_v2/content_db.pkl \
+    --warmup-state cache/attrsc_warmup_v5_cap620.pkl \
+    --capacity 620 \
+    --threshold 0.85 \
+    --backend openai_compat --model gpt-4.1-mini \
+    --out results/vldb_main \
+    --systems attrsc_adaptive \
+    > logs/vldb_main_attrsc_adaptive.log 2>&1 &
 ```
 
 - Check progress: `tail -30 logs/<name>.log` + `ps -p <pid>`.

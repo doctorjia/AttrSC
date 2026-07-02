@@ -256,3 +256,92 @@ This `deprecated/` folder is a one-time consolidation performed on
 2026-06-12 to mark the v5 design as the source of truth. **Do not add
 new code, docs, or results to `deprecated/`.** All new work goes into
 `attrhc/`, `docs/`, `experiments/`, and `results/` (top-level).
+
+## 2026-07-02 VLDB CRAG Repeat v2 + AttrSC v5 cleanup
+
+Second one-time consolidation. The repository now has a single source of
+truth — the **VLDB CRAG Repeat v2 dataset** (`cache/crag_repeat_v2/`) and
+the **AttrSC v5 production code** (`attrhc/` + `docs/AttrSC_design_v5.md`).
+Every file not on the VLDB CRAG Repeat v2 / AttrSC v5 path was moved here.
+
+### What moved (this round)
+
+**`experiments/` (22 files moved)**
+- `exp_completeness_synth.py`, `exp_dropout_latency.py`, `exp_n_no_bucket.py`,
+  `exp_n_scale.py`, `exp_n1_multi_embed.py`, `exp_struct_coverage.py`
+  — old EXP-N experiments, pre-VLDB.
+- `build_crag_db.py`, `build_entity_swap_stratum.py`, `build_popqa_corpus.py`,
+  `build_typed_negatives.py`, `gen_crag_hardneg_v2.py`, `gen_crag_paraphrase.py`,
+  `gen_crag_warmup.py`, `gen_msmarco_balanced.py`, `gen_msmarco_repeat.py`,
+  `train_typed_encoder.py`, `rebuild_db_local.py`
+  — old dataset-build / model-train scripts, pre-VLDB.
+- `graphrag_adapter.py`, `hipporag_adapter.py`, `lightrag_adapter.py`,
+  `raptor_adapter.py`, `residual_retriever.py`
+  — graph-RAG adapters only used by deprecated experiments.
+
+**`scripts/` (12 files moved)**
+- `build_v6v2_attrs.py`, `build_v6v2_content_db.py`, `gen_v6v2_data.py`,
+  `run_v6v2_main.sh`, `run_v6v2_pipeline.sh`
+  — v6v2 200-warmup pilot (the predecessor of VLDB Repeat v2; replaced by
+  the 620-warmup VLDB dataset).
+- `attr_verify.py`, `download_datasets.py`, `eval_nollm.py`,
+  `run_exp1_all.sh`, `run_exp2_all.sh`, `run_exp_n3_seeds.sh`
+  — old utility scripts.
+
+**`tests/` (6 files moved)**
+- `test_v6v2_attr_verify.py`, `test_v6v2_attrs_pipeline.py`,
+  `test_v6v2_content_db_pipeline.py`, `test_v6v2_warmup_state.py`
+  — tests for the v6v2 pilot scripts.
+- `test_gptcache_wrapper.py`, `test_vcache_wrapper.py`
+  — tests for baseline wrappers; replaced by the end-to-end v7 main
+  evaluation.
+
+**`docs/` (11 files moved)**
+- `docs/experiments/2026-06-03-crag-offline-pipeline.md` and the five
+  `2026-06-08-…` / `2026-06-09-…` / `2026-06-11-…` v6v2 reports.
+- `docs/superpowers/specs/2026-06-08-v6v2-*.md` (3 v6v2 specs) and
+  `docs/superpowers/plans/2026-06-08-v6v2-*.md` (2 v6v2 plans).
+
+**`results/` (8 dirs moved)**
+- `v6_v2_main/`, `v6_v2_pilot/`, `v6v2_attrhc_only/`, `v6v2_baselines/`
+  — v6v2 pilot results.
+- `exp_msmarco_balanced_v1/`, `exp_msmarco_balanced_v2/`,
+  `exp_msmarco_balanced_v3/` — MS MARCO results.
+- `ablation_A12_legacy/` — the pre-v5 `attrsc_adaptive_v0` legacy path.
+
+**`reports/` (entire dir removed; 5 files moved)**
+- `ablations_summary.md`, `build_ablations_xlsx.py`, `build_v6_xlsx.py`,
+  `exp_crag_ablations_summary.xlsx`, `exp_crag_goldwarmup_v6_summary.xlsx`
+  — pre-v5 xlsx report builders.
+
+### What stays at top level (not deprecated)
+
+| Path | Role |
+|---|---|
+| `attrhc/` | AttrSC v5 production code (full tree, including the banner-deprecated ablation modules) |
+| `baselines/` | 12-system baseline wrappers used by `exp_v7_main` |
+| `experiments/exp_v7_main.py` | VLDB CRAG Repeat v2 main entry (12-system comparison) |
+| `experiments/exp_vldb_*.py` (4 files) | VLDB-specific calibration / ablation / scale scripts |
+| `experiments/exp_crag_main.py`, `experiments/exp_msmarco_balanced.py`, `experiments/exp_crag_ablations.py`, `experiments/common.py`, `experiments/gptcache_wrapper.py` | Kept in place — `exp_v7_main.py` and the A12/A13/A14 ablations import runner classes / helpers from them |
+| `experiments/analyze/` | Result-analysis utilities |
+| `scripts/run_vldb_*.sh`, `scripts/build_*.py`, `scripts/cache_vldb_*.py`, `scripts/validate_vldb_data.py`, `scripts/materialize_vldb_domain_shift.py`, `scripts/audit_vldb_queue_status.py`, `scripts/generate_vldb_llm_warmup_answers.py`, `scripts/filter_v7_hn.py`, `scripts/gen_v7_hn.py`, `scripts/run_ablations_v5.py`, `scripts/run_v5_adaptive.sh`, `scripts/run_v7_main_v5_gate_abcd.sh`, `scripts/run_a12_a13_a14_p11_p12*.sh` | VLDB / v5 / v7 main / A12-A14 / P11-P12 entry points |
+| `tests/` (13 files remaining) | v5 unit tests |
+| `docs/AttrSC_design_v5.md`, `docs/cache_eviction_theory.md`, `docs/retrieval_theory.md`, `docs/tier1-completeness-and-tier2-derivation.md`, `docs/VLDB_dataset_construction.md`, `docs/vldb_experiment_results_index.md` | v5 + VLDB source-of-truth docs |
+| `docs/experiments/2026-06-15-vldb-data-gen-full-results.md`, `docs/experiments/ablation_reports/` | VLDB data-gen and ablation reports |
+| `docs/superpowers/specs/2026-06-10-tier2-tau-v5-design.md`, `docs/superpowers/specs/2026-06-11-lookup-aligned-eviction-design.md`, `docs/superpowers/plans/2026-06-11-attrhc-skyline-removal.md` | v5 design specs / plans |
+| `results/v7_main_v5*`, `results/vldb_*`, `results/ablation_A12_{adaptive_v5,static}/`, `results/ablation_A13_*/`, `results/ablation_A14_full/` | VLDB production + active ablation results |
+| `cache/crag_repeat_v2/`, `cache/attrsc_warmup_v5*.pkl`, `cache/crag_enriched_*.pkl`, `cache/crag_task3_raw/`, `cache/vldb_scale_states/` | VLDB dataset + warmup state + content DB source |
+
+### Verification
+
+After the move, the production path was re-verified:
+
+```text
+attrhc: all production imports OK
+experiments: all production imports OK
+scripts: all production imports OK
+pytest tests/ → 151 passed, 1 deselected (pre-existing
+  test_rule_based_decomposer.py::test_pipeline_with_rule_based_decomposer
+  failure on `use_skyline_retrieval` kwarg; pre-dates this cleanup on
+  commit 1ccd907).
+```
