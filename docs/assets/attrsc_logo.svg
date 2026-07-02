@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" width="360" height="120" role="img" aria-label="AttrSC logo">
+  <defs>
+    <linearGradient id="attrsc-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+    <linearGradient id="chip-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Hex / chip stack representing typed attributes -->
+  <g transform="translate(20,20)">
+    <!-- chip 1 -->
+    <rect x="0" y="0" width="80" height="20" rx="6" fill="url(#chip-grad)" opacity="0.95"/>
+    <text x="40" y="14" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+          font-size="11" font-weight="700" fill="#fff" text-anchor="middle">ENTITY</text>
+
+    <!-- chip 2 -->
+    <rect x="0" y="24" width="80" height="20" rx="6" fill="url(#chip-grad)" opacity="0.85"/>
+    <text x="40" y="38" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+          font-size="11" font-weight="700" fill="#fff" text-anchor="middle">TIME</text>
+
+    <!-- chip 3 -->
+    <rect x="0" y="48" width="80" height="20" rx="6" fill="url(#chip-grad)" opacity="0.75"/>
+    <text x="40" y="62" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+          font-size="11" font-weight="700" fill="#fff" text-anchor="middle">NUMERIC</text>
+
+    <!-- chip 4 -->
+    <rect x="0" y="72" width="80" height="20" rx="6" fill="url(#chip-grad)" opacity="0.65"/>
+    <text x="40" y="86" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+          font-size="11" font-weight="700" fill="#fff" text-anchor="middle">GEO</text>
+  </g>
+
+  <!-- Cosine / arc over the chips -->
+  <g transform="translate(0,0)" fill="none" stroke="url(#attrsc-grad)" stroke-width="3" stroke-linecap="round">
+    <path d="M 30 95 Q 70 10 110 60"/>
+    <circle cx="30" cy="95" r="4" fill="#4F46E5" stroke="none"/>
+    <circle cx="110" cy="60" r="4" fill="#06B6D4" stroke="none"/>
+  </g>
+
+  <!-- Word mark -->
+  <g transform="translate(135,40)">
+    <text x="0" y="0" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+          font-size="38" font-weight="800" fill="#0F172A" letter-spacing="-1">AttrSC</text>
+    <text x="0" y="26" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+          font-size="14" font-weight="500" fill="#475569">Attribute-aware Semantic Cache</text>
+    <text x="0" y="46" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+          font-size="11" font-weight="500" fill="#64748B">typed hard gate · closed-form τ(e, q)</text>
+  </g>
+</svg>
