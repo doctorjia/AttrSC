@@ -24,8 +24,7 @@
 <p align="center">
   <a href="#-quick-start">Quick start</a> ·
   <a href="#-how-it-works">How it works</a> ·
-  <a href="#-reproducing-the-vldb-numbers">Reproduce VLDB</a> ·
-  <a href="#-citation">Citation</a>
+  <a href="#-reproducing-the-experiment-results">Reproduce experiments</a>
 </p>
 
 ---
@@ -194,7 +193,7 @@ cosine caches would wrongly serve. Tier 2 is what lets the threshold
 
 ---
 
-## 📊 Reproducing the VLDB numbers
+## 📊 Reproducing the experiment results
 
 The full reproduction uses the **CRAG Repeat v2** dataset (620 warmup qids,
 5 domains, 8 533 entries, 1.91 GB ContentDB). The dataset is *not* shipped
@@ -252,22 +251,6 @@ AttrSC/
 │   └── data/                   (5 qid demo slice, 6 KB)
 ├── tests/                    ← v5 unit tests
 └── deprecated/               ← historical artifacts (do not use)
-```
-
----
-
-## 📝 Citation
-
-If you use AttrSC in academic work, please cite the VLDB paper:
-
-```bibtex
-@inproceedings{attrsc2026vldb,
-  title     = {AttrSC: An Attribute-Aware Semantic Cache for
-               Efficient Retrieval-Augmented Generation},
-  author    = {{AttrSC authors}},
-  booktitle = {Proceedings of the VLDB Endowment},
-  year      = {2026},
-}
 ```
 
 ---
