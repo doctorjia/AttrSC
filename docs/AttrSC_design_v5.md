@@ -1,9 +1,12 @@
 # AttrSC System Design — v5
 
 > **Version:** 2026-06-10  
+> **Documentation revision:** 2026-08-17 (standalone LLM semantic-cache scope)
 > **Previous version:** v4-revised (2026-06-05)  
-> **Status:** Production. `attrsc_adaptive` is the primary adaptive system
-> (formerly `attrsc_adaptive_v5`).
+> **Status:** The standalone fixed-threshold cache path is maintained.
+> `attrsc_adaptive` remains the primary adaptive design, but its lookup
+> wrapper has an intentionally unresolved legacy helper import after the
+> bundled retrieval store was removed.
 > The `attrsc_adaptive_v0` path (PerEntryOnlineLearner) is retained for ablation only.
 > This document gives the complete, self-contained design of AttrSC v5, including
 > a mathematically rigorous treatment of the closed-form Tier 2 threshold τ(e, q).
@@ -12,30 +15,32 @@
 
 ## Overview
 
-AttrSC (Attribute-aware Semantic Cache) is a typed query cache for LLM-based
-RAG pipelines. It decomposes user queries into structured sub-goals (entity,
-time, numeric, geo, semantic), stores cached answers with matching typed
-attribute buckets, and uses a two-tier lookup that first applies a **hard
-structural gate** and then a **soft semantic threshold** — avoiding the
-false-positive failures of pure cosine similarity caches.
+AttrSC (Attribute-aware Semantic Cache) is a typed response cache for LLM
+systems. It is a data-management component: it stores complete
+query-response records, organizes them by typed attributes, and decides
+whether an existing record is safe to reuse for a new request.
+
+AttrSC decomposes requests into structured sub-goals (entity, time, numeric,
+geo, semantic, and operation), then applies a **hard compatibility gate**
+followed by a **soft semantic threshold**. This prevents a high cosine score
+from overriding a meaningful structural conflict.
 
 ```
                     ┌─────────────────────────────────┐
-  OFFLINE           │   Content DB + Cache Warmup     │
-  ────────────────  │   (enrichment, decomposition,   │
-                    │    synthetic QA, gold injection) │
+  PREPARE           │ trusted query-response records  │
+  ────────────────  │ decompose → encode → insert     │
                     └───────────────┬─────────────────┘
                                     │
                     ┌───────────────▼─────────────────┐
-  ONLINE            │   Query → Decompose → Lookup    │
-  ────────────────  │   HIT: return cached answer      │
-                    │   MISS: Skyline RAG → LLM → WB  │
+  SERVE             │ request → decompose → lookup    │
+  ────────────────  │ HIT: reuse stored response      │
+                    │ MISS: return control to caller  │
                     └─────────────────────────────────┘
 ```
 
-The production lookup is **strictly two-tier**. There is no third "Pareto
+The v5 lookup design is **strictly two-tier**. There is no third "Pareto
 filter" lookup mode — earlier `lookup_three_signal` was a Pareto-filtered
-cosine path that has been removed. The two supported lookup modes are:
+cosine path that has been removed. The two lookup surfaces are:
 
 - `lookup_two_tier` — static cosine threshold (Strategy A)
 - `lookup_tier2_v5` — closed-form attribute-theoretic threshold τ(e, q) (Strategy B, v5)
@@ -45,78 +50,43 @@ for ablation comparison only and is not recommended for production.
 
 ---
 
-## Part I — Offline: Preparation
+## Part I — Offline: Cache Preparation
 
-### 1.1 Content Database Construction with Adaptive Attributes
+### 1.1 Query-Response Entry Construction
 
-**Implementation:** `attrhc/retrieval/content_db.py` (`Document`, `ContentDB`),
-`attrhc/retrieval/doc_enricher.py` (`DocEnricher`).
+**Implementation:** `attrhc/cache/entry.py`, `attrhc/cache/attrhc.py`,
+`attrhc/decompose/rule_based.py`.
 
-Each retrieved passage is stored as a `Document` with:
+Each `CacheEntry` stores a complete reusable response and the metadata needed
+to govern reuse:
 
 | Field | Type | Description |
-|-------|------|-------------|
-| `doc_id` | `str` | Stable identifier |
-| `text` | `str` | Raw passage text |
-| `embedding` | `np.ndarray (dim,)` | Dense text embedding (BGE-base 768-dim or OpenAI 1536-dim), L2-normalised |
-| `entity_embs` | `list[np.ndarray]` | One 768-dim embedding per NER entity (PERSON/ORG/PRODUCT/NORP/FAC/EVENT/WORK_OF_ART) |
-| `entity_names` | `list[str]` | Raw entity name strings (for AttributeIndex exact matching) |
-| `geo_embs` | `list[np.ndarray]` | One 768-dim embedding per geo mention (GPE/LOC) |
-| `geo_names` | `list[str]` | Raw geo name strings |
-| `time_ranges` | `list[(float, float)]` | Unix timestamp pairs from date expressions |
-| `numeric_vals` | `list[float]` | Raw numeric values from MONEY/QUANTITY/PERCENT/CARDINAL |
+|---|---|---|
+| `query` | `str` | Original request |
+| `answer` | `str` | Complete reusable response |
+| `query_embedding` | `np.ndarray (dim,)` | Dense request embedding |
+| `buckets` | `dict[AttrType, AttributeBucket]` | Typed entity, time, numeric, geo, and category values |
+| `query_op` | `str` | Requested operation class |
+| `predicate` | `str` | Extracted predicate for compatibility checks |
+| `confidence` | `float` | Admission or feedback confidence |
+| `created_at`, `last_hit_at`, `hit_count` | scalar metadata | Recency and reuse statistics |
+| `priority` | `str` | Retention hint for capacity management |
 
-**Enrichment pipeline (`DocEnricher.enrich_batch`):**
+The cache accepts entries supplied by the application. It does not prescribe
+how the response was produced. This keeps cache policy independent of model
+provider, tool orchestration, and application architecture.
 
-1. Run `spaCy en_core_web_sm` on each document text (batched, CPU-efficient).
-2. Map NER labels:
-   - `PERSON, ORG, PRODUCT, …` → `entity_embs`, `entity_names`
-   - `GPE, LOC` → `geo_embs`, `geo_names`
-   - `DATE, TIME` → `time_ranges` via `parse_ts_range()`:
-     - Pure 4-digit year `"2020"` → `[ts(2020-01-01), ts(2021-01-01))` (non-degenerate interval)
-     - All others via `dateutil.parser`, fallback to year-range regex
-   - `MONEY, QUANTITY, PERCENT, CARDINAL, ORDINAL` → `numeric_vals`
-3. Batch-encode all entity/geo texts in a single `TextEncoder.encode()` call.
-4. Store in `ContentDB` via `add_attributed()`.
+### 1.2 Cache Warmup
 
-**AttributeIndex** (`attrhc/retrieval/attr_index.py`):  
-Post-enrichment, a keyword lookup table is built from `entity_names` and
-`geo_names`. Also indexes noun chunks from document text for domain terms
-(e.g., "photosynthesis", "mortgage rate") that NER misses. Used by
-`RuleBasedDecomposer` at query time.
+Warmup consumes trusted query-response pairs from an application trace,
+benchmark, or curated seed set. Every source uses the same construction path.
 
-```
-_entity_map: {normalized_key → (canonical_text, set[doc_id])}
-_geo_map:    {normalized_key → (canonical_text, set[doc_id])}
-Normalisation: lowercase, strip punctuation, collapse whitespace
-```
-
----
-
-### 1.2 AttrSC Cache Warmup
-
-Two modes are supported. Both produce `CacheEntry` objects in the same format.
-
-#### Mode A — LLM Synthetic QA Generation
-
-**Implementation:** `attrhc/offline/synthetic_qa.py` (`warmup_cache_from_db`)
-
-For each enriched document in `ContentDB`:
-1. Prompt LLM: *"Generate N factual question-answer pairs whose answers can
-   be found in this document."* (first 3000 chars)
-2. Parse JSON response → `[(question, answer), ...]`
-3. Decompose each question via `Decomposer` (or `RuleBasedDecomposer`)
-4. Encode and insert a `CacheEntry` with the document's `doc_id` as evidence
-
-This mode builds organic cache coverage from the document collection, no
-ground-truth labels needed.
-
-#### Mode B — Gold Answer Injection (used in experiments)
+#### Trusted Answer Injection
 
 **Implementation:** `experiments/common.py` (`direct_inject_warmup`),
 `experiments/exp_msmarco_balanced.py` (`_inject_warmup_attrhc`).
 
-For each warmup example `(question, gold_answer)`:
+For each warmup record `(question, trusted_answer)`:
 1. Decompose query with `RuleBasedDecomposer` (no LLM, <50ms)
 2. Encode `query_embedding = TextEncoder.encode([question])`
 3. Build `CacheEntry` with typed buckets:
@@ -124,16 +94,35 @@ For each warmup example `(question, gold_answer)`:
    - `TimeSubGoal` → `AttrPayload(value=(ts0, ts1), embedding=zeros(1), raw_text="start..end")` in `AttrType.TIME` bucket
    - `NumericSubGoal` → `AttrPayload(value=v, embedding=zeros(1))` in `AttrType.NUMERIC` bucket
    - `GeoSubGoal` → `AttrPayload(value=name, embedding=TextEncoder.encode([name]), raw_text=name)` in `AttrType.GEO` bucket
-4. `cache.insert(entry)` — entry has `answer = gold_answer`, `confidence = 0.9`
+4. `cache.insert(entry)` — entry has `answer = trusted_answer` and an
+   application-selected confidence
 
-**Decoupling property:** Gold injection ensures that on a correct cache hit,
+**Decoupling property:** Trusted injection ensures that on a correct cache hit,
 the returned answer is the exact gold string, giving EM = 1 / F1 ≈ 1.0. On
 a false-positive hit (wrong entity returned), EM = 0 / F1 < 0.5. This
 cleanly separates accuracy signal from LLM generation variance.
 
 ---
 
-### 1.3 Cache Dropout (Capacity-Bounded Eviction at Insert Time)
+### 1.3 Dataset Roles and Local Layout
+
+The primary reproducible workload is **MS MARCO v2.1** from Hugging Face
+(`microsoft/ms_marco`, config `v2.1`). `data_pipeline.load_msmarco` is the
+default loader, and its optional `path` argument controls the Hugging Face
+cache location. Materialized experiment files live in `cache/ms_marco/`:
+
+- `warmup.jsonl` — answer-bearing warmup queries with source passages;
+- `test.jsonl` — paraphrase, hard-negative, and novel strata with passages;
+- `huggingface/` — local Hugging Face download cache.
+
+`scripts/run_main.sh` and `experiments/exp_msmarco_balanced.py` are the primary
+cache-comparison workload. CRAG Repeat v2 remains a **supplemental controlled
+stress test** under `cache/crag_repeat_v2/`. Dataset selection is explicit so
+that a missing local artifact never changes the evaluation distribution.
+
+---
+
+### 1.4 Cache Dropout (Capacity-Bounded Eviction at Insert Time)
 
 **Implementation:** `attrhc/cache/attrhc.py` (`AttrSC._dropout()`),
 `attrhc/cache/eviction.py` (`evict_to_capacity()`).
@@ -157,13 +146,11 @@ Where:
 | `original_bonus(e)` | `δ` if `entry.priority == "original"`, else `0` | Keeps curated warmup entries from being displaced too aggressively by write-back entries. |
 
 Entries with the **lowest** score are evicted first until the cache is back
-under capacity. This replaces the earlier HV-guided Pareto dropout machinery
-for cache entries; Pareto selection remains relevant only to the RAG document
-retrieval path.
+under capacity. This replaces the earlier HV-guided Pareto dropout machinery.
 
 ---
 
-## Part II — Online: Caching & RAG
+## Part II — Online: Cache Lookup and Response Reuse
 
 ### 2.1 Query Decomposition
 
@@ -202,7 +189,7 @@ if their cosine similarity is high.
 | `RANKING` | *highest, lowest, most recent, latest, earliest, oldest, youngest, first \<noun\>, last \<time\>, best, worst, top-N* | A single extremal item from an ordered set |
 | `COMPARISON` | *versus, vs., more than, less than, higher than, compared to, difference between* | A relative ordering or delta between two items |
 | `AGGREGATION` | *how many, how much, total number of, count of* | A count or sum |
-| `LOOKUP` | (default; no structural marker) | A plain factual retrieval |
+| `LOOKUP` | (default; no structural marker) | A plain factual lookup |
 
 **Incompatibility matrix** (symmetric; used by Tier 1 structural gate):
 
@@ -332,7 +319,11 @@ _YEAR_RE       = r"\b(1[0-9]{3}|2[0-9]{3})\b"                 # standalone 4-dig
 Year range → `TimeSubGoal(start=min(y1,y2), end=max(y1,y2), confidence=0.75)`  
 Single year → `TimeSubGoal(start=y, end=y, confidence=0.70)`
 
-#### Step 3: AttributeIndex Domain Keyword Matching
+#### Step 3: Optional Attribute Resolver
+
+The standalone decomposer does not require an external attribute resolver.
+Legacy integrations may supply one to map domain terms that NER misses, but
+that hook is outside the supported cache contract.
 
 If an `AttributeIndex` is attached, it performs longest-match substring
 lookup against all stored entity/geo keys. Catches domain terms that NER
@@ -418,7 +409,7 @@ CacheEntry:
   query_embedding:  np.ndarray(dim,) # dense query vector (BGE or OpenAI)
   buckets:          dict[AttrType → AttributeBucket]
                     # each bucket: list[AttrPayload(value, embedding, raw_text)]
-  evidence_ids:     list[str]        # doc_ids from ContentDB used to generate answer
+  evidence_ids:     list[str]        # legacy opaque provenance identifiers
   predicate:        str              # ROOT content-verb lemma ("direct","star","bear","")
   query_op:         str              # structural op class ("lookup","ranking",…)
   confidence:       float ∈ [0,1]   # EWMA-updated hit quality signal
@@ -539,7 +530,7 @@ $$
 
 where $\tau_0 = 0.85$ is the global static threshold and $\mathbf{q}$ is
 the dense query embedding. HIT returns entry $e^* = \arg\max$; MISS
-falls through to Skyline RAG.
+returns control to the caller.
 
 **Key property:** Tier 1 is entirely independent of the cosine threshold.
 Lowering/raising `cosine_threshold` changes recall, never precision on
@@ -769,7 +760,7 @@ per-query post-hoc analysis of which component drove the threshold.
 | Implicit time-sensitive ("current stock price") | 0 | 0.8 | 0 | **0.906** | Bar raised; FP blocked |
 | Explicit-anchored financial ("AAPL price Jan 3 2023") | 0 | 0.8 | 0.5 | **0.878** | Implicit term halved by anchoring |
 | Full-conflict (entity + geo mismatch) | 0.5 | 0.3 | 0.5 | **0.896** | Both terms active |
-| Generic RAG fallback (RawSubGoal only) | 0 | 0.2 | 0 | **0.864** | Conservative prior |
+| Generic caller fallback (RawSubGoal only) | 0 | 0.2 | 0 | **0.864** | Conservative prior |
 
 **Empirical result on CRAG balanced (n=954):** paraphrase hit = 0.953
 (vs static 0.967, Δ = −1.4pp), EHR = 0.1604 (vs static 0.1468,
@@ -789,7 +780,7 @@ it is **not** part of the `adaptive_v5` lookup pipeline. It is documented
 here for completeness and to explain the design choice of not using an
 LLM judge in Strategy B.
 
-**Inputs:** `(cached_answer, retrieved_docs, sub_goals)`  
+**Inputs:** `(cached_answer, validation_contexts, sub_goals)`
 **Output:** `(correct: bool, grounding_score: float)`
 
 **Grounding score formula:**
@@ -804,9 +795,9 @@ correct = (grounding >= 0.50)
 
 | Component | Method | Checks |
 |-----------|--------|--------|
-| **entity_score** | spaCy NER on cached_answer; rapidfuzz WRatio ≥ 85 against doc entities | Are key named entities in the answer supported by retrieved docs? |
-| **keyword_score** | spaCy noun chunks; partial_ratio ≥ 80 against doc keywords | Are key noun phrases grounded in docs? |
-| **attribute_score** | For each sub_goal, check typed value (year / number / entity name) appears in both answer and doc_text | Are structured attribute values consistent? |
+| **entity_score** | spaCy NER on cached answer; rapidfuzz WRatio ≥ 85 against validation-context entities | Are key named entities supported by caller-provided context? |
+| **keyword_score** | spaCy noun chunks; partial_ratio ≥ 80 against validation-context keywords | Are key noun phrases grounded in caller-provided context? |
+| **attribute_score** | For each sub-goal, check whether its typed value appears in both answer and validation context | Are structured attribute values consistent? |
 
 vs. vCache LLM-as-Judge: vCache calls an LLM to verify each cache hit
 during online learning, incurring token cost on every observation. AEJ
@@ -815,66 +806,28 @@ dependency.
 
 ---
 
-### 2.3 Cache Miss Path: Skyline RAG Retrieval
+### 2.3 Miss Contract
 
-**Implementation:** `attrhc/retrieval/skyline_retriever.py`
-(`SkylineRetriever.retrieve_for_subgoals`).
+A miss is an abstention decision. AttrSC returns control to its caller and
+does not prescribe the next computation. The application may run an LLM,
+invoke tools, execute an agent workflow, or use another response-producing
+path.
 
-On cache miss, retrieve top-k documents using the same three-signal Pareto
-scoring as the cache lookup, but applied to the document corpus. The 3-D
-phi design (see `docs/skyline-retrieval.md` for the full design memo)
-optimises away the per-doc Python loops over `entity_embs / time_ranges /
-numeric_vals / geo_embs` that previously dominated retrieval latency.
+Keeping miss handling outside the cache establishes a narrow systems boundary:
 
-For each document `d` in `ContentDB`, compute three scalars:
+1. AttrSC owns candidate selection, compatibility, acceptance, cache
+   statistics, and eviction.
+2. The application owns response production, validation, and side effects.
+3. The application may attach opaque provenance identifiers, but AttrSC does
+   not resolve or manage the referenced objects.
 
-| Signal | Formula | Complexity |
-|--------|---------|------------|
-| **ω** | `((d.embedding · q_emb + 1) / 2)` — raw cosine in [0,1] for ranking; **plateau-binned `B = 10`** version used for Pareto (so ties don't block dominance) | O(N·d), single BLAS matmul |
-| **φ_attr** | `mean_k match(d, g_k)` over typed sub-goals (Entity/Time/Numeric/Geo). Per-type match: `max_e cos(g_emb, e)` for Entity/Geo; `overlap(g.range, d.time_ranges)` for Time; `1.0` if any `d.numeric_vals` within 5% of `g.value` for Numeric. Falls back to substring on `entity_names` / `geo_names` if embeddings missing. SemanticSubGoal → 1.0 (neutral, let ω rank). | O(N · K_sg) similarity checks |
-| **φ_pres** | `mean_k I(key_term(g_k) ∈ d.text, lower)` for typed sub-goals + **soft cosine contribution** `(cos(g_emb, d.embedding) + 1)/2` for each `SemanticSubGoal` (averaged over the same `K_sg` denominator) | O(N · K_sg) substring + cosine |
+### 2.4 Admission and Write-Back
 
-**Pareto skyline selection:** documents not dominated in all three
-dimensions (using the plateau-binned ω so ties don't block dominance;
-strict `>` in at least one dim is required for a doc to dominate).
-Ranked within the skyline by **raw** ω as tie-breaker.
-
-**Backfill (LLM context padding):** a non-empty skyline is not
-guaranteed to be ≥ top_k — the dominant cluster may have < top_k members.
-After skyline selection we backfill with the next-highest-raw-ω
-non-skyline docs (still inside the pre-filter) until the LLM gets a full
-top_k context. This trades Pareto purity for completeness: the LLM
-always sees top_k candidates, and the order is "skyline first, dense
-backfill second."
-
-**Semantic pre-filter:** φ_attr and φ_pres are computed on the top
-`N_pre = max(top_k·4, 40)` docs by **raw** ω (not the plateau-binned
-version — that would collapse intra-bin ordering). This is what makes
-Pareto tractable on a 10k-doc corpus: O(N²) → O(N_pre²) ≈ 50000× faster.
-
-**Fallback:** if the Pareto skyline is empty (degenerate case, e.g.,
-all candidates tied in all 3 dims), falls back to pure dense top-k by
-cosine.
-
-The retrieved passages are concatenated as evidence and passed to the LLM
-for generation.
-
-> Implementation detail: `key_term(g)` for a `TimeSubGoal` extracts only
-> the 4-digit year from `g.start` to avoid month/day format mismatches; for
-> a `NumericSubGoal` the value is integer-formatted when integral (so `"7"`
-> matches `"after 7"` correctly). The `overlap(g.range, d.time_ranges)`
-> formula in φ_attr parses ISO dates via `_parse_iso_to_ts` and returns
-> `min(1, ov_secs / sg_span_secs)`. See `docs/skyline-retrieval.md` for
-> the benchmark showing the 581× → ~5ms speedup (N=3000 docs).
-
----
-
-### 2.4 Write-Back
-
-After LLM generation, if `write_back = True` and the answer quality
-exceeds `write_back_threshold` (default 0.7, evaluated via `Evaluator`),
-a new `CacheEntry` is constructed and inserted into the cache. This
-enables progressive cache population during deployment.
+After a caller computes a response, it may construct a new `CacheEntry` and
+insert it. Admission policy remains caller-controlled; recommended inputs are a
+quality signal, request scope, freshness requirements, and a priority hint.
+This enables progressive cache population without coupling the cache to any
+particular LLM runtime.
 
 ---
 
@@ -946,16 +899,8 @@ enforced; the only degree of freedom is the threshold source.
 - **τ(e,q) spec document** (motivation, formal definitions, acceptance
   criteria, non-goals) — see
   `docs/superpowers/specs/2026-06-10-tier2-tau-v5-design.md`.
-- **Experimental results** (CRAG balanced, 954-query evaluation, all
-  12 systems, EHR comparison, per-stratum breakdown) — see
-  `docs/experiments/2026-06-08-v6v2-main-eval-results.md`.
-- **Adaptive threshold model details** (refit triggers, CI margin, AEJ
-  pseudo-positive/negative rules, fallback hierarchy for ablation `adaptive` mode) — see
-  `docs/AdaptiveThreshold.md`.
-- **Skyline retrieval design memo** (3-D phi derivation, complexity
-  analysis, benchmark numbers) — see `docs/skyline-retrieval.md`.
-- **Motivation, claim structure, and FP attribution on HotpotQA / PopQA** —
-  see `docs/motivation.md`.
+- Historical experiment reports and superseded threshold designs live under
+  `deprecated/docs/` and are not part of the current cache specification.
 
 ---
 
@@ -974,6 +919,15 @@ enforced; the only degree of freedom is the threshold source.
 | Summary Table | Replaced qualitative table with quantitative EHR/stratum comparison | Reflects actual experimental outcomes |
 | Key file index | Added `tau_v5.py`, `tier2_lookup_v5.py` | New implementation files |
 
+## Documentation and scope update (2026-08-17)
+
+| Area | Change | Rationale |
+|---|---|---|
+| Project boundary | Repositioned AttrSC as a standalone semantic response cache for LLM systems | Makes the data-management contribution explicit |
+| Miss behavior | A miss now returns control to the caller | Decouples cache policy from response-generation infrastructure |
+| Workloads | MS MARCO remains the primary public request workload; CRAG Repeat v2 remains a supplemental stress test | Preserves cache-decision evidence without bundling an application stack |
+| Evaluation baseline | Completed GenCache's CodeGenLLM, ValidLLM, guarded reusable-program generation, and execution path; see `docs/experiments/gencache-baseline.md` | Ensures `gencache` measures the published generative cache rather than cluster-only answer reuse |
+
 ## Changelog (v4 → v4-revised)
 
 | Section | Change | Rationale |
@@ -985,7 +939,7 @@ enforced; the only degree of freedom is the threshold source.
 | §2.2.5 | AEJ is **zero-LLM** (spaCy + rapidfuzz) | v4 did not describe AEJ at all; docstring + AdaptiveThreshold.md both say "zero-LLM oracle". |
 | §2.1 | Added `RawSubGoal` to the sub-goal list | v4 listed only 5 types; the schema has 6. |
 | §2.1 | Added spaCy case-sensitivity caveat and its interaction with the new "skip if no bucket" rule | The lowercase-warmup bug that motivated `492e268` is now explicitly described. |
-| §2.3 | Adopted 3-D phi from `docs/skyline-retrieval.md` (BLAS ω + scalar φ_attr + string φ_pres) | v4 described typed-phi with per-doc Python loops; the skyline retrieval memo redesigned this to a 581× speedup. |
+| §2.3 | Defined a caller-facing miss contract | Keeps the cache independent of response-generation infrastructure. |
 | Summary table | Two strategies only; added cross-reference to `docs/AdaptiveThreshold.md` | Reflects the API surface after the three-signal removal. |
 
 ---
@@ -1007,18 +961,10 @@ enforced; the only degree of freedom is the threshold source.
 | Eviction policy (lookup-aligned utility/recency/diversity score) | `attrhc/cache/eviction.py` |
 | Sub-goal schema | `attrhc/decompose/schema.py` |
 | RuleBasedDecomposer | `attrhc/decompose/rule_based.py` |
-| Document enrichment | `attrhc/retrieval/doc_enricher.py` |
-| ContentDB (document store) | `attrhc/retrieval/content_db.py` |
-| SkylineRetriever (RAG) | `attrhc/retrieval/skyline_retriever.py` |
-| AttributeIndex (keyword table) | `attrhc/retrieval/attr_index.py` |
-| Pipeline orchestration | `attrhc/rag/pipeline.py` |
-| Synthetic QA warmup | `attrhc/offline/synthetic_qa.py` |
-| CRAG balanced experiment | `experiments/exp_crag_main.py` |
-| MS MARCO balanced experiment | `experiments/exp_msmarco_balanced.py` |
 
 **Removed (no longer in code):** `AttrSC.lookup_three_signal()` method, the
 Pareto-only path it implemented, and the `lookup_mode = "three_signal"`
-option in `attrhc/rag/pipeline.py`. Tests that referenced these
+option in the former integrated pipeline. Tests that referenced these
 (`tests/test_attrhc_three_signal.py`, the `three_signal`-specific cases
 in `tests/test_three_signal.py`, and the `lookup_three_signal` mocks in
 `tests/test_doc_index_cache.py`) have been deleted in the same change.

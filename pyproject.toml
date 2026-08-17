@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "attrhc"
 version = "0.1.0"
-description = "AttrSC: Attribute-aware Semantic Cache for RAG — typed hard gate + closed-form τ(e, q) Tier 2 + lookup-aligned eviction"
+description = "AttrSC: attribute-aware semantic response caching for efficient LLM systems"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

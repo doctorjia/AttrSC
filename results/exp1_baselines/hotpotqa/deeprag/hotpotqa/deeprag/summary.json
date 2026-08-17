@@ -1,0 +1,31 @@
+{
+  "dataset": "hotpotqa",
+  "baseline": "deeprag",
+  "n": 100,
+  "em": 0.0,
+  "f1": 0.05103870242234039,
+  "retrieval_calls_avg": 88.12,
+  "latency": {
+    "p50": 30096.34518623352,
+    "p95": 59076.196908950806,
+    "mean": 32609.978110790253,
+    "n": 100
+  },
+  "config": {
+    "dataset": "hotpotqa",
+    "baseline": "deeprag",
+    "limit": 100,
+    "top_k": 8,
+    "seed": 42,
+    "backend": "minimax",
+    "model": "MiniMax-M2.7",
+    "base_url": null,
+    "api_key_env": "ANTHROPIC_AUTH_TOKEN",
+    "encoder_type": "openai",
+    "embedding_model": "text-embedding-3-large",
+    "embedding_api_key_env": "OPENAI_API_KEY",
+    "embedding_base_url": "https://api.openai.com/v1",
+    "out": "results/exp1_baselines/hotpotqa/deeprag",
+    "data_path": null
+  }
+}

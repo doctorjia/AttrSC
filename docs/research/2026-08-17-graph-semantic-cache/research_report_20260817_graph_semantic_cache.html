@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GraphSC for AttrSC: A Query-Centric Dynamic Knowledge-Graph Semantic Cache - Deep Research Report</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #1a1a1a;
+            background: #ffffff;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+        }
+
+        .header {
+            background: #003d5c;
+            color: white;
+            padding: 25px 40px;
+            border-bottom: 3px solid #002840;
+        }
+
+        .header h1 {
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            letter-spacing: -0.5px;
+        }
+
+        .header-meta {
+            font-size: 13px;
+            color: #b8d4e6;
+            display: flex;
+            gap: 25px;
+        }
+
+        .metrics-dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 0;
+            border-bottom: 2px solid #003d5c;
+        }
+
+        .metric {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-right: 1px solid #d1d5db;
+            text-align: center;
+        }
+
+        .metric:last-child {
+            border-right: none;
+        }
+
+        .metric-number {
+            font-size: 32px;
+            font-weight: 700;
+            color: #003d5c;
+            display: block;
+            margin-bottom: 6px;
+        }
+
+        .metric-label {
+            font-size: 12px;
+            color: #4a5568;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 500;
+        }
+
+        .content {
+            padding: 30px 40px;
+        }
+
+        .section {
+            margin-bottom: 30px;
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #003d5c;
+            margin: 32px 0 16px 0;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #003d5c;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            line-height: 1.3;
+        }
+
+        .subsection-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin: 24px 0 12px 0;
+            line-height: 1.4;
+        }
+
+        .executive-summary {
+            background: #f8f9fa;
+            padding: 20px;
+            margin-bottom: 30px;
+            border-left: 4px solid #003d5c;
+        }
+
+        .executive-summary p {
+            margin-bottom: 12px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        p {
+            margin-bottom: 14px;
+            line-height: 1.7;
+            text-align: left;
+        }
+
+        /* Better paragraph spacing in content sections */
+        .content > p,
+        .section p {
+            margin-bottom: 16px;
+        }
+
+        .findings-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .finding-card {
+            background: #f8f9fa;
+            padding: 18px;
+            border-left: 3px solid #003d5c;
+        }
+
+        .finding-card h3 {
+            font-size: 14px;
+            font-weight: 700;
+            color: #003d5c;
+            margin-bottom: 10px;
+        }
+
+        .finding-card p {
+            font-size: 13px;
+            line-height: 1.5;
+            margin-bottom: 8px;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            font-size: 13px;
+        }
+
+        .data-table th {
+            background: #003d5c;
+            color: white;
+            padding: 10px 15px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .data-table td {
+            padding: 10px 15px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .data-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        ul, ol {
+            margin: 16px 0 16px 28px;
+            padding-left: 0;
+        }
+
+        li {
+            margin-bottom: 10px;
+            font-size: 14px;
+            line-height: 1.6;
+            padding-left: 8px;
+        }
+
+        /* Nested lists */
+        li ul, li ol {
+            margin-top: 10px;
+            margin-bottom: 10px;
+        }
+
+        /* Better bullet/number spacing */
+        ol {
+            list-style-position: outside;
+            padding-left: 0;
+        }
+
+        ul {
+            list-style-position: outside;
+            padding-left: 0;
+        }
+
+        .key-insight {
+            background: white;
+            border: 1px solid #d1d5db;
+            border-left: 3px solid #003d5c;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        .key-insight strong {
+            color: #003d5c;
+            font-weight: 600;
+        }
+
+        .citation {
+            color: #003d5c;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            position: relative;
+            padding: 2px 4px;
+            background: #f0f7fc;
+            border-radius: 2px;
+            transition: all 0.2s ease;
+        }
+
+        .citation:hover {
+            background: #003d5c;
+            color: white;
+        }
+
+        /* Attribution Gradients (2025 Enhancement) */
+        .citation-tooltip {
+            display: none;
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            margin-bottom: 8px;
+            background: white;
+            border: 2px solid #003d5c;
+            box-shadow: 0 4px 12px rgba(0, 61, 92, 0.15);
+            padding: 12px;
+            min-width: 300px;
+            max-width: 500px;
+            z-index: 1000;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .citation:hover .citation-tooltip {
+            display: block;
+        }
+
+        .tooltip-title {
+            font-weight: 700;
+            color: #003d5c;
+            margin-bottom: 8px;
+            font-size: 13px;
+            border-bottom: 1px solid #d1d5db;
+            padding-bottom: 6px;
+        }
+
+        .tooltip-source {
+            color: #4a5568;
+            margin-bottom: 8px;
+            font-style: italic;
+        }
+
+        .tooltip-claim {
+            background: #f8f9fa;
+            padding: 8px;
+            margin-top: 8px;
+            border-left: 3px solid #003d5c;
+            font-size: 11px;
+        }
+
+        .tooltip-claim-label {
+            font-weight: 600;
+            color: #003d5c;
+            text-transform: uppercase;
+            font-size: 10px;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .evidence-chain {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #d1d5db;
+        }
+
+        .evidence-chain-label {
+            font-weight: 600;
+            color: #003d5c;
+            font-size: 11px;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .evidence-step {
+            padding: 6px;
+            background: #f8f9fa;
+            margin-bottom: 4px;
+            font-size: 11px;
+            border-left: 2px solid #d1d5db;
+            padding-left: 8px;
+        }
+
+        .bibliography {
+            background: #f8f9fa;
+            padding: 30px;
+            margin-top: 40px;
+            border-left: 4px solid #003d5c;
+        }
+
+        .bibliography-content {
+            background: #f8f9fa;
+            padding: 20px 0;
+        }
+
+        .bib-entry {
+            margin-bottom: 18px;
+            padding-left: 50px;
+            text-indent: -50px;
+            line-height: 1.6;
+            font-size: 13px;
+        }
+
+        .bib-number {
+            color: #003d5c;
+            font-weight: 700;
+            margin-right: 8px;
+        }
+
+        .bib-entry a {
+            color: #003d5c;
+            word-wrap: break-word;
+            text-decoration: none;
+        }
+
+        .bib-entry a:hover {
+            text-decoration: underline;
+        }
+
+        .compact-list {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin: 15px 0;
+        }
+
+        .compact-list li {
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .info-box {
+            background: white;
+            border: 1px solid #d1d5db;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        .info-box h4 {
+            font-size: 13px;
+            font-weight: 700;
+            color: #003d5c;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .highlight-stat {
+            font-weight: 700;
+            color: #003d5c;
+        }
+
+        strong {
+            font-weight: 600;
+            color: #1a1a1a;
+        }
+
+        @media print {
+            .container {
+                max-width: 100%;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .metrics-dashboard {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .findings-grid {
+                grid-template-columns: 1fr;
+            }
+            .compact-list {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+
+        <style>
+            .code-block { background: #f3f4f6; border-left: 3px solid #003d5c; padding: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+            @page { size: A4; margin: 16mm 14mm 17mm; }
+            @media print {
+                body { font-size: 10.5pt; line-height: 1.42; }
+                .container { max-width: none; }
+                .header { padding: 16px 24px; }
+                .content { padding: 16px 24px; }
+                .section-title { break-after: avoid; }
+                .subsection-title, .subsubsection-title { break-after: avoid; }
+                table, pre, .bib-entry { break-inside: avoid; }
+                a { color: #003d5c; text-decoration: none; }
+            }
+        </style>
+    
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>GraphSC for AttrSC: A Query-Centric Dynamic Knowledge-Graph Semantic Cache</h1>
+            <div class="header-meta">
+                <span>2026-08-17</span>
+                <span>•</span>
+                <span>17 Sources</span>
+            </div>
+        </div>
+
+        
+        <div class="metrics-dashboard">
+            <div class="metric"><span class="metric-number">3</span><span class="metric-label">Lookup states</span></div>
+            <div class="metric"><span class="metric-number">17</span><span class="metric-label">Primary sources</span></div>
+            <div class="metric"><span class="metric-number">8</span><span class="metric-label">Planned ablations</span></div>
+            <div class="metric"><span class="metric-number">0</span><span class="metric-label">New services for MVP</span></div>
+        </div>
+    
+
+        <div class="content">
+            <div class="section"><div class="executive-summary"><h2 class="section-title">Executive Summary</h2>
+
+<p>The idea is technically viable, but its strongest form is not “replace the semantic cache with a knowledge graph.” That description is too broad and is already crowded by prior work. A 2024 paper is explicitly titled <em>Knowledge Graph-Enhanced Semantic Cache</em> [17]; CacheRAG stores historical natural-language queries, successful graph-retrieval plans, and verified answers [2]; KGCache caches graph neighborhoods and semantically similar retrieved contexts [3]; and Graph of Records links LLM-generated responses to the source chunks retrieved for them [4]. The defensible AttrSC contribution is narrower: a <strong>query-centric, attribute-parameterized, evidence-versioned graph that safely chooses among answer reuse, document-context reuse, and full RAG</strong>.
+</p>
+
+<p>The recommended design is a heterogeneous temporal property graph whose immutable <code>QueryEpisode</code> nodes hold raw historical queries and embeddings; typed entity, time, numeric, geo, operator, and content signals are stored as indexed properties and, where sharing matters, normalized value nodes. <code>RETRIEVED</code> and <code>SUPPORTED_BY</code> edges link query and answer artifacts to caller-supplied source-object IDs plus version hashes. The graph is a materialized cache view, while the caller's source system remains authoritative. Source updates invalidate dependent answer artifacts through reverse provenance edges rather than relying on a time-to-live guess.
+</p>
+
+<p>Lookup should return three states. An <code>ANSWER_HIT</code> requires semantic similarity, typed compatibility, query-operation compatibility, current evidence versions, and answer support. A <code>CONTEXT_HIT</code> may reuse the historical document neighborhood but must regenerate the answer. A <code>MISS</code> executes normal AttrSC RAG and writes a new graph episode. Graph similarity may improve recall, but it must never override a failed hard safety condition. This follows evidence that context reuse can be useful [3][13], while naive answer reuse becomes unsafe under query collisions and document drift [12].
+</p>
+
+<p>The first implementation should be an ablation-safe sidecar, not a rewrite of <code>AttrSC</code>. It should reuse the existing cache-entry embeddings, typed match logic, closed-form threshold, and eviction statistics, and introduce graph-grounded linking only as a new candidate-generation path. Proceed only if it improves correct reuse without increasing unsafe served answers.
+</p>
+
+<p><strong>Primary recommendation:</strong> Build a bounded, in-memory <code>GraphSC</code> prototype with answer/context/miss routing and document-version invalidation; do not claim broad graph-semantic-cache novelty and do not remove AttrSC v5 until the graph path wins a controlled ablation.
+</p>
+
+<p><strong>Confidence:</strong> Medium-high. The architectural primitives are supported by multiple independent systems, but no reviewed experiment yet tests this exact combination on AttrSC's MS MARCO and CRAG Repeat v2 workloads.
+</p>
+
+</div>
+<div class="section"><h2 class="section-title">Introduction</h2>
+
+<h3 class="subsection-title">Research Question</h3>
+
+<p>Can AttrSC replace pure rule-based textual decomposition with a dynamic knowledge graph in which historical queries are first-class entities, the existing typed attributes become entity parameters, and each query is indexed to the RAG source documents used to answer it?
+</p>
+
+<p>The question matters because the current design treats cache entries independently. AttrSC decomposes a query into entity, time, numeric, geo, and semantic sub-goals; applies a typed hard gate; then uses a cosine threshold, including the production closed-form threshold <code>tau(e,q)</code>, before serving an answer [1]. Each <code>CacheEntry</code> can already record opaque caller-supplied provenance identifiers, but those pointers do not create shared structure among historical queries, answers, attributes, and source objects [1]. A graph could expose reuse that a nearest-neighbor entry lookup misses: two differently worded queries may use the same evidence, share part of a reasoning path, or differ only in one typed parameter.
+</p>
+
+<h3 class="subsection-title">Scope and Methodology</h3>
+
+<p>This investigation covers application-level semantic caching and RAG retrieval reuse. It distinguishes those layers from transformer KV-cache reuse, which optimizes inference mechanics but does not decide whether two queries have the same correct answer. The analysis uses the current AttrSC design and source code as the implementation baseline, then triangulates it against 16 external sources published from 2024 through August 2026. The sources include peer-reviewed papers, primary preprints, and official industry research pages. Evidence spans were persisted separately in <code>evidence.jsonl</code>, and major conclusions were checked against at least three neighboring research lines where possible.
+</p>
+
+<p>The analysis assumes that a caller-owned source system remains the source of truth, that cached answers must remain grounded in identifiable source objects when grounding is required, and that correctness has priority over hit rate. It also assumes the graph is query-centric rather than an attempt to convert an entire source corpus into a perfect ontology. This boundary is important: general GraphRAG construction is expensive and error-prone, while the proposed cache only needs enough structure to reuse prior work safely.
+</p>
+
+<h3 class="subsection-title">Key Assumptions</h3>
+
+<ol>
+<li>Historical queries exhibit repeated entities, intents, evidence neighborhoods, or reasoning patterns. KGCache measured substantial repeated entity access in KGQA workloads, but the magnitude must be re-measured on AttrSC's own streams [3].</li>
+<li>Document IDs can be paired with stable content or index-version hashes. Without version identity, a graph edge proves past provenance but not current validity.</li>
+<li>A query graph can fail open to ordinary RAG. A graph outage or low-confidence link should cost latency, not correctness.</li>
+<li>Numeric and temporal values still require deterministic normalization. Eliminating rule-based <em>routing</em> does not eliminate the need to parse exact constraints.</li>
+</ol>
+
+</div>
+<div class="section"><h2 class="section-title">Main Analysis</h2>
+
+<h3 class="subsection-title">Finding 1: The Broad Idea Is Precedented; the Novelty Must Be the Safety-Preserving Integration</h3>
+
+<p>The phrase “knowledge graph semantic cache” is not a defensible novelty claim by itself. Dominic and Pardamean published <em>Knowledge Graph-Enhanced Semantic Cache for Low-Latency and Cost-Effective Inference in Large Language Models</em> in 2024 [17]. More importantly, several newer systems independently occupy the design space around the proposal.
+</p>
+
+<p>CacheRAG is the closest system at the workload-history layer. It stores successful historical query plans, retrieves examples through a domain-to-aspect hierarchy with MMR, and uses those examples to guide later KGQA planning [2]. Its cache entry is formally a natural-language question, query plan, and verified answer; its purpose is continual improvement of graph query planning rather than direct reuse of a document-grounded response [2]. This overlaps with the idea of learning from historical queries but differs in the cached object and serving decision.
+</p>
+
+<p>KGCache is closest at the graph-cache layer. It caches complete one-hop neighborhoods keyed by entity IDs and separately evaluates semantic reuse of previously retrieved KG contexts [3]. It reports up to 1.91 times acceleration for KG retrieval and up to 1.06 times full-system acceleration for semantic-context caching, with an individual hit up to 3.73 times faster [3]. However, it assumes a static KG snapshot for entity-neighborhood entries, does not organize historical queries as a dynamic evidence graph, and explicitly finds that semantically matched contexts have incomplete entity overlap on CWQ at every tested threshold [3]. This is evidence both for reuse potential and for the danger of treating query similarity as answer equivalence.
+</p>
+
+<p>Graph of Records is closest at the provenance-topology layer. It turns LLM historical responses and retrieved chunks into graph nodes and connects a response to the chunks used to generate it, then trains graph-enhanced node embeddings for long-context summarization [4]. It demonstrates that generated responses need not be discarded after one RAG call. It is not an online semantic answer cache and does not provide typed compatibility or document-version invalidation.
+</p>
+
+<p>The broader GraphRAG literature contributes useful retrieval mechanisms but does not, by itself, solve caching. Microsoft GraphRAG builds an entity-and-relation graph plus community summaries for global corpus questions [5]. LightRAG combines graph elements with vector lookup and supports incremental graph updates [6]. HippoRAG uses graph retrieval with Personalized PageRank [7], while KG2RAG starts with semantically retrieved chunks and expands them through graph-linked facts [8]. These systems support graph-aware retrieval; none establishes that an old answer remains safe to serve for a new query.
+</p>
+
+<p>Temporal graph-memory systems fill another part of the proposal. Zep stores raw episodes, semantic entities, relations, and communities while tracking validity and invalidation times [9]. SodaMem adds explicit provenance spans and <code>SUPERSEDES</code>, <code>CONTRADICTS</code>, and <code>UPDATES</code> edges [10]. Mnemis combines similarity retrieval over a base graph with top-down selection over a hierarchical graph [11]. They show that historical content, temporal validity, and graph structure can coexist, but their objective is agent memory rather than low-latency, correctness-bounded semantic answer caching.
+</p>
+
+<p>The synthesis is therefore specific. A plausible contribution is: <strong>an attribute-aware semantic cache represented as a query-centric temporal evidence graph, with typed structural compatibility and document-version validation governing answer reuse, and graph-derived document neighborhoods enabling a safer context-only hit</strong>. The graph is not merely a KG behind RAG, a cache of KG neighborhoods, or a graph of conversation memory. Its research question is whether topology and provenance let AttrSC reuse more work at the same unsafe-hit budget.
+</p>
+
+<p>This positioning also changes the proposed name. <code>GraphCache</code>, <code>KGCache</code>, <code>CacheRAG</code>, and “knowledge graph-enhanced semantic cache” are already occupied or ambiguous [2][3][17]. A working name such as <strong>AttrGraphSC</strong> or <strong>GraphSC-Attr</strong> makes the attribute-aware, query-centric distinction visible without claiming the whole category.
+</p>
+
+<h3 class="subsection-title">Finding 2: The Correct Data Model Is a Heterogeneous Temporal Property Graph, Not a Graph of Raw Query Strings Alone</h3>
+
+<p>Treating each historical query as a graph entity is a good starting point, but a single node type with all attributes embedded in free text would recreate the current flat cache inside a graph database. The useful design separates immutable observations, reusable canonical concepts, answer artifacts, and authoritative evidence.
+</p>
+
+<p>The core node is <code>QueryEpisode</code>. It is immutable and stores <code>query_id</code>, raw text, query embedding, creation time, tenant or security scope, encoder version, and normalized parameters. These parameters include the existing entity, geo, time, numeric, semantic-content, query-operation, predicate, and answer-head signals. Frequently joined values should also have normalized nodes: an entity such as <code>Christopher Nolan</code>, a time interval, or a source document can be shared across many query episodes. Scalar values that are used only as filters should remain indexed properties. This hybrid avoids turning every number into a high-degree graph node while preserving graph joins for shared entities and documents.
+</p>
+
+<p><code>Intent</code> nodes are optional, learned canonicalizations of query families. A query episode may link to an intent through <code>INSTANCE_OF</code> or to another episode through <code>VERIFIED_PARAPHRASE_OF</code>. These edges must not be created from cosine similarity alone. They should be promoted only after an answer judge, shared evidence, or repeated correct outcomes establish equivalence. Krites provides a useful operational pattern: uncertain near-threshold cases can be verified asynchronously and promoted into a dynamic cache without adding verification latency to the current request [14].
+</p>
+
+<p><code>AnswerArtifact</code> nodes store the exact answer, answer embedding, model ID, prompt or pipeline version, generation time, confidence, and status. Answers are not properties of query nodes because several queries may safely share one answer, while a single query may have different answers across source versions. Keeping answers as versioned artifacts makes supersession explicit.
+</p>
+
+<p><code>SourceVersion</code> nodes are lightweight references, not duplicated source objects. Each points to a caller-owned source identifier and carries a content hash, ingestion epoch, or version. The graph records <code>USED</code> edges from queries to source objects with optional rank, score, producer version, and timestamp, and <code>SUPPORTED_BY</code> edges from answer artifacts to the exact source versions used during generation. KG2RAG demonstrates the value of linking chunks through KG facts after semantic seeding [8], while Graph of Records shows the value of connecting generated responses to retrieved chunks [4]. The proposed schema adds current-version semantics to those links.
+</p>
+
+<p>Temporal and conflict structure is required because a dynamic graph otherwise accumulates mutually incompatible histories. <code>SUPERSEDES</code>, <code>CONTRADICTS</code>, and <code>DERIVED_FROM</code> edges should be available for answer artifacts, document versions, and normalized facts. Zep's bi-temporal treatment distinguishes when a fact is valid from when the system learned or invalidated it [9]. SodaMem similarly uses explicit validity plus provenance and update relationships [10]. AttrGraphSC does not need a complete temporal knowledge graph on day one, but it does need <code>valid_from</code>, <code>valid_to</code>, <code>observed_at</code>, and <code>invalidated_at</code> on evidence-dependent artifacts.
+</p>
+
+<p>The resulting minimum schema is:
+</p>
+
+<table>
+<thead><tr>
+<th>Object</th>
+<th>Key fields</th>
+<th>Important edges</th>
+<th>Role</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>QueryEpisode</code></td>
+<td>raw query, embedding, typed parameters, operation, timestamp</td>
+<td><code>RETRIEVED</code>, <code>ANSWERED_BY</code>, <code>MENTIONS</code>, <code>VERIFIED_PARAPHRASE_OF</code></td>
+<td>Immutable workload observation</td>
+</tr>
+<tr>
+<td><code>Intent</code></td>
+<td>canonical description, embedding, confidence</td>
+<td><code>INSTANCE_OF</code>, <code>RELATED_TO</code></td>
+<td>Optional shared semantic abstraction</td>
+</tr>
+<tr>
+<td><code>AttributeValue</code></td>
+<td>type, canonical value, exact/range representation</td>
+<td><code>MENTIONS</code>, <code>CONSTRAINS</code></td>
+<td>Shared typed compatibility object</td>
+</tr>
+<tr>
+<td><code>AnswerArtifact</code></td>
+<td>answer, model/prompt version, confidence, status</td>
+<td><code>SUPPORTED_BY</code>, <code>SUPERSEDES</code>, <code>CONTRADICTS</code></td>
+<td>Reusable but versioned output</td>
+</tr>
+<tr>
+<td><code>DocumentVersion</code></td>
+<td><code>doc_id</code>, content hash, index epoch</td>
+<td><code>RETRIEVED</code>, <code>SUPPORTED_BY</code>, <code>NEXT_VERSION</code></td>
+<td>Authoritative evidence reference</td>
+</tr>
+</tbody></table>
+
+<p>This is deliberately a property graph rather than a pure RDF ontology. AttrSC needs fast indexed filtering over exact values and bounded local traversal, not open-ended reasoning over arbitrary predicates. The graph can be implemented as adjacency maps plus vector and property indexes for the prototype; a graph database is an engineering option only after the access pattern is validated.
+</p>
+
+<h3 class="subsection-title">Finding 3: Lookup Must Separate Answer Reuse from Evidence-Context Reuse</h3>
+
+<p>A graph increases the number of plausible matches. That is valuable for candidate recall, but it makes a binary hit/miss API less appropriate. The safe protocol has three externally visible outcomes:
+</p>
+
+<ol>
+<li><code>ANSWER_HIT</code>: serve a cached <code>AnswerArtifact</code> without another generation.</li>
+<li><code>CONTEXT_HIT</code>: reuse or expand a historical document neighborhood, then generate a fresh answer.</li>
+<li><code>MISS</code>: perform ordinary typed RAG retrieval and generation, then insert the completed episode.</li>
+</ol>
+
+<p>This split is supported by the systems evidence. Proximity reuses the document sets retrieved for similar queries and reports retrieval-latency reductions of up to 59% while still running generation [13]. KGCache also caches KG context rather than the final response and finds useful speedups, but its incomplete context overlap shows that semantic context matching is not automatically answer-equivalent [3]. GroundedCache argues that output-level answer reuse is the fragile layer and gates it on query similarity, evidence overlap, source-version validity, and answer support [12]. Its reported unsafe-served rate is much lower than a naive semantic cache in its tested workloads, although the paper is a recent preprint and should be treated as directional evidence rather than settled consensus [12].
+</p>
+
+<p>Candidate generation should begin with approximate nearest-neighbor search over <code>QueryEpisode</code> embeddings. From the top <code>M</code> episodes, a bounded one- or two-hop expansion collects linked intents, normalized attributes, answers, and document versions. A lightweight personalized PageRank or path-weight score may rerank this subgraph; HippoRAG and Mnemis support the value of combining semantic seeds with graph structure [7][11]. The graph walk must be bounded by node, edge, and wall-clock budgets. CacheRAG's bounded expansion operators are a relevant precedent for controlling graph execution [2].
+</p>
+
+<p>For candidate episode <code>e</code> and query <code>q</code>, a prototype ranking function can be written as:
+</p>
+
+<p>\[
+S(e,q)=w_s\,\cos(v_q,v_e)+w_g\,G(e,q)+w_a\,A(e,q)+w_d\,D(e,q)+w_r\,R(e),
+\]
+</p>
+
+<p>where <code>G</code> is a bounded graph-proximity score, <code>A</code> is typed attribute compatibility, <code>D</code> is evidence-neighborhood agreement or availability, and <code>R</code> combines recency and observed utility. This score is for ranking only. It is not the serving decision.
+</p>
+
+<p>An answer may be served only if every required safety predicate holds:
+</p>
+
+<p>\[
+\operatorname{ANSWER\_HIT}(e,q) \iff
+H_{attr}\land H_{op}\land H_{scope}\land H_{version}\land
+\bigl[\cos(v_q,v_e)\ge\tau(e,q)\bigr]\land
+\bigl[\operatorname{support}(a_e,q,D_e)\ge\kappa\bigr].
+\]
+</p>
+
+<p><code>H_attr</code> applies typed entity, geo, time, and numeric compatibility. <code>H_op</code> rejects incompatible operations such as “first” versus “latest,” or different predicates over the same entity. <code>H_scope</code> enforces tenant and authorization boundaries. <code>H_version</code> verifies that every evidence dependency is still current or that the answer's validity interval covers the query. The threshold <code>tau(e,q)</code> can initially reuse AttrSC v5's closed-form explicit-conflict and volatility logic [1]. <code>support</code> can start as the existing zero-LLM answer/evidence checks and later admit a verified judge. vCache reinforces why the threshold should not collapse back to one global cosine value: it learns a separate threshold per cached embedding to satisfy a user-selected error bound [15].
+</p>
+
+<p>If the answer gate fails but the linked document neighborhood is current and relevant, the result becomes <code>CONTEXT_HIT</code>. The RAG pipeline receives the linked documents as seeds, expands or backfills through the current <code>AttrRetriever</code>, and generates a fresh answer. This is a partial-cache hit: it saves retrieval work without taking the risk of returning an obsolete or constraint-mismatched answer. If the graph provides too few valid documents, normal retrieval supplies the remainder. This resembles classical semantic-cache “remainder query” logic, but the remainder here is implemented as RAG backfill rather than a relational predicate.
+</p>
+
+<p>The distinction produces a strict safety monotonicity rule: graph features may promote <code>MISS</code> to <code>CONTEXT_HIT</code>, and verified evidence may promote <code>CONTEXT_HIT</code> to <code>ANSWER_HIT</code>; graph similarity alone may never promote a candidate past a failed typed, scope, version, or support gate. This rule preserves the conceptual role of AttrSC Tier 1 while allowing graph-based candidate discovery to replace pure rule-based decomposition as the primary router.
+</p>
+
+<h3 class="subsection-title">Finding 4: “No Rule-Based Decomposition” Still Requires Graph Grounding and Deterministic Value Normalization</h3>
+
+<p>The proposal correctly targets a weakness in the current pipeline: rule-based spaCy NER and regular expressions treat each query independently, are sensitive to casing, and cannot exploit the attributes and evidence observed in earlier interactions [1]. The replacement, however, should not be an unconstrained LLM that emits a new schema on every request. CacheRAG reports non-deterministic attribute extraction and schema hallucination as core failure modes, and addresses them by separating a schema-agnostic intermediate representation from a schema-aware backend adapter [2].
+</p>
+
+<p>The recommended replacement is a <code>GraphGrounder</code>, not “no decomposition.” It performs four operations on the critical path. First, it embeds the raw query and retrieves candidate query episodes, entity nodes, attribute values, and caller-visible source references through dense and lexical indexes. Second, it grounds surface mentions against existing graph objects and an optional caller-supplied attribute resolver; the type comes from the matched object's schema rather than from a fresh NER label. Third, it normalizes exact numeric and temporal expressions using deterministic parsers. Fourth, it returns a compact <code>GroundedQuery</code> containing linked node IDs, unlinked spans, exact constraints, operation, and confidence.
+</p>
+
+<p>This approach changes the source of structure. In current AttrSC, text rules create sub-goals first and those sub-goals select cache entries and documents [1]. In GraphSC, historical query and document nodes propose candidate meanings; exact parsers then validate hard constraints. The semantic catch-all remains the raw query embedding. A failure to ground an entity does not invent a value—it simply lowers graph confidence and routes the request toward context reuse or ordinary RAG.
+</p>
+
+<p>Asynchronous enrichment can handle the expensive work. On a miss, the already-required RAG and generation path produces retrieved documents, an answer, and observable provenance. A background extractor may propose new entities, relations, canonical intents, or paraphrase edges. These proposals should enter a pending state and become active only after deterministic checks, repeated agreement, or a verifier accepts them. Krites demonstrates the value of verifying ambiguous near-threshold cases off the serving path and promoting approved results later [14].
+</p>
+
+<p>Two representation errors require explicit controls. The first is entity-resolution collapse: similar names or topics merge into a high-degree hub and unrelated queries inherit each other's evidence. GraphRAG's initial implementation used exact string matching for entity reconciliation and noted that softer approaches were possible [5]; Zep instead combines embedding and full-text candidates with an LLM resolver [9]. For a cache, false merges are more dangerous than duplicate nodes, so the initial policy should favor duplicates and link them later through <code>POSSIBLY_SAME_AS</code> before promotion to <code>SAME_AS</code>.
+</p>
+
+<p>The second error is graph-induced confirmation bias. Once a wrong intent or query-document edge exists, graph traversal may repeatedly surface it, and future answers may strengthen the same bad neighborhood. The store therefore needs immutable raw episodes, provenance on every derived edge, confidence decay, negative feedback, and an edge status of pending, active, or rejected. The raw episode is the audit record; the derived graph is a revocable interpretation. Zep's separation of episodic raw data from semantic entity structure and SodaMem's requirement for provenance on durable facts support this separation [9][10].
+</p>
+
+<p>In short, the graph can replace rule-based decomposition as the <strong>primary semantic router</strong>, but exact time, numeric, authorization, and version checks remain deterministic. Removing those checks would discard the most valuable part of AttrSC: the ability to reject structurally incompatible high-cosine matches before answer reuse.
+</p>
+
+<h3 class="subsection-title">Finding 5: Dynamic Maintenance, Invalidation, and Eviction Are More Important Than the Choice of Graph Database</h3>
+
+<p>A dynamic cache graph accumulates value only if updates preserve correctness and bounded cost. The graph database choice is secondary to four invariants: provenance completeness, version-aware invalidation, bounded degree and traversal, and utility-aware capacity control.
+</p>
+
+<p>Every online insertion should be a small transaction. After a RAG miss completes, the system writes one immutable query episode, one answer artifact, <code>RETRIEVED</code> edges to ranked document versions, <code>SUPPORTED_BY</code> edges from the answer, and normalized attribute links. If a crash occurs before the transaction commits, the request remains an ordinary uncached RAG result. If the graph write succeeds but later enrichment fails, the raw episode and evidence are still usable.
+</p>
+
+<p>Source updates should drive invalidation through reverse dependencies. When the caller reports that source version <code>d@v1</code> was replaced by <code>d@v2</code>, the graph marks <code>d@v1</code> non-current and finds answer artifacts reached by incoming <code>SUPPORTED_BY</code> edges. Those artifacts become stale or require revalidation. New answers should not overwrite old artifacts; they should create a new version linked by <code>SUPERSEDES</code>. This is stronger than a generic TTL because it invalidates exactly the answers that depend on changed evidence. Zep and SodaMem show how validity intervals and explicit supersession preserve both current state and history [9][10].
+</p>
+
+<p>The graph must also control hub growth. A popular document, entity, or generic intent can connect to thousands of query episodes, making expansion expensive and semantically noisy. Expansion should cap per-relation fan-out, prefer high-confidence and recent edges, and sample diverse neighbors rather than traversing all edges. CacheRAG's MMR selection is relevant because structurally redundant historical examples consume budget without adding information [2]. LightRAG shows that incremental union-based updates can avoid full graph reconstruction, but it does not remove the need for deduplication and periodic maintenance [6].
+</p>
+
+<p>Eviction should operate on a closure rather than isolated nodes. Deleting one query episode may leave an answer or intent still referenced by other episodes; deleting a document reference may invalidate several answers. Define the eviction unit as the candidate episode plus any exclusively owned answer and derived edges. Shared entities, document-version nodes, and intents remain until their reference counts reach zero or a separate retention rule selects them.
+</p>
+
+<p>AttrSC's current lookup-aligned eviction provides a useful starting point because it combines observed utility, recency, rarity, and priority [1]. For a graph record, extend utility with marginal topology:
+</p>
+
+<p>\[
+U_G(x)=U_{serve}(x)+\lambda_c\,C_{unique}(x)+\lambda_p\,P_{provenance}(x)-\lambda_s\,B_{storage}(x)-\lambda_h\,H_{hub}(x),
+\]
+</p>
+
+<p>where <code>C_unique</code> is the unique query or evidence coverage lost on eviction, <code>P_provenance</code> rewards artifacts needed to explain active answers, <code>B_storage</code> is byte cost, and <code>H_hub</code> penalizes low-information high-degree structures. This is a synthesis rather than a formula established by the cited papers. It preserves AttrSC's emphasis on lookup utility while acknowledging that graph items have shared and asymmetric value.
+</p>
+
+<p>Semantic-cache eviction research also warns that frequency alone is insufficient because serving a near match can incur a mismatch cost [16]. In GraphSC, an entry that produces many candidate exposures but few safe answer or context hits should lose value even if it is frequently traversed. Track separate counters for candidate exposure, context reuse, correct answer reuse, rejected collisions, stale invalidations, and bytes saved. These are more informative than a single hit count.
+</p>
+
+<p>The prototype should use an embedded implementation: Python dataclasses, adjacency dictionaries, NumPy arrays, and a cache-entry vector index. This makes the experiment measure the algorithm rather than networked graph-database overhead. If the design wins, a production store can be selected using observed access patterns—likely vector top-k followed by bounded property and adjacency reads—rather than assumed requirements.
+</p>
+
+<h3 class="subsection-title">Finding 6: AttrSC Can Test the Idea Incrementally Without Destabilizing the Production v5 Path</h3>
+
+<p>The repository already contains the cache-side prerequisites. <code>CacheEntry</code> stores a query embedding, typed buckets, optional opaque provenance IDs, recency, confidence, hit count, content tokens, query operation, predicate, and answer head [1]. The production cache has a closed-form per-entry threshold and a lookup-aligned eviction path [1]. GraphSC should compose these pieces and accept any source-version signals through a narrow caller interface.
+</p>
+
+<p>An ablation-safe implementation can introduce six modules:
+</p>
+
+<table>
+<thead><tr>
+<th>Proposed module</th>
+<th>Responsibility</th>
+<th>Reused AttrSC capability</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>attrhc.cache.graph_schema</code></td>
+<td>Query, answer, attribute, and document-version records</td>
+<td><code>CacheEntry</code>, <code>AttrPayload</code> concepts</td>
+</tr>
+<tr>
+<td><code>attrhc.cache.graph_store</code></td>
+<td>Transactional insert, adjacency, property indexes, reverse provenance</td>
+<td>Existing in-memory/pickle patterns</td>
+</tr>
+<tr>
+<td><code>attrhc.cache.graph_grounder</code></td>
+<td>Dense/lexical linking and exact-value normalization</td>
+<td>Encoder, <code>AttributeIndex</code>, numeric/time parsers</td>
+</tr>
+<tr>
+<td><code>attrhc.cache.graph_lookup</code></td>
+<td>ANN seed, bounded expansion, rank, three-state routing</td>
+<td><code>compute_tau_v5</code>, hard-gate match helpers</td>
+</tr>
+<tr>
+<td><code>attrhc.cache.graph_maintenance</code></td>
+<td>Version invalidation, edge promotion, compaction</td>
+<td>Feedback and confidence updates</td>
+</tr>
+<tr>
+<td><code>attrhc.cache.graph_eviction</code></td>
+<td>Closure-aware utility and capacity control</td>
+<td>Lookup-aligned eviction statistics</td>
+</tr>
+</tbody></table>
+
+<p>The top-level experimental API should remain narrow:
+</p>
+
+<p><pre class="code-block"><code class="language-python">result = graph_cache.lookup(
+    query=query,
+    query_emb=query_emb,
+    source_resolver=source_resolver,
+    source_epoch=source_epoch,
+)
+</p>
+
+<p># result.state in {ANSWER_HIT, CONTEXT_HIT, MISS}
+# result.answer is populated only for ANSWER_HIT
+# result.seed_doc_ids is populated for CONTEXT_HIT</code></pre>
+</p>
+
+<p>On <code>ANSWER_HIT</code>, the existing RAG pipeline may return the cached answer. On <code>CONTEXT_HIT</code>, it calls <code>AttrRetriever.retrieve_with_seed</code> or a sub-goal-aware equivalent and regenerates. On <code>MISS</code>, current production behavior is unchanged. The existing <code>AttrSC.lookup_two_tier</code> and <code>lookup_tier2_v5</code> remain untouched as baselines.
+</p>
+
+<p>The experimental runner should also be separate, for example <code>experiments/exp_graph_semantic_cache.py</code>, and should import the same dataset loaders, encoder, LLM accounting, and per-query schema used by <code>exp_msmarco_balanced.py</code>. This enables paired comparisons per query rather than comparing independent aggregate runs.
+</p>
+
+<p>The current MS MARCO and CRAG Repeat v2 artifacts should remain the main and supplemental data sources, consistent with repository policy. However, their existing paraphrase, hard-negative, and novel strata are not sufficient to demonstrate graph-specific value. Add a derived <code>GraphCacheBench</code> stream with six controlled regimes: paraphrase with shared evidence; same entity but different predicate; same intent but different entity; temporal or numeric mutation; shared-document multi-step queries; and document-version updates that make a prior answer stale. Workload order should include shuffled, temporally local, and Zipf-skewed streams because cache performance depends on arrival order.
+</p>
+
+<p>The primary correctness metric should be unsafe-served rate—the fraction of all requests that receive a wrong cached answer—alongside conditional false-hit rate [12]. Existing EM, F1, hit state, latency, LLM-call, and token accounting should remain. Add context-hit rate, answer-hit rate, retrieval Recall@k, evidence-version rejection count, p50/p95 graph overhead, insertion time, bytes per episode, and invalidation fan-out.
+</p>
+
+<p>The decisive ablations are:
+</p>
+
+<ol>
+<li>AttrSC v5 flat cache.</li>
+<li>Vector-only query episodes with no graph expansion.</li>
+<li>Query-to-document edges only.</li>
+<li>Query-to-document plus typed attribute properties.</li>
+<li>Full graph scoring without answer reuse, allowing only context hits.</li>
+<li>Full graph with version and answer-support gates.</li>
+<li>Full graph without each individual safety gate.</li>
+<li>Rule-based decomposition versus graph grounding versus their hybrid.</li>
+</ol>
+
+<p>The experiment should pre-register two go/no-go conditions. First, GraphSC must not increase unsafe-served rate relative to AttrSC v5 beyond the confidence interval of the paired run, and it should produce zero unsafe answer hits in the explicit document-drift regime. Second, either correct answer reuse or context reuse must yield a material reduction in LLM/retrieval cost after graph overhead. If only context reuse wins, the result is still valuable, but it should be positioned as a graph-assisted retrieval cache rather than an answer cache.
+</p>
+
+</div>
+<div class="section"><h2 class="section-title">Synthesis & Insights</h2>
+
+<p>The literature divides the problem into three layers that are often conflated. GraphRAG systems improve <strong>what evidence is retrieved</strong> [5][6][7][8]. Semantic caches decide <strong>what past computation can be reused</strong> [13][15][16]. Temporal graph memories determine <strong>what historical information is current and how it is related</strong> [9][10][11]. The proposed AttrGraphSC is interesting only where these layers intersect.
+</p>
+
+<p>The central new insight is that the graph should represent <strong>proof of reusable work</strong>, not merely semantic relatedness. A path such as <code>new query -> verified paraphrase -> prior query -> answer -> current document versions</code> is a compact reuse certificate. A different path such as <code>new query -> shared entity -> prior query -> stale document version</code> is useful for retrieval hints but not sufficient for answer reuse. Topology therefore informs the <em>kind</em> of hit, while typed and version predicates determine whether the hit is safe.
+</p>
+
+<p>A second insight is that historical queries should remain episodic nodes even after canonical intents are learned. Collapsing paraphrases into one mutable intent node loses counterexamples, timestamps, model versions, and the ability to undo a wrong merge. Zep's episode/semantic separation and SodaMem's evidence-grounded facts point toward the same principle [9][10]. Canonical nodes are indexes over history, not replacements for history.
+</p>
+
+<p>A third insight is that graph-based retrieval can reduce dependence on query-side rule extraction without eliminating structure. The graph moves structure acquisition toward write time, when RAG evidence and an answer are available. Query time then becomes a cheaper grounding problem against an accumulated schema. This amortizes extraction across repeated queries, but only if asynchronously proposed edges are revocable and exact constraints remain deterministic.
+</p>
+
+<p>Finally, the answer/context distinction turns a possible failure into a useful intermediate result. If graph topology retrieves the right documents but cannot prove answer equivalence, the system still saves work and regenerates. This makes the research less brittle than an all-or-nothing answer cache and creates a clean progression from retrieval optimization to verified answer reuse.
+</p>
+
+</div>
+<div class="section"><h2 class="section-title">Limitations & Caveats</h2>
+
+<h3 class="subsection-title">Counterevidence Register</h3>
+
+<p>The graph may not earn its maintenance cost. KGCache reports large acceleration for individual graph-cache hits but only up to 1.06 times full-system acceleration in the evaluated semantic-context configurations because hit rate and KG time are small parts of the whole request [3]. Proximity obtains substantial retrieval savings using an approximate query-to-document key-value cache without graph traversal [13]. If GraphSC cannot beat that vector-only ablation, topology is unnecessary complexity.
+</p>
+
+<p>Graph retrieval can also reduce precision. KGCache observed incomplete entity overlap for semantically reused CWQ contexts at every evaluated threshold [3]. Microsoft GraphRAG targets global sensemaking rather than point-answer cache equivalence, and its authors identify limited evaluation breadth and remaining fabrication analysis as open issues [5]. These findings support a bounded context-reuse path but challenge any assumption that richer graph context automatically makes an old answer safer.
+</p>
+
+<h3 class="subsection-title">Known Gaps and Uncertainties</h3>
+
+<p>The strongest direct neighbors are very recent. CacheRAG, KGCache, SodaMem, and GroundedCache are 2026 preprints [2][3][10][12]. Their reported results establish feasibility in their own settings but do not prove generalization to AttrSC, and several use different datasets, LLMs, judges, or cost accounting. GraphRAG, HippoRAG, Graph of Records, KG2RAG, and Mnemis have stronger publication status, but they optimize retrieval or memory rather than semantic answer-cache safety [4][5][7][8][11].
+</p>
+
+<p>No source found in this review evaluates the exact proposed system: historical queries as graph episodes, AttrSC-style typed parameters, answer and document-context reuse as separate states, and reverse invalidation from versioned RAG evidence. The novelty conclusion is therefore a best-effort literature position, not a patentability or exhaustive prior-art opinion. The existence of a paper already named <em>Knowledge Graph-Enhanced Semantic Cache</em> materially weakens any broad naming or category claim [17].
+</p>
+
+<p>The current AttrSC datasets are optimized for paraphrase, hard-negative, and novel-query behavior, not graph topology. A graph may show little advantage if query histories do not share documents, entities, or multi-step relations. Conversely, a synthetic stream can exaggerate locality. Results need both the existing natural workload and controlled graph-specific regimes.
+</p>
+
+<p>Graph construction cost is not free. Entity resolution, intent induction, and background verification consume tokens and can create delayed consistency. The proposed sidecar and asynchronous enrichment reduce critical-path risk, but the total-cost comparison must include ingestion, maintenance, invalidation, and storage—not only lookup latency.
+</p>
+
+<p>Security and privacy boundaries become more complex because graph edges make cross-query relationships explicit. Multi-tenant systems must partition or authorize every traversal, and derived intent or entity nodes must not connect users unless policy permits it. A malicious or erroneous query can also poison graph topology; GroundedCache's adversarial cache regimes show why semantic similarity alone is insufficient [12]. These issues are design requirements for production, although the proposed single-workload prototype can test them only partially.
+</p>
+
+</div>
+<div class="section"><h2 class="section-title">Recommendations</h2>
+
+<h3 class="subsection-title">Immediate Actions</h3>
+
+<ol>
+<li><strong>Write a one-page design contract before implementation.</strong> Fix the node and edge schema, three lookup states, safety predicates, content-version identity, graph budgets, and fail-open behavior. Treat the caller-owned source system as authoritative and the graph as a rebuildable materialized view.</li>
+</ol>
+
+<ol>
+<li><strong>Instrument the current pipeline first.</strong> Add document content hashes or index epochs and measure, for every existing query, overlap among nearest cache entries, retrieved document sets, typed attributes, and answers. This establishes whether the workload contains graph-reusable structure before building the graph.</li>
+</ol>
+
+<ol>
+<li><strong>Prototype context reuse before answer reuse.</strong> Implement query-to-document edges and <code>CONTEXT_HIT</code> seeding. This tests the graph's core recall and latency value without changing answer correctness.</li>
+</ol>
+
+<ol>
+<li><strong>Add answer reuse only behind all gates.</strong> Reuse the current typed compatibility and <code>tau(e,q)</code> logic, then add evidence-version and support checks. Log which gate blocks each candidate.</li>
+</ol>
+
+<h3 class="subsection-title">Phased Implementation</h3>
+
+<p><strong>Phase 0 — Workload audit (approximately one week).</strong> Build an offline bipartite query-document graph from existing per-query results. Report degree distributions, repeated document neighborhoods, connected components, paraphrase versus hard-negative separability, and potential context-hit coverage.
+</p>
+
+<p><strong>Phase 1 — Minimal graph sidecar (one to two weeks).</strong> Add <code>QueryEpisode</code>, <code>AnswerArtifact</code>, and <code>DocumentVersion</code> records; query-document and answer-document edges; vector seed lookup; bounded one-hop expansion; and <code>CONTEXT_HIT</code>. Use in-memory storage and no new service dependency.
+</p>
+
+<p><strong>Phase 2 — Safe answer routing (one to two weeks).</strong> Add typed properties, operation compatibility, version invalidation, answer support, and <code>ANSWER_HIT</code>. Run paired ablations against AttrSC v5.
+</p>
+
+<p><strong>Phase 3 — Graph grounding and enrichment.</strong> Replace rule-based semantic routing with graph grounding while keeping deterministic numeric/time checks. Add asynchronous intent and entity-edge promotion only if Phase 2 shows value.
+</p>
+
+<h3 class="subsection-title">Decision Rule</h3>
+
+<p>Proceed toward a production integration only if the full graph path improves correct answer-plus-context reuse after accounting for graph overhead and does not worsen unsafe-served rate. If the graph helps retrieval but answer reuse remains too conservative or unsafe, retain it as a document-context cache. If vector-only query-to-document reuse performs as well as graph expansion, stop at the simpler design.
+</p>
+
+
+</div>
+<div class="bibliography"><div class="section-title">Bibliography</div><div class="bibliography-content"><div class="bib-entry"><span class="bib-number">[1]</span> AttrSC Project (2026). “AttrSC Design v5.” Technical documentation. <a href="https://github.com/doctorjia/AttrHC/blob/main/docs/AttrSC_design_v5.md" target="_blank">https://github.com/doctorjia/AttrHC/blob/main/docs/AttrSC_design_v5.md</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[2]</span> Sun, Y., and Chen, L. (2026). “CacheRAG: A Semantic Caching System for Retrieval-Augmented Generation in Knowledge Graph Question Answering.” arXiv:2604.26176. <a href="https://arxiv.org/abs/2604.26176" target="_blank">https://arxiv.org/abs/2604.26176</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[3]</span> Stanic, U., Yuan, C., Laskar, S., and Azad, A. (2026). “KGCache: Amortized Subgraph Retrieval for KG Reasoning with LLMs.” arXiv:2608.07954. <a href="https://arxiv.org/abs/2608.07954" target="_blank">https://arxiv.org/abs/2608.07954</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[4]</span> Zhang, H., Feng, T., and You, J. (2025). “Graph of Records: Boosting Retrieval Augmented Generation for Long-context Summarization with Graphs.” Proceedings of ACL 2025. <a href="https://aclanthology.org/2025.acl-long.1159/" target="_blank">https://aclanthology.org/2025.acl-long.1159/</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[5]</span> Edge, D., et al. (2024). “From Local to Global: A Graph RAG Approach to Query-Focused Summarization.” arXiv:2404.16130. <a href="https://arxiv.org/abs/2404.16130" target="_blank">https://arxiv.org/abs/2404.16130</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[6]</span> Guo, Z., et al. (2024). “LightRAG: Simple and Fast Retrieval-Augmented Generation.” arXiv:2410.05779. <a href="https://arxiv.org/abs/2410.05779" target="_blank">https://arxiv.org/abs/2410.05779</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[7]</span> Gutierrez, B. J., et al. (2024). “HippoRAG: Neurobiologically Inspired Long-Term Memory for Large Language Models.” Advances in Neural Information Processing Systems. <a href="https://arxiv.org/abs/2405.14831" target="_blank">https://arxiv.org/abs/2405.14831</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[8]</span> Zhu, X., Xie, Y., Liu, Y., Li, Y., and Hu, W. (2025). “Knowledge Graph-Guided Retrieval Augmented Generation.” Proceedings of NAACL 2025. <a href="https://aclanthology.org/2025.naacl-long.449/" target="_blank">https://aclanthology.org/2025.naacl-long.449/</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[9]</span> Rasmussen, P., Paliychuk, P., Beauvais, T., Ryan, J., and Chalef, D. (2025). “Zep: A Temporal Knowledge Graph Architecture for Agent Memory.” arXiv:2501.13956. <a href="https://arxiv.org/abs/2501.13956" target="_blank">https://arxiv.org/abs/2501.13956</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[10]</span> Wan, F., Wu, C., and Lyu, N. (2026). “SodaMem: Evidence-Grounded Temporal Graph Memory for LLM Agents.” arXiv:2608.08055. <a href="https://arxiv.org/abs/2608.08055" target="_blank">https://arxiv.org/abs/2608.08055</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[11]</span> Tang, Z., et al. (2026). “Mnemis: Dual-Route Retrieval on Hierarchical Graphs for Long-Term LLM Memory.” Proceedings of ACL 2026. <a href="https://aclanthology.org/2026.acl-long.1096/" target="_blank">https://aclanthology.org/2026.acl-long.1096/</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[12]</span> Shah, S. H. (2026). “Grounded Cache Routing for Retrieval-Augmented Generation: When Is It Safe to Reuse an Answer?” arXiv:2605.27494. <a href="https://arxiv.org/abs/2605.27494" target="_blank">https://arxiv.org/abs/2605.27494</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[13]</span> Bergman, S., et al. (2025). “Leveraging Approximate Caching for Faster Retrieval-Augmented Generation.” Proceedings of Middleware 2025. <a href="https://arxiv.org/abs/2503.05530" target="_blank">https://arxiv.org/abs/2503.05530</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[14]</span> Singh, A. K., Wang, H., Attaluri, L. N. S., Chiam, T., and Zhu, W. (2026). “Asynchronous Verified Semantic Caching for Tiered LLM Architectures.” Apple Machine Learning Research. <a href="https://machinelearning.apple.com/research/semantic-caching" target="_blank">https://machinelearning.apple.com/research/semantic-caching</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[15]</span> Schroeder, L. G., et al. (2026). “vCache: Verified Semantic Prompt Caching.” ICLR 2026. <a href="https://openreview.net/forum?id=zF0A0xw3HZ" target="_blank">https://openreview.net/forum?id=zF0A0xw3HZ</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[16]</span> Liu, X., et al. (2026). “Semantic Caching for Low-Cost LLM Serving: From Offline Learning to Online Adaptation.” IEEE INFOCOM 2026. <a href="https://www.microsoft.com/en-us/research/publication/semantic-caching-for-low-cost-llm-serving-from-offline-learning-to-online-adaptation/" target="_blank">https://www.microsoft.com/en-us/research/publication/semantic-caching-for-low-cost-llm-serving-from-offline-learning-to-online-adaptation/</a> (Retrieved: 2026-08-17).</div>
+<div class="bib-entry"><span class="bib-number">[17]</span> Dominic, N., and Pardamean, B. (2024). “Knowledge Graph-Enhanced Semantic Cache for Low-Latency and Cost-Effective Inference in Large Language Models.” ICIMTech 2024, pp. 340–344. <a href="https://ieeexplore.ieee.org/document/10780864" target="_blank">https://ieeexplore.ieee.org/document/10780864</a> (Retrieved: 2026-08-17).</div></div></div>
+<div class="section"><h2 class="section-title">Appendix: Methodology</h2>
+
+<h3 class="subsection-title">Research Process</h3>
+
+<p>The investigation followed a standard deep-research workflow. Scope was first grounded in the current AttrSC design, cache entry schema, hard-gate lookup, and threshold implementation. Research then covered five independent lines: semantic answer caching, reusable intermediate caching, KGQA plan and neighborhood caching, graph-based RAG, and temporal graph memory. The closest systems were inspected in full-text PDF form where available. Evidence was persisted with stable source IDs before synthesis.
+</p>
+
+<p>Triangulation compared systems at the level of cached object, graph role, update model, serving decision, provenance, and correctness gate. The outline was refined after CacheRAG and KGCache revealed a stronger novelty collision than the initial framing implied. The resulting recommendation therefore emphasizes answer/context routing and versioned evidence rather than the generic use of a graph.
+</p>
+
+<h3 class="subsection-title">Sources and Credibility</h3>
+
+<p>Seventeen sources were registered: one primary project specification, eleven academic conference papers or preprints, one official industry research paper, one official corporate research publication, and three additional primary academic records. Temporal coverage is 2024 through 2026. The mechanical source evaluator produced a mean score of 74.0/100, with six high-trust, nine moderate-trust, and two low-trust classifications. The two ACL Anthology records were mechanically under-scored because that domain is absent from the evaluator's authority allow-list; their peer-reviewed venue status was considered during human review. Recent unreviewed preprints were not treated as sole support for the core architecture.
+</p>
+
+<h3 class="subsection-title">Claims-Evidence Table</h3>
+
+<table>
+<thead><tr>
+<th>Claim</th>
+<th>Evidence</th>
+<th>Sources</th>
+<th>Confidence</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Broad graph-semantic-cache novelty is unavailable</td>
+<td>Direct prior title plus overlapping plan, context, and response graphs</td>
+<td>[2], [3], [4], [17]</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Query-document graph structure can improve reusable retrieval context</td>
+<td>Retrieval-result caching and graph-guided expansion</td>
+<td>[3], [8], [13]</td>
+<td>Medium-high</td>
+</tr>
+<tr>
+<td>Answer reuse needs stronger gates than semantic similarity</td>
+<td>Verified thresholds, asynchronous verification, evidence/version routing</td>
+<td>[12], [14], [15]</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Temporal validity and provenance belong in the graph schema</td>
+<td>Episode/fact validity and explicit supersession</td>
+<td>[9], [10]</td>
+<td>High</td>
+</tr>
+<tr>
+<td>A hybrid semantic-plus-graph retriever is preferable to graph-only traversal</td>
+<td>GraphRAG, LightRAG, HippoRAG, KG2RAG, and Mnemis mechanisms</td>
+<td>[5], [6], [7], [8], [11]</td>
+<td>Medium-high</td>
+</tr>
+<tr>
+<td>The exact AttrSC integration remains unvalidated</td>
+<td>No source evaluated the complete combination on AttrSC workloads</td>
+<td>[1]–[17]</td>
+<td>High</td>
+</tr>
+</tbody></table>
+
+<h3 class="subsection-title">Quality Control</h3>
+
+<p>The report was checked for complete bibliography coverage, claim-level citations, unsupported novelty language, and separation of sourced results from proposed design synthesis. Quantitative results are attributed to the originating paper and are not compared as if they came from one common benchmark. The Markdown, HTML, PDF, evidence ledger, source registry, claim ledger, and run manifest are stored together for reproducibility.
+</p>
+
+</div>
+<div class="section"><h2 class="section-title">Report Metadata</h2>
+
+<p><strong>Research mode:</strong> Standard  
+<strong>Total sources:</strong> 17  
+<strong>Generated:</strong> 2026-08-17  
+<strong>Validation status:</strong> Passed structural, bibliography, HTML, and citation checks on 2026-08-17. The live citation check verified 15 of 17 URLs; the private project-document URL returned HTTP 404 without repository access, and IEEE Xplore returned an asynchronous HTTP 202 response. No citation was flagged as suspicious.
+</p>
+
+</div>
+
+        </div>
+    </div>
+</body>
+</html>

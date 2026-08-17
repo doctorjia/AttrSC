@@ -2,14 +2,14 @@
 
 ## Overview
 
-A semantic cache stores question–answer pairs indexed by dense query
-embeddings.  At retrieval time the cache tests each stored entry against the
+A semantic cache stores query-response pairs indexed by dense query
+embeddings. At lookup time the cache tests each stored entry against the
 incoming query through a typed attribute gate (Tier 1) and a cosine similarity
 threshold (Tier 2).  Conventional eviction policies — LRU, FIFO, or
 content-diversity skylines — are designed for different objectives and do not
 account for this two-tier structure.  We propose an **online, lookup-aligned
 eviction policy** that scores entries by their empirical utility under the
-exact same pipeline used for retrieval.
+exact same pipeline used for lookup.
 
 ---
 

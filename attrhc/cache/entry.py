@@ -3,13 +3,13 @@
 A CacheEntry C stores:
 - attribute buckets keyed by AttrType (entity/category/time/numeric/geo) plus a
   raw textual bucket for unparsed sub-goals
-- evidence pointers I(C) into the content database
+- optional opaque provenance identifiers supplied by the caller
 - the textual answer / response a_C
 - the 4-dim static feature vector phi(C) = (r, c, b, e):
     r = recency (exp decay over time since last hit)
     c = confidence (EWMA-updated by evaluator feedback)
     b = breadth (#distinct attribute types covered, normalized)
-    e = evidence richness (#evidence docs, log-normalized)
+    e = provenance richness (#opaque source identifiers, log-normalized)
 """
 
 from __future__ import annotations
@@ -56,13 +56,15 @@ class AttributeBucket:
 
 @dataclass
 class CacheEntry:
-    """Single cached question-answer with attribute decomposition + evidence."""
+    """Single cached query-response record with typed attributes."""
 
     query: str
     answer: str
     query_embedding: np.ndarray
     buckets: dict[AttrType, AttributeBucket] = field(default_factory=dict)
-    evidence_ids: list[str] = field(default_factory=list)  # I(C)
+    # Legacy integration field. AttrSC stores these IDs but does not resolve
+    # or manage the objects they identify.
+    evidence_ids: list[str] = field(default_factory=list)
     created_at: float = field(default_factory=time.time)
     last_hit_at: float = field(default_factory=time.time)
     hit_count: int = 0
@@ -164,7 +166,7 @@ class CacheEntry:
         # b: breadth — number of distinct attribute types covered, normalized
         n_cov = sum(1 for bk in self.buckets.values() if bk.payloads)
         b = n_cov / max(1, n_types)
-        # e: evidence richness — log(1+n_ev) / log(1+evidence_norm)
+        # e: opaque provenance richness — log(1+n_ids) / log(1+evidence_norm)
         e = math.log1p(len(self.evidence_ids)) / max(1e-9, math.log1p(evidence_norm))
         e = min(1.0, e)
         return np.array([r, c, b, e], dtype=np.float32)

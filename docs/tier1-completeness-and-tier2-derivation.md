@@ -144,7 +144,7 @@ Tier 2 的目标：在 Tier 1 通过的候选条目集 $\mathcal{C}(q)$ 中，�
 
 设最优条目为 $e^* = \arg\max_{e \in \mathcal{C}(q)} \cos(q_{\text{emb}}, e.\text{query\_embedding})$，cosine 值记为 $\omega = \cos(q, e^*)$。
 
-**决策**：当 $\omega \geq \tau$ 时返回 $e^*$ 的缓存答案，否则触发 RAG。
+**决策**：当 $\omega \geq \tau$ 时返回 $e^*$ 的缓存答案，否则向调用方返回 MISS。
 
 **核心问题**：如何基于 Tier 1 误差 $\Delta_{\text{FP}}$ 设定 $\tau$，使得系统级 FP 率有界？
 
@@ -222,7 +222,7 @@ $$
 **定理 3（AttrSC v5 的系统级 FP 界）：**
 
 设 $\tau(e, q)$ 如上定义，且假设：
-- **(B1)** 金标准答案存在于缓存或 RAG 检索结果中（题设条件）。
+- **(B1)** 金标准答案存在于缓存或调用方的响应生成路径中（题设条件）。
 - **(B2)** 错误匹配的 cosine 分布满足：$\Pr[\cos(q, e_{\text{wrong}}) \geq \tau_{\text{base}} + c] \leq \exp(-\lambda c)$（指数衰减）。
 - **(B3)** 各类型误差率 $\epsilon_t \leq \delta$（有上界）。
 

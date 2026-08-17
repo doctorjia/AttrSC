@@ -16,7 +16,15 @@ class QAExample:
     meta: dict[str, Any] = field(default_factory=dict)
 
 
-def build_loader(name: str):
+DEFAULT_DATASET = "msmarco"
+
+
+def build_loader(name: str = DEFAULT_DATASET):
+    """Return a dataset loader.
+
+    MS MARCO is the primary dataset. CRAG remains available as an explicit
+    supplemental workload via ``build_loader("crag")``.
+    """
     name = name.lower()
     if name == "msmarco":
         from .load_msmarco import load_msmarco as f

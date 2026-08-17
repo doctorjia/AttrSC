@@ -1,6 +1,6 @@
 """Validation report for the CRAG Repeat v2 dataset (VLDB plan).
 
-Loads all 5 generated files + the source warmup + ContentDB and produces
+Loads all 5 generated files plus the source warmup and produces
 a comprehensive sanity report:
 
   * Per-file: count, qid coverage, cosine distribution, answer fidelity/diversity
@@ -145,7 +145,7 @@ def main() -> None:
         wh = sum(1 for r in hn_w    if _domain_of(r["src_qid"], warmup) == dom)
         tp = sum(1 for r in paras_t if _domain_of(r["src_qid"], warmup) == dom)
         th = sum(1 for r in hn_t    if _domain_of(r["src_qid"], warmup) == dom)
-        # novel has src_qid too (from ContentDB doc); also tag with warmup domain when possible
+        # Novel rows also have src_qid; tag them with the warmup domain when possible.
         tn = sum(1 for r in novel   if _domain_of(r.get("src_qid", ""), warmup) == dom)
         P(f"| {dom} | {warmup_n} | {wp} | {wh} | {tp} | {th} | {tn} |")
     P()
@@ -216,7 +216,7 @@ def main() -> None:
     P(f"- warmup qids ∩ test qids (should both be the FULL warmup set, since test is built from warmup): "
       f"{len(warmup_qids & para_qids)} paras, {len(warmup_qids & hn_qids)} hn, {len(warmup_qids & novel_qids)} novel")
     P(f"- test_hn qids that ALSO appear in test_paraphrase: {len(hn_qids & para_qids)} (overlap expected — same warmup source)")
-    P(f"- novel src_qids that are warmup qids: {len(novel_qids & warmup_qids)}/{len(novel_qids)} (ContentDB doc → src warmup qid)")
+    P(f"- novel src_qids that are warmup qids: {len(novel_qids & warmup_qids)}/{len(novel_qids)}")
 
     # Check no dup (qid, q) pairs within a file
     P()

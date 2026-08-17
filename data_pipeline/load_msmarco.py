@@ -15,22 +15,32 @@ from typing import Iterator
 
 from .common import QAExample
 
+HF_DATASET_ID = "microsoft/ms_marco"
+HF_CONFIG = "v2.1"
+
 
 def load_msmarco(
     path: str | None = None,
     split: str = "validation",
     limit: int | None = None,
+    config: str = HF_CONFIG,
 ) -> Iterator[QAExample]:
-    """Load MS MARCO v2.1 from HuggingFace (auto-cached locally).
+    """Load MS MARCO from Hugging Face and cache it locally.
 
     Args:
-        path: Unused (kept for loader interface compatibility).
-        split: One of "train", "validation".
+        path: Optional Hugging Face cache directory.
+        split: One of "train", "validation", or "test".
         limit: Maximum number of examples to return.
+        config: MS MARCO configuration (defaults to ``v2.1``).
     """
     from datasets import load_dataset
 
-    ds = load_dataset("microsoft/ms_marco", "v2.1", split=split)
+    ds = load_dataset(
+        HF_DATASET_ID,
+        config,
+        split=split,
+        cache_dir=path,
+    )
 
     n = 0
     for row in ds:
@@ -48,10 +58,10 @@ def load_msmarco(
             texts = passages.get("passage_text") or []
             urls = passages.get("url") or []
             # Pair each passage with its URL for provenance.
-            contexts = [
-                f"{url}: {text}" if url else text
-                for text, url in zip(texts, urls or ([""] * len(texts)))
-            ]
+            contexts = []
+            for index, text in enumerate(texts):
+                url = urls[index] if index < len(urls) else ""
+                contexts.append(f"{url}: {text}" if url else text)
         else:
             contexts = []
 

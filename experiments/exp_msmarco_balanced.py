@@ -10,21 +10,22 @@ Warmup protocol: **gold injection** for all systems (no LLM generation).
   This decouples matching precision from LLM answer quality:
   valid hits return the exact gold string (F1 ≈ 1.0); FP = wrong entity (F1 ≈ 0).
 
-Configs supported:
+Main systems:
   gptcache_off   — dense RAG, no cache (baseline)
   gptcache_on    — GPTCache threshold cache + RAG on miss
   vcache_static  — vCache HNSW + static threshold + RAG on miss; no online learning
-  attrhc_on      — AttrSC two-tier lookup + AttrRetriever RAG on miss (add later)
+  vcache_verified, gencache, category_cache, context_cache, cortex, krites
+  attrsc_off, attrsc_static, attrsc_adaptive
 
 Usage:
     python -m experiments.exp_msmarco_balanced \\
-        --balanced-dir cache/msmarco_balanced \\
-        --db-cache cache/msmarco_enriched_local.pkl \\
+        --balanced-dir cache/ms_marco \\
+        --db-cache cache/ms_marco/content_db.pkl \\
         --encoder-type local --text-model BAAI/bge-base-en-v1.5 \\
         --backend openai_compat --model gpt-4.1-mini \\
         --base-url https://api.openai.com/v1 --api-key-env OPENAI_API_KEY \\
-        --configs gptcache_on vcache_static \\
-        --out results/exp_msmarco_balanced_v1
+        --configs gptcache_on vcache_static attrsc_adaptive \\
+        --out results/main_msmarco
 """
 from __future__ import annotations
 
@@ -86,6 +87,7 @@ def load_balanced_dataset(
                 qid=r["qid"],
                 question=r["question"],
                 answers=r["answers"],
+                contexts=r.get("contexts", []),
                 meta={},
             ))
 
@@ -97,6 +99,7 @@ def load_balanced_dataset(
                 qid=r["qid"],
                 question=r["question"],
                 answers=r["answers"],
+                contexts=r.get("contexts", []),
                 meta={
                     "type": r.get("type", "unknown"),
                     "original_qid": r.get("original_qid", ""),
@@ -301,12 +304,11 @@ def evaluate_gptcache(
 # ── GenCache runner ───────────────────────────────────────────────────────────
 
 class GenCacheRunner:
-    """GenCache cluster-based semantic cache runner.
+    """GenCache generated-program cache runner.
 
-    Uses the same insert/lookup interface as GPTCacheRunner.
-    GenCache embeds prompts with all-MiniLM-L6-v2 and groups them into clusters
-    by dual-threshold (prompt_sim ≥ 0.8 AND output_sim ≥ 0.75). On lookup,
-    the closest matching cluster's best answer is returned.
+    GenCache clusters prompt/response exemplars by the dual thresholds, then
+    uses CodeGenLLM and ValidLLM to create a validated reusable program. Hits
+    are program executions; stored exemplar answers are never returned.
     """
 
     def __init__(self, retriever, llm, cache: GenCacheWrapper | None, top_k: int = 8):
@@ -317,6 +319,7 @@ class GenCacheRunner:
 
     def run(self, query: str) -> dict:
         t0 = time.time()
+        usage_before = self.cache.generation_usage if self.cache is not None else {}
         if self.cache is not None:
             cached = self.cache.lookup(query)
             if cached is not None:
@@ -339,17 +342,28 @@ class GenCacheRunner:
         generate_ms = (time.time() - t_gen) * 1000.0
         usage = resp.usage or {}
         answer = resp.text.strip()
+        cache_generate_ms = 0.0
         if self.cache is not None and answer:
+            t_cache_gen = time.time()
             self.cache.insert(query, answer)
+            cache_generate_ms = (time.time() - t_cache_gen) * 1000.0
+        usage_after = self.cache.generation_usage if self.cache is not None else {}
         return {"answer": answer, "hit": False, "hit_score": 0.0,
                 "latency_ms": (time.time() - t0) * 1000.0,
                 "llm_called": True,
                 "retrieve_ms": round(retrieve_ms, 1),
                 "generate_ms": round(generate_ms, 1),
+                "cache_generate_ms": round(cache_generate_ms, 1),
                 "prompt_tokens": usage.get("prompt_tokens", 0),
                 "completion_tokens": usage.get("completion_tokens", 0),
-                "pre_gen_prompt_tokens": 0,
-                "pre_gen_completion_tokens": 0}
+                "pre_gen_prompt_tokens": max(
+                    0, usage_after.get("prompt_tokens", 0) - usage_before.get("prompt_tokens", 0)
+                ),
+                "pre_gen_completion_tokens": max(
+                    0,
+                    usage_after.get("completion_tokens", 0)
+                    - usage_before.get("completion_tokens", 0),
+                )}
 
 
 def evaluate_gencache(
@@ -377,6 +391,7 @@ def evaluate_gencache(
                 "llm_called": res["llm_called"],
                 "retrieve_ms": res["retrieve_ms"],
                 "generate_ms": res["generate_ms"],
+                "cache_generate_ms": res.get("cache_generate_ms", 0.0),
                 "prompt_tokens": res.get("prompt_tokens", 0),
                 "completion_tokens": res.get("completion_tokens", 0),
                 "pre_gen_prompt_tokens": res.get("pre_gen_prompt_tokens", 0),
@@ -2572,7 +2587,7 @@ def _print_summary(name: str, agg: dict) -> None:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Cache comparison on MS MARCO Balanced")
-    p.add_argument("--balanced-dir", default="cache/msmarco_balanced")
+    p.add_argument("--balanced-dir", default="cache/ms_marco")
     p.add_argument("--capacity", type=int, default=200)
     p.add_argument("--top-k", type=int, default=8)
     p.add_argument("--gptcache-threshold", type=float, default=0.85)
@@ -2587,10 +2602,11 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--embedding-api-key-env", default="OPENAI_API_KEY")
     p.add_argument("--embedding-base-url", default="https://api.openai.com/v1")
     p.add_argument("--db-cache", default=None)
-    p.add_argument("--out", default="results/exp_msmarco_balanced_v1")
+    p.add_argument("--out", default="results/main_msmarco")
     p.add_argument("--configs", nargs="*", default=None,
                    help="Configs to run: gptcache_off gptcache_on vcache_static "
-                        "vcache_verified attrsc_off attrsc_static attrsc_adaptive. "
+                        "vcache_verified gencache category_cache context_cache cortex "
+                        "krites attrsc_off attrsc_static attrsc_adaptive. "
                         "Deprecated ablations: attrsc_adaptive_v0 "
                         "attrsc_adaptive_nowarmup attrsc_adaptive_v8. "
                         "Deprecated alias: attrsc_adaptive_v5→attrsc_adaptive.")
@@ -2598,6 +2614,18 @@ def parse_args() -> argparse.Namespace:
                    help="(deprecated, ignored) was phi_attr threshold for old adaptive mode")
     p.add_argument("--t-low", type=float, default=0.60,
                    help="(deprecated, ignored) was lower threshold for old adaptive mode")
+    p.add_argument("--gencache-prompt-sim", type=float, default=0.8)
+    p.add_argument("--gencache-output-sim", type=float, default=0.75)
+    p.add_argument("--gencache-min-examples", type=int, default=4,
+                   help="GenCache nu: exemplars required before CodeGenLLM (default 4)")
+    p.add_argument("--gencache-gamma", type=float, default=0.5,
+                   help="GenCache ValidLLM acceptance fraction gamma (default 0.5)")
+    p.add_argument("--gencache-max-reflections", type=int, default=30,
+                   help="GenCache CodeGenLLM retry limit rho (default 30)")
+    p.add_argument("--judge-model", default="gpt-4.1-mini",
+                   help="Judge model for Cortex and Krites")
+    p.add_argument("--cortex-sim", type=float, default=0.9)
+    p.add_argument("--krites-sigma-min", type=float, default=0.0)
     return p.parse_args()
 
 
@@ -2616,16 +2644,21 @@ def main() -> None:
     warmup_examples, test_examples = load_balanced_dataset(args.balanced_dir)
 
     all_configs = ["gptcache_off", "gptcache_on", "vcache_static", "vcache_verified",
+                   "gencache", "category_cache", "context_cache", "cortex", "krites",
                    "attrsc_off", "attrsc_static", "attrsc_adaptive",
                    "attrsc_adaptive_v0", "attrsc_adaptive_nowarmup",
                    "attrsc_adaptive_v8"]
     default_configs = ["gptcache_off", "gptcache_on", "vcache_static", "vcache_verified",
+                       "gencache", "category_cache", "context_cache", "cortex", "krites",
                        "attrsc_off", "attrsc_static", "attrsc_adaptive"]
     config_aliases = {"attrsc_adaptive_v5": "attrsc_adaptive"}
     if args.configs:
         active = {config_aliases.get(c, c) for c in args.configs}
     else:
         active = set(default_configs)
+    unknown = sorted(active - set(all_configs))
+    if unknown:
+        raise ValueError(f"Unknown config(s): {unknown}. Valid choices: {all_configs}")
     log.info("Active configs: %s", sorted(active))
 
     # Build encoder + DB bundle
@@ -2654,7 +2687,7 @@ def main() -> None:
     bundle.pipeline.write_back = False
 
     seed_db_from_examples(
-        bundle.db, bundle.text_enc, warmup_examples,
+        bundle.db, bundle.text_enc, warmup_examples + test_examples,
         enricher=bundle.enricher,
         db_cache_path=args.db_cache,
     )
@@ -2662,6 +2695,23 @@ def main() -> None:
 
     dense_retriever = DenseRetriever(db=bundle.db, encoder=bundle.text_enc)
     gen_llm = bundle.pipeline.gen_llm
+    warmup_pairs = [
+        (ex.question, ex.answers[0])
+        for ex in warmup_examples
+        if ex.answers and ex.answers[0]
+    ]
+
+    judge_llm = None
+    if any(c in active for c in ("cortex", "krites")):
+        from attrhc.llm.base import build_llm
+
+        judge_llm = build_llm(LLMConfig(
+            backend=args.backend,
+            model_id=args.judge_model,
+            base_url=args.base_url,
+            api_key_env=args.api_key_env,
+            seed=args.seed,
+        ))
 
     # ── Warmup: gold injection (no LLM) ──────────────────────────────────────
     log.info("Warming up with gold injection for %d questions ...", len(warmup_examples))
@@ -2708,6 +2758,83 @@ def main() -> None:
                 vcache_verified.insert(ex.question, gold)
         log.info("vCache verified: %d warmup entries (delta=0.02)",
                  vcache_verified.size)
+
+    gencache: GenCacheWrapper | None = None
+    if "gencache" in active:
+        gencache = GenCacheWrapper(
+            capacity=args.capacity,
+            prompt_sim=args.gencache_prompt_sim,
+            output_sim=args.gencache_output_sim,
+            codegen_llm=gen_llm,
+            valid_llm=gen_llm,
+            min_examples=args.gencache_min_examples,
+            validation_threshold=args.gencache_gamma,
+            max_reflections=args.gencache_max_reflections,
+        )
+        for question, answer in warmup_pairs:
+            gencache.insert(question, answer)
+        log.info(
+            "GenCache: %d warmup entries, %d clusters, %d validated programs "
+            "(CodeGenLLM calls=%d, ValidLLM calls=%d)",
+            gencache.size,
+            gencache._db.n_clusters,
+            gencache.n_programs,
+            gencache.codegen_calls,
+            gencache.validation_calls,
+        )
+
+    category_cache: CategoryCacheWrapper | None = None
+    if "category_cache" in active:
+        category_cache = CategoryCacheWrapper(
+            capacity=args.capacity,
+            threshold=args.gptcache_threshold,
+        )
+        for ex in warmup_examples:
+            if ex.answers and ex.answers[0]:
+                category_cache.insert(
+                    ex.question,
+                    ex.answers[0],
+                    category=ex.meta.get("domain", "default"),
+                )
+        log.info("CategoryCache: %d warmup entries", category_cache.size)
+
+    context_cache: ContextCacheWrapper | None = None
+    if "context_cache" in active:
+        context_cache = ContextCacheWrapper(
+            capacity=args.capacity,
+            threshold=args.gptcache_threshold,
+        )
+        for question, answer in warmup_pairs:
+            context_cache.insert(question, answer)
+        log.info("ContextCache: %d warmup entries", context_cache.size)
+
+    cortex: CortexWrapper | None = None
+    if "cortex" in active:
+        cortex = CortexWrapper(
+            capacity=args.capacity,
+            sim_threshold=args.cortex_sim,
+            judge_llm=judge_llm,
+        )
+        for question, answer in warmup_pairs:
+            cortex.insert(question, answer)
+        log.info("Cortex: %d warmup entries", cortex.size)
+
+    krites: KritesWrapper | None = None
+    if "krites" in active:
+        dynamic_budget = min(200, max(1, args.capacity // 2))
+        static_budget = max(0, args.capacity - dynamic_budget)
+        krites = KritesWrapper(
+            capacity=dynamic_budget,
+            threshold=args.gptcache_threshold,
+            sigma_min=args.krites_sigma_min,
+        )
+        for question, answer in warmup_pairs[:static_budget]:
+            krites.insert_static(question, answer)
+        log.info(
+            "Krites: %d static warmup entries + dynamic budget %d",
+            len(krites._static),
+            dynamic_budget,
+        )
 
     # AttrSC (static and adaptive share the same cache + decomposer)
     attrsc_cache: AttrSC | None = None
@@ -2756,6 +2883,61 @@ def main() -> None:
                                           "vcache_verified", out_dir)
         summary["vcache_verified"] = agg
         _print_summary("vcache_verified", agg)
+
+    if "gencache" in active:
+        log.info("=== gencache ===")
+        runner = GenCacheRunner(dense_retriever, gen_llm, cache=gencache, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(
+            evaluate_gencache, runner, test_examples, "gencache", out_dir,
+        )
+        summary["gencache"] = agg
+        _print_summary("gencache", agg)
+
+    if "category_cache" in active:
+        log.info("=== category_cache ===")
+        runner = CategoryCacheRunner(
+            dense_retriever, gen_llm, cache=category_cache, top_k=args.top_k,
+        )
+        rows, agg = _run_with_checkpoint(
+            evaluate_category_cache, runner, test_examples, "category_cache", out_dir,
+        )
+        summary["category_cache"] = agg
+        _print_summary("category_cache", agg)
+
+    if "context_cache" in active:
+        log.info("=== context_cache ===")
+        runner = ContextCacheRunner(
+            dense_retriever, gen_llm, cache=context_cache, top_k=args.top_k,
+        )
+        rows, agg = _run_with_checkpoint(
+            evaluate_context_cache, runner, test_examples, "context_cache", out_dir,
+        )
+        summary["context_cache"] = agg
+        _print_summary("context_cache", agg)
+
+    if "cortex" in active:
+        log.info("=== cortex ===")
+        runner = CortexRunner(dense_retriever, gen_llm, cache=cortex, top_k=args.top_k)
+        rows, agg = _run_with_checkpoint(
+            evaluate_cortex, runner, test_examples, "cortex", out_dir,
+        )
+        summary["cortex"] = agg
+        _print_summary("cortex", agg)
+
+    if "krites" in active:
+        log.info("=== krites ===")
+        runner = KritesRunner(
+            dense_retriever,
+            gen_llm,
+            cache=krites,
+            judge_llm=judge_llm,
+            top_k=args.top_k,
+        )
+        rows, agg = _run_with_checkpoint(
+            evaluate_krites, runner, test_examples, "krites", out_dir,
+        )
+        summary["krites"] = agg
+        _print_summary("krites", agg)
 
     if "attrsc_off" in active:
         log.info("=== attrsc_off ===")

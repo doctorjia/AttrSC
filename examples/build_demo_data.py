@@ -6,7 +6,7 @@ test_hn entries, and writes them to ``examples/data/``.
 
 This produces a tiny, fully self-contained demo dataset (<200 KB total)
 so the public-repo branch can run the toy examples without the full
-1.9 GB ContentDB or 620-qid warmup.
+large legacy retrieval artifact or 620-qid warmup.
 
 Output:
     examples/data/demo_warmup.jsonl           # 5 source qids (1 per domain)

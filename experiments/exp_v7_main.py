@@ -257,6 +257,9 @@ def parse_args() -> argparse.Namespace:
     # Baseline-specific tunables (defaults from v6 main)
     p.add_argument("--gencache-prompt-sim", type=float, default=0.8)
     p.add_argument("--gencache-output-sim", type=float, default=0.75)
+    p.add_argument("--gencache-min-examples", type=int, default=4)
+    p.add_argument("--gencache-gamma", type=float, default=0.5)
+    p.add_argument("--gencache-max-reflections", type=int, default=30)
     p.add_argument("--judge-model", default="gpt-4.1-mini",
                    help="LLM model for Cortex/Krites judge (separate from answer LLM)")
     p.add_argument("--cortex-sim", type=float, default=0.9)
@@ -645,12 +648,24 @@ def main() -> None:
             capacity=args.capacity,
             prompt_sim=args.gencache_prompt_sim,
             output_sim=args.gencache_output_sim,
+            codegen_llm=gen_llm,
+            valid_llm=gen_llm,
+            min_examples=args.gencache_min_examples,
+            validation_threshold=args.gencache_gamma,
+            max_reflections=args.gencache_max_reflections,
         )
         for q, a in warmup_pairs:
             if a:
                 gencache_inst.insert(q, a)
-        log.info("GenCache: %d entries in %d clusters",
-                 gencache_inst.size, gencache_inst._db.n_clusters)
+        log.info(
+            "GenCache: %d entries in %d clusters, %d validated programs "
+            "(CodeGenLLM calls=%d, ValidLLM calls=%d)",
+            gencache_inst.size,
+            gencache_inst._db.n_clusters,
+            gencache_inst.n_programs,
+            gencache_inst.codegen_calls,
+            gencache_inst.validation_calls,
+        )
 
     category_cache_inst: CategoryCacheWrapper | None = None
     if "category_cache" in active:

@@ -12,6 +12,7 @@ CACHE_STORE_DIR = PROJECT_ROOT / "cache_store"
 
 
 VALID_DATASETS = (
+    "msmarco",
     "crag",
     "popqa",
     "hotpotqa",

@@ -3,7 +3,7 @@
 States:
     LOOKUP_ALL     — sub-goals fully covered; can answer from cache directly
     LOOKUP_PARTIAL — some covered; surface evidence + uncovered residual sub-goals
-    LOOKUP_NONE    — nothing useful; defer to full RAG
+    LOOKUP_NONE    — nothing useful; return control to the caller
 
 The pipeline:
     decomposition Q' -> active types T -> plan-index candidate gen

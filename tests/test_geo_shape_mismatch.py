@@ -42,7 +42,7 @@ def test_geo_match_with_mismatched_dims_returns_zero_not_raises():
     doc_emb_768 = np.random.RandomState(0).randn(768).astype(np.float32)
     sg_emb_8 = np.random.RandomState(1).randn(8).astype(np.float32)
 
-    # minimal stub matching what ContentDB Document exposes
+    # Minimal stub matching the legacy retrieval document protocol.
     class _Doc:
         pass
 

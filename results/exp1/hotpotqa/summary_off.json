@@ -1,0 +1,40 @@
+{
+  "dataset": "hotpotqa",
+  "n": 100,
+  "em": 0.29,
+  "f1": 0.40843423658069744,
+  "asr": 0.7131633333333334,
+  "hcvr": 0.023337,
+  "cache_state_counts": {
+    "cache_all": 0,
+    "cache_partial": 0,
+    "cache_none": 100
+  },
+  "cache_hit_rate": 0.0,
+  "latency": {
+    "p50": 66022.5441455841,
+    "p95": 132758.30078125,
+    "mean": 74009.85999584198,
+    "n": 100
+  },
+  "config": {
+    "dataset": "hotpotqa",
+    "split": null,
+    "limit": 100,
+    "cache": "off",
+    "capacity": 1000,
+    "top_k": 8,
+    "seed": 42,
+    "backend": "minimax",
+    "model": "MiniMax-M2.7",
+    "base_url": null,
+    "api_key_env": "ANTHROPIC_AUTH_TOKEN",
+    "text_model": "BAAI/bge-base-en-v1.5",
+    "out": "results/exp1",
+    "data_path": null,
+    "encoder_type": "openai",
+    "embedding_model": "text-embedding-3-large",
+    "embedding_api_key_env": "OPENAI_API_KEY",
+    "embedding_base_url": "https://api.openai.com/v1"
+  }
+}
