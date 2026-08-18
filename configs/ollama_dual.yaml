@@ -1,0 +1,50 @@
+# Ollama-served primary/secondary LLM + qwen3-embedding embedder.
+#
+# Default project layout (AttrSC on a V100-class box):
+#   primary LLM   : qwen3.5:9b          via local Ollama at :11434
+#   secondary LLM : deepseek-r1:7b      (automatic fallback on primary errors)
+#   embedder      : qwen3-embedding:8b  via the same Ollama endpoint
+#
+# Cache, tau, and decomposition knobs are unchanged from configs/default.yaml.
+# Only the `llm` and `encoder` sections diverge.
+
+encoder:
+  text_model: "qwen3-embedding:8b"   # served by local Ollama
+  text_dim: 4096                     # qwen3-embedding-8b default
+  device: "cpu"                      # Ollama handles GPU; client is HTTP-only
+  batch_size: 32
+  max_length: 2048
+  normalize: true
+  # text_encoder: "ollama"  # uncomment to force Ollama embedder in pipelines
+                              # that consult a `text_encoder` key.  Default
+                              # TextEncoder is BGE-base; this config opts in.
+
+cache:
+  max_capacity: 1000
+  similarity_threshold: 0.85
+
+llm:
+  backend: "fallback"
+  label: "ollama_dual"
+  primary:
+    backend: "ollama"
+    model_id: "qwen3.5:9b"
+    base_url: "http://localhost:6388/v1"   # this host runs Ollama on 6388; env OLLAMA_HOST=auto-fills
+    api_key_env: "OLLAMA_API_KEY"
+    temperature: 0.1
+    max_new_tokens: 1024
+  secondary:
+    backend: "ollama"
+    model_id: "deepseek-r1:7b"
+    base_url: "http://localhost:6388/v1"
+    api_key_env: "OLLAMA_API_KEY"
+    temperature: 0.1
+    max_new_tokens: 1024
+
+tau:
+  tau_base: 0.85
+  alpha: 0.07
+  beta: 0.07
+  gamma: 0.0
+  tau_min: 0.75
+  tau_max: 0.97

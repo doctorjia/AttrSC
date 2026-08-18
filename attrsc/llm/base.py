@@ -58,9 +58,14 @@ class HashEchoLLM(LLMBackend):
         return LLMResponse(text=h, usage={"prompt_tokens": len(prompt)})
 
 
-def build_llm(cfg) -> LLMBackend:
-    """Factory dispatching on cfg.backend."""
-    backend = (cfg.backend or "mock").lower()
+def _build_inner(cfg) -> LLMBackend:
+    """Build a non-fallback LLM backend from cfg.
+
+    Used both at top level (when ``cfg.backend != "fallback"``) and
+    recursively for ``cfg.primary`` / ``cfg.secondary`` inside the
+    ``fallback`` dispatch.
+    """
+    backend = (getattr(cfg, "backend", None) or "mock").lower()
     if backend == "mock":
         return MockLLM()
     if backend == "hash_echo":
@@ -68,19 +73,12 @@ def build_llm(cfg) -> LLMBackend:
     if backend == "qwen_local":
         from .qwen_local import QwenLocal
 
-        return QwenLocal(model_id=cfg.model_id, temperature=cfg.temperature, max_new_tokens=cfg.max_new_tokens)
-    if backend == "openai_compat":
-        from .openai_compat import OpenAICompat
-
-        return OpenAICompat(
+        return QwenLocal(
             model_id=cfg.model_id,
-            base_url=cfg.base_url,
-            api_key_env=cfg.api_key_env,
             temperature=cfg.temperature,
             max_new_tokens=cfg.max_new_tokens,
-            seed=getattr(cfg, "seed", None),
         )
-    if backend == "anthropic_compat":
+    if backend in ("openai_compat", "anthropic_compat"):
         from .openai_compat import OpenAICompat
 
         return OpenAICompat(
@@ -112,3 +110,34 @@ def build_llm(cfg) -> LLMBackend:
             max_new_tokens=cfg.max_new_tokens,
         )
     raise ValueError(f"Unknown LLM backend: {backend}")
+
+
+def build_llm(cfg) -> LLMBackend:
+    """Factory dispatching on ``cfg.backend``.
+
+    Supports a special ``backend == "fallback"`` mode that builds a
+    ``FallbackLLM`` wrapping ``cfg.primary`` and ``cfg.secondary`` (each
+    themselves built via ``_build_inner``).  This is how the project
+    registers "primary = qwen3.5:9b, secondary = deepseek-r1:7b" without
+    hard-coding either model.
+    """
+    backend = (getattr(cfg, "backend", None) or "mock").lower()
+    if backend == "fallback":
+        from .fallback import FallbackLLM
+
+        primary_cfg = getattr(cfg, "primary", None)
+        secondary_cfg = getattr(cfg, "secondary", None)
+        if primary_cfg is None or secondary_cfg is None:
+            raise ValueError(
+                "fallback backend requires both cfg.primary and cfg.secondary "
+                "(each a backend with backend/model_id/base_url fields)"
+            )
+        primary = _build_inner(primary_cfg)
+        secondary = _build_inner(secondary_cfg)
+        return FallbackLLM(
+            primary,
+            secondary,
+            label=getattr(cfg, "label", None),
+            retry_secondary_on=getattr(cfg, "retry_secondary_on", None),
+        )
+    return _build_inner(cfg)
