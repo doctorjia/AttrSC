@@ -1,12 +1,11 @@
-"""VCache wrapper for use in AttrSC experiments.
+"""vCache wrapper for use in AttrSC experiments.
 
 VCache (Verified Cache) is an adaptive semantic cache with formal error-rate guarantees.
 Unlike GPTCache's static cosine threshold, vCache maintains a per-entry logistic
 regression model Pr(correct|sim) = σ(γ(s-t)) that is updated online from LLM feedback,
 enabling formal bounds on the false-positive rate (user-specified δ).
 
-Reference: "vCache: Verified Semantic Cache with Formal Guarantees"
-           https://openreview.net/pdf?id=zF0A0xw3HZ
+Upstream implementation: https://github.com/vcache-project/vCache
 
 This wrapper integrates vCache into the AttrSC experiment framework:
   - Uses a local sentence-transformers model (BAAI/bge-base-en-v1.5) for embeddings,
@@ -39,10 +38,22 @@ hit rate converges well above GPTCache's at the same error bound.
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
+from typing import Any
 
 log = logging.getLogger(__name__)
 
 _SENTINEL_MISS = "__VCACHE_MISS__"
+
+
+@dataclass(frozen=True)
+class _VerifiedProbe:
+    """Snapshot needed to finish an upstream-style EXPLORE update."""
+
+    similarity: float
+    embedding_id: int
+    cached_response: str
+    cached_id_set: int
 
 
 class VCacheWrapper:
@@ -57,6 +68,9 @@ class VCacheWrapper:
         delta:      Error-rate bound for 'verified' policy (default 0.02 → ≤2% FP).
         threshold:  Cosine threshold for 'static' policy (default 0.85).
         model_name: Sentence-transformers model for local embeddings.
+        comparison: 'string' compares normalized answers, matching upstream's
+                    classification setup; 'benchmark' compares ``id_set`` labels,
+                    matching upstream's SemBenchmark Arena/Search setup.
     """
 
     def __init__(
@@ -66,12 +80,25 @@ class VCacheWrapper:
         delta: float = 0.02,
         threshold: float = 0.85,
         model_name: str = "BAAI/bge-base-en-v1.5",
+        comparison: str = "string",
     ) -> None:
+        if capacity < 0:
+            raise ValueError("capacity must be non-negative")
+        if policy not in {"verified", "static"}:
+            raise ValueError("policy must be 'verified' or 'static'")
+        if not 0.0 < delta < 1.0:
+            raise ValueError("delta must be between 0 and 1")
+        if not 0.0 <= threshold <= 1.0:
+            raise ValueError("threshold must be between 0 and 1")
+        if comparison not in {"string", "benchmark"}:
+            raise ValueError("comparison must be 'string' or 'benchmark'")
+
         self.capacity = capacity
         self.policy_type = policy
         self.delta = delta
         self.threshold = threshold
         self.model_name = model_name
+        self.comparison = comparison
 
         self._text_enc = None   # lazy-loaded sentence-transformers model
         self._vcache = None
@@ -81,7 +108,7 @@ class VCacheWrapper:
         self.hits = 0
         self.misses = 0
         self.inserts = 0
-        self._last_verified_probe: dict | None = None
+        self._last_verified_probe: _VerifiedProbe | None = None
 
         self._build_vcache()
 
@@ -89,7 +116,7 @@ class VCacheWrapper:
 
     def _load_encoder(self):
         if self._text_enc is None:
-            from attrhc.encoders.text_encoder import TextEncoder
+            from attrsc.encoders.text_encoder import TextEncoder
             self._text_enc = TextEncoder(
                 model_name=self.model_name,
                 normalize=True,
@@ -100,31 +127,24 @@ class VCacheWrapper:
     def _encode(self, text: str) -> list[float]:
         enc = self._load_encoder()
         emb = enc.encode([text])[0]
-        return emb.tolist()
+        return [float(value) for value in emb]
 
     def _build_vcache(self) -> None:
-        from vcache.main import VCache
-        from vcache.config import VCacheConfig
-        from vcache.vcache_core.cache.embedding_engine.strategies.benchmark import (
+        # These are the public exports used by upstream's advanced configuration
+        # example. Keeping all integration at this surface makes API drift visible.
+        from vcache import (
+            BenchmarkComparisonSimilarityEvaluator,
             BenchmarkEmbeddingEngine,
-        )
-        from vcache.inference_engine.strategies.benchmark import (
             BenchmarkInferenceEngine,
-        )
-        from vcache.vcache_core.cache.embedding_store.vector_db.strategies.hnsw_lib import (
-            HNSWLibVectorDB,
-        )
-        from vcache.vcache_core.cache.embedding_store.embedding_metadata_storage.strategies.in_memory import (
-            InMemoryEmbeddingMetadataStorage,
-        )
-        from vcache.vcache_core.cache.eviction_policy.strategies.no_eviction import (
-            NoEvictionPolicy,
-        )
-        from vcache.vcache_core.cache.eviction_policy.strategies.fifo import (
+            BenchmarkStaticDecisionPolicy,
             FIFOEvictionPolicy,
-        )
-        from vcache.vcache_core.similarity_evaluator.strategies.string_comparison import (
+            HNSWLibVectorDB,
+            InMemoryEmbeddingMetadataStorage,
+            NoEvictionPolicy,
             StringComparisonSimilarityEvaluator,
+            VCache,
+            VCacheConfig,
+            VerifiedDecisionPolicy,
         )
 
         emb_engine = BenchmarkEmbeddingEngine()
@@ -151,25 +171,82 @@ class VCacheWrapper:
             vector_db=HNSWLibVectorDB(),
             embedding_metadata_storage=InMemoryEmbeddingMetadataStorage(),
             eviction_policy=eviction,
-            similarity_evaluator=StringComparisonSimilarityEvaluator(),
+            similarity_evaluator=(
+                BenchmarkComparisonSimilarityEvaluator()
+                if self.comparison == "benchmark"
+                else StringComparisonSimilarityEvaluator()
+            ),
         )
 
-        if self.policy_type == "verified":
-            from vcache.vcache_policy.strategies.verified import VerifiedDecisionPolicy
-            pol = VerifiedDecisionPolicy(delta=self.delta)
-        else:
-            from vcache.vcache_policy.strategies.benchmark_static import (
-                BenchmarkStaticDecisionPolicy,
-            )
-            pol = BenchmarkStaticDecisionPolicy(threshold=self.threshold)
+        pol = (
+            VerifiedDecisionPolicy(delta=self.delta)
+            if self.policy_type == "verified"
+            else BenchmarkStaticDecisionPolicy(threshold=self.threshold)
+        )
 
         self._vcache = VCache(config=cfg, policy=pol)
         self._emb_engine = emb_engine
         self._inf_engine = inf_engine
 
+    def _require_policy(self, expected: str) -> Any:
+        if self.policy_type != expected:
+            raise RuntimeError(f"operation requires the {expected!r} vCache policy")
+        return self._vcache.vcache_policy
+
+    def _set_inference_response(
+        self,
+        answer: str,
+        generation_cost: float | None,
+    ) -> None:
+        if generation_cost is None:
+            self._inf_engine.set_next_response(answer)
+        else:
+            self._inf_engine.set_next_response(answer, cost=generation_cost)
+
+    @staticmethod
+    def _add_to_cache(
+        cache: Any,
+        query: str,
+        answer: str,
+        id_set: int,
+        generation_cost: float | None,
+    ) -> None:
+        kwargs = {
+            "prompt": query,
+            "response": answer,
+            "id_set": id_set,
+        }
+        if generation_cost is not None:
+            kwargs["cost"] = generation_cost
+        cache.add(**kwargs)
+
+    def _shutdown_vcache(self) -> None:
+        """Release worker pools owned by upstream policy and eviction objects."""
+        if self._vcache is None:
+            return
+
+        policy = self._vcache.vcache_policy
+        shutdown_policy = getattr(policy, "shutdown", None)
+        if callable(shutdown_policy):
+            shutdown_policy()
+
+        eviction = self._vcache.vcache_config.eviction_policy
+        shutdown_eviction = getattr(eviction, "shutdown", None)
+        # Upstream NoEvictionPolicy intentionally skips EvictionPolicy.__init__,
+        # so it inherits shutdown() without owning the fields that method uses.
+        if callable(shutdown_eviction) and hasattr(eviction, "_is_shutdown"):
+            shutdown_eviction()
+
     # ── public interface ──────────────────────────────────────────────────────
 
-    def insert(self, query: str, answer: str) -> None:
+    def insert(
+        self,
+        query: str,
+        answer: str,
+        *,
+        id_set: int = -1,
+        generation_cost: float | None = None,
+    ) -> None:
         """Insert a query→answer pair.  Acts as a cache miss for new queries.
 
         For near-duplicate queries vCache may exploit the existing entry rather
@@ -177,11 +254,18 @@ class VCacheWrapper:
         """
         emb = self._encode(query)
         self._emb_engine.set_next_embedding(emb)
-        self._inf_engine.set_next_response(answer)
-        self._vcache.infer_with_cache_info(prompt=query)
+        self._set_inference_response(answer, generation_cost)
+        self._vcache.infer_with_cache_info(prompt=query, id_set=id_set)
         self.inserts += 1
 
-    def force_insert(self, query: str, answer: str) -> None:
+    def force_insert(
+        self,
+        query: str,
+        answer: str,
+        *,
+        id_set: int = -1,
+        generation_cost: float | None = None,
+    ) -> None:
         """Insert query→answer directly, bypassing vCache's hit/explore decision.
 
         Used by fair write-back experiments after the real RAG+LLM answer has
@@ -192,7 +276,7 @@ class VCacheWrapper:
         emb = self._encode(query)
         self._emb_engine.set_next_embedding(emb)
         cache = self._vcache.vcache_policy.cache
-        cache.add(prompt=query, response=answer, id_set=-1)
+        self._add_to_cache(cache, query, answer, id_set, generation_cost)
         eviction = self._vcache.vcache_config.eviction_policy
         if eviction.ready_to_evict(cache):
             eviction.evict(cache)
@@ -202,6 +286,9 @@ class VCacheWrapper:
         self,
         query: str,
         gold_answer: str = _SENTINEL_MISS,
+        *,
+        id_set: int = -1,
+        generation_cost: float | None = None,
     ) -> tuple[str, float] | None:
         """Look up query in cache.
 
@@ -216,18 +303,28 @@ class VCacheWrapper:
             query:       The query to look up.
             gold_answer: The correct answer for this query.  Provided to the
                          BenchmarkInferenceEngine for vCache's online-learning
-                         step when the policy decides to explore.  Pass an empty
-                         string or omit to use a sentinel (the sentinel will be
-                         stored in the cache if exploration fires, which degrades
-                         accuracy — only omit for 'static' policy or for pure
-                         hit/miss measurement).
+                         step when the policy decides to explore. If omitted,
+                         the wrapper performs a read-only policy lookup and does
+                         not train or insert on a miss.
+            generation_cost: Optional backend generation cost retained in
+                             upstream cache metadata.
+            id_set: Ground-truth equivalence-class label used when
+                    ``comparison='benchmark'``.
         """
-        answer_for_engine = gold_answer if gold_answer != _SENTINEL_MISS else ""
+        if gold_answer == _SENTINEL_MISS:
+            return (
+                self.lookup_verified_readonly(query)
+                if self.policy_type == "verified"
+                else self.lookup_clean(query)
+            )
         emb = self._encode(query)
         self._emb_engine.set_next_embedding(emb)
-        self._inf_engine.set_next_response(answer_for_engine)
+        self._set_inference_response(gold_answer, generation_cost)
 
-        is_hit, response, _, _ = self._vcache.infer_with_cache_info(prompt=query)
+        is_hit, response, _, _ = self._vcache.infer_with_cache_info(
+            prompt=query,
+            id_set=id_set,
+        )
 
         if is_hit:
             self.hits += 1
@@ -247,7 +344,7 @@ class VCacheWrapper:
         emb = self._encode(query)
         self._emb_engine.set_next_embedding(emb)
 
-        policy = self._vcache.vcache_policy
+        policy = self._require_policy("verified")
         knn = policy.cache.get_knn(prompt=query, k=1)
         if not knn:
             self.misses += 1
@@ -256,7 +353,7 @@ class VCacheWrapper:
         similarity, embedding_id = knn[0]
         try:
             metadata = policy.cache.get_metadata(embedding_id=embedding_id)
-        except Exception:
+        except (KeyError, ValueError):
             self.misses += 1
             return None
 
@@ -270,15 +367,23 @@ class VCacheWrapper:
             self.hits += 1
             return metadata.response, float(similarity)
 
-        self._last_verified_probe = {
-            "similarity": float(similarity),
-            "embedding_id": embedding_id,
-            "metadata": metadata,
-        }
+        self._last_verified_probe = _VerifiedProbe(
+            similarity=float(similarity),
+            embedding_id=embedding_id,
+            cached_response=metadata.response,
+            cached_id_set=metadata.id_set,
+        )
         self.misses += 1
         return None
 
-    def write_back_verified_feedback(self, query: str, answer: str) -> None:
+    def write_back_verified_feedback(
+        self,
+        query: str,
+        answer: str,
+        *,
+        id_set: int = -1,
+        generation_cost: float | None = None,
+    ) -> None:
         """Apply verified-policy feedback after a real generated answer.
 
         Mirrors vCache's EXPLORE update rule without using benchmark gold labels:
@@ -286,41 +391,65 @@ class VCacheWrapper:
         only when the generated answer shows the nearest cached response should
         not have been exploited.
         """
-        if not answer:
-            return
-        policy = self._vcache.vcache_policy
+        policy = self._require_policy("verified")
         probe = self._last_verified_probe
         self._last_verified_probe = None
         if not probe:
-            self.force_insert(query, answer)
+            self.force_insert(
+                query,
+                answer,
+                id_set=id_set,
+                generation_cost=generation_cost,
+            )
             return
 
-        metadata = probe["metadata"]
-        similarity = probe["similarity"]
-        embedding_id = probe["embedding_id"]
+        # Upstream's background updater fetches the latest object immediately
+        # before appending the observation. Do the same so concurrent feedback
+        # cannot overwrite observations made after the read-only probe.
         try:
-            should_have_exploited = policy.similarity_evaluator.answers_similar(
-                a=answer,
-                b=metadata.response,
-                id_set_a=-1,
-                id_set_b=metadata.id_set,
+            metadata = policy.cache.get_metadata(embedding_id=probe.embedding_id)
+        except (KeyError, ValueError):
+            self.force_insert(
+                query,
+                answer,
+                id_set=id_set,
+                generation_cost=generation_cost,
             )
+            return
+
+        should_have_exploited = policy.similarity_evaluator.answers_similar(
+            a=answer,
+            b=probe.cached_response,
+            id_set_a=id_set,
+            id_set_b=probe.cached_id_set,
+        )
+        try:
             policy.bayesian.add_observation_to_metadata(
-                similarity_score=similarity,
+                similarity_score=probe.similarity,
                 is_correct=should_have_exploited,
                 metadata=metadata,
             )
             policy.cache.update_metadata(
-                embedding_id=embedding_id,
+                embedding_id=probe.embedding_id,
                 embedding_metadata=metadata,
             )
-        except Exception as exc:
+        except (KeyError, ValueError) as exc:
             log.warning("vCache verified feedback update failed: %s", exc)
-            self.force_insert(query, answer)
+            self.force_insert(
+                query,
+                answer,
+                id_set=id_set,
+                generation_cost=generation_cost,
+            )
             return
 
         if not should_have_exploited:
-            self.force_insert(query, answer)
+            self.force_insert(
+                query,
+                answer,
+                id_set=id_set,
+                generation_cost=generation_cost,
+            )
 
     def lookup_clean(self, query: str) -> tuple[str, float] | None:
         """Read-only lookup — does NOT mutate the cache (no test-query storage).
@@ -335,7 +464,7 @@ class VCacheWrapper:
         emb = self._encode(query)
         self._emb_engine.set_next_embedding(emb)
 
-        policy = self._vcache.vcache_policy
+        policy = self._require_policy("static")
         knn = policy.cache.get_knn(prompt=query, k=1)
 
         if not knn:
@@ -344,7 +473,11 @@ class VCacheWrapper:
 
         similarity, embedding_id = knn[0]
         if similarity >= self.threshold:
-            metadata = policy.cache.get_metadata(embedding_id=embedding_id)
+            try:
+                metadata = policy.cache.get_metadata(embedding_id=embedding_id)
+            except (KeyError, ValueError):
+                self.misses += 1
+                return None
             self.hits += 1
             return metadata.response, float(similarity)
 
@@ -353,25 +486,40 @@ class VCacheWrapper:
 
     def reset(self) -> None:
         """Clear all entries and reset statistics."""
+        self._shutdown_vcache()
         self.hits = 0
         self.misses = 0
         self.inserts = 0
+        self._last_verified_probe = None
         self._vcache = None
         self._emb_engine = None
         self._inf_engine = None
         self._build_vcache()
 
     def best_match(self, query: str) -> tuple[str, float] | None:
-        """Return best matching entry regardless of policy threshold.
+        """Return the nearest entry and upstream cosine score without mutation."""
+        emb = self._encode(query)
+        self._emb_engine.set_next_embedding(emb)
+        cache = self._vcache.vcache_policy.cache
+        knn = cache.get_knn(prompt=query, k=1)
+        if not knn:
+            return None
+        similarity, embedding_id = knn[0]
+        try:
+            metadata = cache.get_metadata(embedding_id=embedding_id)
+        except (KeyError, ValueError):
+            return None
+        return metadata.response, float(similarity)
 
-        Not supported: vCache does not expose raw similarity scores or a
-        below-threshold nearest-neighbour lookup.  Raises NotImplementedError.
-        Use lookup() for threshold-gated retrieval.
-        """
-        raise NotImplementedError(
-            "VCacheWrapper does not support best_match(); vCache provides no "
-            "raw similarity query.  Use lookup() for hit/miss measurement."
-        )
+    def close(self) -> None:
+        """Release upstream background workers owned by this wrapper."""
+        self._shutdown_vcache()
+
+    def __enter__(self) -> "VCacheWrapper":
+        return self
+
+    def __exit__(self, exc_type: Any, exc_value: Any, traceback: Any) -> None:
+        self.close()
 
     # ── statistics ────────────────────────────────────────────────────────────
 
@@ -382,14 +530,4 @@ class VCacheWrapper:
 
     @property
     def size(self) -> int:
-        try:
-            store = self._vcache.vcache_policy.cache.embedding_store
-            return store.vector_db.index.get_current_count()
-        except Exception:
-            try:
-                return len(
-                    self._vcache.vcache_policy.cache.embedding_store
-                    .metadata_storage._storage
-                )
-            except Exception:
-                return self.inserts
+        return int(self._vcache.vcache_policy.cache.vector_db_size())

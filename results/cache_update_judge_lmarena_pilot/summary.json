@@ -1,0 +1,135 @@
+{
+  "experiment": "cache_update_admission_judge_lmarena_pilot",
+  "dataset": "data/vCache_SemBenchmarkLmArena/train.parquet",
+  "response_column": "response_gpt-4o-mini",
+  "model": "deepseek-v4-flash",
+  "thinking": {
+    "type": "disabled"
+  },
+  "reasoning_effort": null,
+  "embedding_model": "BAAI/bge-base-en-v1.5",
+  "embedding_source": "local_huggingface_cache",
+  "judge_mode": "shadow",
+  "judge_prompt": {
+    "system": "You are a strict semantic-cache admission judge. Return only YES or NO.",
+    "user_template": "User query:\n{query}\n\nCandidate answer:\n{answer}\n\nShould this query-answer pair be admitted to a semantic cache? Return YES only\nif the answer is correct, complete, self-contained, non-refusal, and safe to\nreuse for semantically equivalent queries. Otherwise return NO."
+  },
+  "sample": {
+    "seed": 42,
+    "classes": 25,
+    "warmup_per_class": 4,
+    "test_per_class": 4,
+    "warmup_rows": 100,
+    "test_rows": 100
+  },
+  "config": {
+    "capacity": 500,
+    "threshold": 0.85,
+    "gencache_prompt_similarity": 0.8,
+    "gencache_output_similarity": 0.75,
+    "gencache_min_examples": 4,
+    "gencache_max_reflections": 1,
+    "vcache_delta": 0.02
+  },
+  "baseline": {
+    "krites": {
+      "hits": 96,
+      "misses": 4,
+      "hit_rate": 0.96,
+      "class_correct_hits": 96,
+      "class_correct_hit_rate": 1.0,
+      "cache_size": 104,
+      "promotions": 0,
+      "existing_verifier_usage": {
+        "calls": 4,
+        "prompt_tokens": 1876,
+        "completion_tokens": 4,
+        "total_tokens": 1880,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1876
+      }
+    },
+    "gencache": {
+      "hits": 0,
+      "misses": 100,
+      "hit_rate": 0.0,
+      "cache_size": 197,
+      "clusters": 29,
+      "validated_programs": 0,
+      "codegen_calls": 117,
+      "validation_calls": 0,
+      "built_in_generation_usage": {
+        "prompt_tokens": 344895,
+        "completion_tokens": 106829,
+        "codegen_prompt_tokens": 344895,
+        "codegen_completion_tokens": 106829,
+        "valid_prompt_tokens": 0,
+        "valid_completion_tokens": 0
+      }
+    },
+    "vcache": {
+      "hits": 0,
+      "misses": 100,
+      "hit_rate": 0.0,
+      "cache_size": 196
+    }
+  },
+  "added_admission_judge": {
+    "krites": {
+      "calls_attempted": 4,
+      "calls_succeeded": 4,
+      "calls_failed": 0,
+      "approved": 1,
+      "rejected": 3,
+      "prompt_tokens": 1526,
+      "completion_tokens": 4,
+      "total_tokens": 1530,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 1526,
+      "tokens_per_update_mean": 382.5,
+      "tokens_per_update_p50": 387.5,
+      "tokens_per_update_p95": 537,
+      "estimated_cost_usd": 0.00021476,
+      "estimated_cost_usd_cold_cache": 0.00021476
+    },
+    "gencache": {
+      "calls_attempted": 100,
+      "calls_succeeded": 100,
+      "calls_failed": 0,
+      "approved": 51,
+      "rejected": 49,
+      "prompt_tokens": 51983,
+      "completion_tokens": 100,
+      "total_tokens": 52083,
+      "prompt_cache_hit_tokens": 1280,
+      "prompt_cache_miss_tokens": 50703,
+      "tokens_per_update_mean": 520.83,
+      "tokens_per_update_p50": 464.0,
+      "tokens_per_update_p95": 981,
+      "estimated_cost_usd": 0.0071300040000000005,
+      "estimated_cost_usd_cold_cache": 0.007305620000000001
+    },
+    "vcache": {
+      "calls_attempted": 100,
+      "calls_succeeded": 100,
+      "calls_failed": 0,
+      "approved": 51,
+      "rejected": 49,
+      "prompt_tokens": 51983,
+      "completion_tokens": 100,
+      "total_tokens": 52083,
+      "prompt_cache_hit_tokens": 45312,
+      "prompt_cache_miss_tokens": 6671,
+      "tokens_per_update_mean": 520.83,
+      "tokens_per_update_p50": 464.0,
+      "tokens_per_update_p95": 981,
+      "estimated_cost_usd": 0.0010888136,
+      "estimated_cost_usd_cold_cache": 0.007305620000000001
+    }
+  },
+  "pricing_usd_per_million_tokens": {
+    "input_cache_hit": 0.0028,
+    "input_cache_miss": 0.14,
+    "output": 0.28
+  }
+}
