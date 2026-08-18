@@ -57,12 +57,12 @@ from attrhc.utils import ensure_dir, set_seed
 from data_pipeline.common import QAExample
 from experiments.common import build_pipeline, seed_db_from_examples
 from experiments.gptcache_wrapper import GPTCacheWrapper
-from baselines.vcache import VCacheWrapper
-from baselines.gencache import GenCacheWrapper
-from baselines.category_cache import CategoryCacheWrapper
-from baselines.context_cache import ContextCacheWrapper
-from baselines.cortex import CortexWrapper
-from baselines.krites import KritesWrapper, KritesLookupResult
+from baseline.vcache import VCacheWrapper
+from baseline.gencache import GenCacheWrapper
+from baseline.category_cache import CategoryCacheWrapper
+from baseline.context_cache import ContextCacheWrapper
+from baseline.cortex import CortexWrapper
+from baseline.krites import KritesWrapper, KritesLookupResult
 
 log = logging.getLogger("exp_msmarco_balanced")
 

@@ -44,7 +44,7 @@ from attrhc.utils import ensure_dir, set_seed
 from data_pipeline.common import QAExample
 from experiments.common import build_pipeline
 from experiments.gptcache_wrapper import GPTCacheWrapper
-from baselines.vcache import VCacheWrapper
+from baseline.vcache import VCacheWrapper
 
 # Import all runner/eval/helper functions from the MS MARCO experiment —
 # they are dataset-agnostic (operate on QAExample + stratum metadata).
@@ -82,12 +82,12 @@ from experiments.exp_msmarco_balanced import (
     VCacheStaticRunner,
     VCacheVerifiedRunner,
 )
-from baselines.gencache import GenCacheWrapper
-from baselines.category_cache import CategoryCacheWrapper
-from baselines.context_cache import ContextCacheWrapper
-from baselines.cortex import CortexWrapper
+from baseline.gencache import GenCacheWrapper
+from baseline.category_cache import CategoryCacheWrapper
+from baseline.context_cache import ContextCacheWrapper
+from baseline.cortex import CortexWrapper
 from baselines.hybrid_search import HybridSearchRetriever
-from baselines.krites import KritesWrapper
+from baseline.krites import KritesWrapper
 from baselines.metadata_postfilter import MetadataPostfilterRetriever
 from baselines.self_query import SelfQueryRetriever
 

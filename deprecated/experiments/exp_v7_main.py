@@ -74,12 +74,12 @@ from experiments.exp_msmarco_balanced import (
 )
 from attrhc.cache.online_learner_v8 import PerEntryOnlineLearnerV8
 from experiments.gptcache_wrapper import GPTCacheWrapper
-from baselines.vcache import VCacheWrapper
-from baselines.gencache import GenCacheWrapper
-from baselines.category_cache import CategoryCacheWrapper
-from baselines.context_cache import ContextCacheWrapper
-from baselines.cortex import CortexWrapper
-from baselines.krites import KritesWrapper
+from baseline.vcache import VCacheWrapper
+from baseline.gencache import GenCacheWrapper
+from baseline.category_cache import CategoryCacheWrapper
+from baseline.context_cache import ContextCacheWrapper
+from baseline.cortex import CortexWrapper
+from baseline.krites import KritesWrapper
 
 log = logging.getLogger("v7_main")
 

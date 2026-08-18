@@ -3,8 +3,8 @@ from __future__ import annotations
 import numpy as np
 
 from attrhc.llm.base import LLMResponse
-from baselines.gencache import GenCacheWrapper, ProgramExecutor, ValidLLM
-from baselines.gencache.program_cache import GenCacheExample
+from baseline.gencache import GenCacheWrapper, ProgramExecutor, ValidLLM
+from baseline.gencache.program_cache import GenCacheExample
 
 
 class FakeSentenceModel:
