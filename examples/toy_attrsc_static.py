@@ -1,94 +1,97 @@
 """Toy example: AttrSC static (cosine threshold) two-tier lookup.
 
-Demonstrates the production two-tier cache API end-to-end on a tiny
-5-question demo dataset (1 question per CRAG domain).
+Demonstrates the production three-step pipeline on a tiny inline sample
+dataset. No retrieval, no document store, no network calls: the LLM is
+``HashEchoLLM`` (deterministic, zero-deps).
 
-Pipeline (no LLM required, no network calls):
-  1. Load demo warmup questions (5 qids from CRAG Repeat v2)
-  2. Build a `RuleBasedDecomposer` + `BAAI/bge-base-en-v1.5` encoder
-  3. Insert the 5 warmup entries into an `AttrSC` cache
-  4. Run a paraphrase → expect HIT (correct answer)
-  5. Run a hard-negative (different entity) → expect MISS
+Pipeline:
+  1. Build ``AttrSCPipeline`` with the default ``RuleBasedDecomposer`` +
+     ``JSONStore`` + ``HashEchoLLM``.
+  2. Run a query -> MISS (LLM is invoked, answer derived from prompt hash).
+  3. Re-run the SAME query -> HIT (cos = 1.0 vs the cached entry).
+  4. Run a paraphrased query -> HIT (same entity bucket, same time bucket).
+  5. Run a hard-negative (different entity) -> MISS (Tier 1 gate rejects).
 
 Run:
     python examples/toy_attrsc_static.py
 """
 from __future__ import annotations
 
-import json
 import sys
+import tempfile
 from pathlib import Path
-
-import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from attrhc.cache import AttrSC, AttrPayload, CacheEntry
-from attrhc.decompose.rule_based import RuleBasedDecomposer
-from attrhc.decompose.schema import (
-    EntitySubGoal,
-    GeoSubGoal,
-    NumericSubGoal,
-    TimeSubGoal,
-)
-from attrhc.encoders.text_encoder import TextEncoder
+from attrsc.llm.base import HashEchoLLM
+from attrsc.persistence import JSONStore
+from attrsc.pipeline import AttrSCPipeline
 
 
-DATA = ROOT / "examples" / "data"
+# Inline sample data — five domains, one (query, answer) pair per domain.
+# Each domain also has one paraphrase (expected HIT) and one hard-negative
+# (different entity -> expected MISS).
+WARMUP: list[dict] = [
+    {
+        "qid": "movie-001",
+        "q": "Who directed The Matrix?",
+        "a": "The Wachowskis",
+        "para": "Who was the director of The Matrix?",
+        "hn": "Who directed Inception?",
+    },
+    {
+        "qid": "finance-001",
+        "q": "What year was Apple founded?",
+        "a": "1976",
+        "para": "When was Apple incorporated?",
+        "hn": "What year was Microsoft founded?",
+    },
+    {
+        "qid": "music-001",
+        "q": "Who sang Shake It Off?",
+        "a": "Taylor Swift",
+        "para": "Which artist released Shake It Off?",
+        "hn": "Who sang Bad Blood?",
+    },
+    {
+        "qid": "sports-001",
+        "q": "How many Super Bowls has Tom Brady won?",
+        "a": "7",
+        "para": "Tom Brady Super Bowl wins total",
+        "hn": "How many Super Bowls has Peyton Manning won?",
+    },
+    {
+        "qid": "open-001",
+        "q": "What is the capital of France?",
+        "a": "Paris",
+        "para": "Which city is France's capital?",
+        "hn": "What is the capital of Germany?",
+    },
+]
 
 
-def load_jsonl(path: Path) -> list[dict]:
-    with path.open() as f:
-        return [json.loads(line) for line in f if line.strip()]
+def _seed_warmup(pipeline: AttrSCPipeline) -> None:
+    """Pre-populate the cache with the inline warmup (query, answer) pairs.
 
-
-def build_entry(
-    query: str,
-    answer: str,
-    emb: np.ndarray,
-    decomposer: RuleBasedDecomposer,
-    encoder: TextEncoder,
-    priority: str = "original",
-) -> CacheEntry:
-    """Decompose → encode → assemble a CacheEntry (mirrors `_build_attrhc_entry`)."""
-    dec = decomposer(query)
-    entry = CacheEntry(
-        query=query,
-        answer=answer,
-        query_embedding=emb,
-        priority=priority,
+    For each warmup row we run the pipeline once with the seed answer
+    injected via the LLM by overriding the answer post-hoc on the
+    inserted entry. This keeps the demo self-contained: no external data
+    files, no vector index, no network calls.
+    """
+    for w in WARMUP:
+        result = pipeline.run(w["q"])
+        # The first run is always a MISS (cache empty); overwrite the
+        # inserted entry's answer with the warmup's known-good answer so
+        # subsequent lookups HIT with the right text.
+        for entry in pipeline.cache.entries.values():
+            if entry.query == w["q"]:
+                entry.answer = w["a"]
+                break
+    # Persist the seeded cache.
+    pipeline.cache_store.save(
+        [pipeline._entry_to_record(e) for e in pipeline.cache.entries.values()]
     )
-    for g in dec.sub_goals:
-        if isinstance(g, EntitySubGoal):
-            txt = str(g.value or "")
-            if txt:
-                entry.add_attribute(
-                    g.type,
-                    AttrPayload(
-                        value=g.value,
-                        embedding=encoder.encode([txt])[0],
-                        raw_text=txt,
-                    ),
-                )
-        elif isinstance(g, GeoSubGoal):
-            name = g.name or ""
-            if name:
-                entry.add_attribute(
-                    g.type,
-                    AttrPayload(value=name, embedding=encoder.encode([name])[0], raw_text=name),
-                )
-        elif isinstance(g, NumericSubGoal):
-            entry.add_attribute(
-                g.type,
-                AttrPayload(value=g.value, embedding=np.zeros(1, dtype=np.float32), raw_text=str(g.value)),
-            )
-        elif isinstance(g, TimeSubGoal):
-            entry.add_attribute(
-                g.type,
-                AttrPayload(value=(g.start, g.end), embedding=np.zeros(1, dtype=np.float32), raw_text=f"{g.start}..{g.end}"),
-            )
-    return entry
 
 
 def main() -> None:
@@ -97,70 +100,35 @@ def main() -> None:
     print("=" * 72)
     print()
 
-    # ── 1. Data + encoders ─────────────────────────────────────────────
-    warmup = load_jsonl(DATA / "demo_warmup.jsonl")
-    paras = load_jsonl(DATA / "demo_test_paraphrase.jsonl")
-    hn = load_jsonl(DATA / "demo_test_hn.jsonl")
-    print(f"Loaded demo data: {len(warmup)} warmup, "
-          f"{len(paras)} test_paraphrase, {len(hn)} test_hn")
+    tmp = Path(tempfile.mkdtemp(prefix="attrsc_toy_static_"))
+    store = JSONStore(tmp / "cache.json")
+    pipeline = AttrSCPipeline(llm=HashEchoLLM(), cache_store=store)
 
-    print("Loading BAAI/bge-base-en-v1.5 encoder (first call downloads the model)...")
-    encoder = TextEncoder(model_name="BAAI/bge-base-en-v1.5")
-    print(f"  encoder dim: {encoder.dim}")
-    decomposer = RuleBasedDecomposer()
-
-    # ── 2. Build cache ─────────────────────────────────────────────────
-    cache = AttrSC(max_capacity=128, sim_threshold=0.85)
-    print(f"\nInserting {len(warmup)} warmup entries into AttrSC...")
-    warmup_embs = encoder.encode([w["question"] for w in warmup])
-    for w, emb in zip(warmup, warmup_embs):
-        entry = build_entry(w["question"], w["answers"][0], emb, decomposer, encoder)
-        cache.insert(entry)
-    print(f"  cache size: {len(cache.entries)}")
+    # ── 2. Warm up the cache with the inline sample ──────────────────────
+    print(f"Seeding {len(WARMUP)} warmup entries into AttrSC...")
+    _seed_warmup(pipeline)
+    print(f"  cache size: {len(pipeline.cache.entries)}")
 
     # ── 3. Lookup: paraphrase → expect HIT ─────────────────────────────
-    print("\n[Case A] Paraphrase — should HIT (same entity, same time, same answer)")
-    p = paras[0]
-    p_emb = encoder.encode([p["q"]])[0]
-    p_dec = decomposer(p["q"])
-    result = cache.lookup_two_tier(
-        sub_goals=p_dec.sub_goals,
-        query_emb=p_emb,
-        cosine_threshold=0.85,
-    )
-    hit = result.state.value == "all"
-    hit_str = "HIT  ✓" if hit else "MISS ✗"
-    best_score = max(
-        (result.debug.get("best_cos", 0.0), result.debug.get("best_score", 0.0)),
-        default=0.0,
-    )
-    print(f"  query : {p['q']}")
-    print(f"  lookup: {hit_str}  state={result.state.value}  debug={result.debug}")
-    if hit and result.chosen_entries:
-        print(f"  cached answer: {result.chosen_entries[0].answer[:80]}")
+    print("\n[Case A] Paraphrase — should HIT (same entity, same bucket)")
+    p = WARMUP[0]
+    result = pipeline.run(p["para"])
+    print(f"  query   : {p['para']}")
+    print(f"  hit     : {result.cache_hit}")
+    print(f"  answer  : {result.answer[:80]}")
 
     # ── 4. Lookup: hard-negative → expect MISS ─────────────────────────
     print("\n[Case B] Hard negative — should MISS (different entity)")
-    n = hn[0]
-    n_emb = encoder.encode([n["q"]])[0]
-    n_dec = decomposer(n["q"])
-    result = cache.lookup_two_tier(
-        sub_goals=n_dec.sub_goals,
-        query_emb=n_emb,
-        cosine_threshold=0.85,
-    )
-    miss = result.state.value == "none"
-    miss_str = "MISS ✓" if miss else f"PARTIAL/HIT ✗ (state={result.state.value})"
-    print(f"  query : {n['q']}")
-    print(f"  lookup: {miss_str}  state={result.state.value}  debug={result.debug}")
+    n = WARMUP[0]
+    result = pipeline.run(n["hn"])
+    print(f"  query   : {n['hn']}")
+    print(f"  hit     : {result.cache_hit}  (MISS = different entity)")
+    print(f"  answer  : {result.answer[:80]}")
 
     # ── 5. Save / reload state ─────────────────────────────────────────
-    out = ROOT / "examples" / "data" / "toy_static_state.pkl"
-    cache.save_state(out)
-    print(f"\nSaved AttrSC state to {out.relative_to(ROOT)} "
-          f"({out.stat().st_size / 1024:.1f} KB)")
-    reloaded = AttrSC.load_state(out)
-    print(f"Reloaded cache size: {len(reloaded.entries)} (sanity check)")
+    cache_path = tmp / "cache.json"
+    print("\nCache persisted at:")
+    print(f"  {cache_path} ({cache_path.stat().st_size / 1024:.1f} KB)")
 
     print("\n✓ toy_attrsc_static.py done.")
 

@@ -1,3 +1,6 @@
+# Default attrsc configuration. Used by `attrsc.cli` and the toy examples.
+# All paths point at the attrsc/ package; no attrhc / data_pipeline / ContentDB
+# references — see docs/superpowers/specs/2026-08-18-attrsc-no-rag-refactor-design.md.
 encoder:
   text_model: "BAAI/bge-base-en-v1.5"
   text_dim: 768
@@ -7,16 +10,28 @@ encoder:
   normalize: true
 
 cache:
+  # Bound the in-memory cache; eviction is the lookup-aligned policy in
+  # attrsc.cache.eviction.
   max_capacity: 1000
-  similarity_threshold: 0.8
-  decay_lambda: 0.0001
-  ewma_beta: 0.3
-  hv_reference: [0.0, 0.0, 0.0, 0.0]
+  # Cosine threshold passed to attrsc.cache.AttrSC.lookup_two_tier.
+  similarity_threshold: 0.85
 
 llm:
-  backend: "qwen_local"
+  # Choose a backend supported by attrsc.llm.build_llm:
+  #   mock | hash_echo | qwen_local | openai_compat | anthropic_compat |
+  #   ollama | minimax
+  backend: "hash_echo"
   model_id: "Qwen/Qwen2.5-7B-Instruct"
   base_url: null
   api_key_env: "OPENAI_API_KEY"
   temperature: 0.1
   max_new_tokens: 512
+
+# Closed-form tau knobs forwarded to attrsc.cache.tau_v5.compute_tau_v5.
+tau:
+  tau_base: 0.85
+  alpha: 0.07
+  beta: 0.07
+  gamma: 0.0
+  tau_min: 0.75
+  tau_max: 0.97

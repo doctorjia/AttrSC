@@ -1,9 +1,9 @@
 import math, time
 import numpy as np
 import pytest
-from attrhc.cache.entry import CacheEntry
-from attrhc.decompose.schema import AttrType
-from attrhc.cache.eviction import eviction_score, evict_to_capacity
+from attrsc.cache.entry import CacheEntry
+from attrsc.decompose.schema import AttrType
+from attrsc.cache.eviction import eviction_score, evict_to_capacity
 
 
 def _entry(priority="derived", last_hit_offset=0, hit_count=0, entry_id=None,
@@ -76,7 +76,7 @@ def test_evict_to_capacity_no_op_when_under():
 
 def test_diversity_bonus_increases_score():
     """Entry covering a rare type gets higher score due to diversity bonus."""
-    from attrhc.cache.entry import AttributeBucket, AttrPayload
+    from attrsc.cache.entry import AttributeBucket, AttrPayload
     now = time.time()
     e = _entry()
     # Give entry an ENTITY bucket so types_covered() returns {AttrType.ENTITY}

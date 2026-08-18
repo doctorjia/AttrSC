@@ -1,5 +1,5 @@
-from attrhc.decompose import Decomposer
-from attrhc.llm.base import MockLLM
+from attrsc.decompose import Decomposer
+from attrsc.llm.base import MockLLM
 
 
 def test_decomposer_falls_back_when_llm_returns_empty():

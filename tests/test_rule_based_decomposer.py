@@ -1,36 +1,42 @@
-"""Tests for RuleBasedDecomposer."""
+"""Tests for RuleBasedDecomposer.
+
+The AttributeIndex / Document / attrhc.rag.pipeline imports from the
+legacy tree have been removed in the no-RAG refactor (see
+``docs/superpowers/specs/2026-08-18-attrsc-no-rag-refactor-design.md``).
+Tests that depend on AttributeIndex are skipped. The pipeline integration
+smoke test is rewritten to use ``attrsc.pipeline.AttrSCPipeline``.
+"""
 from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 
-from attrhc.decompose.rule_based import RuleBasedDecomposer
-from attrhc.decompose.schema import (
-    EntitySubGoal, GeoSubGoal, NumericSubGoal, SemanticSubGoal, TimeSubGoal,
+from attrsc.decompose.rule_based import RuleBasedDecomposer
+from attrsc.decompose.schema import (
+    EntitySubGoal,
+    GeoSubGoal,
+    NumericSubGoal,
+    SemanticSubGoal,
+    TimeSubGoal,
 )
-from attrhc.retrieval.attr_index import AttributeIndex
-from attrhc.retrieval.content_db import Document
-import numpy as np
+
+# AttributeIndex lives under deprecated/attrhc in the refactor; the no-RAG
+# pipeline does not augment RuleBasedDecomposer with an external index.
+attrsc_no_attr_index = pytest.mark.skip(
+    reason="AttributeIndex removed in the no-RAG refactor; lives under deprecated/attrhc."
+)
 
 
 def _decomposer(attr_index=None) -> RuleBasedDecomposer:
+    # attr_index is preserved on the constructor signature for backwards
+    # compatibility but is ignored — RuleBasedDecomposer is pure (NER only).
     return RuleBasedDecomposer(attr_index=attr_index)
 
 
-def _mock_db_with_entity(entity: str) -> "ContentDB":
-    doc = Document(
-        doc_id="d1", text="text",
-        embedding=np.zeros(4, dtype=np.float32),
-        entity_names=[entity],
-    )
-    db = MagicMock()
-    db.doc_ids.return_value = ["d1"]
-    db.get.return_value = doc
-    return db
-
-
 # ── SemanticSubGoal always present ────────────────────────────────────────────
+
 
 def test_always_has_semantic_subgoal():
     d = _decomposer()
@@ -47,6 +53,7 @@ def test_semantic_subgoal_contains_query():
 
 
 # ── Entity extraction ─────────────────────────────────────────────────────────
+
 
 def test_entity_extraction_named_org():
     d = _decomposer()
@@ -73,6 +80,7 @@ def test_entity_extraction_no_duplicates():
 
 # ── Geo extraction ────────────────────────────────────────────────────────────
 
+
 def test_geo_extraction():
     d = _decomposer()
     result = d("Is Paris safe to visit?")
@@ -81,6 +89,7 @@ def test_geo_extraction():
 
 
 # ── Time extraction ───────────────────────────────────────────────────────────
+
 
 def test_year_regex_fallback():
     d = _decomposer()
@@ -105,37 +114,23 @@ def test_no_spurious_year_in_plain_query():
     assert len(time_goals) == 0
 
 
-# ── AttributeIndex augmentation ───────────────────────────────────────────────
+# ── AttributeIndex augmentation (skipped — removed) ──────────────────────────
 
+
+@attrsc_no_attr_index
 def test_attr_index_adds_entity_when_ner_misses():
     """AttributeIndex catches domain terms that spaCy NER doesn't label as entities."""
-    idx = AttributeIndex()
-    db = _mock_db_with_entity("Tesla")
-    idx.build_from_db(db)
-
-    d = _decomposer(attr_index=idx)
-    result = d("Tell me about Tesla stock price")
-    entity_goals = [g for g in result.sub_goals if isinstance(g, EntitySubGoal)]
-    # Either spaCy NER caught "Tesla" OR attr_index did — at least one should fire
-    assert any(g.value == "Tesla" for g in entity_goals)
+    pytest.skip("AttributeIndex removed in the no-RAG refactor.")
 
 
+@attrsc_no_attr_index
 def test_attr_index_no_duplicates_with_ner():
     """If NER already found the entity, AttributeIndex must not add it again."""
-    idx = AttributeIndex()
-    db = _mock_db_with_entity("Apple")
-    idx.build_from_db(db)
-
-    d = _decomposer(attr_index=idx)
-    result = d("What did Apple announce?")
-    apple_goals = [
-        g for g in result.sub_goals
-        if isinstance(g, EntitySubGoal) and g.value.lower() == "apple"
-    ]
-    assert len(apple_goals) <= 1
+    pytest.skip("AttributeIndex removed in the no-RAG refactor.")
 
 
 # ── raw_query field ───────────────────────────────────────────────────────────
+
 
 def test_raw_query_preserved():
     d = _decomposer()
@@ -146,9 +141,10 @@ def test_raw_query_preserved():
 
 # ── Graceful degradation without spaCy ───────────────────────────────────────
 
+
 def test_no_spacy_graceful(monkeypatch):
     """When _NLP is patched to False (spaCy unavailable), result still has SemanticSubGoal."""
-    import attrhc.decompose.rule_based as rb
+    import attrsc.decompose.rule_based as rb
     monkeypatch.setattr(rb, "_NLP", False)
 
     d = _decomposer()
@@ -160,6 +156,7 @@ def test_no_spacy_graceful(monkeypatch):
 
 # ── Numeric deduplication ─────────────────────────────────────────────────────
 
+
 def test_numeric_deduplication():
     """Repeated identical numeric values in a query produce only one NumericSubGoal."""
     d = _decomposer()
@@ -170,6 +167,7 @@ def test_numeric_deduplication():
 
 
 # ── spaCy DATE → ISO path ─────────────────────────────────────────────────────
+
 
 def test_complex_date_produces_time_subgoal():
     """spaCy DATE entity for a non-year date → TimeSubGoal via parse_ts_range."""
@@ -183,39 +181,19 @@ def test_complex_date_produces_time_subgoal():
 
 # ── Pipeline integration smoke test ──────────────────────────────────────────
 
-def test_pipeline_with_rule_based_decomposer():
+
+def test_pipeline_with_rule_based_decomposer(tmp_path):
     """Pipeline configured with RuleBasedDecomposer runs without error."""
-    from unittest.mock import MagicMock, patch
-    from attrhc.rag.pipeline import AttrSCPipeline, CacheMode
-    from attrhc.llm.base import LLMResponse
+    from attrsc.llm.base import HashEchoLLM
+    from attrsc.persistence import JSONStore
+    from attrsc.pipeline import AttrSCPipeline
 
-    decomposer = RuleBasedDecomposer()
-    text_enc = MagicMock()
-    text_enc.encode.return_value = np.zeros((1, 4), dtype=np.float32)
-
-    llm = MagicMock()
-    llm.generate.return_value = LLMResponse(text="mock answer", usage=None)
-
-    retriever = MagicMock()
-    retriever.retrieve_for_subgoals.return_value = []
-
-    cache = MagicMock()
-
-    evaluator = MagicMock()
-
+    store = JSONStore(tmp_path / "cache.json")
     pipeline = AttrSCPipeline(
-        decomposer=decomposer,
-        cache=cache,
-        retriever=retriever,
-        gen_llm=llm,
-        evaluator=evaluator,
-        text_encoder=text_enc,
-        cache_mode=CacheMode.DISABLED,
-        write_back=False,
-        use_skyline_retrieval=True,
+        llm=HashEchoLLM(),
+        cache_store=store,
+        decomposer=RuleBasedDecomposer(),
     )
-    # Running should not crash, even with a trivial mocked retriever
     result = pipeline.run("What year was Apple founded?")
-    assert result.query == "What year was Apple founded?"
-    # decomposer should have been called (pipeline should not fall back to LLM decompose)
-    assert not hasattr(decomposer, '_llm') or decomposer._last_usage is None
+    assert result.answer is not None
+    assert result.cache_hit is False

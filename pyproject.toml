@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "attrhc"
-version = "0.1.0"
-description = "AttrSC: attribute-aware semantic response caching for efficient LLM systems"
+name = "attrsc"
+version = "0.2.0"
+description = "AttrSC: attribute-aware semantic caching for LLM systems (no RAG)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -14,27 +14,20 @@ authors = [{ name = "AttrSC Team" }]
 dependencies = [
     "numpy>=1.24",
     "scipy>=1.11",
-    "scikit-learn>=1.3",
-    "pandas>=2.0",
-    "torch>=2.1",
-    "transformers>=4.40",
-    "sentence-transformers>=2.7",
-    "datasets>=2.18",
     "pydantic>=2.6",
     "pyyaml>=6.0",
-    "tqdm>=4.66",
-    "tenacity>=8.2",
-    "openai>=1.30",  # also covers Anthropic-compatible & OpenAI-compatible (DeepSeek, Qwen API) endpoints via base_url override
     "spacy>=3.7",
     "rapidfuzz>=3.6",
-    "geopy>=2.4",
-    "gptcache>=0.1.44",
 ]
 
 [project.optional-dependencies]
-hv = [
-    # Hypervolume / multi-objective utilities; final pin set after research agent reports
-    "pymoo>=0.6.1",
+embeddings = [
+    "sentence-transformers>=2.7",
+    "transformers>=4.40",
+    "torch>=2.1",
+]
+openai_compat = [
+    "openai>=1.30",  # also covers Anthropic-compatible & OpenAI-compatible (DeepSeek, Qwen API) endpoints via base_url override
 ]
 vllm = ["vllm>=0.4"]
 plot = ["matplotlib>=3.8", "seaborn>=0.13"]
@@ -42,7 +35,7 @@ dev = ["pytest>=7.4", "pytest-asyncio>=0.23", "ruff>=0.4", "mypy>=1.9"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["attrhc*", "baselines*", "data_pipeline*", "experiments*"]
+include = ["attrsc*"]
 
 [tool.ruff]
 line-length = 110

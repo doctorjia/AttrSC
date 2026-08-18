@@ -1,26 +1,39 @@
-"""Unit tests for attrhc/cache/answer_signature.py.
+"""Unit tests for answer_signature extraction.
 
-These tests are pure-Python (no fixtures, no LLM, no DB). They cover:
-- Empty / whitespace / None inputs
-- NER-detected entities (PERSON, ORG, WORK_OF_ART)
-- Year extraction via DATE NER + regex fallback
-- Number extraction via MONEY/QUANTITY NER + regex fallback
-- Geo extraction (GPE / LOC)
-- Deduplication
-- has_content flag
-- Loose matching utilities used by `_answer_covers_test_subgoals`
+These tests target the legacy ``attrhc.cache.answer_signature`` module,
+which has been removed from the attrsc package (the no-RAG pipeline does
+not produce answer signatures — see
+``docs/superpowers/specs/2026-08-18-attrsc-no-rag-refactor-design.md``).
+
+Skipped on the active surface; preserved here so future re-introduction
+of answer-signature utilities can re-enable them by removing the
+``pytest.mark.skip`` mark and updating the import path.
 """
 from __future__ import annotations
 
 import pytest
-import spacy
 
-from attrhc.cache.answer_signature import (
-    AnswerSignature,
-    extract_answer_signature,
-    _extract_year_from_text,
-    _extract_number_from_text,
+pytestmark = pytest.mark.skip(
+    reason=(
+        "attrsc/cache/answer_signature.py was removed in the no-RAG refactor; "
+        "this test covers legacy behaviour kept under deprecated/."
+    ),
 )
+
+# The legacy module-level imports were removed because ``attrhc`` is no
+# longer importable from this directory. The legacy imports were:
+
+#   from attrsc.cache.answer_signature import (  # noqa: F401
+#       AnswerSignature,
+#       extract_answer_signature,
+#       _extract_year_from_text,
+#       _extract_number_from_text,
+#   )
+
+# If a future contributor ports the answer_signature module to attrsc/
+# they should re-enable these imports by switching the path to
+# ``from attrsc.cache.answer_signature import ...`` and removing the
+# ``pytest.mark.skip`` mark above.
 
 
 # ── Empty / trivial inputs ───────────────────────────────────────────────────
