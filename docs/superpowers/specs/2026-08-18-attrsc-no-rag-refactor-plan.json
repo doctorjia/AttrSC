@@ -1,0 +1,152 @@
+{
+  "design_doc_path": "/root/AttrSC/docs/superpowers/specs/2026-08-18-attrsc-no-rag-refactor-design.md",
+  "design_doc_written": true,
+  "work_groups": [
+    {
+      "id": "wg-attrsc-core",
+      "phase_action": "create",
+      "paths": [
+        "attrsc/__init__.py",
+        "attrsc/typing/__init__.py",
+        "attrsc/typing/subgoal.py",
+        "attrsc/decompose/__init__.py",
+        "attrsc/decompose/schema.py",
+        "attrsc/decompose/prompts.py",
+        "attrsc/decompose/decomposer.py",
+        "attrsc/decompose/rule_based.py",
+        "attrsc/encoders/__init__.py",
+        "attrsc/encoders/text_encoder.py",
+        "attrsc/encoders/time_encoder.py",
+        "attrsc/encoders/numeric_encoder.py",
+        "attrsc/encoders/geo_encoder.py",
+        "attrsc/llm/__init__.py",
+        "attrsc/llm/base.py",
+        "attrsc/cache/__init__.py",
+        "attrsc/cache/attrsc.py",
+        "attrsc/cache/entry.py",
+        "attrsc/cache/tau_v5.py",
+        "attrsc/cache/tier2_lookup.py",
+        "attrsc/cache/tier2_lookup_v5.py",
+        "attrsc/cache/three_signal.py",
+        "attrsc/cache/eviction.py",
+        "attrsc/cache/online_learner.py",
+        "attrsc/cache/warmup_calibrator.py",
+        "attrsc/cache/aej.py",
+        "attrsc/persistence/__init__.py",
+        "attrsc/persistence/schema.py",
+        "attrsc/persistence/json_store.py",
+        "attrsc/persistence/sqlite_store.py"
+      ],
+      "summary": "Lift attrhc/{decompose,encoders,llm,cache} verbatim into attrsc/, replacing only legacy retrieval-side imports with local pure helpers. Add attrsc/typing/subgoal.py for SubGoalPattern and attrsc/persistence/{schema,json_store,sqlite_store}.py for JSON+SQLite persistence.",
+      "detail": "Per-file blueprint. Imports rewritten from `from attrhc.*` to `from attrsc.*`; modules that originally pulled from `attrhc.retrieval.doc_enricher.parse_ts_range`, `attrhc.retrieval.skyline_retriever._key_terms`, or `attrhc.cache.skyline.typed_skyline.compute_omega` get local pure replacements. Pickle save/load removed. New HashEchoLLM added.\n\nattrsc/__init__.py\n  - imports: from .pipeline import AttrSCPipeline, PipelineResult; from .cache import AttrSC, CacheEntry, AttrPayload, AttributeBucket, LookupResult, LookupState; from .decompose import Decomposer, RuleBasedDecomposer, Decomposition, AttrType, Op, SubGoal, EntitySubGoal, TimeSubGoal, NumericSubGoal, GeoSubGoal, RawSubGoal, SemanticSubGoal; from .encoders import TextEncoder, TimeEncoder, NumericEncoder, GeoEncoder; from .llm import LLMBackend, LLMResponse, HashEchoLLM, MockLLM, build_llm; from .persistence import JSONStore, SQLiteStore\n  - exports __version__ = '0.2.0'\n  - exports __all__ listing every public symbol\n\nattrsc/typing/__init__.py\n  - re-exports SubGoal, SubGoalPattern\n\nattrsc/typing/subgoal.py\n  - defines @dataclass(frozen=True) SubGoalPattern with fields type/op/value/start/end/unit/confidence\n  - @classmethod from_subgoal(cls, g: SubGoal) -> SubGoalPattern that switches on isinstance against EntitySubGoal/TimeSubGoal/NumericSubGoal/GeoSubGoal/RawSubGoal/SemanticSubGoal\n  - to_dict() returns plain dict with sorted lists where applicable; from_dict() reconstructs\n  - module docstring documents it is a JSON-friendly fingerprint for inspection / cache-key construction\n\nattrsc/decompose/__init__.py\n  - re-exports AttrType, Op, SubGoal, EntitySubGoal, TimeSubGoal, NumericSubGoal, GeoSubGoal, RawSubGoal, SemanticSubGoal, Decomposition, Decomposer, RuleBasedDecomposer\n  - module docstring: 'Typed sub-goal schema + LLM/rule-based decomposers. Pure: no retrieval dependency.'\n\nattrsc/decompose/schema.py\n  - copy of attrhc/decompose/schema.py verbatim\n  - imports stay stdlib + pydantic\n  - no edit to logic; just header path updated\n\nattrsc/decompose/prompts.py\n  - copy of attrhc/decompose/prompts.py verbatim\n  - no imports beyond stdlib json\n\nattrsc/decompose/decomposer.py\n  - copy of attrhc/decompose/decomposer.py verbatim\n  - rewrite `from ..llm.base import LLMBackend` -> `from ..llm.base import LLMBackend` (path changes from `attrhc.llm.base` to `attrsc.llm.base`)\n\nattrsc/decompose/rule_based.py\n  - copy of attrhc/decompose/rule_based.py verbatim EXCEPT:\n    - remove the lazy `from ..retrieval.doc_enricher import parse_ts_range` inside `__call__`; replace with a LOCAL `parse_ts_range(start_str, end_str=None)` that does the same ISO 8601 / year-only / year-month parsing without I/O (copy the algorithm from attrhc/retrieval/doc_enricher.py — it is regex + datetime; no side effects)\n    - remove the TYPE_CHECKING `from ..retrieval.attr_index import AttributeIndex`; RuleBasedDecomposer.__init__ no longer accepts attr_index (or accepts None only — same signature, attr_index is ignored / stored but unused)\n    - leave `extract_competition_tokens`, `extract_answer_head`, `wordnet_are_antonyms`, `extract_polar_tokens`, `has_deictic_time`, `detect_query_op`, `extract_predicate` exactly as they are\n  - also remove the lowercase-ticker heuristic (lines ~220-236 in attrhc/decompose/rule_based.py); keep only the uppercase ticker + known-acronyms passes\n\nattrsc/encoders/__init__.py\n  - copy of attrhc/encoders/__init__.py verbatim\n\nattrsc/encoders/text_encoder.py\n  - copy of attrhc/encoders/text_encoder.py verbatim\n  - imports stay stdlib + numpy; lazy sentence_transformers / openai as before\n\nattrsc/encoders/time_encoder.py\n  - copy of attrhc/encoders/time_encoder.py verbatim\n\nattrsc/encoders/numeric_encoder.py\n  - copy of attrhc/encoders/numeric_encoder.py verbatim\n\nattrsc/encoders/geo_encoder.py\n  - copy of attrhc/encoders/geo_encoder.py verbatim\n\nattrsc/llm/__init__.py\n  - re-exports LLMBackend, LLMResponse, HashEchoLLM, MockLLM, build_llm\n\nattrsc/llm/base.py\n  - copy of attrhc/llm/base.py verbatim EXCEPT:\n    - add `class HashEchoLLM(LLMBackend)` that returns LLMResponse(text=stable_hash(prompt)[:64]) using hashlib.sha256 — used by tests for deterministic MISS answers\n    - keep MockLLM unchanged\n    - keep build_llm factory and all backends (qwen_local / openai_compat / anthropic_compat / minimax / ollama) — they are optional via lazy import\n    - module docstring updated to say 'No retrieval dependency; all backends are pure text generation.'\n\nattrsc/cache/__init__.py\n  - re-exports: CacheEntry, AttributeBucket, AttrPayload, AttrSC, LookupResult, LookupState, lookup_tier2_adaptive, lookup_tier2_v5, compute_tau_v5, Tier2Result, Tier2V5Result, EvictionScore, evict_to_capacity, AttributeEnhancedJudge, PerEntryOnlineLearner, FALLBACK_THRESHOLD, WarmupCalibrator, CalibrationQuery, CalibrationRecord\n  - explicitly NOT re-exporting PlanIndex (removed) or anything from attrhc.cache.skyline\n\nattrsc/cache/entry.py\n  - copy of attrhc/cache/entry.py verbatim except:\n    - module docstring updated: `evidence_ids is preserved for backwards compatibility but is always [] in this pipeline (no retrieval)`\n    - import path `from ..decompose.schema import AttrType` -> `from ..decompose.schema import AttrType`\n\nattrsc/cache/attrsc.py\n  - copy of attrhc/cache/attrhc.py verbatim EXCEPT:\n    - drop the PlanIndex usage; `self.index = None` (and the references in insert / _dropout become no-ops guarded by `if self.index is not None:`)\n    - drop `save_state` / `load_state` (pickle); add `save(self, store)` and `load(cls, store, *, max_capacity=1000)` instead\n    - drop `enable_insert_timing` / `clear_insert_timing` / `get_insert_timings` — they were an internal EXP-N4 hook not part of the production contract\n    - keep `_passes_hard_gate`, `lookup_two_tier`, `soft_lookup`, `_compute_phi_attr_score`, `_covers_subgoal`, `_coverage_matrix`, `_match_*` exactly as-is\n    - keep `_lock`, `__getstate__`, `__setstate__` removed (no pickle path)\n\nattrsc/cache/tau_v5.py\n  - copy of attrhc/cache/tau_v5.py verbatim EXCEPT:\n    - rewrite `from attrhc.cache.attrhc import AttrType` -> `from .entry import AttrType` in the helper functions\n    - all other imports (`from ..decompose.schema import ...`) keep the same path with `..` resolving to `attrsc/decompose`\n\nattrsc/cache/tier2_lookup.py\n  - copy of attrhc/cache/tier2_lookup.py verbatim EXCEPT:\n    - rewrite `from ..retrieval.skyline_retriever import _key_terms` -> `from ._key_terms import _key_terms` and create `attrsc/cache/_key_terms.py` (helper module) with a single function `_key_terms(sub_goals: list[SubGoal]) -> list[str]` that extracts unique lowercased content tokens from EntitySubGoal.value, GeoSubGoal.name, NumericSubGoal.value (str), TimeSubGoal.start/end, SemanticSubGoal.description — same algorithm the legacy code used (see attrhc/retrieval/skyline_retriever.py)\n\nattrsc/cache/tier2_lookup_v5.py\n  - copy of attrhc/cache/tier2_lookup_v5.py verbatim EXCEPT:\n    - rewrite `from ..retrieval.skyline_retriever import _key_terms` -> `from ._key_terms import _key_terms` (same helper module)\n\nattrsc/cache/three_signal.py\n  - copy of attrhc/cache/three_signal.py verbatim EXCEPT:\n    - replace the lazy `_compute_omega_lazy` (which imports `attrhc.cache.skyline.typed_skyline.compute_omega`) with a LOCAL pure function `_compute_omega(entry, query_emb, B: int) -> float` that returns plateau-binned cosine (same algorithm: round(((cos+1)/2) * B) / B). Drop the deprecation warning (this is now the production signal path, not legacy).\n    - drop the `warnings.warn(..., DeprecationWarning)` at module top\n\nattrsc/cache/eviction.py\n  - copy of attrhc/cache/eviction.py verbatim\n\nattrsc/cache/online_learner.py\n  - copy of attrhc/cache/online_learner.py verbatim\n\nattrsc/cache/warmup_calibrator.py\n  - copy of attrhc/cache/warmup_calibrator.py verbatim\n  - `retriever` parameter kept for API compat; this pipeline always passes `retriever=None`. AEJ therefore returns (False, 0.0) on cache hits — the calibration flow degenerates to 'do not mark paraphrase as correct' which is acceptable for the no-RAG pipeline.\n\nattrsc/cache/aej.py\n  - copy of attrhc/cache/aej.py verbatim\n  - drop the deprecation warning (AEJ is the ablation oracle; warmup_calibrator still uses it)\n\nattrsc/persistence/__init__.py\n  - re-exports: EntryRecord, JSONStore, SQLiteStore, CacheStore (Protocol)\n  - module docstring: 'JSON (default) + SQLite persistence for attrsc.CacheEntry. No pickle.'\n\nattrsc/persistence/schema.py\n  - defines EntryRecord (pydantic BaseModel) with EVERY field of CacheEntry as a JSON-safe type: list[float] for embeddings, list[BucketRecord] for buckets, list[str] for evidence_ids, etc.\n  - defines BucketRecord {attr_type: str, payloads: list[PayloadRecord]}\n  - defines PayloadRecord {value: Any (json-safe), raw_text: str, embedding: list[float] | None}\n  - SCHEMA_VERSION = 1\n  - to_entry(record: EntryRecord) -> CacheEntry: builds CacheEntry; embedding list -> np.ndarray; polar_tokens list -> frozenset; content_tokens list -> set; time_ranges list[list[float]] -> list[tuple[float, float]]\n  - from_entry(entry: CacheEntry) -> EntryRecord: inverse\n\nattrsc/persistence/json_store.py\n  - class JSONStore:\n    - __init__(path: str | Path)\n    - load() -> list[CacheEntry]: read JSON; validate `schema_version`; for each entry record convert via EntryRecord.to_entry()\n    - save(entries: list[CacheEntry]) -> None: build the full document (schema_version + created_at + entries), atomic-write to `path + '.tmp'` then `os.replace`\n    - module-level helper `round_trip_check(path)` that loads and saves back and asserts byte-equal (except for floats within 1e-6)\n  - module docstring: 'Default persistence. One file per cache store. Atomic write.'\n\nattrsc/persistence/sqlite_store.py\n  - class SQLiteStore:\n    - __init__(path: str | Path)\n    - _connect() opens sqlite3 connection with row_factory=sqlite3.Row\n    - _ensure_schema() creates the entries table if missing (see design §5.2)\n    - load() -> list[CacheEntry]: SELECT * FROM entries ORDER BY created_at\n    - save(entries: list[CacheEntry]) -> None: BEGIN; DELETE FROM entries; INSERT one row per entry (BLOB = uint32_le dim + float32 bytes; json columns via json.dumps); COMMIT\n    - module docstring: 'Optional persistence backend. stdlib sqlite3, single table.'\n\nAll key behaviours:\n  - No file under attrsc/ imports from attrhc, data_pipeline, or baselines.\n  - No file under attrsc/ mentions ContentDB, AttrRetriever, DenseRetriever, retrieval, or RAG.\n  - HashEchoLLM is deterministic via SHA-256(prompt) hex prefix.\n  - JSONStore and SQLiteStore produce equivalent post-load state for every CacheEntry field.\n  - AttrSC.save/store and AttrSC.load/store are the only persistence hooks; pickle is gone.",
+      "depends_on": []
+    },
+    {
+      "id": "wg-attrsc-api",
+      "phase_action": "create",
+      "paths": [
+        "attrsc/pipeline.py",
+        "attrsc/answer.py",
+        "attrsc/cli.py"
+      ],
+      "summary": "Public API: AttrSCPipeline (3-step orchestrator), compose_answer / build_prompt / PipelineResult (answer module), and CLI smoke entry (cli.py).",
+      "detail": "Per-file blueprint.\n\nattrsc/pipeline.py\n  - @dataclass AttrSCPipeline:\n    - fields: decomposer: Decomposer | RuleBasedDecomposer (callable str -> Decomposition)\n    - encoder: TextEncoder\n    - cache: AttrSC\n    - llm: LLMBackend (any object with .generate(prompt, ...) -> LLMResponse; default HashEchoLLM)\n    - tau_kwargs: dict (forwarded to lookup_tier2_v5; defaults from attrsc.cache.tau_v5)\n  - method run(query: str) -> PipelineResult:\n    1. decomp = self.decomposer(query)\n    2. q_emb = self.encoder.encode([query])[0]\n    3. tier2 = lookup_tier2_v5(self.cache, decomp.sub_goals, q_emb, query=query, **self.tau_kwargs)\n    4. if tier2.state == LookupState.ALL and tier2.entry is not None:\n         answer = compose_answer([tier2.entry])\n         return PipelineResult(answer=answer, cache_hit=True, decomposed_subgoals=decomp.sub_goals, chosen_entry_ids=[tier2.entry.entry_id], lookup_debug={...}, llm_prompt=None)\n    5. else:\n         prompt = build_prompt(query)\n         resp = self.llm.generate(prompt, system='You are a helpful assistant.', json_mode=False)\n         answer = resp.text.strip() if hasattr(resp, 'text') else str(resp).strip()\n         entry = self._build_entry(query, answer, decomp, q_emb)\n         self.cache.insert(entry)\n         return PipelineResult(answer=answer, cache_hit=False, decomposed_subgoals=decomp.sub_goals, chosen_entry_ids=[], lookup_debug={...}, llm_prompt=prompt)\n  - private _build_entry(query, answer, decomp, q_emb) -> CacheEntry:\n    - build CacheEntry(query=query, answer=answer, query_embedding=q_emb, priority='derived', content_tokens=decomp.content_tokens)\n    - for each sub_goal g in decomp.sub_goals:\n        if isinstance(g, EntitySubGoal|GeoSubGoal):\n            txt = str(g.value or g.name or '')\n            if txt:\n                entry.add_attribute(g.type, AttrPayload(value=txt, embedding=self.encoder.encode([txt])[0], raw_text=txt))\n        elif isinstance(g, NumericSubGoal):\n            entry.add_attribute(g.type, AttrPayload(value=g.value, embedding=np.zeros(1, dtype=np.float32), raw_text=str(g.value)))\n        elif isinstance(g, TimeSubGoal):\n            entry.add_attribute(g.type, AttrPayload(value=(g.start, g.end), embedding=np.zeros(1, dtype=np.float32), raw_text=f'{g.start}..{g.end}'))\n        # SemanticSubGoal: skip (no typed payload)\n    - return entry\n  - warmup(entries: list[tuple[str, str]]) -> None: helper that builds CacheEntry objects from (query, answer) pairs and inserts them — used by warmup scripts; no LLM call, no retrieval\n\nattrsc/answer.py\n  - @dataclass PipelineResult:\n    - answer: str\n    - cache_hit: bool\n    - decomposed_subgoals: list[SubGoal]\n    - chosen_entry_ids: list[str]\n    - lookup_debug: dict\n    - llm_prompt: str | None\n  - @dataclass\n  - def compose_answer(entries: list[CacheEntry]) -> str:\n    - returns single entry's answer verbatim, or ' ; ' joined when multiple (theoretical), or '' when empty\n  - def build_prompt(query: str) -> str:\n    - returns 'You are answering a single user query.\\nUse only your own knowledge — no external retrieval is available.\\n\\nQuery: {query}\\n\\nAnswer:'\n  - module docstring documents the contract\n\nattrsc/cli.py\n  - python -m attrsc entry point\n  - argparse: --query (positional, required), --cache (path to JSON cache file, optional), --backend (mock|openai_compat|qwen_local|minimax|ollama, default=mock), --model-id (optional), --build-decomposer (rule|llm, default=rule)\n  - loads cache from JSONStore if path given; builds TextEncoder + chosen decomposer + LLM backend via build_llm + AttrSCPipeline; runs the query; prints answer + cache_hit + debug; saves cache back if path given\n  - module docstring: 'CLI smoke entry — demonstrates the 3-step pipeline from the shell.'\n\nKey behaviours:\n  - HIT path never invokes LLM (verified by llm_prompt is None on HIT).\n  - MISS path uses build_prompt(query) — no retrieval, no context.\n  - PipelineResult.chosen_entry_ids empty on MISS, populated on HIT.\n  - AttrSCPipeline.warmup() enables warmup scripts to populate the cache from (query, answer) pairs with no LLM call and no retrieval.",
+      "depends_on": ["wg-attrsc-core"]
+    },
+    {
+      "id": "wg-examples-configs-tests",
+      "phase_action": "edit",
+      "paths": [
+        "examples/toy_attrsc_static.py",
+        "examples/toy_attrsc_adaptive.py",
+        "examples/build_demo_data.py",
+        "configs/default.yaml",
+        "configs/openai_compat.yaml",
+        "configs/anthropic_compat.yaml",
+        "tests/test_decompose.py",
+        "tests/test_cache.py",
+        "tests/test_pipeline.py",
+        "tests/test_persistence.py",
+        "tests/test_end_to_end.py",
+        "tests/test_no_legacy_imports.py",
+        "tests/conftest.py",
+        "pyproject.toml"
+      ],
+      "summary": "Rewrite examples/configs/tests to be attrsc-only. Add tests/test_no_legacy_imports.py to enforce the forbidden-imports list. Update pyproject.toml to ship only attrsc*.",
+      "detail": "Per-file blueprint.\n\nexamples/toy_attrsc_static.py\n  - rewrite to import from attrsc.* only\n  - same flow as the legacy version: load demo JSONL, build TextEncoder + RuleBasedDecomposer + AttrSC, insert warmup, run two-tier lookup on a paraphrase (expect HIT) and a hard negative (expect MISS)\n  - replace pickle save with JSONStore.save; replace pickle load with JSONStore.load + AttrSC.load\n\nexamples/toy_attrsc_adaptive.py\n  - rewrite to use lookup_tier2_v5 (closed-form tau) instead of the adaptive learner\n  - same JSONL data; same HIT/MISS expectations\n\nexamples/build_demo_data.py\n  - unchanged in behaviour; reads from examples/data (which is preserved)\n\nconfigs/default.yaml\n  - rewrite to reference attrsc.decompose.Decomposer / attrsc.encoders.TextEncoder / attrsc.cache.AttrSC / attrsc.llm.build_llm\n\nconfigs/openai_compat.yaml\n  - same rewrite\n\nconfigs/anthropic_compat.yaml\n  - same rewrite\n\ntests/test_decompose.py\n  - new file; tests RuleBasedDecomposer + Decomposer(MockLLM)\n  - covers empty query, entity-only, time-range, numeric, geo, mixed, attr_index=None\n  - no attrhc imports\n\ntests/test_cache.py\n  - new file; tests AttrSC.insert + lookup_two_tier + lookup_tier2_v5 + soft_lookup + eviction\n  - covers Tier 1 reject, Tier 2 below tau, HIT, evict_to_capacity\n  - no attrhc imports; uses attrsc.encoders.TextEncoder with a tiny deterministic encoder (HashEncoder below) to avoid the sentence-transformers download\n\ntests/test_pipeline.py\n  - new file; tests AttrSCPipeline.run() HIT and MISS paths with HashEchoLLM\n  - asserts llm_prompt is None on HIT and non-None on MISS\n  - asserts cache_hit flag is correct\n  - asserts new entry inserted on MISS\n\ntests/test_persistence.py\n  - new file; tests JSONStore + SQLiteStore round-trips\n  - covers empty cache, single entry, 100-entry cache, every CacheEntry field survives round-trip\n  - asserts JSON and SQLite produce equivalent post-load state\n\ntests/test_end_to_end.py\n  - new file; integration test that loads demo JSONL, warms up, runs paraphrase + hard-negative + novel queries, asserts HIT rate on paraphrases > 0 and HIT rate on hard negatives == 0\n\ntests/test_no_legacy_imports.py\n  - new file; walks every attrsc/*.py AST and fails if any forbidden import is found (attrhc, data_pipeline, baselines)\n\ntests/conftest.py\n  - defines a HashEncoder class (TextEncoder subclass or stand-in) that encodes text as a deterministic 16-dim float vector via hashlib.sha256 → 4 uint32 → floats; used by tests that don't need the full BGE model\n  - sets HashEchoLLM as the default for any pipeline that needs an LLM\n\npyproject.toml\n  - update [project] name to `attrsc`, description to 'AttrSC: attribute-aware semantic caching for LLM systems (no RAG)'\n  - update version to '0.2.0'\n  - drop heavy deps that are only used by deprecated/ paths (gptcache, geopy, transformers, sentence-transformers, datasets, openai, pymoo, vllm) but keep them in `[project.optional-dependencies]` for users who want them\n  - keep spacy, rapidfuzz, pydantic, numpy, scipy as required (attrsc.cache.three_signal/eviction use numpy; decompose.rule_based uses spacy + rapidfuzz)\n  - [tool.setuptools.packages.find] include = ['attrsc*'] only (drop baselines*, data_pipeline*, experiments*)\n  - [tool.pytest.ini_options] testpaths = ['tests']\n\nKey behaviours:\n  - All examples run with `python examples/toy_attrsc_*.py` and require no network (HashEncoder).\n  - All tests run with `python -m pytest tests/test_decompose.py tests/test_cache.py tests/test_pipeline.py tests/test_persistence.py tests/test_end_to_end.py tests/test_no_legacy_imports.py`.\n  - tests/test_no_legacy_imports.py is the canonical enforcement of the design doc's Appendix B forbidden-imports list.",
+      "depends_on": ["wg-attrsc-api"]
+    },
+    {
+      "id": "wg-mv-attrhc",
+      "phase_action": "move-to-deprecated",
+      "paths": [
+        "attrhc"
+      ],
+      "summary": "Move whole attrhc/ tree to deprecated/attrhc/. Use git mv to preserve history.",
+      "detail": "Per-file:\n  - git mv attrhc deprecated/attrhc\n  - After the move, deprecated/attrhc still exists as a historical artifact and can be imported as `import deprecated.attrhc.cache` for inspection, but it is NOT in pyproject.toml's package list and is NOT in the supported surface.\n  - No code under attrsc/ references deprecated/attrhc; no test under tests/ references deprecated/attrhc.\n  - Optional: create a small deprecated/attrhc/README.md pointing at the new attrsc/ entry point.",
+      "depends_on": []
+    },
+    {
+      "id": "wg-mv-data-pipeline",
+      "phase_action": "move-to-deprecated",
+      "paths": [
+        "data_pipeline"
+      ],
+      "summary": "Move data_pipeline/ to deprecated/data_pipeline/.",
+      "detail": "Per-file:\n  - git mv data_pipeline deprecated/data_pipeline\n  - data_pipeline.load_msmarco / load_crag were used only by legacy experiments that also moved to deprecated/. No attrsc/ path uses data_pipeline.\n  - No rewrite needed.",
+      "depends_on": []
+    },
+    {
+      "id": "wg-mv-baselines",
+      "phase_action": "move-to-deprecated",
+      "paths": [
+        "baselines"
+      ],
+      "summary": "Move baselines/ to deprecated/baselines/.",
+      "detail": "Per-file:\n  - git mv baselines deprecated/baselines\n  - All baseline wrappers (gptcache, vcache, krites, cortex, gencache, cachecraft, category_cache, context_cache, semantic_caching, hybrid_search, metadata_postfilter, self_query) are out of scope for the no-RAG pipeline.\n  - No rewrite needed.",
+      "depends_on": []
+    },
+    {
+      "id": "wg-mv-experiments-most",
+      "phase_action": "move-to-deprecated",
+      "paths": [
+        "experiments"
+      ],
+      "summary": "Move experiments/ to deprecated/experiments/.",
+      "detail": "Per-file:\n  - git mv experiments deprecated/experiments\n  - All experiment runners (exp_crag_main, exp_msmarco_balanced, exp_v7_main, exp_vldb_*) depend on attrhc.* / data_pipeline.* / ContentDB pickles that also moved; they keep working in the deprecated tree but are not part of the supported surface.\n  - analyze/__init__.py + analyze/aggregate.py + analyze/hit_quality.py + analyze/hotpotqa_cache_compare.py move with the tree.\n  - No rewrite needed.",
+      "depends_on": []
+    },
+    {
+      "id": "wg-mv-scripts-contentdb",
+      "phase_action": "move-to-deprecated",
+      "paths": [
+        "scripts/build_vldb_scale_state.py",
+        "scripts/generate_vldb_llm_warmup_answers.py"
+      ],
+      "summary": "Move the two ContentDB-dependent scripts to deprecated/scripts/.",
+      "detail": "Per-file:\n  - git mv scripts/build_vldb_scale_state.py deprecated/scripts/\n  - git mv scripts/generate_vldb_llm_warmup_answers.py deprecated/scripts/\n  - The remaining scripts under scripts/ (build_attrsc_warmup_state.py, prepare_msmarco.py, cache_vldb_decompositions.py, materialize_vldb_domain_shift.py, etc.) are reviewed next; those that depend only on attrhc.cache + decompose (no ContentDB) can be repurposed for the new pipeline as warmup helpers, or moved to deprecated/ if they don't fit the no-RAG contract.\n  - Decision per-file during the implementation phase. Default: anything that calls ContentDB / DenseRetriever / AttrRetriever moves to deprecated/.",
+      "depends_on": []
+    },
+    {
+      "id": "wg-mv-cache-artifacts",
+      "phase_action": "move-to-deprecated",
+      "paths": [
+        "cache"
+      ],
+      "summary": "Move prebuilt content_db pickles to deprecated/cache_artifacts/.",
+      "detail": "Per-file:\n  - git mv cache deprecated/cache_artifacts\n  - This includes attrsc_warmup_v5*.pkl, crag_enriched_*.pkl, crag_repeat_v2/, crag_task3_raw/, vldb_scale_states/.\n  - These are pickled AttrSC instances and ContentDB pickles; the new package does not auto-load them. A one-time migration script (deprecated/scripts/migrate_attrhc_pkl_to_attrsc_json.py) is provided for users who want to convert.\n  - No rewrite needed.",
+      "depends_on": []
+    },
+    {
+      "id": "wg-cleanup",
+      "phase_action": "edit",
+      "paths": [
+        "README.md",
+        "AGENTS.md"
+      ],
+      "summary": "Update top-level README and AGENTS.md to describe the new attrsc/ pipeline; redirect any attrhc.* paths to attrsc.*.",
+      "detail": "Per-file:\n\nREADME.md\n  - rewrite Quick start to use `from attrsc.pipeline import AttrSCPipeline` + `from attrsc.encoders import TextEncoder` + `from attrsc.decompose import RuleBasedDecomposer` + `from attrsc.cache import AttrSC` + `from attrsc.llm import build_llm`\n  - rewrite module table:\n    | Module | Role |\n    |---|---|\n    | attrsc.cache.AttrSC | Cache insertion, lookup, statistics, and eviction |\n    | attrsc.cache.entry | CacheEntry, AttributeBucket, and AttrPayload schema |\n    | attrsc.cache.tau_v5 | Closed-form adaptive threshold |\n    | attrsc.cache.tier2_lookup_v5 | Two-tier lookup wrapper |\n    | attrsc.cache.eviction | Lookup-aligned capacity management |\n    | attrsc.decompose.rule_based | Local typed request decomposition |\n    | attrsc.encoders | Request and attribute encoders |\n    | attrsc.llm | LLM backend abstraction (mock / openai_compat / qwen_local / ollama / minimax / HashEchoLLM) |\n    | attrsc.pipeline | AttrSCPipeline — three-step orchestrator |\n    | attrsc.persistence | JSON (default) + SQLite persistence |\n  - rewrite Repository layout to show attrsc/, deprecated/, docs/, configs/, tests/\n  - rewrite Tests section to run `python -m pytest tests/test_decompose.py tests/test_cache.py tests/test_pipeline.py tests/test_persistence.py tests/test_end_to_end.py tests/test_no_legacy_imports.py`\n\nAGENTS.md\n  - drop references to attrhc.*; redirect to attrsc.*\n  - update API surface section:\n    - AttrSCPipeline.run(query) -> PipelineResult (primary API)\n    - AttrSC.lookup_two_tier_v5 (via attrsc.cache.tier2_lookup_v5.lookup_tier2_v5)\n    - compute_tau_v5 (via attrsc.cache.tau_v5.compute_tau_v5)\n    - RuleBasedDecomposer (via attrsc.decompose.rule_based.RuleBasedDecomposer)\n  - remove 'Older retrieval / integrated application' section (deprecated/ holds the legacy surface; not the supported surface)\n  - add 'No-RAG scope' section pointing at docs/superpowers/specs/2026-08-18-attrsc-no-rag-refactor-design.md",
+      "depends_on": ["wg-attrsc-api"]
+    }
+  ]
+}
