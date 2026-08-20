@@ -1,0 +1,208 @@
+{
+  "domains": [
+    {
+      "domain": "computer_science",
+      "paraphrases": 13604,
+      "high": 211,
+      "medium": 154,
+      "bad_total": 365,
+      "bad_rate_pct": 2.68
+    },
+    {
+      "domain": "arts_entertainment",
+      "paraphrases": 10688,
+      "high": 379,
+      "medium": 89,
+      "bad_total": 468,
+      "bad_rate_pct": 4.38
+    },
+    {
+      "domain": "mathematics",
+      "paraphrases": 7242,
+      "high": 31,
+      "medium": 132,
+      "bad_total": 163,
+      "bad_rate_pct": 2.25
+    },
+    {
+      "domain": "general_knowledge_trivia",
+      "paraphrases": 6235,
+      "high": 61,
+      "medium": 82,
+      "bad_total": 143,
+      "bad_rate_pct": 2.29
+    },
+    {
+      "domain": "business_finance_economics",
+      "paraphrases": 4686,
+      "high": 351,
+      "medium": 51,
+      "bad_total": 402,
+      "bad_rate_pct": 8.58
+    },
+    {
+      "domain": "open",
+      "paraphrases": 3110,
+      "high": 214,
+      "medium": 6,
+      "bad_total": 220,
+      "bad_rate_pct": 7.07
+    },
+    {
+      "domain": "daily_life",
+      "paraphrases": 2527,
+      "high": 152,
+      "medium": 20,
+      "bad_total": 172,
+      "bad_rate_pct": 6.81
+    },
+    {
+      "domain": "medicine_health",
+      "paraphrases": 2269,
+      "high": 116,
+      "medium": 38,
+      "bad_total": 154,
+      "bad_rate_pct": 6.79
+    },
+    {
+      "domain": "literature_language_linguistics",
+      "paraphrases": 1869,
+      "high": 38,
+      "medium": 17,
+      "bad_total": 55,
+      "bad_rate_pct": 2.94
+    },
+    {
+      "domain": "education_pedagogy",
+      "paraphrases": 1743,
+      "high": 118,
+      "medium": 43,
+      "bad_total": 161,
+      "bad_rate_pct": 9.24
+    },
+    {
+      "domain": "engineering",
+      "paraphrases": 1710,
+      "high": 24,
+      "medium": 0,
+      "bad_total": 24,
+      "bad_rate_pct": 1.4
+    },
+    {
+      "domain": "law_government_politics",
+      "paraphrases": 1680,
+      "high": 40,
+      "medium": 0,
+      "bad_total": 40,
+      "bad_rate_pct": 2.38
+    },
+    {
+      "domain": "physics",
+      "paraphrases": 1174,
+      "high": 1,
+      "medium": 0,
+      "bad_total": 1,
+      "bad_rate_pct": 0.09
+    },
+    {
+      "domain": "philosophy_religion",
+      "paraphrases": 1103,
+      "high": 10,
+      "medium": 24,
+      "bad_total": 34,
+      "bad_rate_pct": 3.08
+    },
+    {
+      "domain": "psychology",
+      "paraphrases": 921,
+      "high": 15,
+      "medium": 0,
+      "bad_total": 15,
+      "bad_rate_pct": 1.63
+    },
+    {
+      "domain": "history",
+      "paraphrases": 823,
+      "high": 8,
+      "medium": 12,
+      "bad_total": 20,
+      "bad_rate_pct": 2.43
+    },
+    {
+      "domain": "food_cooking",
+      "paraphrases": 748,
+      "high": 3,
+      "medium": 23,
+      "bad_total": 26,
+      "bad_rate_pct": 3.48
+    },
+    {
+      "domain": "geography_culture",
+      "paraphrases": 684,
+      "high": 0,
+      "medium": 0,
+      "bad_total": 0,
+      "bad_rate_pct": 0.0
+    },
+    {
+      "domain": "sports",
+      "paraphrases": 437,
+      "high": 0,
+      "medium": 14,
+      "bad_total": 14,
+      "bad_rate_pct": 3.2
+    },
+    {
+      "domain": "biology",
+      "paraphrases": 312,
+      "high": 4,
+      "medium": 0,
+      "bad_total": 4,
+      "bad_rate_pct": 1.28
+    },
+    {
+      "domain": "chemistry",
+      "paraphrases": 231,
+      "high": 0,
+      "medium": 0,
+      "bad_total": 0,
+      "bad_rate_pct": 0.0
+    }
+  ],
+  "causes": [
+    {
+      "cause": "C_Meta前缀污染",
+      "count": 1448,
+      "pct": 58.36
+    },
+    {
+      "cause": "I_数字/列表漂移",
+      "count": 666,
+      "pct": 26.84
+    },
+    {
+      "cause": "A_Refusal混入",
+      "count": 295,
+      "pct": 11.89
+    },
+    {
+      "cause": "G_长度极端发散",
+      "count": 35,
+      "pct": 1.41
+    },
+    {
+      "cause": "Other (B_SYSTEM注入 / F_约束矛盾 / D_方向反转 / H_系统设定混入 / F_约束歧义)",
+      "count": 37,
+      "pct": 1.49
+    }
+  ],
+  "meta": {
+    "total_paraphrases": 63796,
+    "total_bad_high": 1776,
+    "total_bad_medium": 705,
+    "total_bad": 2481,
+    "classes_total": 3500,
+    "domain_count": 21,
+    "cause_count_raw": 9
+  }
+}

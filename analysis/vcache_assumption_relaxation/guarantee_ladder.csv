@@ -1,0 +1,7 @@
+order,level,condition,claim,fallback
+1,Deterministic certificate,结构化等价且 tenant/system/evidence version 一致,支持域内逐查询保证,MISS / revalidate
+2,Cluster-LTT,clusters exchangeable；内部可相关,workload 级 high-probability wrong-hit bound,abstain
+3,Weighted-LTT,covariate shift 且 density ratio 可控,target workload 加权风险界,降权 / abstain
+4,Mixing / block,stationary beta-mixing / Markov stream,带 mixing gap 的边际风险界,thinning / recalibrate
+5,DRO shift,TV(P/Q) <= rho 等 ambiguity set,显式扣除 shift slack 的风险界,rho 不可证则停止统计命中
+6,Anytime audit,"随机审计、propensity 与延迟 labels",time-uniform cumulative / average risk 监控,自动熔断

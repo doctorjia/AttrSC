@@ -1,0 +1,7 @@
+order,component,required_rule,risk_prevented
+1,时间切分,train -> calibration -> test chronological,look-ahead 与把随机 shuffle 当真实流
+2,Group 隔离,同 user/session/root/duplicate cluster 不跨 split,共享父 prompt 与用户泄漏
+3,Candidate 生成,只从当时已存在 cache 取多 retriever top-k,离线 pair 不可能在真实 cache 中发生
+4,Reuse Gold,"标注 query、answer、context、evidence 五元组",把 query class 错当 answer correctness
+5,一致性 QA,全局 exact/near duplicate label reconciliation,相同输入的相反标签
+6,在线回放,"cold cache、write-back、TTL、eviction、delay、version update",静态 pair 指标掩盖错误传播与 staleness

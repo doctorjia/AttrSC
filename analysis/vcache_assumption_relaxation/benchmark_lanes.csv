@@ -1,0 +1,6 @@
+order,lane,source,preserved_structure,gold,role
+1,Natural stream,WildChat-1M,"timestamp、multi-turn、hashed user、language、model",人工 reuse label + 可核验子集,主在线回放
+2,Preference stream,Chatbot Arena 33K,"匿名 user、timestamp、双模型回答、人类 vote",reuse label；vote 仅作模型质量辅助,用户/模型版本切片
+3,Grounded QA,带 reference / evidence snapshot 的 QA,"answer evidence、as_of、source version",可执行或人工核验 correctness,客观答案复用
+4,Temporal freshness,跨 evidence snapshots 的动态事实,"更新时间、TTL、invalidation、source drift",stale / fresh / still-correct,时效性与失效
+5,Controlled challenge,从真实 prompt 做最小语义编辑,"negation、direction、number、time、tenant/system",人工 adjudicated answer change,独立压力测试；不改变主轨比例

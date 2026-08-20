@@ -1,0 +1,390 @@
+{
+  "surface": "report",
+  "manifest": {
+    "version": 1,
+    "surface": "report",
+    "title": "放宽 vCache 假设：真实流 Benchmark 与可认证风险控制",
+    "description": "把 row-wise IID 与逐 entry sigmoid 放宽为 cluster/mixing workload、任意风险 scorer、显式 shift budget 与 finite-sample risk certificate。",
+    "generatedAt": "2026-08-20T00:00:00Z",
+    "cards": [],
+    "charts": [
+      {
+        "id": "audit_failure_modes",
+        "title": "人工审计中的高/中严重度问题类别",
+        "subtitle": "bad_bench_data.xlsx 的 2,481 条高/中严重度记录；各行按人工主类别互斥计数。",
+        "showDescription": true,
+        "intent": "comparison",
+        "question": "已发现的 benchmark 错误是否只是一维相似度拟合问题？",
+        "rationale": "九个错误类别及其计数适合用零基线横向柱状图比较；长类别标签保持可读。",
+        "comparisonContext": {
+          "denominator": "Bad_Bench_Data sheet 的全部 2,481 条高/中严重度记录",
+          "grain": "人工标记的 prompt 行",
+          "unit": "记录数"
+        },
+        "type": "horizontalBar",
+        "dataset": "audit_categories",
+        "sourceId": "audit_categories",
+        "encodings": {
+          "x": {"field": "category", "type": "nominal", "label": "人工错误类别"},
+          "y": {"field": "rows", "type": "quantitative", "label": "高/中严重度记录数", "format": "number"},
+          "tooltip": [
+            {"field": "severity", "type": "nominal", "label": "严重度"},
+            {"field": "rows", "type": "quantitative", "label": "记录数", "format": "number"}
+          ]
+        },
+        "valueFormat": "number",
+        "labels": {"values": "all"},
+        "layout": "full"
+      }
+    ],
+    "tables": [
+      {
+        "id": "benchmark_lanes",
+        "title": "建议的真实流 Benchmark 组成",
+        "subtitle": "主轨保留自然流量比例；生成式改写只作为独立 challenge track。",
+        "showDescription": true,
+        "dataset": "benchmark_lanes",
+        "sourceId": "benchmark_lanes_source",
+        "defaultSort": {"field": "order", "direction": "asc"},
+        "density": "spacious",
+        "layout": "full",
+        "columns": [
+          {"field": "order", "label": "序", "format": "number"},
+          {"field": "lane", "label": "轨道", "type": "text"},
+          {"field": "source", "label": "来源", "type": "text"},
+          {"field": "preserved_structure", "label": "保留的现实结构", "type": "text"},
+          {"field": "gold", "label": "Gold", "type": "text"},
+          {"field": "role", "label": "用途", "type": "text"}
+        ]
+      },
+      {
+        "id": "split_protocol",
+        "title": "切分、标注与在线回放契约",
+        "subtitle": "评价单元从 ID_Set 改为 cached query / answer 与目标上下文的五元组。",
+        "showDescription": true,
+        "dataset": "split_protocol",
+        "sourceId": "split_protocol_source",
+        "defaultSort": {"field": "order", "direction": "asc"},
+        "density": "spacious",
+        "layout": "full",
+        "columns": [
+          {"field": "order", "label": "序", "format": "number"},
+          {"field": "component", "label": "组件", "type": "text"},
+          {"field": "required_rule", "label": "硬性规则", "type": "text"},
+          {"field": "risk_prevented", "label": "避免的问题", "type": "text"}
+        ]
+      },
+      {
+        "id": "assumption_relaxations",
+        "title": "vCache 假设与建议替代",
+        "subtitle": "每次放宽都对应新的保证对象、显式代价和无法认证时的 abstention。",
+        "showDescription": true,
+        "dataset": "assumption_relaxations",
+        "sourceId": "assumption_relaxations_source",
+        "defaultSort": {"field": "order", "direction": "asc"},
+        "density": "spacious",
+        "layout": "full",
+        "columns": [
+          {"field": "order", "label": "序", "format": "number"},
+          {"field": "vcache", "label": "vCache", "type": "text"},
+          {"field": "replacement", "label": "建议放宽", "type": "text"},
+          {"field": "guarantee", "label": "可声明保证", "type": "text"},
+          {"field": "cost", "label": "代价 / 新假设", "type": "text"}
+        ]
+      },
+      {
+        "id": "certificate_terms",
+        "title": "Cluster-LTT Certificate 的误差预算",
+        "subtitle": "所有 slack 都必须有独立证据；不能把未知项默认为 0。",
+        "showDescription": true,
+        "dataset": "certificate_terms",
+        "sourceId": "certificate_terms_source",
+        "defaultSort": {"field": "order", "direction": "asc"},
+        "density": "spacious",
+        "layout": "full",
+        "columns": [
+          {"field": "order", "label": "序", "format": "number"},
+          {"field": "term", "label": "项", "type": "text"},
+          {"field": "meaning", "label": "含义", "type": "text"},
+          {"field": "evidence", "label": "需要的证据", "type": "text"},
+          {"field": "failure_action", "label": "无法上界时", "type": "text"}
+        ]
+      },
+      {
+        "id": "guarantee_ladder",
+        "title": "部署保证层级",
+        "subtitle": "逐查询保证仅保留在可验证支持域；统计命中提供 workload 级风险界。",
+        "showDescription": true,
+        "dataset": "guarantee_ladder",
+        "sourceId": "guarantee_ladder_source",
+        "defaultSort": {"field": "order", "direction": "asc"},
+        "density": "spacious",
+        "layout": "full",
+        "columns": [
+          {"field": "order", "label": "序", "format": "number"},
+          {"field": "level", "label": "层级", "type": "text"},
+          {"field": "condition", "label": "条件", "type": "text"},
+          {"field": "claim", "label": "保证", "type": "text"},
+          {"field": "fallback", "label": "失败时", "type": "text"}
+        ]
+      }
+    ],
+    "sources": [
+      {"id": "design_notes", "label": "Assumption relaxation method design", "path": "analysis/vcache_assumption_relaxation/method_design.md"},
+      {"id": "prior_audit", "label": "vCache assumption audit summary", "path": "analysis/vcache_assumption_audit/outputs/summary.json"},
+      {
+        "id": "benchmark_lanes_source",
+        "label": "Benchmark lane design rows",
+        "path": "analysis/vcache_assumption_relaxation/benchmark_lanes.csv",
+        "query": {"engine": "duckdb", "language": "sql", "sql": "SELECT * FROM read_csv_auto('analysis/vcache_assumption_relaxation/benchmark_lanes.csv') ORDER BY \"order\"", "description": "读取建议的真实流 benchmark 五个组成轨道。", "executed_at": "2026-08-20T00:00:00Z", "tables_used": ["analysis/vcache_assumption_relaxation/benchmark_lanes.csv"]}
+      },
+      {
+        "id": "split_protocol_source",
+        "label": "Benchmark split and replay protocol rows",
+        "path": "analysis/vcache_assumption_relaxation/split_protocol.csv",
+        "query": {"engine": "duckdb", "language": "sql", "sql": "SELECT * FROM read_csv_auto('analysis/vcache_assumption_relaxation/split_protocol.csv') ORDER BY \"order\"", "description": "读取 chronological split、group isolation、candidate、gold、一致性与 replay 契约。", "executed_at": "2026-08-20T00:00:00Z", "tables_used": ["analysis/vcache_assumption_relaxation/split_protocol.csv"]}
+      },
+      {
+        "id": "assumption_relaxations_source",
+        "label": "Assumption relaxation comparison rows",
+        "path": "analysis/vcache_assumption_relaxation/assumption_relaxations.csv",
+        "query": {"engine": "duckdb", "language": "sql", "sql": "SELECT * FROM read_csv_auto('analysis/vcache_assumption_relaxation/assumption_relaxations.csv') ORDER BY \"order\"", "description": "比较 vCache 原假设、建议替代、保证对象与代价。", "executed_at": "2026-08-20T00:00:00Z", "tables_used": ["analysis/vcache_assumption_relaxation/assumption_relaxations.csv"]}
+      },
+      {
+        "id": "certificate_terms_source",
+        "label": "Cluster-LTT certificate term rows",
+        "path": "analysis/vcache_assumption_relaxation/certificate_terms.csv",
+        "query": {"engine": "duckdb", "language": "sql", "sql": "SELECT * FROM read_csv_auto('analysis/vcache_assumption_relaxation/certificate_terms.csv') ORDER BY \"order\"", "description": "列出有限样本、shift、mixing 与 label-error slack 的证据要求。", "executed_at": "2026-08-20T00:00:00Z", "tables_used": ["analysis/vcache_assumption_relaxation/certificate_terms.csv"]}
+      },
+      {
+        "id": "guarantee_ladder_source",
+        "label": "Deployment guarantee ladder rows",
+        "path": "analysis/vcache_assumption_relaxation/guarantee_ladder.csv",
+        "query": {"engine": "duckdb", "language": "sql", "sql": "SELECT * FROM read_csv_auto('analysis/vcache_assumption_relaxation/guarantee_ladder.csv') ORDER BY \"order\"", "description": "读取 deterministic、cluster、weighted、mixing、DRO 与 anytime 六级保证。", "executed_at": "2026-08-20T00:00:00Z", "tables_used": ["analysis/vcache_assumption_relaxation/guarantee_ladder.csv"]}
+      },
+      {
+        "id": "audit_categories",
+        "label": "Manual audit high/medium category counts",
+        "path": "analysis/vcache_assumption_audit/outputs/manual_audit_category_counts.csv",
+        "query": {
+          "engine": "duckdb",
+          "language": "sql",
+          "sql": "SELECT \"类别总结\" AS category, \"严重程度（低、中、高）\" AS severity, rows FROM read_csv_auto('analysis/vcache_assumption_audit/outputs/manual_audit_category_counts.csv') ORDER BY rows DESC",
+          "description": "汇总 bad_bench_data.xlsx 中高/中严重度记录的互斥人工主类别。",
+          "executed_at": "2026-08-20T00:00:00Z",
+          "tables_used": ["analysis/vcache_assumption_audit/outputs/manual_audit_category_counts.csv"],
+          "filters": ["仅 Bad_Bench_Data sheet；共 2,481 行"]
+        }
+      },
+      {"id": "vcache_paper", "label": "vCache official paper", "url": "https://openreview.net/pdf?id=zF0A0xw3HZ"},
+      {"id": "wildchat", "label": "WildChat-1M dataset card", "url": "https://huggingface.co/datasets/allenai/WildChat-1M"},
+      {"id": "arena", "label": "Chatbot Arena conversation dataset release", "url": "https://www.lmsys.org/blog/2023-07-20-dataset/"},
+      {"id": "ltt", "label": "Learn then Test", "url": "https://arxiv.org/abs/2110.01052"},
+      {"id": "conditional_limits", "label": "Limits of distribution-free conditional predictive inference", "url": "https://www.stat.berkeley.edu/~ryantibs/papers/limits.pdf"},
+      {"id": "nonexchangeable", "label": "Conformal prediction beyond exchangeability", "url": "https://projecteuclid.org/journals/annals-of-statistics/volume-51/issue-2/Conformal-prediction-beyond-exchangeability/10.1214/23-AOS2276.full"},
+      {"id": "markov", "label": "Conformal predictions under Markovian data", "url": "https://proceedings.mlr.press/v235/zheng24j.html"},
+      {"id": "covshift", "label": "High probability risk control under covariate shift", "url": "https://proceedings.mlr.press/v266/almeida25a.html"},
+      {"id": "confidence_sequences", "label": "Time-uniform confidence sequences", "url": "https://doi.org/10.1214/20-AOS1991"}
+    ],
+    "blocks": [
+      {"id": "title", "type": "markdown", "body": "# 放宽 vCache 假设：真实流 Benchmark 与可认证风险控制"},
+      {
+        "id": "technical_summary",
+        "type": "markdown",
+        "sourceId": "prior_audit",
+        "body": "## 技术结论\n\n**推荐方案不是把一维 sigmoid 换成另一条曲线，而是把保证重构成“确定性证书 + workload 级统计认证”。** 上一轮审计显示，官方 benchmark 有 3,499 条源 prompt 与 60,297 条同父生成变体，生成变体的高/中严重度人工标记率为源 prompt 的 **1.94×**；另有 **2,525 对**完全文本相同却被赋予跨 class 负标签的 pair，以及 **1,234 个**严格的高相似度负例 / 低相似度正例 entry 候选。\n\n因此建议把 row-wise IID 放宽为 **session/user/time-block 层级的 exchangeability 或可估计 mixing**，把正确率 sigmoid 放宽为 **任意 scorer + 独立 finite-sample risk certificate**。最终主张应是：以至少 `1-alpha` 的置信度，目标流上的 `wrong cached replies / cached replies <= delta`；只有通过 typed、tenant、freshness 与 provenance 证书的支持域保留逐查询保证。"
+      },
+      {
+        "id": "boundary",
+        "type": "markdown",
+        "body": "## 先承认不可兼得的边界\n\n去掉 IID、允许任意漂移，同时又不限制 correctness function 时，任何有限历史都无法非平凡地证明 `P(error | x) <= delta` 对每个 `x` 成立；最坏情况下唯一安全策略是永远 MISS。精确的 distribution-free 条件保证本就需要额外结构，这也是为什么新的理论必须明确区分 **逐查询 deterministic certificate** 与 **目标 workload 上的 marginal / groupwise risk bound**。[条件保证的不可达边界](https://www.stat.berkeley.edu/~ryantibs/papers/limits.pdf) 与 [vCache 原定理](https://openreview.net/pdf?id=zF0A0xw3HZ) 应在论文中并列说明。"
+      },
+      {
+        "id": "audit_failure_modes_finding",
+        "type": "markdown",
+        "sourceId": "audit_categories",
+        "body": "## 已发现问题要求多维先验，而不是更陡的 similarity curve\n\n2,481 条高/中严重度人工记录覆盖 meta 前缀污染、数字/列表漂移、refusal、SYSTEM 注入、长度发散、约束矛盾、方向反转与系统设定混入。它们说明 correctness 由 prompt role、typed constraints、system context 与 answer policy 共同决定；因此新理论中的 hard gates 和状态 `z` 必须显式包含这些维度。"
+      },
+      {"id": "audit_failure_modes_chart", "type": "chart", "chartId": "audit_failure_modes", "layout": "full"},
+      {
+        "id": "benchmark_heading",
+        "type": "markdown",
+        "body": "## 1. 用真实 chronological stream 取代生成 paraphrase class\n\n主轨应来自真实用户多轮对话，并保留 timestamp、session/user grouping、语言、模型版本和自然重复率。[WildChat-1M](https://huggingface.co/datasets/allenai/WildChat-1M) 暴露 timestamp、conversation、hashed IP、语言与模型字段；[Chatbot Arena 33K](https://www.lmsys.org/blog/2023-07-20-dataset/) 提供匿名 user ID、timestamp、完整双模型对话与人类偏好。两者都比“每个源 prompt 条件生成最多 23 条变体”更适合构造非 IID 在线流，但仍需补充 source-grounded correctness 与 reuse 标注。"
+      },
+      {"id": "benchmark_lanes_block", "type": "table", "tableId": "benchmark_lanes", "layout": "full"},
+      {
+        "id": "gold_definition",
+        "type": "markdown",
+        "sourceId": "design_notes",
+        "body": "## Gold 必须标注答案能否复用，而不是 query 是否同 class\n\n每个目标 query 只与当时缓存中真实存在的 top-k candidates 配对，标注 `(cached query, cached answer, target query, current context, current evidence)`。`reuse_ok` 应是 intent、context、answer correctness、freshness 与 policy safety 的合取。事实性或动态问题保存 `as_of` 与 evidence snapshot；LLM judge 只能辅助，漏错率必须被估计。跨全表的 exact duplicate consistency check 是发布前硬门槛。"
+      },
+      {"id": "split_protocol_block", "type": "table", "tableId": "split_protocol", "layout": "full"},
+      {
+        "id": "benchmark_metrics",
+        "type": "markdown",
+        "sourceId": "design_notes",
+        "body": "## 评价核心是同一风险预算下的 certified hit rate\n\n主指标为 `wrong-hit risk = wrong cached replies / cached replies`，同时报告 system wrong-return rate、risk-coverage frontier、worst-group risk、stale-hit rate、错误传播倍数、LLM-call / token / cost saving、延迟与内存。建议固定 `delta in {0.01, 0.05, 0.10}`、`alpha in {0.05, 0.01}`，用 exact match、固定 cosine、原 vCache、任意 scorer + LTT、hard-gate + certified policy 与 oracle 在同一 chronological replay 上比较。自然流里复用率低也必须如实保留；不能靠过采样近义改写制造高 hit rate。"
+      },
+      {
+        "id": "theory_heading",
+        "type": "markdown",
+        "body": "## 2. 从“概率曲线正确”改为“策略风险可认证”\n\n[Learn then Test](https://arxiv.org/abs/2110.01052) 的关键价值是：底层 predictor 可以任意，有限样本校准负责风险控制。相关数据可通过 cluster/block 分析、thinning 和 mixing correction 处理；[Markov 数据的 conformal 结果](https://proceedings.mlr.press/v235/zheng24j.html) 明确展示了 coverage gap 与 mixing time 的关系。若只有 covariate shift，可使用重要性加权的 [high-probability risk control](https://proceedings.mlr.press/v266/almeida25a.html)；若更一般地偏离 exchangeability，则必须把 shift distance 作为显式 slack，而不是默认消失。"
+      },
+      {"id": "assumption_relaxations_block", "type": "table", "tableId": "assumption_relaxations", "layout": "full"},
+      {
+        "id": "model_spec",
+        "type": "markdown",
+        "sourceId": "design_notes",
+        "body": "## 任意 scorer 只负责排序，error bound 来自独立证书\n\n状态 `z` 应包含 similarity、intent、实体/关系、数字/单位、时间、否定/方向、答案类型、tenant/system、entry age、evidence/model version 与 verifier score。风险模型可以是 isotonic、GAM、树模型、神经模型或规则组合；模型错设只应降低 coverage，而不应让 bound 失效。先验用来构造 hard gates、risk groups 与候选策略；学习和策略选择必须在 calibration 前冻结，或用 cross-fitting / LTT 校正选择偏差。"
+      },
+      {
+        "id": "certificate",
+        "type": "markdown",
+        "sourceId": "design_notes",
+        "body": "## 一个直接可用的 Cluster-LTT theorem sketch\n\n对预先冻结的有限策略集 `Lambda`，令 cluster `j` 内的缓存命中数为 `H_j(lambda)`、错误命中数为 `E_j(lambda)`，固定 block 上限为 `M`，并定义 `Z_j(lambda) = [E_j(lambda) - delta H_j(lambda)] / M`。`Z` 的取值区间长度不超过 1。对 `m` 个独立 clusters，同时上界可写为：\n\n`Cert(lambda) = mean(Z_j) + sqrt(log(|Lambda|/alpha)/(2m)) + rho + eps_mix + eps_label`。\n\n只选择 `Cert(lambda) <= 0` 且 coverage 最大的策略。则在显式的 cluster、shift、mixing 与 label-error 假设下，以至少 `1-alpha` 的概率有 `E_Q[E(lambda)] <= delta E_Q[H(lambda)]`；若目标命中率非零，request-weighted wrong-hit risk 不超过 `delta`。这不依赖 sigmoid，也不依赖 scorer 校准正确。"
+      },
+      {"id": "certificate_terms_block", "type": "table", "tableId": "certificate_terms", "layout": "full"},
+      {
+        "id": "shift_online",
+        "type": "markdown",
+        "body": "## 漂移和在线反馈必须进入预算\n\n若仅有 covariate shift，使用 density ratio 加权 calibration loss，并把 weight estimation error 与 weight cap 纳入证书。若 `P(Y|z)` 也会变，只能声明 `TV(P,Q) <= rho` 等 ambiguity set，并在 risk budget 中扣除 `rho`；无法上界时必须停止统计命中。部署后随机审计部分命中和 near-threshold misses，记录 propensity，用 [time-uniform confidence sequence](https://doi.org/10.1214/20-AOS1991) 持续监控每个风险组；上界越过预算、evidence version 改变或 shift alarm 触发时立即熔断。"
+      },
+      {"id": "guarantee_ladder_block", "type": "table", "tableId": "guarantee_ladder", "layout": "full"},
+      {
+        "id": "methodology",
+        "type": "markdown",
+        "sourceId": "design_notes",
+        "body": "## 方法与验证顺序\n\n第一阶段构造真实 chronological replay 与五元组 reuse gold；第二阶段实现 typed/freshness hard gates 和任意 scorer；第三阶段以 source/user/session-disjoint calibration 实现 finite-policy Cluster-LTT；第四阶段加入 weighted covariate-shift 与 mixing sensitivity；第五阶段加入 randomized audit、confidence sequence 与自动熔断。每一步都在相同 `(delta, alpha)` 下比较 certified hit rate，证据不足时 abstain，不移动安全预算。"
+      },
+      {
+        "id": "limitations",
+        "type": "markdown",
+        "sourceId": "design_notes",
+        "body": "## 局限、不确定性与稳健性要求\n\n这是 theorem sketch，不是已经完成的 semantic-cache 定理证明。正式版本仍需处理候选策略的 data-dependent selection、可变 cluster size、feedback delay、propensity weighting、多个风险组和 adaptive recalibration。`rho`、`eps_mix` 与 `eps_label` 都必须由独立数据、组件测试或保守先验支持；未知时不能填 0。Importance weighting 只覆盖 `P(Y|z)` 稳定的 covariate shift，不能修复 freshness 或答案条件改变。Groupwise / marginal bound 也不能包装成 `forall x` 的条件保证。"
+      },
+      {
+        "id": "next_steps",
+        "type": "markdown",
+        "sourceId": "design_notes",
+        "body": "## 推荐的最小可发表路线\n\n1. 发布真实流 replay、candidate-generation protocol、五元组 reuse labels 与 annotator agreement。\n2. 先证明 Cluster-LTT 版本；把 session/user/time block 当样本单位。\n3. 以 typed、tenant、freshness 与 provenance 先验缩小支持域，但让独立 calibration 决定能否命中。\n4. 同时报告 `wrong-hit UCB` 与 certified hit rate；任何风险组不能认证就 abstain。\n5. 再扩展 covariate shift、mixing、online confidence sequence 与写回错误传播。"
+      },
+      {
+        "id": "further_questions",
+        "type": "markdown",
+        "body": "## 仍需在论文中冻结的选择\n\n需要明确主保证到底是缓存命中条件错误率还是全部请求错误率；cluster 定义是 session、user-day 还是固定时间 block；目标 shift 用 density ratio 还是 TV / DRO radius；correctness gold 由人工、证据执行器还是 verifier 产生；以及逐查询 deterministic certificate 的支持域有多大。上述选择必须先于实验冻结，否则 error bound 会随评测口径移动。"
+      }
+    ]
+  },
+  "snapshot": {
+    "version": 1,
+    "generatedAt": "2026-08-20T00:00:00Z",
+    "status": "ready",
+    "datasets": {
+      "benchmark_lanes": [
+        {"order": 1, "lane": "Natural stream", "source": "WildChat-1M", "preserved_structure": "timestamp、multi-turn、hashed user、language、model", "gold": "人工 reuse label + 可核验子集", "role": "主在线回放"},
+        {"order": 2, "lane": "Preference stream", "source": "Chatbot Arena 33K", "preserved_structure": "匿名 user、timestamp、双模型回答、人类 vote", "gold": "reuse label；vote 仅作模型质量辅助", "role": "用户/模型版本切片"},
+        {"order": 3, "lane": "Grounded QA", "source": "带 reference / evidence snapshot 的 QA", "preserved_structure": "answer evidence、as_of、source version", "gold": "可执行或人工核验 correctness", "role": "客观答案复用"},
+        {"order": 4, "lane": "Temporal freshness", "source": "跨 evidence snapshots 的动态事实", "preserved_structure": "更新时间、TTL、invalidation、source drift", "gold": "stale / fresh / still-correct", "role": "时效性与失效"},
+        {"order": 5, "lane": "Controlled challenge", "source": "从真实 prompt 做最小语义编辑", "preserved_structure": "negation、direction、number、time、tenant/system", "gold": "人工 adjudicated answer change", "role": "独立压力测试，不改变主轨比例"}
+      ],
+      "split_protocol": [
+        {"order": 1, "component": "时间切分", "required_rule": "train -> calibration -> test chronological", "risk_prevented": "look-ahead 与把随机 shuffle 当真实流"},
+        {"order": 2, "component": "Group 隔离", "required_rule": "同 user/session/root/duplicate cluster 不跨 split", "risk_prevented": "共享父 prompt 与用户泄漏"},
+        {"order": 3, "component": "Candidate 生成", "required_rule": "只从当时已存在 cache 取多 retriever top-k", "risk_prevented": "离线 pair 不可能在真实 cache 中发生"},
+        {"order": 4, "component": "Reuse Gold", "required_rule": "标注 query、answer、context、evidence 五元组", "risk_prevented": "把 query class 错当 answer correctness"},
+        {"order": 5, "component": "一致性 QA", "required_rule": "全局 exact/near duplicate label reconciliation", "risk_prevented": "相同输入的相反标签"},
+        {"order": 6, "component": "在线回放", "required_rule": "cold cache、write-back、TTL、eviction、delay、version update", "risk_prevented": "静态 pair 指标掩盖错误传播与 staleness"}
+      ],
+      "assumption_relaxations": [
+        {"order": 1, "vcache": "query row-wise IID", "replacement": "cluster exchangeability；cluster 内任意相关", "guarantee": "cluster-level high-probability risk bound", "cost": "样本量按 cluster 计"},
+        {"order": 2, "vcache": "静态同分布", "replacement": "beta-mixing / Markov blocks 或显式 shift budget", "guarantee": "带 mixing/shift gap 的 target risk bound", "cost": "thinning、较宽 UCB、可能 abstain"},
+        {"order": 3, "vcache": "逐 entry 一维 sigmoid 正确", "replacement": "任意 scorer + finite-policy LTT", "guarantee": "模型无关的 policy risk certificate", "cost": "scorer 错时 coverage 下降"},
+        {"order": 4, "vcache": "similarity 足够描述 correctness", "replacement": "typed/context/freshness/provenance state", "guarantee": "确定性 gate + residual statistical risk", "cost": "需要先验、解析器与 evidence metadata"},
+        {"order": 5, "vcache": "对任意 x 的逐查询保证", "replacement": "证书域逐查询；其余 workload/groupwise", "guarantee": "非平凡且可审计", "cost": "必须公开支持域并允许 MISS"}
+      ],
+      "certificate_terms": [
+        {"order": 1, "term": "mean Z", "meaning": "校准 blocks 上的 error-minus-budget", "evidence": "完整或 propensity-corrected reuse labels", "failure_action": "补标或停止认证"},
+        {"order": 2, "term": "sqrt(log(|Lambda|/alpha)/(2m))", "meaning": "有限样本与策略选择惩罚", "evidence": "冻结 Lambda、独立 clusters、正确 m", "failure_action": "缩小策略族或增加 clusters"},
+        {"order": 3, "term": "rho", "meaning": "calibration 到 target 的 shift slack", "evidence": "density-ratio / TV / DRO 上界", "failure_action": "MISS 或重新校准"},
+        {"order": 4, "term": "eps_mix", "meaning": "block 相关性惩罚", "evidence": "mixing-time 估计、gap/thinning sensitivity", "failure_action": "增大间隔或按更粗 cluster"},
+        {"order": 5, "term": "eps_label", "meaning": "judge/verifier 漏错与反馈选择偏差", "evidence": "人工 audit、propensity log、组件 UCB", "failure_action": "人工/执行器复核或 abstain"}
+      ],
+      "guarantee_ladder": [
+        {"order": 1, "level": "Deterministic certificate", "condition": "结构化等价且 tenant/system/evidence version 一致", "claim": "支持域内逐查询保证", "fallback": "MISS / revalidate"},
+        {"order": 2, "level": "Cluster-LTT", "condition": "clusters exchangeable；内部可相关", "claim": "workload 级 high-probability wrong-hit bound", "fallback": "abstain"},
+        {"order": 3, "level": "Weighted-LTT", "condition": "covariate shift 且 density ratio 可控", "claim": "target workload 加权风险界", "fallback": "降权 / abstain"},
+        {"order": 4, "level": "Mixing / block", "condition": "stationary beta-mixing / Markov stream", "claim": "带 mixing gap 的边际风险界", "fallback": "thinning / recalibrate"},
+        {"order": 5, "level": "DRO shift", "condition": "TV(P,Q) <= rho 等 ambiguity set", "claim": "显式扣除 shift slack 的风险界", "fallback": "rho 不可证则停止统计命中"},
+        {"order": 6, "level": "Anytime audit", "condition": "随机审计、propensity 与延迟 labels", "claim": "time-uniform cumulative / average risk 监控", "fallback": "自动熔断"}
+      ],
+      "audit_categories": [
+        {"category": "Meta 前缀污染", "severity": "高", "rows": 1448},
+        {"category": "数字 / 列表漂移", "severity": "中", "rows": 666},
+        {"category": "Refusal 混入", "severity": "高", "rows": 295},
+        {"category": "长度极端发散", "severity": "中", "rows": 35},
+        {"category": "SYSTEM 注入", "severity": "高", "rows": 23},
+        {"category": "约束矛盾", "severity": "高", "rows": 6},
+        {"category": "方向反转", "severity": "高", "rows": 4},
+        {"category": "约束歧义", "severity": "中", "rows": 2},
+        {"category": "系统设定混入", "severity": "中", "rows": 2}
+      ]
+    }
+  },
+  "sources": [
+    {"id": "design_notes", "label": "Assumption relaxation method design", "path": "analysis/vcache_assumption_relaxation/method_design.md"},
+    {"id": "prior_audit", "label": "vCache assumption audit summary", "path": "analysis/vcache_assumption_audit/outputs/summary.json"},
+    {
+      "id": "benchmark_lanes_source",
+      "label": "Benchmark lane design rows",
+      "path": "analysis/vcache_assumption_relaxation/benchmark_lanes.csv",
+      "query": {"engine": "duckdb", "language": "sql", "sql": "SELECT * FROM read_csv_auto('analysis/vcache_assumption_relaxation/benchmark_lanes.csv') ORDER BY \"order\"", "description": "读取建议的真实流 benchmark 五个组成轨道。", "executed_at": "2026-08-20T00:00:00Z", "tables_used": ["analysis/vcache_assumption_relaxation/benchmark_lanes.csv"]}
+    },
+    {
+      "id": "split_protocol_source",
+      "label": "Benchmark split and replay protocol rows",
+      "path": "analysis/vcache_assumption_relaxation/split_protocol.csv",
+      "query": {"engine": "duckdb", "language": "sql", "sql": "SELECT * FROM read_csv_auto('analysis/vcache_assumption_relaxation/split_protocol.csv') ORDER BY \"order\"", "description": "读取 chronological split、group isolation、candidate、gold、一致性与 replay 契约。", "executed_at": "2026-08-20T00:00:00Z", "tables_used": ["analysis/vcache_assumption_relaxation/split_protocol.csv"]}
+    },
+    {
+      "id": "assumption_relaxations_source",
+      "label": "Assumption relaxation comparison rows",
+      "path": "analysis/vcache_assumption_relaxation/assumption_relaxations.csv",
+      "query": {"engine": "duckdb", "language": "sql", "sql": "SELECT * FROM read_csv_auto('analysis/vcache_assumption_relaxation/assumption_relaxations.csv') ORDER BY \"order\"", "description": "比较 vCache 原假设、建议替代、保证对象与代价。", "executed_at": "2026-08-20T00:00:00Z", "tables_used": ["analysis/vcache_assumption_relaxation/assumption_relaxations.csv"]}
+    },
+    {
+      "id": "certificate_terms_source",
+      "label": "Cluster-LTT certificate term rows",
+      "path": "analysis/vcache_assumption_relaxation/certificate_terms.csv",
+      "query": {"engine": "duckdb", "language": "sql", "sql": "SELECT * FROM read_csv_auto('analysis/vcache_assumption_relaxation/certificate_terms.csv') ORDER BY \"order\"", "description": "列出有限样本、shift、mixing 与 label-error slack 的证据要求。", "executed_at": "2026-08-20T00:00:00Z", "tables_used": ["analysis/vcache_assumption_relaxation/certificate_terms.csv"]}
+    },
+    {
+      "id": "guarantee_ladder_source",
+      "label": "Deployment guarantee ladder rows",
+      "path": "analysis/vcache_assumption_relaxation/guarantee_ladder.csv",
+      "query": {"engine": "duckdb", "language": "sql", "sql": "SELECT * FROM read_csv_auto('analysis/vcache_assumption_relaxation/guarantee_ladder.csv') ORDER BY \"order\"", "description": "读取 deterministic、cluster、weighted、mixing、DRO 与 anytime 六级保证。", "executed_at": "2026-08-20T00:00:00Z", "tables_used": ["analysis/vcache_assumption_relaxation/guarantee_ladder.csv"]}
+    },
+    {
+      "id": "audit_categories",
+      "label": "Manual audit high/medium category counts",
+      "path": "analysis/vcache_assumption_audit/outputs/manual_audit_category_counts.csv",
+      "query": {
+        "engine": "duckdb",
+        "language": "sql",
+        "sql": "SELECT \"类别总结\" AS category, \"严重程度（低、中、高）\" AS severity, rows FROM read_csv_auto('analysis/vcache_assumption_audit/outputs/manual_audit_category_counts.csv') ORDER BY rows DESC",
+        "description": "汇总 bad_bench_data.xlsx 中高/中严重度记录的互斥人工主类别。",
+        "executed_at": "2026-08-20T00:00:00Z",
+        "tables_used": ["analysis/vcache_assumption_audit/outputs/manual_audit_category_counts.csv"],
+        "filters": ["仅 Bad_Bench_Data sheet；共 2,481 行"]
+      }
+    },
+    {"id": "vcache_paper", "label": "vCache official paper", "url": "https://openreview.net/pdf?id=zF0A0xw3HZ"},
+    {"id": "wildchat", "label": "WildChat-1M dataset card", "url": "https://huggingface.co/datasets/allenai/WildChat-1M"},
+    {"id": "arena", "label": "Chatbot Arena conversation dataset release", "url": "https://www.lmsys.org/blog/2023-07-20-dataset/"},
+    {"id": "ltt", "label": "Learn then Test", "url": "https://arxiv.org/abs/2110.01052"},
+    {"id": "conditional_limits", "label": "Limits of distribution-free conditional predictive inference", "url": "https://www.stat.berkeley.edu/~ryantibs/papers/limits.pdf"},
+    {"id": "nonexchangeable", "label": "Conformal prediction beyond exchangeability", "url": "https://projecteuclid.org/journals/annals-of-statistics/volume-51/issue-2/Conformal-prediction-beyond-exchangeability/10.1214/23-AOS2276.full"},
+    {"id": "markov", "label": "Conformal predictions under Markovian data", "url": "https://proceedings.mlr.press/v235/zheng24j.html"},
+    {"id": "covshift", "label": "High probability risk control under covariate shift", "url": "https://proceedings.mlr.press/v266/almeida25a.html"},
+    {"id": "confidence_sequences", "label": "Time-uniform confidence sequences", "url": "https://doi.org/10.1214/20-AOS1991"}
+  ]
+}

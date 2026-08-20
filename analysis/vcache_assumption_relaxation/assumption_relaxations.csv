@@ -1,0 +1,6 @@
+order,vcache,replacement,guarantee,cost
+1,query row-wise IID,cluster exchangeability；cluster 内任意相关,cluster-level high-probability risk bound,样本量按 cluster 计
+2,静态同分布,beta-mixing / Markov blocks 或显式 shift budget,带 mixing/shift gap 的 target risk bound,"thinning、较宽 UCB、可能 abstain"
+3,逐 entry 一维 sigmoid 正确,任意 scorer + finite-policy LTT,模型无关的 policy risk certificate,scorer 错时 coverage 下降
+4,similarity 足够描述 correctness,typed/context/freshness/provenance state,确定性 gate + residual statistical risk,需要先验、解析器与 evidence metadata
+5,对任意 x 的逐查询保证,证书域逐查询；其余 workload/groupwise,非平凡且可审计,必须公开支持域并允许 MISS

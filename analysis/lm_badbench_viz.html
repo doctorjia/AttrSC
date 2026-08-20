@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>LmArena × bad_bench — domain breakdown</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1: #fcfcfb;
+    --surface-2: #f9f9f7;
+    --ink-1: #0b0b0b;
+    --ink-2: #52514e;
+    --ink-3: #898781;
+    --gridline: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+
+    /* Categorical (8 slots, default theme) */
+    --series-1: #2a78d6;   /* blue  */
+    --series-2: #eb6834;   /* orange */
+    --series-3: #1baf7a;   /* aqua  */
+    --series-4: #eda100;   /* yellow */
+    --series-5: #e87ba4;   /* magenta */
+    --series-6: #008300;   /* green */
+    --series-7: #4a3aa7;   /* violet */
+    --series-8: #e34948;   /* red */
+    /* De-emphasis / Other */
+    --other: #c3c2b7;
+
+    /* Sequential blue ramp steps (light → dark) */
+    --blue-250: #86b6ef;
+    --blue-350: #5598e7;
+    --blue-450: #2a78d6;
+    --blue-500: #256abf;
+  }
+  @media (prefers-color-scheme: dark) {
+    body:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --surface-1: #1a1a19;
+      --surface-2: #0d0d0d;
+      --ink-1: #ffffff;
+      --ink-2: #c3c2b7;
+      --ink-3: #898781;
+      --gridline: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255,255,255,0.10);
+
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --series-3: #199e70;
+      --series-4: #c98500;
+      --series-5: #d55181;
+      --series-6: #008300;
+      --series-7: #9085e9;
+      --series-8: #e66767;
+      --other: #383835;
+
+      --blue-250: #86b6ef;
+      --blue-350: #5598e7;
+      --blue-450: #3987e5;
+      --blue-500: #256abf;
+    }
+  }
+  body[data-theme="dark"] {
+    color-scheme: dark;
+    --surface-1: #1a1a19;
+    --surface-2: #0d0d0d;
+    --ink-1: #ffffff;
+    --ink-2: #c3c2b7;
+    --ink-3: #898781;
+    --gridline: #2c2c2a;
+    --baseline: #383835;
+    --border: rgba(255,255,255,0.10);
+
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --series-5: #d55181;
+    --series-6: #008300;
+    --series-7: #9085e9;
+    --series-8: #e66767;
+    --other: #383835;
+
+    --blue-250: #86b6ef;
+    --blue-350: #5598e7;
+    --blue-450: #3987e5;
+    --blue-500: #256abf;
+  }
+
+  /* Page */
+  html, body { margin: 0; padding: 0; background: var(--surface-2); color: var(--ink-1);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { padding: 32px 24px 80px; max-width: 1280px; margin: 0 auto; }
+
+  header { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between;
+    margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+  .subtitle { color: var(--ink-2); font-size: 13px; margin-top: 4px; }
+  .controls { display: flex; gap: 8px; }
+  button.ctrl {
+    appearance: none; border: 1px solid var(--border); background: var(--surface-1);
+    color: var(--ink-1); padding: 6px 12px; border-radius: 6px; font: inherit; font-size: 13px;
+    cursor: pointer;
+  }
+  button.ctrl:hover { border-color: var(--ink-3); }
+  button.ctrl.active { background: var(--ink-1); color: var(--surface-1); border-color: var(--ink-1); }
+
+  .meta-row { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 24px;
+    color: var(--ink-2); font-size: 13px; }
+  .meta-row b { color: var(--ink-1); font-weight: 600; }
+
+  /* Charts grid */
+  .grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px;
+  }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+  figure.chart {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px;
+    padding: 18px 20px 20px; margin: 0;
+  }
+  figure.chart > header { border: none; padding: 0; margin-bottom: 12px; align-items: baseline; }
+  figure.chart h2 { font-size: 14px; margin: 0; letter-spacing: -0.005em; }
+  figure.chart .sub { font-size: 12px; color: var(--ink-2); margin-top: 4px; }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--ink-2);
+    margin-bottom: 8px; }
+  .chart-legend .sw { display: inline-flex; align-items: center; gap: 6px; }
+  .chart-legend .sw::before {
+    content: ""; display: inline-block; width: 12px; height: 4px; border-radius: 2px;
+    background: currentColor;
+  }
+  .legend-1 { color: var(--blue-450); }
+  .legend-h { color: var(--blue-450); }
+  .legend-m { color: var(--blue-250); }
+
+  svg { display: block; width: 100%; height: auto; }
+  .axis text { fill: var(--ink-3); font-size: 10px; }
+  .axis line, .axis path { stroke: var(--gridline); stroke-width: 1; shape-rendering: crispEdges; }
+  .gridline { stroke: var(--gridline); stroke-width: 1; shape-rendering: crispEdges; }
+
+  .bar { fill: var(--blue-450); }
+  .bar.segment-high { fill: var(--blue-450); }
+  .bar.segment-medium { fill: var(--blue-250); }
+
+  .bar-label { fill: var(--ink-1); font-size: 10px; }
+  .axis-label { fill: var(--ink-3); font-size: 10px; }
+
+  .domain-label { fill: var(--ink-2); font-size: 11px; }
+
+  /* Tooltip */
+  .tooltip {
+    position: fixed; pointer-events: none; z-index: 100;
+    background: var(--ink-1); color: var(--surface-1);
+    padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 1.45;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+    opacity: 0; transform: translateY(2px); transition: opacity .08s ease;
+    max-width: 280px;
+  }
+  .tooltip.show { opacity: 1; }
+  .tooltip .k { color: var(--ink-3); margin-right: 6px; }
+  .tooltip .v { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  /* Pie-specific */
+  .pie-slice { stroke: var(--surface-1); stroke-width: 2; }
+  .pie-slice-1 { fill: var(--series-1); }
+  .pie-slice-2 { fill: var(--series-2); }
+  .pie-slice-3 { fill: var(--series-3); }
+  .pie-slice-4 { fill: var(--series-4); }
+  .pie-slice-5 { fill: var(--series-5); }
+  .pie-outer-label { fill: var(--ink-1); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .pie-outer-cause { fill: var(--ink-2); font-size: 10px; }
+
+  /* Table view */
+  .table-wrap { display: none; margin-top: 8px; overflow-x: auto; }
+  body.show-table .grid { display: none; }
+  body.show-table .table-wrap { display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table th, table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right;
+    font-variant-numeric: tabular-nums; }
+  table th:first-child, table td:first-child { text-align: left; }
+  table thead th { color: var(--ink-2); font-weight: 500; border-bottom-color: var(--baseline); }
+  table tbody tr:hover { background: var(--surface-2); }
+
+  /* Section sub-title for the table view */
+  .table-title { font-size: 14px; margin: 24px 0 8px; }
+
+  /* Highlight the domain on focus/hover for keyboard a11y */
+  .row-hit { cursor: default; }
+  .row-hit:focus { outline: none; }
+  .row-hit:focus rect.bar,
+  .row-hit:focus rect.bar.segment-high,
+  .row-hit:focus rect.bar.segment-medium,
+  .row-hit:focus path.pie-slice { filter: brightness(1.05); }
+
+</style>
+</head>
+<body data-theme="light">
+
+<header>
+  <div>
+    <h1>LmArena × bad_bench — domain breakdown</h1>
+    <div class="subtitle">63,796 paraphrase prompts across 21 domains · 2,481 bad-bench rows · canonical domain classified by <code>qwen3.5:9b</code></div>
+  </div>
+  <div class="controls">
+    <button class="ctrl active" id="btn-chart" type="button">Charts</button>
+    <button class="ctrl" id="btn-table" type="button">Table</button>
+    <button class="ctrl" id="btn-theme" type="button">Theme: light</button>
+  </div>
+</header>
+
+<div class="meta-row">
+  <div>Total paraphrases: <b id="m-total">—</b></div>
+  <div>Total bad: <b id="m-bad">—</b></div>
+  <div>高 (high): <b id="m-high">—</b></div>
+  <div>中 (medium): <b id="m-med">—</b></div>
+  <div>低 (low): <b id="m-low">—</b></div>
+  <div>Domains: <b id="m-dom">—</b></div>
+</div>
+
+<div class="grid">
+  <!-- 1: Domain paraphrase total -->
+  <figure class="chart">
+    <header>
+      <h2>① Paraphrase total per domain</h2>
+      <div class="sub">How many paraphrases fall into each canonical domain.</div>
+    </header>
+    <svg id="chart1" viewBox="0 0 720 720" preserveAspectRatio="xMidYMid meet" role="img"
+         aria-label="Bar chart of paraphrase total per domain"></svg>
+  </figure>
+
+  <!-- 2: Domain bad query totals (stacked high/medium) -->
+  <figure class="chart">
+    <header>
+      <h2>② Bad-bench queries per domain, stacked by severity</h2>
+      <div class="sub">Absolute counts of flagged queries, stacked 高 + 中 (no 低 entries in main sheet).</div>
+      <div class="chart-legend" aria-hidden="true">
+        <span class="sw legend-h">高 (high severity)</span>
+        <span class="sw legend-m">中 (medium severity)</span>
+      </div>
+    </header>
+    <svg id="chart2" viewBox="0 0 720 720" preserveAspectRatio="xMidYMid meet" role="img"
+         aria-label="Stacked bar chart of bad query totals per domain, stacked by severity"></svg>
+  </figure>
+
+  <!-- 3: Domain bad query rate -->
+  <figure class="chart">
+    <header>
+      <h2>③ Bad-bench query rate per domain</h2>
+      <div class="sub">Bad-bench rows ÷ total paraphrases, per domain. A domain can be small but risk-heavy.</div>
+    </header>
+    <svg id="chart3" viewBox="0 0 720 720" preserveAspectRatio="xMidYMid meet" role="img"
+         aria-label="Bar chart of bad query rate per domain"></svg>
+  </figure>
+
+  <!-- 4: Pie of causes -->
+  <figure class="chart">
+    <header>
+      <h2>④ Bad-bench queries by cause category</h2>
+      <div class="sub">Counts from <code>类别总结</code> in <code>Bad_Bench_Data</code>; smallest 4 categories folded into Other.</div>
+      <div class="chart-legend" aria-hidden="true" id="pie-legend"></div>
+    </header>
+    <svg id="chart4" viewBox="0 0 720 480" preserveAspectRatio="xMidYMid meet" role="img"
+         aria-label="Pie chart of bad query cause categories"></svg>
+  </figure>
+</div>
+
+<!-- Table view (a11y twin) -->
+<div class="table-wrap">
+  <h3 class="table-title">Per-domain table</h3>
+  <table id="tbl-domains">
+    <thead>
+      <tr><th>domain</th><th>paraphrases</th><th>bad 高</th><th>bad 中</th><th>bad total</th><th>bad rate %</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <h3 class="table-title">Cause table</h3>
+  <table id="tbl-causes">
+    <thead>
+      <tr><th>cause</th><th>count</th><th>% of total</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<!-- Tooltip -->
+<div class="tooltip" id="tip" role="tooltip" aria-hidden="true"></div>
+
+<script>
+  // Theme + view toggles
+  const themeBtn = document.getElementById('btn-theme');
+  const chartBtn = document.getElementById('btn-chart');
+  const tableBtn = document.getElementById('btn-table');
+  themeBtn.addEventListener('click', () => {
+    const cur = document.body.dataset.theme || 'light';
+    const t = cur === 'light' ? 'dark' : 'light';
+    document.body.dataset.theme = t;
+    themeBtn.textContent = 'Theme: ' + t;
+  });
+  function show(which) {
+    if (which === 'table') {
+      document.body.classList.add('show-table');
+      tableBtn.classList.add('active'); chartBtn.classList.remove('active');
+    } else {
+      document.body.classList.remove('show-table');
+      chartBtn.classList.add('active'); tableBtn.classList.remove('active');
+    }
+  }
+  chartBtn.addEventListener('click', () => show('chart'));
+  tableBtn.addEventListener('click', () => show('table'));
+</script>
+
+<script>
+/* === Chart rendering (vanilla SVG, no deps) === */
+const NS = 'http://www.w3.org/2000/svg';
+
+function fmt(n) {
+  if (Math.abs(n) >= 1000) return n.toLocaleString('en-US');
+  if (Number.isInteger(n)) return String(n);
+  return n.toFixed(2);
+}
+
+function tooltipEl() { return document.getElementById('tip'); }
+function showTip(html, evt) {
+  const t = tooltipEl();
+  t.innerHTML = html;
+  t.classList.add('show');
+  t.setAttribute('aria-hidden', 'false');
+  positionTip(evt);
+}
+function positionTip(evt) {
+  const t = tooltipEl();
+  const pad = 12;
+  let x = evt.clientX + pad, y = evt.clientY + pad;
+  const r = t.getBoundingClientRect();
+  if (x + r.width > window.innerWidth - 4) x = evt.clientX - r.width - pad;
+  if (y + r.height > window.innerHeight - 4) y = evt.clientY - r.height - pad;
+  t.style.left = x + 'px';
+  t.style.top = y + 'px';
+}
+function hideTip() {
+  const t = tooltipEl();
+  t.classList.remove('show');
+  t.setAttribute('aria-hidden', 'true');
+}
+
+/* ---------- Horizontal bar chart (single series) ---------- */
+function hbarSingle(svgEl, items, opts) {
+  const W = 720, rowH = 26, gap = 4;
+  const padL = 200, padR = 60, padT = 20, padB = 24;
+  const H = padT + padB + items.length * (rowH + gap);
+  svgEl.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+  // clear
+  while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+
+  const max = opts.maxOverride ?? Math.max(...items.map(d => d.value), 1);
+  const innerW = W - padL - padR;
+
+  // gridlines (4 ticks)
+  const ticks = 4;
+  for (let i = 0; i <= ticks; i++) {
+    const x = padL + (innerW * i / ticks);
+    const v = max * i / ticks;
+    const ln = document.createElementNS(NS, 'line');
+    ln.setAttribute('x1', x); ln.setAttribute('x2', x);
+    ln.setAttribute('y1', padT - 8); ln.setAttribute('y2', H - padB + 4);
+    ln.setAttribute('class', 'gridline');
+    svgEl.appendChild(ln);
+    const tx = document.createElementNS(NS, 'text');
+    tx.setAttribute('x', x); tx.setAttribute('y', H - padB + 18);
+    tx.setAttribute('text-anchor', 'middle');
+    tx.setAttribute('class', 'axis-label');
+    tx.textContent = fmt(v);
+    svgEl.appendChild(tx);
+  }
+
+  items.forEach((d, i) => {
+    const y = padT + i * (rowH + gap);
+    const w = innerW * (d.value / max);
+
+    // domain name (left, right-aligned)
+    const lab = document.createElementNS(NS, 'text');
+    lab.setAttribute('x', padL - 8); lab.setAttribute('y', y + rowH/2 + 4);
+    lab.setAttribute('text-anchor', 'end');
+    lab.setAttribute('class', 'domain-label');
+    lab.textContent = d.label;
+    svgEl.appendChild(lab);
+
+    // bar
+    const rect = document.createElementNS(NS, 'rect');
+    rect.setAttribute('x', padL); rect.setAttribute('y', y);
+    rect.setAttribute('width', Math.max(0, w)); rect.setAttribute('height', rowH);
+    rect.setAttribute('rx', 4); rect.setAttribute('ry', 4);
+    rect.setAttribute('class', 'bar');
+    rect.setAttribute('tabindex', '0');
+    rect.setAttribute('role', 'img');
+    rect.setAttribute('aria-label', `${d.label}: ${fmt(d.value)}`);
+    svgEl.appendChild(rect);
+
+    // value label (after bar end)
+    const vl = document.createElementNS(NS, 'text');
+    vl.setAttribute('x', padL + Math.max(0, w) + 6);
+    vl.setAttribute('y', y + rowH/2 + 4);
+    vl.setAttribute('class', 'bar-label');
+    vl.textContent = fmt(d.value);
+    svgEl.appendChild(vl);
+
+    // hover/focus
+    const tipHTML = `<span class="k">domain</span><span class="v">${d.label}</span><br>` +
+                    `<span class="k">${opts.valueLabel}</span><span class="v">${fmt(d.value)}</span>` +
+                    (d.extra ? `<br><span class="k">${d.extraLabel}</span><span class="v">${d.extra}</span>` : '');
+    rect.addEventListener('pointerenter', e => showTip(tipHTML, e));
+    rect.addEventListener('pointermove', e => positionTip(e));
+    rect.addEventListener('pointerleave', hideTip);
+    rect.addEventListener('focus', e => showTip(tipHTML, e));
+    rect.addEventListener('blur', hideTip);
+  });
+}
+
+/* ---------- Horizontal stacked bar chart (2 series) ---------- */
+function hbarStacked(svgEl, items, opts) {
+  const W = 720, rowH = 26, gap = 4;
+  const padL = 200, padR = 60, padT = 20, padB = 24;
+  const H = padT + padB + items.length * (rowH + gap);
+  svgEl.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+
+  const totals = items.map(d => d.high + d.medium);
+  const max = opts.maxOverride ?? Math.max(...totals, 1);
+  const innerW = W - padL - padR;
+
+  // gridlines
+  const ticks = 4;
+  for (let i = 0; i <= ticks; i++) {
+    const x = padL + (innerW * i / ticks);
+    const v = max * i / ticks;
+    const ln = document.createElementNS(NS, 'line');
+    ln.setAttribute('x1', x); ln.setAttribute('x2', x);
+    ln.setAttribute('y1', padT - 8); ln.setAttribute('y2', H - padB + 4);
+    ln.setAttribute('class', 'gridline');
+    svgEl.appendChild(ln);
+    const tx = document.createElementNS(NS, 'text');
+    tx.setAttribute('x', x); tx.setAttribute('y', H - padB + 18);
+    tx.setAttribute('text-anchor', 'middle');
+    tx.setAttribute('class', 'axis-label');
+    tx.textContent = fmt(v);
+    svgEl.appendChild(tx);
+  }
+
+  items.forEach((d, i) => {
+    const y = padT + i * (rowH + gap);
+    const total = d.high + d.medium;
+    const totalBarW = innerW * (total / max);
+    const highW = totalBarW * (d.high / Math.max(total, 1));
+
+    // domain label
+    const lab = document.createElementNS(NS, 'text');
+    lab.setAttribute('x', padL - 8); lab.setAttribute('y', y + rowH/2 + 4);
+    lab.setAttribute('text-anchor', 'end');
+    lab.setAttribute('class', 'domain-label');
+    lab.textContent = d.label;
+    svgEl.appendChild(lab);
+
+    // background "track" using the surface color so un-filled regions are visible
+    const track = document.createElementNS(NS, 'rect');
+    track.setAttribute('x', padL); track.setAttribute('y', y);
+    track.setAttribute('width', innerW); track.setAttribute('height', rowH);
+    track.setAttribute('rx', 4); track.setAttribute('ry', 4);
+    track.setAttribute('fill', 'var(--surface-2)');
+    svgEl.appendChild(track);
+
+    // high segment (drawn first / bottom)
+    if (highW > 0) {
+      const r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', padL); r.setAttribute('y', y);
+      r.setAttribute('width', highW); r.setAttribute('height', rowH);
+      r.setAttribute('rx', 4); r.setAttribute('ry', 4);
+      r.setAttribute('class', 'bar segment-high');
+      r.setAttribute('tabindex', '0');
+      r.setAttribute('role', 'img');
+      r.setAttribute('aria-label', `${d.label} 高: ${fmt(d.high)}`);
+      svgEl.appendChild(r);
+      attachTip(r, d, 'high');
+    }
+
+    // medium segment (sits after high; share a 2px surface gap)
+    if (d.medium > 0) {
+      const r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', padL + highW + 2); r.setAttribute('y', y);
+      r.setAttribute('width', Math.max(0, totalBarW - highW - 2)); r.setAttribute('height', rowH);
+      r.setAttribute('rx', 4); r.setAttribute('ry', 4);
+      r.setAttribute('class', 'bar segment-medium');
+      r.setAttribute('tabindex', '0');
+      r.setAttribute('role', 'img');
+      r.setAttribute('aria-label', `${d.label} 中: ${fmt(d.medium)}`);
+      svgEl.appendChild(r);
+      attachTip(r, d, 'medium');
+    }
+
+    // total label after bar end
+    const vl = document.createElementNS(NS, 'text');
+    vl.setAttribute('x', padL + totalBarW + 6);
+    vl.setAttribute('y', y + rowH/2 + 4);
+    vl.setAttribute('class', 'bar-label');
+    vl.textContent = fmt(total);
+    svgEl.appendChild(vl);
+  });
+}
+function attachTip(el, d, focus) {
+  const html = `<span class="k">domain</span><span class="v">${d.label}</span><br>` +
+               `<span class="k">bad 高</span><span class="v">${fmt(d.high)}</span><br>` +
+               `<span class="k">bad 中</span><span class="v">${fmt(d.medium)}</span><br>` +
+               `<span class="k">total</span><span class="v">${fmt(d.high + d.medium)}</span>`;
+  el.addEventListener('pointerenter', e => showTip(html, e));
+  el.addEventListener('pointermove', e => positionTip(e));
+  el.addEventListener('pointerleave', hideTip);
+  el.addEventListener('focus', e => showTip(html, e));
+  el.addEventListener('blur', hideTip);
+}
+
+/* ---------- Pie chart ---------- */
+function pie(svgEl, slices, opts) {
+  const W = 720, H = 480;
+  const cx = 300, cy = H / 2;
+  const r  = 150;
+  const labelOuterR = r + 26;
+  svgEl.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+
+  const total = slices.reduce((s, x) => s + x.value, 0);
+  let startAngle = -Math.PI / 2;
+
+  // sort already done upstream; we render in given order
+  slices.forEach((s, idx) => {
+    const frac = s.value / total;
+    const endAngle = startAngle + frac * 2 * Math.PI;
+    const large = (endAngle - startAngle) > Math.PI ? 1 : 0;
+    const x1 = cx + r * Math.cos(startAngle);
+    const y1 = cy + r * Math.sin(startAngle);
+    const x2 = cx + r * Math.cos(endAngle);
+    const y2 = cy + r * Math.sin(endAngle);
+    const path = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} Z`;
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', path);
+    p.setAttribute('class', `pie-slice pie-slice-${(idx % 5) + 1}`);
+    p.setAttribute('tabindex', '0');
+    p.setAttribute('role', 'img');
+    p.setAttribute('aria-label', `${s.label}: ${fmt(s.value)} (${(frac*100).toFixed(1)}%)`);
+    svgEl.appendChild(p);
+
+    // outer label: connector + count + percentage
+    const mid = (startAngle + endAngle) / 2;
+    const lx = cx + labelOuterR * Math.cos(mid);
+    const ly = cy + labelOuterR * Math.sin(mid);
+    const anchor = Math.cos(mid) >= 0 ? 'start' : 'end';
+    const tx = cx + (labelOuterR + 24) * Math.cos(mid);
+    const ty = cy + (labelOuterR + 24) * Math.sin(mid);
+    const ln = document.createElementNS(NS, 'line');
+    ln.setAttribute('x1', lx); ln.setAttribute('y1', ly);
+    ln.setAttribute('x2', tx); ln.setAttribute('y2', ty);
+    ln.setAttribute('stroke', 'var(--gridline)');
+    ln.setAttribute('stroke-width', '1');
+    svgEl.appendChild(ln);
+    const labelCount = document.createElementNS(NS, 'text');
+    labelCount.setAttribute('x', tx + (anchor === 'start' ? 4 : -4));
+    labelCount.setAttribute('y', ty - 2);
+    labelCount.setAttribute('text-anchor', anchor);
+    labelCount.setAttribute('class', 'pie-outer-label');
+    labelCount.textContent = `${fmt(s.value)}`;
+    svgEl.appendChild(labelCount);
+    const labelCause = document.createElementNS(NS, 'text');
+    labelCause.setAttribute('x', tx + (anchor === 'start' ? 4 : -4));
+    labelCause.setAttribute('y', ty + 11);
+    labelCause.setAttribute('text-anchor', anchor);
+    labelCause.setAttribute('class', 'pie-outer-cause');
+    labelCause.textContent = `${(frac*100).toFixed(1)}%`;
+    svgEl.appendChild(labelCause);
+
+    const html = `<span class="k">cause</span><span class="v">${s.label}</span><br>` +
+                 `<span class="k">count</span><span class="v">${fmt(s.value)}</span><br>` +
+                 `<span class="k">share</span><span class="v">${(frac*100).toFixed(1)}%</span>`;
+    p.addEventListener('pointerenter', e => showTip(html, e));
+    p.addEventListener('pointermove', e => positionTip(e));
+    p.addEventListener('pointerleave', hideTip);
+    p.addEventListener('focus', e => showTip(html, e));
+    p.addEventListener('blur', hideTip);
+
+    startAngle = endAngle;
+  });
+}
+
+/* ---------- Boot ---------- */
+window.addEventListener('DOMContentLoaded', async () => {
+  const res = await fetch('./lm_badbench_viz_data.json');
+  const data = await res.json();
+
+  document.getElementById('m-total').textContent = fmt(data.meta.total_paraphrases);
+  document.getElementById('m-bad').textContent = fmt(data.meta.total_bad);
+  document.getElementById('m-high').textContent = fmt(data.meta.total_bad_high);
+  document.getElementById('m-med').textContent = fmt(data.meta.total_bad_medium);
+  document.getElementById('m-low').textContent = '0';
+  document.getElementById('m-dom').textContent = data.meta.domain_count;
+
+  // Chart 1: paraphrase totals
+  const items1 = data.domains.map(d => ({label: d.domain, value: d.paraphrases}));
+  hbarSingle(document.getElementById('chart1'), items1, {valueLabel: 'paraphrases'});
+
+  // Chart 2: stacked bad totals
+  hbarStacked(document.getElementById('chart2'),
+    data.domains.map(d => ({label: d.domain, high: d.high, medium: d.medium})),
+    {});
+
+  // Chart 3: bad rate (single bar)
+  const items3 = data.domains.map(d => ({
+    label: d.domain, value: d.bad_rate_pct,
+    extra: `${d.bad_total} / ${d.paraphrases}`,
+    extraLabel: 'bad / total'
+  }));
+  hbarSingle(document.getElementById('chart3'), items3, {valueLabel: 'bad rate %'});
+
+  // Chart 4: pie of causes
+  pie(document.getElementById('chart4'),
+    data.causes.map(c => ({label: c.cause, value: c.count})),
+    {});
+
+  // Pie legend
+  const legendEl = document.getElementById('pie-legend');
+  data.causes.forEach((c, i) => {
+    const sp = document.createElement('span');
+    sp.className = 'sw';
+    sp.style.color = `var(--series-${(i % 5) + 1})`;
+    sp.textContent = c.cause;
+    legendEl.appendChild(sp);
+  });
+
+  // Tables
+  const tb = document.querySelector('#tbl-domains tbody');
+  data.domains.forEach(d => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${d.domain}</td><td>${fmt(d.paraphrases)}</td><td>${fmt(d.high)}</td><td>${fmt(d.medium)}</td><td>${fmt(d.bad_total)}</td><td>${d.bad_rate_pct.toFixed(2)}</td>`;
+    tb.appendChild(tr);
+  });
+  const tcb = document.querySelector('#tbl-causes tbody');
+  data.causes.forEach(c => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${c.cause}</td><td>${fmt(c.count)}</td><td>${c.pct.toFixed(2)}</td>`;
+    tcb.appendChild(tr);
+  });
+});
+</script>
+</body>
+</html>

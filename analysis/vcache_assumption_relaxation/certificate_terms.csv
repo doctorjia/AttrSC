@@ -1,0 +1,6 @@
+order,term,meaning,evidence,failure_action
+1,mean Z,校准 blocks 上的 error-minus-budget,完整或 propensity-corrected reuse labels,补标或停止认证
+2,sqrt(log(|Lambda|/alpha)/(2m)),有限样本与策略选择惩罚,"冻结 Lambda、独立 clusters、正确 m",缩小策略族或增加 clusters
+3,rho,calibration 到 target 的 shift slack,density-ratio / TV / DRO 上界,MISS 或重新校准
+4,eps_mix,block 相关性惩罚,"mixing-time 估计、gap/thinning sensitivity",增大间隔或按更粗 cluster
+5,eps_label,judge/verifier 漏错与反馈选择偏差,"人工 audit、propensity log、组件 UCB",人工/执行器复核或 abstain

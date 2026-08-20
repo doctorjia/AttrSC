@@ -1,0 +1,86 @@
+{
+  "sources": {
+    "parquet": "data/vCache_SemBenchmarkLmArena/train.parquet",
+    "workbook": "docs/bad_bench_data.xlsx",
+    "embedding_column": "emb_text-embedding-3-small"
+  },
+  "dataset": {
+    "rows": 63796,
+    "classes": 3500,
+    "class_size_min": 1,
+    "class_size_median": 20.0,
+    "class_size_max": 24,
+    "original_rows": 3499,
+    "synthetic_variant_rows": 60297,
+    "slot_24_rows": 960
+  },
+  "manual_audit": {
+    "high_medium_rows": 2481,
+    "high_rows": 1776,
+    "medium_rows": 705,
+    "affected_classes": 352,
+    "all_high_medium_flagged_classes": 56,
+    "low_sheet_rows": 10104
+  },
+  "iid_evidence": {
+    "physical_adjacent_same_class_observed": 23,
+    "physical_adjacent_same_class_expected_under_random_permutation": 19.4863627813656,
+    "physical_adjacent_same_class_observed_rate": 0.0003605298220863704,
+    "physical_adjacent_same_class_expected_rate": 0.00030545282202940044,
+    "synthetic_vs_original_error_rate_ratio": 1.9415677120475865,
+    "original_high_medium_error_rate": 0.02057730780222921,
+    "synthetic_high_medium_error_rate": 0.03995223642967312,
+    "role_error_rate_fisher_p": 4.5348862623637226e-10
+  },
+  "exact_duplicate_label_contradictions": {
+    "raw_exact_duplicate_groups": 3794,
+    "raw_exact_duplicate_rows": 11152,
+    "raw_cross_class_duplicate_groups": 339,
+    "raw_cross_class_duplicate_rows": 1236,
+    "cross_class_duplicate_original_groups": 108,
+    "cross_class_duplicate_original_rows": 274,
+    "raw_exact_pairs": 18974,
+    "within_class_exact_pairs_labeled_correct": 16449,
+    "cross_class_exact_pairs_labeled_incorrect": 2525,
+    "cross_class_share_of_exact_pairs": 0.133076841994308,
+    "cross_class_exact_embedding_similarity_min": 0.9992961883544922,
+    "cross_class_exact_embedding_similarity_median": 1.0,
+    "cached_entries_with_exact_negative_and_lower_similarity_positive": 1234,
+    "deterministic_inversion_pairs": 79806,
+    "embedding_verified_strict_inversion_entries": 1234,
+    "embedding_verified_entries": 1234,
+    "median_lower_similarity_positive": 0.8959854245185852
+  },
+  "manual_correction_sigmoid_panel": {
+    "classes_with_clean_anchor": 296,
+    "observations": 5307,
+    "manually_incorrect": 1475,
+    "manually_correct": 3832,
+    "median_similarity_incorrect": 0.7427979707717896,
+    "median_similarity_correct": 0.8446914553642273,
+    "mann_whitney_p": 1.2091236865623695e-233,
+    "overall_spearman": 0.44805588761048776,
+    "overall_spearman_p": 1.7691186171966243e-260,
+    "sigmoid_eq9_fit": {
+      "success": true,
+      "threshold": 0.647291901993748,
+      "gamma": 7.157380749437951,
+      "log_loss": 0.5298602517326263,
+      "brier": 0.17916627485431874,
+      "auc": 0.7887233289692508
+    },
+    "constant_fit": {
+      "probability": 0.7220651969097418,
+      "log_loss": 0.5909922243132368,
+      "brier": 0.2006870483214376
+    },
+    "quantile_bin_decreases": 2,
+    "max_abs_quantile_calibration_residual": 0.29346656565800244,
+    "mixed_label_classes": 291,
+    "classes_with_strict_similarity_inversion": 138,
+    "negative_spearman_classes": 21,
+    "positive_spearman_classes": 266,
+    "all_inversion_pairs": 1838,
+    "all_good_bad_pairs": 14600
+  }
+}
