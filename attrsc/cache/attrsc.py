@@ -21,11 +21,13 @@ attrsc/persistence/. Internal insert-path timing hooks are removed.
 from __future__ import annotations
 
 import logging
+import math
 import re
 import threading
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 from rapidfuzz import fuzz as _rfuzz
@@ -35,7 +37,9 @@ from ..decompose.schema import (
     Decomposition,
     EntitySubGoal,
     GeoSubGoal,
+    HARD_GATE_ATTR_TYPES,
     NumericSubGoal,
+    RawSubGoal,
     SemanticSubGoal,
     SubGoal,
     TimeSubGoal,
@@ -83,6 +87,69 @@ def _entity_fuzzy_match(query_text: str, cache_texts: list[str]) -> bool:
     return any(_rfuzz.WRatio(q, t.lower()) >= _FUZZY_ENTITY_THRESHOLD for t in cache_texts)
 
 
+def _payload_text(payload: AttrPayload) -> str:
+    """Best textual representation of a payload, including legacy records."""
+    if payload.raw_text:
+        return payload.raw_text
+    if isinstance(payload.value, dict):
+        return str(payload.value.get("name") or payload.value.get("value") or "")
+    return str(payload.value or "")
+
+
+_UNIT_ALIASES = {
+    "%": "percent",
+    "pct": "percent",
+    "percentage": "percent",
+    "percent": "percent",
+    "usd": "usd",
+    "$": "usd",
+    "dollar": "usd",
+    "dollars": "usd",
+    "km": "kilometer",
+    "kilometers": "kilometer",
+    "kilometres": "kilometer",
+    "miles": "mile",
+}
+
+
+def _normalize_unit(unit: object) -> str:
+    text = re.sub(r"[^a-z%$]+", " ", str(unit or "").lower()).strip()
+    return _UNIT_ALIASES.get(text, text)
+
+
+def _numeric_payload(payload: AttrPayload) -> tuple[float, str] | None:
+    value = payload.value
+    unit = ""
+    if isinstance(value, dict):
+        unit = _normalize_unit(value.get("unit"))
+        value = value.get("value")
+    try:
+        return float(value), unit
+    except (TypeError, ValueError):
+        return None
+
+
+def _geo_payload(payload: AttrPayload) -> tuple[str, float | None, float | None]:
+    if isinstance(payload.value, dict):
+        name = str(payload.value.get("name") or payload.raw_text or "")
+        try:
+            lat = float(payload.value["lat"])
+            lon = float(payload.value["lon"])
+            return name, lat, lon
+        except (KeyError, TypeError, ValueError):
+            return name, None, None
+    return _payload_text(payload), None, None
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    radius_km = 6371.0088
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * radius_km * math.asin(min(1.0, math.sqrt(a)))
+
+
 class LookupState(str, Enum):
     ALL = "all"
     PARTIAL = "partial"
@@ -121,6 +188,8 @@ class AttrSC:
         eviction_alpha: float = 0.3,
         eviction_policy: str = "lookup_aligned",
         numeric_scale: float = 1.0,
+        missing_attribute_policy: Literal["compatible", "strict"] = "compatible",
+        gate_profile: Literal["typed", "extended"] = "typed",
     ) -> None:
         self.max_capacity = max_capacity
         self.sim_threshold = sim_threshold
@@ -129,6 +198,12 @@ class AttrSC:
         self._decay_lambda = decay_lambda
         self.eviction_policy = eviction_policy
         self._numeric_scale = numeric_scale
+        if missing_attribute_policy not in {"compatible", "strict"}:
+            raise ValueError("missing_attribute_policy must be 'compatible' or 'strict'")
+        self.missing_attribute_policy = missing_attribute_policy
+        if gate_profile not in {"typed", "extended"}:
+            raise ValueError("gate_profile must be 'typed' or 'extended'")
+        self.gate_profile = gate_profile
         self.entries: dict[str, CacheEntry] = {}
         # PlanIndex dropped for the no-RAG pipeline. self.index is kept as
         # a None sentinel so legacy code paths that touch it stay guarded.
@@ -250,29 +325,28 @@ class AttrSC:
         mentions multiple entities and the entry matches ONE of them, the entity
         type contributes its best score rather than penalising unmatched extras.
         """
-        # ── Entity goals: per-type max (OR semantics) ────────────────────────
+        # ── Entity/category goals: per-exact-type max (OR semantics) ─────────
         entity_goals = [g for g in sub_goals if isinstance(g, EntitySubGoal)]
         geo_goals    = [g for g in sub_goals if isinstance(g, GeoSubGoal) and g.name]
         type_scores: list[float] = []
 
-        if entity_goals:
-            entity_max = 0.0
-            has_entity_bucket = False
-            for g in entity_goals:
-                bucket = entry.buckets.get(g.type) or entry.buckets.get(AttrType.ENTITY)
-                if not bucket or not bucket.payloads:
-                    continue
-                texts = [p.raw_text for p in bucket.payloads if p.raw_text]
-                if not texts:
-                    continue
-                has_entity_bucket = True
-                q = (g.value or "").lower()
-                score = max(_rfuzz.WRatio(q, t.lower()) for t in texts) / 100.0
-                entity_max = max(entity_max, score)
-            if has_entity_bucket:
-                type_scores.append(entity_max)
-            else:
+        for attr_type in (AttrType.ENTITY, AttrType.CATEGORY):
+            goals = [g for g in entity_goals if g.type == attr_type]
+            if not goals:
+                continue
+            bucket = entry.buckets.get(attr_type)
+            texts = (
+                [text for p in bucket.payloads if (text := _payload_text(p))]
+                if bucket and bucket.payloads else []
+            )
+            if not texts:
                 type_scores.append(0.0)
+                continue
+            best = max(
+                _rfuzz.WRatio((g.value or "").lower(), text.lower()) / 100.0
+                for g in goals for text in texts
+            )
+            type_scores.append(best)
 
         if geo_goals:
             geo_max = 0.0
@@ -281,7 +355,7 @@ class AttrSC:
                 bucket = entry.buckets.get(AttrType.GEO)
                 if not bucket or not bucket.payloads:
                     continue
-                texts = [p.raw_text for p in bucket.payloads if p.raw_text]
+                texts = [text for p in bucket.payloads if (text := _payload_text(p))]
                 if not texts:
                     continue
                 has_geo_bucket = True
@@ -337,7 +411,13 @@ class AttrSC:
             best = 0.0
             for p in bucket.payloads:
                 try:
-                    ev = float(p.value)
+                    parsed = _numeric_payload(p)
+                    if parsed is None:
+                        continue
+                    ev, entry_unit = parsed
+                    goal_unit = _normalize_unit(g.unit)
+                    if goal_unit and entry_unit and goal_unit != entry_unit:
+                        continue
                     prox = 1.0 / (1.0 + abs(goal_val - ev) / max(self._numeric_scale, 1e-9))
                     best = max(best, prox)
                 except (TypeError, ValueError):
@@ -357,25 +437,27 @@ class AttrSC:
         noun_overlap_threshold: float = 0.25,
         enabled_checks: set[str] | None = None,
     ) -> bool:
-        """enabled_checks: subset of {'C1.1','C1.2','C1.3','C1.4','C1.5','C1.6'}.
-        None (default) = all checks active (normal production behaviour).
-        """
         """Return True iff entry passes the attribute hard gate.
 
-        Entity / Geo — OR semantics:
-            If the entry has a typed bucket (entity/geo), at least ONE of the
-            test query's entity (or geo) sub-goals must fuzzy-match the bucket.
+        ``enabled_checks`` is a subset of C1.1..C1.6; ``None`` enables all.
+
+        The default ``typed`` profile runs only typed value compatibility.
+        ``extended`` additionally enables predicate, content-token, competition,
+        answer-head, antonym, and operation checks. Under the default
+        ``compatible`` missing-attribute policy, an absent bucket is unknown;
+        under ``strict`` it is a rejection.
+
+        Entity / Category / Geo — OR semantics within each exact type:
+            When both sides expose the same type, at least ONE of the test
+            query's goals of that type must match it.
             This tolerates test queries that extract more entities than the
             warmup entry (e.g. warmup=informal keyword, test=formal English
             with extra WORK_OF_ART / GPE entities).
-            Empty bucket: SKIP — entry was built from an untyped warmup query;
-            Tier 2 cosine decides.
-
-        SemanticSubGoal: always passes.
+        RawSubGoal and SemanticSubGoal: always pass Tier 1; Tier 2 decides.
 
         Time / Numeric — individual AND semantics (each constraint must hold).
 
-        v2: Noun-overlap Jaccard check (POS-based content tokens).
+        Extended profile: noun-overlap Jaccard check (POS-based content tokens).
             Catches hn that matches on a single typed entity (e.g. HOFV)
             but differs on the rest of the topical content (revenue vs
             earnings, stock price vs board members).  Fires AFTER the typed
@@ -383,66 +465,74 @@ class AttrSC:
             entity match is gated further by content overlap.
         """
         _all = enabled_checks is None
+        strict_missing = self.missing_attribute_policy == "strict"
+        extended_gate = self.gate_profile == "extended"
 
-        # Collect entity and geo goals once
-        entity_goals = [g for g in sub_goals if isinstance(g, EntitySubGoal)]
-        geo_goals    = [g for g in sub_goals
-                        if isinstance(g, GeoSubGoal) and g.name]
+        # Collect exact types once. Category is intentionally not merged into
+        # entity: the distinction is part of the schema and therefore part of
+        # the compatibility decision.
+        entity_goals = [
+            g for g in sub_goals
+            if isinstance(g, EntitySubGoal) and g.type == AttrType.ENTITY
+        ]
+        category_goals = [
+            g for g in sub_goals
+            if isinstance(g, EntitySubGoal) and g.type == AttrType.CATEGORY
+        ]
+        geo_goals = [g for g in sub_goals if isinstance(g, GeoSubGoal)]
 
-        # ── C1.1: Entity OR-check ────────────────────────────────────────────
-        if (_all or "C1.1" in enabled_checks) and entity_goals:
-            # Gather all raw_text strings from entity/category buckets
-            entry_entity_texts: list[str] = []
-            for btype in (AttrType.ENTITY, AttrType.CATEGORY):
-                b = entry.buckets.get(btype)
-                if b and b.payloads:
-                    entry_entity_texts.extend(
-                        p.raw_text for p in b.payloads if p.raw_text
-                    )
-            # If spaCy NER, regex, and lookup table all failed for this entry
-            # (e.g. lowercase warmup text), attribute compatibility cannot be
-            # verified → skip entity check (consistent with geo "no bucket → skip").
-            if entry_entity_texts and not any(
-                _entity_fuzzy_match(g.value or "", entry_entity_texts)
-                for g in entity_goals
+        # ── C1.1: Entity and Category OR-checks (separate types) ─────────────
+        if _all or "C1.1" in enabled_checks:
+            for attr_type, goals in (
+                (AttrType.ENTITY, entity_goals),
+                (AttrType.CATEGORY, category_goals),
             ):
-                return False
+                if not goals:
+                    continue
+                bucket = entry.buckets.get(attr_type)
+                if bucket is None or not bucket.payloads:
+                    if strict_missing:
+                        return False
+                    continue
+                texts = [text for p in bucket.payloads if (text := _payload_text(p))]
+                if not texts or not any(
+                    _entity_fuzzy_match(g.value or "", texts) for g in goals
+                ):
+                    return False
 
         # ── C1.2: Geo OR-check ──────────────────────────────────────────────
         if (_all or "C1.2" in enabled_checks) and geo_goals:
             b = entry.buckets.get(AttrType.GEO)
-            if b and b.payloads:
-                entry_geo_texts = [p.raw_text for p in b.payloads if p.raw_text]
-                if entry_geo_texts:
-                    if not any(
-                        _entity_fuzzy_match(g.name, entry_geo_texts)
-                        for g in geo_goals
-                    ):
-                        return False
-            # No geo bucket → skip
+            if b is None or not b.payloads:
+                if strict_missing:
+                    return False
+            elif not any(self._match_geo(b, g) for g in geo_goals):
+                return False
 
         # ── C1.3: Time / Numeric individual AND checks (STRICT, v2) ─────────
         if _all or "C1.3" in enabled_checks:
             for g in sub_goals:
-                if isinstance(g, (EntitySubGoal, GeoSubGoal, SemanticSubGoal)):
+                if isinstance(g, (EntitySubGoal, GeoSubGoal, RawSubGoal, SemanticSubGoal)):
                     continue
                 t = getattr(g, "type", None)
                 bucket = entry.buckets.get(t) if t is not None else None
                 if bucket is None or not bucket.payloads:
-                    return False  # STRICT: reject if warmup has no typed evidence
+                    if strict_missing:
+                        return False
+                    continue
                 if not self._covers_subgoal(entry, g, goal_emb=None):
                     return False
 
         # ── C1.4: warmup → test type coverage (catch missing-typed hn) ─────
-        if _all or "C1.4" in enabled_checks:
+        if strict_missing and (_all or "C1.4" in enabled_checks):
             warmup_typed_buckets = {
                 t for t, b in entry.buckets.items()
-                if t in (AttrType.TIME, AttrType.NUMERIC, AttrType.GEO) and b.payloads
+                if t in HARD_GATE_ATTR_TYPES and b.payloads
             }
             if warmup_typed_buckets:
                 test_typed_types = {
                     g.type for g in sub_goals
-                    if isinstance(g, (TimeSubGoal, NumericSubGoal, GeoSubGoal))
+                    if g.type in HARD_GATE_ATTR_TYPES
                 }
                 missing_types = warmup_typed_buckets - test_typed_types
                 if missing_types:
@@ -455,7 +545,7 @@ class AttrSC:
         # BLOCK.  Fires only when entity goals exist (precision guard: stops
         # predicate check from rejecting entity-free paraphrases).
         # Example: "directed" vs "starred" — same entity, different predicate.
-        if (_all or "C1.5" in enabled_checks) and entity_goals:
+        if extended_gate and (_all or "C1.5" in enabled_checks) and entity_goals:
             query_desc_c15: str = ""
             for g in sub_goals:
                 if isinstance(g, SemanticSubGoal):
@@ -487,7 +577,8 @@ class AttrSC:
         # Catches hn where typed sub-goal matching is coincidental (e.g.
         # both warmup and test contain HOFV as a NER entity, but the rest
         # of the topical content differs: "stock price" vs "earnings").
-        if (_all or "C1.3" in enabled_checks) and test_content_tokens is not None and entry.content_tokens:
+        if (extended_gate and (_all or "C1.3" in enabled_checks)
+                and test_content_tokens is not None and entry.content_tokens):
             inter = entry.content_tokens & test_content_tokens
             union = entry.content_tokens | test_content_tokens
             if union:
@@ -501,7 +592,7 @@ class AttrSC:
             if isinstance(g, SemanticSubGoal):
                 query_desc_d = g.description
                 break
-        if query_desc_d:
+        if extended_gate and query_desc_d:
             from ..decompose.rule_based import extract_competition_tokens
             entry_comp = extract_competition_tokens(entry.query)
             query_comp = extract_competition_tokens(query_desc_d)
@@ -509,7 +600,7 @@ class AttrSC:
                 return False
 
         # ── Category E: wh-type gate (wh-type tags only) ──────────────────
-        if query_desc_d:
+        if extended_gate and query_desc_d:
             from ..decompose.rule_based import extract_answer_head
             entry_ah = extract_answer_head(entry.query)
             query_ah = extract_answer_head(query_desc_d)
@@ -519,7 +610,8 @@ class AttrSC:
                 return False
 
         # ── Category F: WordNet antonym gate ──────────────────────────────
-        if query_desc_d and entry.content_tokens and test_content_tokens is not None:
+        if (extended_gate and query_desc_d and entry.content_tokens
+                and test_content_tokens is not None):
             entry_only = entry.content_tokens - test_content_tokens
             query_only = test_content_tokens - entry.content_tokens
             if len(entry_only) == 1 and len(query_only) == 1:
@@ -533,17 +625,19 @@ class AttrSC:
         # If the entry has a query_op attribute (injected at warmup time) and
         # the test query's op conflicts, block.  Only fires when both sides
         # have a non-LOOKUP op — LOOKUP is the default/unknown class.
-        if (_all or "C1.6" in enabled_checks):
+        if extended_gate and (_all or "C1.6" in enabled_checks):
             entry_op = getattr(entry, "query_op", None)
             if entry_op and entry_op != "lookup":
-                query_desc_c16: str = ""
-                for g in sub_goals:
-                    if isinstance(g, SemanticSubGoal):
-                        query_desc_c16 = g.description
-                        break
-                if query_desc_c16:
+                explicit_ops = {
+                    g.op.value for g in sub_goals
+                    if getattr(g, "op", None) is not None and g.op.value != "lookup"
+                }
+                if explicit_ops:
+                    if entry_op not in explicit_ops:
+                        return False
+                elif query_desc_d:
                     from ..decompose.rule_based import detect_query_op
-                    test_op = detect_query_op(query_desc_c16)
+                    test_op = detect_query_op(query_desc_d)
                     if test_op != "lookup" and test_op != entry_op:
                         return False
 
@@ -565,8 +659,7 @@ class AttrSC:
             using OR semantics — at least one entity/geo sub-goal must match
             the entry's bucket (if the bucket exists).  SemanticSubGoal always
             passes; Time/Numeric use individual interval/proximity checks.
-            v2: noun-overlap Jaccard check on POS-based content tokens
-            catches hn where typed sub-goals match coincidentally.
+            The optional extended profile also applies lexical/structural checks.
         Tier 2 (soft match): within passing candidates, pick the entry with the
             highest raw cosine similarity.  Return LookupState.ALL if best
             cosine ≥ cosine_threshold, else NONE.
@@ -584,7 +677,11 @@ class AttrSC:
         self._lookup_count += 1
 
         if not self.entries:
-            return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
+            return LookupResult(
+                state=LookupState.NONE,
+                residual_goals=list(sub_goals),
+                debug={"total_entries": 0, "tier1_candidates": 0},
+            )
 
         # Tier 1: attribute hard gate
         candidates = [
@@ -598,7 +695,11 @@ class AttrSC:
         ]
 
         if not candidates:
-            return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
+            return LookupResult(
+                state=LookupState.NONE,
+                residual_goals=list(sub_goals),
+                debug={"total_entries": len(self.entries), "tier1_candidates": 0},
+            )
 
         # Tier 2: raw cosine soft match within candidates + online stat recording
         q_n = np.asarray(query_emb, dtype=np.float32)
@@ -623,9 +724,21 @@ class AttrSC:
                 residual_goals=[],
                 evidence_ids=list(best_entry.evidence_ids),
                 answer=best_entry.answer,
-                debug={"score": best_cos},
+                debug={
+                    "score": best_cos,
+                    "total_entries": len(self.entries),
+                    "tier1_candidates": len(candidates),
+                },
             )
-        return LookupResult(state=LookupState.NONE, residual_goals=list(sub_goals))
+        return LookupResult(
+            state=LookupState.NONE,
+            residual_goals=list(sub_goals),
+            debug={
+                "score": best_cos,
+                "total_entries": len(self.entries),
+                "tier1_candidates": len(candidates),
+            },
+        )
 
     # --------------- internals ----------------------------------------------
 
@@ -673,7 +786,7 @@ class AttrSC:
         if isinstance(goal, NumericSubGoal):
             return self._match_numeric(bucket, goal, self._numeric_scale)
         if isinstance(goal, GeoSubGoal):
-            return self._match_vec(bucket, goal_emb, threshold=0.85)
+            return self._match_geo(bucket, goal)
         # raw / unknown: allow text-match
         return self._match_text(bucket, goal_emb, getattr(goal, "description", ""))
 
@@ -693,6 +806,22 @@ class AttrSC:
         if goal_emb is None:
             return False
         return self._cosine_any(bucket, goal_emb, threshold=threshold)
+
+    @staticmethod
+    def _match_geo(bucket: "AttributeBucket", goal: "GeoSubGoal", radius_km: float = 25.0) -> bool:
+        """Match names fuzzily or coordinates within a small geodesic radius."""
+        payloads = [_geo_payload(p) for p in bucket.payloads]
+        if goal.name:
+            names = [name for name, _, _ in payloads if name]
+            if names and _entity_fuzzy_match(goal.name, names):
+                return True
+        if goal.lat is not None and goal.lon is not None:
+            return any(
+                lat is not None and lon is not None
+                and _haversine_km(goal.lat, goal.lon, lat, lon) <= radius_km
+                for _, lat, lon in payloads
+            )
+        return False
 
     @staticmethod
     def _cosine_entry_query(entry: "CacheEntry", q: np.ndarray, threshold: float) -> bool:
@@ -788,10 +917,13 @@ class AttrSC:
         except (TypeError, ValueError):
             return False
         eps = max(scale, 1e-9)
+        goal_unit = _normalize_unit(goal.unit)
         for p in bucket.payloads:
-            try:
-                entry_val = float(p.value)
-            except (TypeError, ValueError):
+            parsed = _numeric_payload(p)
+            if parsed is None:
+                continue
+            entry_val, entry_unit = parsed
+            if goal_unit and entry_unit and goal_unit != entry_unit:
                 continue
             if abs(goal_val - entry_val) < eps:
                 return True

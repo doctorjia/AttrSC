@@ -257,6 +257,8 @@ class GenCacheWrapper:
         validation_threshold: Required ValidLLM match fraction gamma.
         max_reflections: Maximum program-generation attempts rho, including
                          the initial attempt.
+        upstream_guard_semantics: Reproduce upstream's ``bool(stdout)`` regex
+                     validation, where any non-empty output counts as a match.
     """
 
     def __init__(
@@ -270,6 +272,7 @@ class GenCacheWrapper:
         min_examples: int = 4,
         validation_threshold: float = 0.5,
         max_reflections: int = 30,
+        upstream_guard_semantics: bool = False,
         program_timeout_s: float = 2.0,
         sentence_model: Any | None = None,
     ) -> None:
@@ -292,6 +295,7 @@ class GenCacheWrapper:
         self.min_examples = min_examples
         self.validation_threshold = validation_threshold
         self.max_reflections = max_reflections
+        self.upstream_guard_semantics = upstream_guard_semantics
         self._codegen = CodeGenLLM(codegen_llm) if codegen_llm is not None else None
         self._validator = ValidLLM(valid_llm) if valid_llm is not None else None
         self._executor = ProgramExecutor(timeout_s=program_timeout_s)
@@ -368,25 +372,58 @@ class GenCacheWrapper:
         if len(examples) < self.min_examples:
             return
 
-        try:
-            guard = self._codegen.generate_guard(examples)
-        except Exception as exc:
-            self._generation_failures[cluster_id] += 1
-            log.warning("GenCache guard generation failed for cluster %d: %s", cluster_id, exc)
-            return
-
+        guard = None
         guarded_examples: list[GenCacheExample] = []
-        for example in examples:
-            result = self._executor.execute(guard.source, example.prompt)
-            if result.ok and guard_matches(result.output):
-                guarded_examples.append(example)
-        if len(guarded_examples) < self.min_examples:
+        guard_reflection: str | None = None
+        for attempt in range(1, self.max_reflections + 1):
+            try:
+                candidate = self._codegen.generate_guard(
+                    examples,
+                    reflection=guard_reflection,
+                )
+            except Exception as exc:
+                guard_reflection = f"The guard was not valid executable Python: {exc}"
+                log.warning(
+                    "GenCache guard generation attempt %d failed for cluster %d: %s",
+                    attempt,
+                    cluster_id,
+                    exc,
+                )
+                continue
+
+            matched: list[GenCacheExample] = []
+            errors: list[str] = []
+            for example in examples:
+                result = self._executor.execute(candidate.source, example.prompt)
+                if result.ok and guard_matches(
+                    result.output,
+                    upstream_stdout_semantics=self.upstream_guard_semantics,
+                ):
+                    matched.append(example)
+                elif result.error:
+                    errors.append(result.error)
+            if len(matched) >= self.min_examples:
+                guard = candidate
+                guarded_examples = matched
+                break
+            detail = f"It accepted only {len(matched)}/{len(examples)} supplied exemplars."
+            if errors:
+                detail += f" Execution error: {errors[0]}"
+            guard_reflection = detail
+            log.warning(
+                "GenCache guard attempt %d for cluster %d matched only %d/%d exemplars",
+                attempt,
+                cluster_id,
+                len(matched),
+                len(examples),
+            )
+
+        if guard is None:
             self._generation_failures[cluster_id] += 1
             log.warning(
-                "GenCache guard for cluster %d matched only %d/%d exemplars",
+                "GenCache exhausted %d guard attempts for cluster %d",
+                self.max_reflections,
                 cluster_id,
-                len(guarded_examples),
-                len(examples),
             )
             return
 
@@ -495,7 +532,10 @@ class GenCacheWrapper:
             return None
 
         guard = self._executor.execute(program.guard_source, question)
-        if not guard.ok or not guard_matches(guard.output):
+        if not guard.ok or not guard_matches(
+            guard.output,
+            upstream_stdout_semantics=self.upstream_guard_semantics,
+        ):
             self.misses += 1
             return None
 

@@ -25,6 +25,18 @@ class AttrType(str, Enum):
     SEMANTIC = "semantic"
 
 
+# Types whose values are deterministic constraints at Tier 1.  RAW and
+# SEMANTIC deliberately stay outside this set: they are free text fallbacks
+# and must be decided by Tier 2 semantic similarity, not bucket presence.
+HARD_GATE_ATTR_TYPES: frozenset[AttrType] = frozenset({
+    AttrType.ENTITY,
+    AttrType.CATEGORY,
+    AttrType.TIME,
+    AttrType.NUMERIC,
+    AttrType.GEO,
+})
+
+
 class Op(str, Enum):
     EXISTENCE = "existence"
     COMPARISON = "comparison"

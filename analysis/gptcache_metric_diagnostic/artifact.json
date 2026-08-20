@@ -1,0 +1,480 @@
+{
+  "surface": "report",
+  "manifest": {
+    "version": 1,
+    "surface": "report",
+    "title": "Why GPTCache Looks Almost Perfect on the Current SemBenchmark Slice",
+    "description": "A technical audit of GPTCache hit precision, correct-hit rate, false positives, and benchmark difficulty.",
+    "generatedAt": "2026-08-20T00:00:00Z",
+    "cards": [
+      {
+        "id": "hit_precision",
+        "description": "Correct cache hits divided by all cache hits; misses are excluded from this denominator.",
+        "dataset": "headline",
+        "sourceId": "gptcache_evaluation",
+        "metrics": [
+          {
+            "label": "Precision among hits",
+            "field": "hit_precision",
+            "format": "percent"
+          }
+        ]
+      },
+      {
+        "id": "correct_hit_rate",
+        "description": "Correct cache hits divided by all 2,000 test requests.",
+        "dataset": "headline",
+        "sourceId": "gptcache_evaluation",
+        "metrics": [
+          {
+            "label": "Correct-hit rate",
+            "field": "correct_hit_rate",
+            "format": "percent"
+          }
+        ]
+      },
+      {
+        "id": "false_hit_rate",
+        "description": "Wrong-class cache hits divided by all 2,000 test requests.",
+        "dataset": "headline",
+        "sourceId": "gptcache_evaluation",
+        "metrics": [
+          {
+            "label": "False-hit rate",
+            "field": "false_hit_rate",
+            "format": "percent"
+          }
+        ]
+      }
+    ],
+    "charts": [
+      {
+        "id": "request_outcomes",
+        "title": "GPTCache outcomes at cosine threshold 0.85",
+        "subtitle": "All 2,000 test requests; categories are mutually exclusive.",
+        "showDescription": true,
+        "intent": "comparison",
+        "question": "What happened to every request in the fixed-cache evaluation?",
+        "rationale": "Horizontal bars show that correct hits, false hits, and misses use the same all-request denominator without conflating hit precision with coverage.",
+        "comparisonContext": {
+          "denominator": "2,000 test requests",
+          "grain": "one test prompt",
+          "unit": "share of test requests"
+        },
+        "type": "horizontalBar",
+        "dataset": "outcomes",
+        "sourceId": "gptcache_evaluation",
+        "encodings": {
+          "x": {
+            "field": "outcome",
+            "type": "nominal",
+            "label": "Outcome"
+          },
+          "y": {
+            "field": "share",
+            "type": "quantitative",
+            "label": "Share of requests",
+            "format": "percent"
+          },
+          "tooltip": [
+            {
+              "field": "count",
+              "type": "quantitative",
+              "label": "Requests",
+              "format": "number"
+            }
+          ]
+        },
+        "valueFormat": "percent",
+        "labels": {
+          "values": "all"
+        },
+        "layout": "full"
+      },
+      {
+        "id": "threshold_sensitivity",
+        "title": "Correct-hit coverage falls as the threshold becomes stricter",
+        "subtitle": "Offline replay of the same 250 warm entries and 2,000 test prompts using saved Qwen embeddings.",
+        "showDescription": true,
+        "intent": "trend",
+        "question": "How does the share of all requests served by a correct cache hit change with the cosine threshold?",
+        "rationale": "The threshold is ordered and has nine observed values, so a line chart exposes the coverage trade-off while tooltips retain precision and false-hit counts.",
+        "comparisonContext": {
+          "denominator": "2,000 test requests",
+          "grain": "threshold replay",
+          "unit": "correct-hit rate"
+        },
+        "type": "line",
+        "dataset": "thresholds",
+        "sourceId": "gptcache_evaluation",
+        "encodings": {
+          "x": {
+            "field": "threshold",
+            "type": "quantitative",
+            "label": "Cosine threshold"
+          },
+          "y": {
+            "field": "correct_hit_rate",
+            "type": "quantitative",
+            "label": "Correct-hit rate",
+            "format": "percent"
+          },
+          "tooltip": [
+            {
+              "field": "hits",
+              "type": "quantitative",
+              "label": "Hits",
+              "format": "number"
+            },
+            {
+              "field": "false_hits",
+              "type": "quantitative",
+              "label": "False hits",
+              "format": "number"
+            },
+            {
+              "field": "hit_precision",
+              "type": "quantitative",
+              "label": "Precision among hits",
+              "format": "percent"
+            }
+          ]
+        },
+        "valueFormat": "percent",
+        "labels": {
+          "values": "endpoints"
+        },
+        "layout": "full"
+      }
+    ],
+    "tables": [
+      {
+        "id": "confusion_pairs",
+        "title": "All observed wrong-class directions",
+        "subtitle": "Every false hit belongs to the same near-duplicate pair of semantic classes.",
+        "showDescription": true,
+        "dataset": "confusions",
+        "sourceId": "gptcache_evaluation",
+        "density": "spacious",
+        "layout": "full",
+        "columns": [
+          {
+            "field": "true_class",
+            "label": "True ID_Set",
+            "format": "number"
+          },
+          {
+            "field": "selected_class",
+            "label": "Selected ID_Set",
+            "format": "number"
+          },
+          {
+            "field": "false_hits",
+            "label": "False hits",
+            "format": "number"
+          },
+          {
+            "field": "similarity_range",
+            "label": "Observed cosine range",
+            "type": "text"
+          },
+          {
+            "field": "intent_summary",
+            "label": "Both classes describe",
+            "type": "text"
+          }
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "id": "gptcache_evaluation",
+        "label": "GPTCache fixed-cache evaluation and saved Qwen embeddings",
+        "path": "results/lmarena_five_baselines_qwen/gptcache/summary.json",
+        "query": {
+          "engine": "python-numpy",
+          "language": "python",
+          "query": "Normalize the 250 saved warm-query vectors and each of 2,000 saved test-query vectors; select argmax(warm_vectors @ test_vector); apply each cosine threshold; compare the selected warm row's class_id with the test row's class_id.",
+          "sql": "SELECT metrics.queries AS queries, metrics.hits AS hits, metrics.misses AS misses, metrics.correct_hits AS correct_hits, metrics.incorrect_hits AS incorrect_hits, metrics.hit_rate AS hit_rate, metrics.hit_precision AS hit_precision, metrics.correct_hit_rate AS correct_hit_rate, metrics.false_hit_rate AS false_hit_rate FROM read_json_auto('results/lmarena_five_baselines_qwen/gptcache/summary.json')",
+          "description": "Independently replayed nearest-neighbor selection from shared/vectors.npy and shared/rows.jsonl, then reconciled counts to summary.json.",
+          "executed_at": "2026-08-20T00:00:00Z",
+          "tables_used": [
+            "results/lmarena_five_baselines_qwen/shared/rows.jsonl",
+            "results/lmarena_five_baselines_qwen/shared/vectors.npy",
+            "results/lmarena_five_baselines_qwen/gptcache/summary.json",
+            "analysis/gptcache_metric_diagnostic/cross_class_audit.ipynb"
+          ],
+          "filters": [
+            "250 randomly selected eligible classes, seed 42",
+            "One warm prompt and eight test prompts per class",
+            "Local qwen3-embedding:8b vectors",
+            "Fixed cache with no test-time write-back"
+          ],
+          "metric_definitions": [
+            "Hit precision: correct hits divided by all hits.",
+            "Correct-hit rate: correct hits divided by all test requests.",
+            "False-hit rate: wrong-class hits divided by all test requests.",
+            "Correct hit: selected cached entry has the same ID_Set class label as the test query. This is not an independent answer-text correctness judgment."
+          ]
+        }
+      },
+      {
+        "id": "benchmark_documentation",
+        "label": "SemBenchmarkLMArena local dataset documentation",
+        "path": "data/vCache_SemBenchmarkLmArena/README.md"
+      },
+      {
+        "id": "benchmark_profile",
+        "label": "Local SemBenchmarkLMArena Parquet profile",
+        "path": "data/vCache_SemBenchmarkLmArena/train.parquet",
+        "query": {
+          "engine": "python-pyarrow",
+          "language": "python",
+          "query": "Read Parquet metadata and group rows by ID_Set to count rows, classes, and class-size distribution.",
+          "executed_at": "2026-08-20T00:00:00Z",
+          "tables_used": [
+            "data/vCache_SemBenchmarkLmArena/train.parquet",
+            "results/lmarena_five_baselines_qwen/shared/manifest.json"
+          ]
+        }
+      },
+      {
+        "id": "vcache_paper_v5",
+        "label": "vCache paper v5, evaluation and Appendix H.2",
+        "url": "https://arxiv.org/html/2502.03771v5"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "title",
+        "type": "markdown",
+        "body": "# Why GPTCache Looks Almost Perfect on the Current SemBenchmark Slice"
+      },
+      {
+        "id": "technical_summary",
+        "type": "markdown",
+        "sourceId": "gptcache_evaluation",
+        "body": "## Technical summary\n\n**GPTCache did not achieve 100% hit accuracy in this run.** It produced 1,778 hits, of which 1,766 had the correct `ID_Set` and 12 selected a different class. That is **99.325% precision among hits**, **88.3% correct hits across all requests**, and a **0.6% false-hit rate**. Retrieval did compare each test query against all 250 cached classes, but only 21 of 2,000 queries had any wrong-class candidate at cosine 0.85 or above, and all such cases came from three overlapping river-crossing classes."
+      },
+      {
+        "id": "headline_metrics",
+        "type": "metric-strip",
+        "cardIds": [
+          "hit_precision",
+          "correct_hit_rate",
+          "false_hit_rate"
+        ]
+      },
+      {
+        "id": "outcome_finding",
+        "type": "markdown",
+        "sourceId": "gptcache_evaluation",
+        "body": "## The apparent perfection comes from the denominator\n\nThe 99.325% figure conditions on the **1,778 requests that crossed the similarity threshold**. It excludes 222 misses. Across all 2,000 tests, the cache safely reused an answer for 88.3%, wrongly reused one for 0.6%, and abstained on 11.1%. Calling 88.3% a ‘correct hit rate’ and 99.325% ‘precision among hits’ prevents these two concepts from being mistaken for each other."
+      },
+      {
+        "id": "outcome_chart",
+        "type": "chart",
+        "chartId": "request_outcomes",
+        "layout": "full"
+      },
+      {
+        "id": "benchmark_reason",
+        "type": "markdown",
+        "sourceId": "benchmark_documentation",
+        "body": "## The benchmark rewards paraphrase retrieval\n\nSemBenchmarkLMArena starts from distinct prompts and generates semantically similar variants for each class. The current evaluation further narrows the candidate pool to 250 sampled classes, warms the cache with one variant per class, and tests eight sibling variants. The `ID_Set` label is used after retrieval to judge correctness; it does not restrict the candidate search. Even so, this is much easier than production traffic containing unrestricted intents, adversarial hard negatives, changing facts, and attribute conflicts. A cosine threshold of 0.85 can also abstain instead of forcing a prediction."
+      },
+      {
+        "id": "paper_construction",
+        "type": "markdown",
+        "sourceId": "vcache_paper_v5",
+        "body": "## The paper's 60,000-query sentence is shorthand, not the literal construction\n\nThe main evaluation section calls SemCacheLMArena a randomly sampled subset of 60,000 LM-Arena queries. Appendix H.2 is more precise: it randomly samples **3,500 original LM-Arena prompts**, treats each as a class, and uses GPT-4.1-nano to generate 1–23 similar variants per class, for approximately 60,000 prompts. The paper evaluates complete runs over all dataset samples rather than the fixed warm/test split used in the local experiment."
+      },
+      {
+        "id": "local_dataset_reconciliation",
+        "type": "markdown",
+        "sourceId": "benchmark_profile",
+        "body": "## The local artifact matches the 3,500-class design, but not the stated exact size\n\nThe local Parquet has **63,796 rows and 3,500 `ID_Set` classes**, so its class structure agrees with the released benchmark design while the paper's 60,000 count is approximate or refers to a nearby version. Observed class sizes are 1–24 (median 20); 102 classes contain only one row, a small discrepancy from the appendix caption's 2–24 range. Our fixed-cache run used only **250 classes, 250 warm prompts, and 2,000 test prompts**, so it is not a full-paper reproduction."
+      },
+      {
+        "id": "cross_class_testing",
+        "type": "markdown",
+        "sourceId": "gptcache_evaluation",
+        "body": "## Cross-class retrieval exists, but challenging negatives are sparse\n\nEvery one of the 2,000 test queries was compared with 249 wrong-class warm entries, producing **498,000 cross-class comparisons**. Only **29 pairs (0.0058%)** reached cosine 0.85, affecting **21 queries (1.05%)**. The same-class warm entry still won for 9 of those queries; a wrong-class entry won for the other 12. All 29 high-similarity pairs came from only five directed class pairs involving `ID_Set` 586, 1241, and 1987. These are overlapping farmer/shepherd, sheep/goat, boat-crossing prompts, and some generated variants change whether the boat holds the person and animal together or either one alone. The weakness is therefore not absence of cross-class search, but low density and questionable quality of cross-class hard negatives."
+      },
+      {
+        "id": "threshold_finding",
+        "type": "markdown",
+        "sourceId": "gptcache_evaluation",
+        "body": "## A stricter threshold can manufacture 100% conditional precision\n\nOn the same saved embeddings, raising the threshold to 0.975 removes all observed false hits, but correct-hit coverage falls from 88.3% to **17.0%**. At 0.99, only **6.4%** of all requests are correct hits. Thus, a displayed 100% precision can simply mean the cache served only the easiest cases; it does not mean semantic similarity solved answer equivalence."
+      },
+      {
+        "id": "threshold_chart",
+        "type": "chart",
+        "chartId": "threshold_sensitivity",
+        "layout": "full"
+      },
+      {
+        "id": "error_concentration",
+        "type": "markdown",
+        "sourceId": "gptcache_evaluation",
+        "body": "## The 12 errors expose a label-boundary problem\n\nAll false hits are exchanges between classes 586 and 1987. Both ask how many crossings a farmer or shepherd needs to take one sheep across a river in a one-person/one-animal boat. Their cross-class cosine scores are 0.913–0.964. Treating these as different gold classes makes the benchmark penalize a distinction that is not clear from the prompts; conversely, collapsing them would make GPTCache look even better. This label duplication means the measured false-hit rate is partly a dataset-quality signal."
+      },
+      {
+        "id": "confusion_table",
+        "type": "table",
+        "tableId": "confusion_pairs",
+        "layout": "full"
+      },
+      {
+        "id": "scope_definitions",
+        "type": "markdown",
+        "sourceId": "gptcache_evaluation",
+        "body": "## Scope and metric definitions\n\nThe evaluated population is 2,000 test prompts from 250 classes, with one cached warm example per class, eight tests per class, seed 42, cosine threshold 0.85, and local `qwen3-embedding:8b` embeddings. A hit is marked correct only when the selected cached entry's class equals the test query's `ID_Set`. The evaluator does **not** independently judge whether the returned answer text is factually or instructionally correct."
+      },
+      {
+        "id": "methodology",
+        "type": "markdown",
+        "sourceId": "gptcache_evaluation",
+        "body": "## Independent calculation reproduces the result\n\nThe audit normalized the saved 4,096-dimensional warm and test vectors, recomputed every top-1 cosine match, applied the threshold, and compared predicted versus true class IDs. It exactly reproduced 1,766 correct hits, 12 wrong-class hits, and 222 misses. All 250 cached warm answers were unique, so the evaluator's answer-to-class reverse mapping did not inflate precision in this run, although storing the selected class ID directly would be more auditable."
+      },
+      {
+        "id": "limitations",
+        "type": "markdown",
+        "sourceId": "gptcache_evaluation",
+        "body": "## Limitations and robustness\n\nThis is a single seed, one 250-class subset, one embedding model, and one threshold. Only 240 of the previously selected classes support the later four-warm GenCache protocol, so cross-protocol class sets can differ. The current fixed-cache GPTCache run does not measure response-text correctness, online cache contamination, stale answers, or the error rate when all 3,500 classes compete. The full benchmark may contain more cross-class collisions, but that has not been measured with `qwen3-embedding:8b`; the 29-pair result applies only to the current 250-class slice."
+      },
+      {
+        "id": "next_steps",
+        "type": "markdown",
+        "body": "## Recommended next steps\n\n- Report `hit rate`, `precision among hits`, `correct-hit rate`, and `false-hit rate` together; never label the first two simply as ‘accuracy’.\n- Add an answer-equivalence judge or gold answer check so same-class routing is not treated as sufficient proof of response correctness.\n- Run all eligible classes and multiple seeds, then add curated hard negatives that differ in entity, time, number, polarity, relation, or requested operation.\n- Store the selected cache entry's class ID directly and emit per-query traces for every baseline."
+      },
+      {
+        "id": "further_questions",
+        "type": "markdown",
+        "body": "## Further question\n\nHow much of GPTCache's advantage remains at a fixed false-hit budget after duplicate `ID_Set` classes are adjudicated and attribute-conflict hard negatives are added? That comparison—not this slice's near-100% conditional precision—is the useful test of AttrSC's Tier 1 gate."
+      }
+    ]
+  },
+  "snapshot": {
+    "version": 1,
+    "generatedAt": "2026-08-20T00:00:00Z",
+    "status": "ready",
+    "datasets": {
+      "headline": [
+        {
+          "queries": 2000,
+          "hits": 1778,
+          "correct_hits": 1766,
+          "incorrect_hits": 12,
+          "misses": 222,
+          "hit_rate": 0.889,
+          "hit_precision": 0.9932508436445444,
+          "correct_hit_rate": 0.883,
+          "false_hit_rate": 0.006
+        }
+      ],
+      "outcomes": [
+        {
+          "outcome": "Correct hit",
+          "count": 1766,
+          "share": 0.883
+        },
+        {
+          "outcome": "Miss / abstention",
+          "count": 222,
+          "share": 0.111
+        },
+        {
+          "outcome": "False hit",
+          "count": 12,
+          "share": 0.006
+        }
+      ],
+      "thresholds": [
+        {"threshold": 0.8, "hits": 1930, "correct_hits": 1918, "false_hits": 12, "hit_precision": 0.9937823834196892, "correct_hit_rate": 0.959},
+        {"threshold": 0.825, "hits": 1871, "correct_hits": 1859, "false_hits": 12, "hit_precision": 0.9935863174772849, "correct_hit_rate": 0.9295},
+        {"threshold": 0.85, "hits": 1778, "correct_hits": 1766, "false_hits": 12, "hit_precision": 0.9932508436445444, "correct_hit_rate": 0.883},
+        {"threshold": 0.875, "hits": 1638, "correct_hits": 1626, "false_hits": 12, "hit_precision": 0.9926739926739927, "correct_hit_rate": 0.813},
+        {"threshold": 0.9, "hits": 1425, "correct_hits": 1413, "false_hits": 12, "hit_precision": 0.991578947368421, "correct_hit_rate": 0.7065},
+        {"threshold": 0.925, "hits": 1155, "correct_hits": 1144, "false_hits": 11, "hit_precision": 0.9904761904761905, "correct_hit_rate": 0.572},
+        {"threshold": 0.95, "hits": 741, "correct_hits": 738, "false_hits": 3, "hit_precision": 0.9959514170040485, "correct_hit_rate": 0.369},
+        {"threshold": 0.975, "hits": 339, "correct_hits": 339, "false_hits": 0, "hit_precision": 1.0, "correct_hit_rate": 0.1695},
+        {"threshold": 0.99, "hits": 127, "correct_hits": 127, "false_hits": 0, "hit_precision": 1.0, "correct_hit_rate": 0.0635}
+      ],
+      "confusions": [
+        {
+          "true_class": 586,
+          "selected_class": 1987,
+          "false_hits": 7,
+          "similarity_range": "0.927–0.941",
+          "intent_summary": "Taking one sheep across a river in a small boat"
+        },
+        {
+          "true_class": 1987,
+          "selected_class": 586,
+          "false_hits": 5,
+          "similarity_range": "0.913–0.964",
+          "intent_summary": "Taking one sheep across a river in a small boat"
+        }
+      ]
+    }
+  },
+  "sources": [
+    {
+      "id": "gptcache_evaluation",
+      "label": "GPTCache fixed-cache evaluation and saved Qwen embeddings",
+      "path": "results/lmarena_five_baselines_qwen/gptcache/summary.json",
+      "query": {
+        "engine": "python-numpy",
+        "language": "python",
+        "query": "Normalize the 250 saved warm-query vectors and each of 2,000 saved test-query vectors; select argmax(warm_vectors @ test_vector); apply each cosine threshold; compare the selected warm row's class_id with the test row's class_id.",
+        "sql": "SELECT metrics.queries AS queries, metrics.hits AS hits, metrics.misses AS misses, metrics.correct_hits AS correct_hits, metrics.incorrect_hits AS incorrect_hits, metrics.hit_rate AS hit_rate, metrics.hit_precision AS hit_precision, metrics.correct_hit_rate AS correct_hit_rate, metrics.false_hit_rate AS false_hit_rate FROM read_json_auto('results/lmarena_five_baselines_qwen/gptcache/summary.json')",
+        "description": "Independently replayed nearest-neighbor selection from shared/vectors.npy and shared/rows.jsonl, then reconciled counts to summary.json.",
+        "executed_at": "2026-08-20T00:00:00Z",
+        "tables_used": [
+          "results/lmarena_five_baselines_qwen/shared/rows.jsonl",
+          "results/lmarena_five_baselines_qwen/shared/vectors.npy",
+          "results/lmarena_five_baselines_qwen/gptcache/summary.json",
+          "analysis/gptcache_metric_diagnostic/cross_class_audit.ipynb"
+        ],
+        "filters": [
+          "250 randomly selected eligible classes, seed 42",
+          "One warm prompt and eight test prompts per class",
+          "Local qwen3-embedding:8b vectors",
+          "Fixed cache with no test-time write-back"
+        ],
+        "metric_definitions": [
+          "Hit precision: correct hits divided by all hits.",
+          "Correct-hit rate: correct hits divided by all test requests.",
+          "False-hit rate: wrong-class hits divided by all test requests.",
+          "Correct hit: selected cached entry has the same ID_Set class label as the test query. This is not an independent answer-text correctness judgment."
+        ]
+      }
+    },
+    {
+      "id": "benchmark_documentation",
+      "label": "SemBenchmarkLMArena local dataset documentation",
+      "path": "data/vCache_SemBenchmarkLmArena/README.md"
+    },
+    {
+      "id": "benchmark_profile",
+      "label": "Local SemBenchmarkLMArena Parquet profile",
+      "path": "data/vCache_SemBenchmarkLmArena/train.parquet",
+      "query": {
+        "engine": "python-pyarrow",
+        "language": "python",
+        "query": "Read Parquet metadata and group rows by ID_Set to count rows, classes, and class-size distribution.",
+        "executed_at": "2026-08-20T00:00:00Z",
+        "tables_used": [
+          "data/vCache_SemBenchmarkLmArena/train.parquet",
+          "results/lmarena_five_baselines_qwen/shared/manifest.json"
+        ]
+      }
+    },
+    {
+      "id": "vcache_paper_v5",
+      "label": "vCache paper v5, evaluation and Appendix H.2",
+      "url": "https://arxiv.org/html/2502.03771v5"
+    }
+  ]
+}

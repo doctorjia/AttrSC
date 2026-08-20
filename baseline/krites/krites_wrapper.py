@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from sentence_transformers import SentenceTransformer
@@ -79,11 +79,16 @@ class KritesWrapper:
         threshold: float = 0.85,
         sigma_min: float = 0.0,
         model_name: str = "all-MiniLM-L6-v2",
+        sentence_model: Any | None = None,
     ) -> None:
         self.capacity = capacity
         self.threshold = threshold
         self.sigma_min = sigma_min
-        self._model = SentenceTransformer(model_name, device="cpu")
+        self._model = (
+            sentence_model
+            if sentence_model is not None
+            else SentenceTransformer(model_name, device="cpu")
+        )
         # static tier: list of (emb, question, answer) — never evicted
         self._static: list[tuple[np.ndarray, str, str]] = []
         # dynamic tier: list of (emb, question, answer) — FIFO eviction

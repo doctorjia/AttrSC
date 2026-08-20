@@ -1,0 +1,421 @@
+{
+  "surface": "report",
+  "manifest": {
+    "version": 1,
+    "surface": "report",
+    "title": "SemBenchmarkLMArena Query Complexity",
+    "description": "A technical analysis of decomposable query complexity in the SemBenchmarkLMArena benchmark.",
+    "generatedAt": "2026-08-19T00:00:00Z",
+    "cards": [
+      {
+        "id": "complex_queries",
+        "description": "Prompt rows whose semantic class contains at least two atomic asks, substantive conditions or requirements, or a comparison, ranking, or aggregation.",
+        "dataset": "summary",
+        "sourceId": "sembenchmark_complexity_analysis",
+        "metrics": [
+          {
+            "label": "Complex query rows",
+            "field": "complex_queries",
+            "format": "number"
+          },
+          {
+            "label": "Share of all rows",
+            "field": "complex_query_share",
+            "format": "percent"
+          }
+        ]
+      },
+      {
+        "id": "complex_classes",
+        "description": "Semantic intent classes labeled complex, before weighting by the number of paraphrases in each class.",
+        "dataset": "summary",
+        "sourceId": "sembenchmark_complexity_analysis",
+        "metrics": [
+          {
+            "label": "Complex semantic classes",
+            "field": "complex_classes",
+            "format": "number"
+          },
+          {
+            "label": "Share of all classes",
+            "field": "complex_class_share",
+            "format": "percent"
+          }
+        ]
+      }
+    ],
+    "charts": [
+      {
+        "id": "category_distribution",
+        "title": "Query distribution by complexity category",
+        "subtitle": "Semantic adjudication of 63,796 prompt rows; shares use all rows as the denominator.",
+        "showDescription": true,
+        "intent": "comparison",
+        "question": "How is the benchmark distributed across mutually exclusive query-complexity categories?",
+        "rationale": "Horizontal bars keep the long category labels readable and make the part-to-whole shares easy to compare.",
+        "comparisonContext": {
+          "denominator": "63,796 prompt rows",
+          "grain": "prompt row, weighted from semantic-class labels",
+          "unit": "share of prompt rows"
+        },
+        "type": "horizontalBar",
+        "dataset": "categories",
+        "sourceId": "sembenchmark_complexity_analysis",
+        "encodings": {
+          "x": {
+            "field": "category",
+            "type": "nominal",
+            "label": "Complexity category"
+          },
+          "y": {
+            "field": "query_share",
+            "type": "quantitative",
+            "label": "Share of query rows",
+            "format": "percent"
+          },
+          "tooltip": [
+            {
+              "field": "queries",
+              "type": "quantitative",
+              "label": "Query rows",
+              "format": "number"
+            },
+            {
+              "field": "classes",
+              "type": "quantitative",
+              "label": "Semantic classes",
+              "format": "number"
+            },
+            {
+              "field": "mean_confidence",
+              "type": "quantitative",
+              "label": "Mean confidence",
+              "format": "percent"
+            }
+          ]
+        },
+        "valueFormat": "percent",
+        "labels": {
+          "values": "all"
+        },
+        "layout": "full"
+      },
+      {
+        "id": "method_sensitivity",
+        "title": "Complex-query share by classification method",
+        "subtitle": "Primary semantic estimate versus explicit and broad deterministic rule definitions.",
+        "showDescription": true,
+        "intent": "comparison",
+        "question": "How sensitive is the complex-query share to the operational classification method?",
+        "rationale": "A horizontal comparison makes the primary estimate and two deterministic sensitivity checks directly comparable on the same zero-based scale.",
+        "comparisonContext": {
+          "denominator": "63,796 prompt rows",
+          "grain": "prompt row, weighted from semantic-class labels",
+          "unit": "share of prompt rows"
+        },
+        "type": "horizontalBar",
+        "dataset": "methods",
+        "sourceId": "sembenchmark_complexity_analysis",
+        "encodings": {
+          "x": {
+            "field": "method",
+            "type": "nominal",
+            "label": "Classification method"
+          },
+          "y": {
+            "field": "complex_query_share",
+            "type": "quantitative",
+            "label": "Complex-query share",
+            "format": "percent"
+          },
+          "tooltip": [
+            {
+              "field": "complex_queries",
+              "type": "quantitative",
+              "label": "Complex query rows",
+              "format": "number"
+            },
+            {
+              "field": "complex_classes",
+              "type": "quantitative",
+              "label": "Complex semantic classes",
+              "format": "number"
+            }
+          ]
+        },
+        "valueFormat": "percent",
+        "labels": {
+          "values": "all"
+        },
+        "layout": "full"
+      }
+    ],
+    "tables": [
+      {
+        "id": "category_counts",
+        "title": "Complexity category counts",
+        "subtitle": "Exact row- and class-level values underlying the category chart.",
+        "showDescription": true,
+        "dataset": "categories",
+        "sourceId": "sembenchmark_complexity_analysis",
+        "defaultSort": {
+          "field": "queries",
+          "direction": "desc"
+        },
+        "density": "spacious",
+        "layout": "full",
+        "columns": [
+          {
+            "field": "category",
+            "label": "Category",
+            "type": "text"
+          },
+          {
+            "field": "queries",
+            "label": "Query rows",
+            "format": "number"
+          },
+          {
+            "field": "query_share",
+            "label": "Query share",
+            "format": "percent"
+          },
+          {
+            "field": "classes",
+            "label": "Semantic classes",
+            "format": "number"
+          },
+          {
+            "field": "class_share",
+            "label": "Class share",
+            "format": "percent"
+          },
+          {
+            "field": "mean_confidence",
+            "label": "Mean confidence",
+            "format": "percent"
+          }
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "id": "sembenchmark_complexity_analysis",
+        "label": "SemBenchmarkLMArena complexity analysis",
+        "path": "data/vCache_SemBenchmarkLmArena/train.parquet",
+        "query": {
+          "engine": "duckdb",
+          "language": "sql",
+          "sql": "WITH query_rows AS (SELECT id, ID_Set, prompt, dataset_name FROM read_parquet('data/vCache_SemBenchmarkLmArena/train.parquet')), canonical AS (SELECT id, ID_Set, prompt FROM query_rows QUALIFY row_number() OVER (PARTITION BY ID_Set ORDER BY id) = 1), class_sizes AS (SELECT ID_Set, count(*) AS class_size FROM query_rows GROUP BY ID_Set), semantic AS (SELECT ID_Set, semantic_complex, semantic_category, semantic_confidence FROM read_json_auto('analysis/vcache_sembenchmark_complexity/outputs/semantic_adjudication.jsonl', format = 'newline_delimited')), class_labels AS (SELECT c.ID_Set, s.semantic_complex, s.semantic_category, s.semantic_confidence, z.class_size FROM canonical c JOIN semantic s USING (ID_Set) JOIN class_sizes z USING (ID_Set)) SELECT semantic_category, semantic_complex, count(*) AS classes, sum(class_size) AS queries, avg(semantic_confidence) AS mean_confidence, sum(class_size) / (SELECT count(*) FROM query_rows) AS query_share, count(*) / (SELECT count(*) FROM canonical) AS class_share FROM class_labels GROUP BY semantic_category, semantic_complex",
+          "description": "Projected the benchmark fields, selected canonical prompts, joined validated semantic labels, propagated class labels, and aggregated weighted counts.",
+          "executed_at": "2026-08-19T00:00:00Z",
+          "tables_used": [
+            "data/vCache_SemBenchmarkLmArena/train.parquet"
+          ]
+        }
+      }
+    ],
+    "blocks": [
+      {
+        "id": "title",
+        "type": "markdown",
+        "body": "# SemBenchmarkLMArena Query Complexity"
+      },
+      {
+        "id": "technical_summary",
+        "type": "markdown",
+        "sourceId": "sembenchmark_complexity_analysis",
+        "body": "## Technical summary\n\n**30,310 of 63,796 prompt rows (47.5%) are complex/decomposable** under the primary semantic definition. At the benchmark's intent grain, **1,708 of 3,500 semantic classes (48.8%)** are complex. The largest driver is multi-step requirements (12,902 rows), followed by multiple conditions (9,745). An independent explicit-structure rule estimates 31,308 rows (49.1%), close to the primary aggregate result."
+      },
+      {
+        "id": "headline_metrics",
+        "type": "metric-strip",
+        "cardIds": [
+          "complex_queries",
+          "complex_classes"
+        ]
+      },
+      {
+        "id": "category_finding",
+        "type": "markdown",
+        "sourceId": "sembenchmark_complexity_analysis",
+        "body": "## Nearly half of rows require composition\n\nThe chart partitions every prompt row into one mutually exclusive category. Multi-step requirements account for **20.2%** of all rows and multiple conditions add **15.3%**; multiple asks and comparison/aggregation contribute another **12.0%** combined. The remaining **52.5%** are single or non-decomposable under this rubric."
+      },
+      {
+        "id": "category_chart",
+        "type": "chart",
+        "chartId": "category_distribution",
+        "layout": "full"
+      },
+      {
+        "id": "category_table",
+        "type": "table",
+        "tableId": "category_counts",
+        "layout": "full"
+      },
+      {
+        "id": "sensitivity_finding",
+        "type": "markdown",
+        "sourceId": "sembenchmark_complexity_analysis",
+        "body": "## Aggregate robustness is strong under explicit structural rules\n\nThe primary semantic estimate is **47.5%** and the explicit structural estimate is **49.1%**, a gap of 1.6 percentage points. A broader rule that treats any two recognized entities, dates, locations, or numeric values as separate conditions rises to **65.3%**; inspection shows this often counts incidental context, so it is retained only as an upper-sensitivity case. Semantic and structural methods agree on 64.2% of rows individually, meaning the close totals should not be mistaken for identical labels."
+      },
+      {
+        "id": "method_chart",
+        "type": "chart",
+        "chartId": "method_sensitivity",
+        "layout": "full"
+      },
+      {
+        "id": "scope_definitions",
+        "type": "markdown",
+        "sourceId": "sembenchmark_complexity_analysis",
+        "body": "## Scope, data, and metric definitions\n\nThe source Parquet contains **63,796 prompt rows**, **3,500 `ID_Set` semantic classes**, no null prompts, and no duplicated row IDs. Class sizes range from 1 to 24 prompts (median 20). A **complex query** contains at least two atomic asks/subtasks, at least two substantive conditions or requirements, or a comparison, ranking, or aggregation. Counts are reported at both the prompt-row level and the semantic-class level."
+      },
+      {
+        "id": "methodology",
+        "type": "markdown",
+        "sourceId": "sembenchmark_complexity_analysis",
+        "body": "## Methodology preserves semantic intent across paraphrases\n\nFor each `ID_Set`, the minimum-`id` prompt was used as the canonical prompt, consistent with the dataset's sequential class construction. A local **qwen3.5:9b** model adjudicated every canonical prompt at temperature zero into one of five exclusive categories; validated JSON required exactly one label per class. That label was then propagated to every paraphrase in the class and weighted by the observed class size. A separate spaCy/regex classifier supplied two deterministic sensitivity definitions."
+      },
+      {
+        "id": "limitations",
+        "type": "markdown",
+        "sourceId": "sembenchmark_complexity_analysis",
+        "body": "## Limitations and robustness\n\nThese are **model-assisted analytical labels, not human gold annotations**. The two main methods converge in aggregate but agree on only 64.2% of individual prompt rows, reflecting genuine ambiguity about whether constraints, reasoning steps, and content-generation requirements are independently decomposable. **149 classes covering 2,449 rows** have semantic confidence below 0.8. The repository loader documentation also names a `text` field and approximately 60,000 prompts, while the actual Parquet uses `prompt` and contains 63,796 rows; this analysis treats the Parquet schema as authoritative."
+      },
+      {
+        "id": "next_steps",
+        "type": "markdown",
+        "body": "## Recommended next steps\n\n- Human-label the 149 low-confidence classes first; they cover 2,449 prompt rows and offer the highest information gain.\n- Add a stratified review sample from the two model/rule disagreement directions before using these labels as a benchmark target.\n- If the downstream decomposer treats typed attributes as independent subqueries, report the broad 65.3% sensitivity result separately rather than mixing it with semantic decomposition."
+      },
+      {
+        "id": "further_questions",
+        "type": "markdown",
+        "body": "## Further questions\n\nWould the intended AttrSC decomposition policy split only independent answerable asks, or also split entities, dates, numbers, and output constraints inside a single intent? That policy choice is the main factor that could move the headline from the high-40% range toward the broad 65% estimate."
+      }
+    ]
+  },
+  "snapshot": {
+    "version": 1,
+    "generatedAt": "2026-08-19T00:00:00Z",
+    "status": "ready",
+    "datasets": {
+      "summary": [
+        {
+          "complex_queries": 30310,
+          "total_queries": 63796,
+          "complex_query_share": 0.47510815725123834,
+          "complex_classes": 1708,
+          "total_classes": 3500,
+          "complex_class_share": 0.488,
+          "low_confidence_queries": 2449,
+          "low_confidence_classes": 149
+        }
+      ],
+      "categories": [
+        {
+          "category": "Multi-step requirements",
+          "semantic_complex": true,
+          "classes": 706,
+          "queries": 12902,
+          "mean_confidence": 0.927153,
+          "query_share": 0.202238,
+          "class_share": 0.201714
+        },
+        {
+          "category": "Multiple conditions",
+          "semantic_complex": true,
+          "classes": 547,
+          "queries": 9745,
+          "mean_confidence": 0.912541,
+          "query_share": 0.152753,
+          "class_share": 0.156286
+        },
+        {
+          "category": "Multiple asks",
+          "semantic_complex": true,
+          "classes": 267,
+          "queries": 4368,
+          "mean_confidence": 0.901311,
+          "query_share": 0.068468,
+          "class_share": 0.076286
+        },
+        {
+          "category": "Comparison / aggregation",
+          "semantic_complex": true,
+          "classes": 188,
+          "queries": 3295,
+          "mean_confidence": 0.925266,
+          "query_share": 0.051649,
+          "class_share": 0.053714
+        },
+        {
+          "category": "Single / non-decomposable",
+          "semantic_complex": false,
+          "classes": 1792,
+          "queries": 33486,
+          "mean_confidence": 0.906172,
+          "query_share": 0.524892,
+          "class_share": 0.512
+        }
+      ],
+      "methods": [
+        {
+          "method": "Semantic adjudication (primary)",
+          "complex_classes": 1708,
+          "complex_class_share": 0.488,
+          "complex_queries": 30310,
+          "complex_query_share": 0.475108,
+          "scope": "canonical prompt per class",
+          "definition": "semantic decomposition"
+        },
+        {
+          "method": "Structural rules",
+          "complex_classes": 1784,
+          "complex_class_share": 0.509714,
+          "complex_queries": 31308,
+          "complex_query_share": 0.490752,
+          "scope": "canonical prompt per class",
+          "definition": "explicit structural signals"
+        },
+        {
+          "method": "Broad rules incl. typed conditions",
+          "complex_classes": 2337,
+          "complex_class_share": 0.667714,
+          "complex_queries": 41674,
+          "complex_query_share": 0.653238,
+          "scope": "canonical prompt per class",
+          "definition": "structural plus typed conditions"
+        }
+      ]
+    }
+  },
+  "sources": [
+    {
+      "id": "sembenchmark_complexity_analysis",
+      "label": "SemBenchmarkLMArena complexity analysis",
+      "path": "data/vCache_SemBenchmarkLmArena/train.parquet",
+      "query": {
+        "engine": "duckdb",
+        "language": "sql",
+        "sql": "WITH query_rows AS (SELECT id, ID_Set, prompt, dataset_name FROM read_parquet('data/vCache_SemBenchmarkLmArena/train.parquet')), canonical AS (SELECT id, ID_Set, prompt FROM query_rows QUALIFY row_number() OVER (PARTITION BY ID_Set ORDER BY id) = 1), class_sizes AS (SELECT ID_Set, count(*) AS class_size FROM query_rows GROUP BY ID_Set), semantic AS (SELECT ID_Set, semantic_complex, semantic_category, semantic_confidence FROM read_json_auto('analysis/vcache_sembenchmark_complexity/outputs/semantic_adjudication.jsonl', format = 'newline_delimited')), class_labels AS (SELECT c.ID_Set, s.semantic_complex, s.semantic_category, s.semantic_confidence, z.class_size FROM canonical c JOIN semantic s USING (ID_Set) JOIN class_sizes z USING (ID_Set)) SELECT semantic_category, semantic_complex, count(*) AS classes, sum(class_size) AS queries, avg(semantic_confidence) AS mean_confidence, sum(class_size) / (SELECT count(*) FROM query_rows) AS query_share, count(*) / (SELECT count(*) FROM canonical) AS class_share FROM class_labels GROUP BY semantic_category, semantic_complex",
+        "description": "Projected the id, ID_Set, prompt, and dataset_name fields from the Parquet; profiled data quality; selected minimum-id canonical prompts; applied semantic and deterministic classifiers; propagated labels to class variants; and aggregated reviewed counts.",
+        "executed_at": "2026-08-19T00:00:00Z",
+        "tables_used": [
+          "data/vCache_SemBenchmarkLmArena/train.parquet"
+        ],
+        "filters": [
+          "All 63,796 Parquet rows included",
+          "Canonical prompt per class is the minimum id within ID_Set",
+          "No rows sampled for final aggregation"
+        ],
+        "metric_definitions": [
+          "Complex query row: a prompt whose semantic class has at least two atomic asks/subtasks, at least two substantive conditions or requirements, or a comparison, ranking, or aggregation.",
+          "Complex query share: complex query rows divided by all 63,796 prompt rows.",
+          "Complex class share: complex ID_Set classes divided by all 3,500 semantic classes.",
+          "Low confidence: semantic adjudication confidence below 0.8."
+        ]
+      }
+    }
+  ]
+}

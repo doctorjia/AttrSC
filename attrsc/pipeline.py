@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import numpy as np
 
@@ -17,6 +17,7 @@ from .decompose.schema import (
     EntitySubGoal,
     GeoSubGoal,
     NumericSubGoal,
+    RawSubGoal,
     SemanticSubGoal,
     TimeSubGoal,
 )
@@ -49,13 +50,16 @@ def build_prompt(query: str, decomposed: Decomposition) -> str:
     bullets: list[str] = []
     for sg in decomposed.sub_goals:
         if isinstance(sg, EntitySubGoal):
-            bullets.append(f"- entity: {sg.value}")
+            bullets.append(f"- {sg.type.value}: {sg.value}")
         elif isinstance(sg, GeoSubGoal):
             bullets.append(f"- geo: {sg.name}")
         elif isinstance(sg, TimeSubGoal):
             bullets.append(f"- time: {sg.start}..{sg.end}")
         elif isinstance(sg, NumericSubGoal):
-            bullets.append(f"- numeric: {sg.value}")
+            suffix = f" {sg.unit}" if sg.unit else ""
+            bullets.append(f"- numeric: {sg.value}{suffix}")
+        elif isinstance(sg, RawSubGoal):
+            bullets.append(f"- raw: {sg.description}")
         elif isinstance(sg, SemanticSubGoal):
             bullets.append(f"- semantic: {sg.description}")
         else:
@@ -121,9 +125,13 @@ class AttrSCPipeline:
         llm: LLMBackend,
         cache_store,  # JSONStore | SQLiteStore
         decomposer: Optional[Any] = None,
+        encoder: Callable[[str], np.ndarray] | None = None,
+        cosine_threshold: float = 0.85,
     ) -> None:
         self.llm = llm
         self.cache_store = cache_store
+        self.encoder = encoder or _hash_encode
+        self.cosine_threshold = cosine_threshold
 
         # 1. Load existing entries (returns EntryRecord today; from_entry
         # is a stub so the JSON layer surfaces EntryRecord, not the
@@ -158,10 +166,15 @@ class AttrSCPipeline:
         decomposed = self.decomposer(query)
 
         # 2. Encode query (hash-based fallback; production uses a real encoder)
-        query_emb = _hash_encode(query)
+        query_emb = np.asarray(self.encoder(query), dtype=np.float32)
 
         # 3. Two-tier cache lookup
-        result = self.cache.lookup_two_tier(decomposed.sub_goals, query_emb)
+        result = self.cache.lookup_two_tier(
+            decomposed.sub_goals,
+            query_emb,
+            cosine_threshold=self.cosine_threshold,
+            test_content_tokens=decomposed.content_tokens,
+        )
 
         if result.state == LookupState.ALL and result.chosen_entries:
             entry = result.chosen_entries[0]
@@ -198,60 +211,118 @@ class AttrSCPipeline:
         query_emb: np.ndarray,
     ) -> CacheEntry:
         """Build a CacheEntry from query + decomposition + answer; evidence=[]."""
-        entry = CacheEntry(
-            query=query,
-            answer=answer,
-            query_embedding=query_emb,
-            evidence_ids=[],
-            content_tokens=set(decomposed.content_tokens),
-        )
+        entry = build_cache_entry(query, decomposed, answer, query_emb)
+        self.cache.insert(entry)
+        return entry
 
-        for sg in decomposed.sub_goals:
-            if isinstance(sg, EntitySubGoal):
-                text = sg.value or ""
-                payload = AttrPayload(
+
+def build_cache_entry(
+    query: str,
+    decomposed: Decomposition,
+    answer: str,
+    query_emb: np.ndarray,
+) -> CacheEntry:
+    """Build one fully typed cache entry without mutating a cache.
+
+    This is shared by the online pipeline and offline evaluators so benchmark
+    warmup entries exercise exactly the production insertion semantics.
+    """
+    entry = CacheEntry(
+        query=query,
+        answer=answer,
+        query_embedding=query_emb,
+        evidence_ids=[],
+        content_tokens=set(decomposed.content_tokens),
+    )
+
+    from .decompose.rule_based import (
+        detect_query_op,
+        extract_answer_head,
+        extract_polar_tokens,
+        extract_predicate,
+        has_deictic_time,
+    )
+    entry.query_op = detect_query_op(query)
+    entry.predicate = extract_predicate(query)
+    entry.has_deictic = has_deictic_time(query)
+    entry.polar_tokens = extract_polar_tokens(query)
+    entry.answer_head = extract_answer_head(query)
+
+    for sg in decomposed.sub_goals:
+        if isinstance(sg, EntitySubGoal):
+            text = sg.value or ""
+            attr_type = sg.type
+            entry.add_attribute(
+                attr_type,
+                AttrPayload(
                     value=text,
-                    embedding=_hash_encode(f"entity:{text}"),
+                    embedding=_hash_encode(f"{attr_type.value}:{text}"),
                     raw_text=text,
-                )
-                entry.add_attribute(AttrType.ENTITY, payload)
-            elif isinstance(sg, GeoSubGoal):
-                name = sg.name or ""
-                payload = AttrPayload(
-                    value=name,
-                    embedding=_hash_encode(f"geo:{name}"),
-                    raw_text=name,
-                )
-                entry.add_attribute(AttrType.GEO, payload)
-            elif isinstance(sg, NumericSubGoal):
-                try:
-                    v = float(sg.value)
-                except (TypeError, ValueError):
-                    continue
-                entry.numeric_vals.append(v)
-                payload = AttrPayload(
-                    value=v,
-                    embedding=_hash_encode(f"numeric:{v}"),
-                    raw_text=str(v),
-                )
-                entry.add_attribute(AttrType.NUMERIC, payload)
-            elif isinstance(sg, TimeSubGoal):
-                start_str = sg.start or ""
-                end_str = sg.end or start_str
-                ts_pair = parse_ts_range(start_str, end_str)
-                if ts_pair is None:
-                    continue
-                entry.time_ranges.append(ts_pair)
-                payload = AttrPayload(
+                ),
+            )
+        elif isinstance(sg, GeoSubGoal):
+            name = sg.name or ""
+            value: Any = name
+            if sg.lat is not None and sg.lon is not None:
+                value = {"name": name or None, "lat": sg.lat, "lon": sg.lon}
+            raw_text = name or (
+                f"{sg.lat},{sg.lon}" if sg.lat is not None and sg.lon is not None else ""
+            )
+            entry.add_attribute(
+                AttrType.GEO,
+                AttrPayload(
+                    value=value,
+                    embedding=_hash_encode(f"geo:{raw_text}"),
+                    raw_text=raw_text,
+                ),
+            )
+        elif isinstance(sg, NumericSubGoal):
+            try:
+                value_float = float(sg.value)
+            except (TypeError, ValueError):
+                continue
+            entry.numeric_vals.append(value_float)
+            value: Any = value_float
+            if sg.unit:
+                value = {"value": value_float, "unit": sg.unit}
+            entry.add_attribute(
+                AttrType.NUMERIC,
+                AttrPayload(
+                    value=value,
+                    embedding=_hash_encode(f"numeric:{value_float}:{sg.unit or ''}"),
+                    raw_text=(
+                        f"{value_float} {sg.unit}".strip() if sg.unit else str(value_float)
+                    ),
+                ),
+            )
+        elif isinstance(sg, TimeSubGoal):
+            start_str = sg.start or ""
+            end_str = sg.end or start_str
+            ts_pair = parse_ts_range(start_str, end_str)
+            if ts_pair is None:
+                continue
+            entry.time_ranges.append(ts_pair)
+            entry.add_attribute(
+                AttrType.TIME,
+                AttrPayload(
                     value=list(ts_pair),
                     embedding=_hash_encode(f"time:{start_str}:{end_str}"),
                     raw_text=f"{start_str}..{end_str}",
-                )
-                entry.add_attribute(AttrType.TIME, payload)
+                ),
+            )
+        elif isinstance(sg, RawSubGoal):
+            text = sg.description or ""
+            entry.add_attribute(
+                AttrType.RAW,
+                AttrPayload(
+                    value=text,
+                    embedding=_hash_encode(f"raw:{text}"),
+                    raw_text=text,
+                ),
+            )
 
-        entry.answer_token_len = len(answer.split())
-        self.cache.insert(entry)
-        return entry
+    entry.answer_token_len = len(answer.split())
+    return entry
 
 
 # ---------------------------------------------------------------------- #

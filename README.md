@@ -61,6 +61,34 @@ Swap `HashEchoLLM()` for any object implementing
 `.text`) — for example `attrsc.llm.base.MockLLM()` for a deterministic mock,
 or a real backend built with `attrsc.llm.build_llm(...)`.
 
+## Tier 1 attribute policy
+
+The default `AttrSC(gate_profile="typed")` gate compares the five explicit
+constraint types independently: `entity`, `category`, `time`, `numeric`, and
+`geo`. `raw` and `semantic` remain Tier-2-only. Explicit value conflicts are
+hard failures; a type missing on either side is unknown by default
+(`missing_attribute_policy="compatible"`). Use `"strict"` when missing typed
+evidence must also fail. The legacy predicate/content-token/answer-head checks
+remain available through `gate_profile="extended"`.
+
+## LM Arena evaluation
+
+The evaluator defaults to the project's primary local experiment models:
+`qwen3-embedding:8b` for lookup embeddings and `qwen3.5:9b` for miss-path
+generation. The fixed-cache benchmark measures lookup only, so it records the
+LLM as the primary miss-path model without generating answers for misses.
+
+```bash
+python -m attrsc.evaluation.lmarena \
+  --embedding-source ollama \
+  --embedding-model qwen3-embedding:8b \
+  --generation-model qwen3.5:9b \
+  --classes 100 --warmup-per-class 1 --test-per-class 4
+```
+
+Use `--embedding-source parquet` only for a secondary comparison against the
+embeddings bundled with `data/vCache_SemBenchmarkLmArena/train.parquet`.
+
 ## CLI
 
 A smoke entry point is shipped with the package:
@@ -85,6 +113,7 @@ attrsc/
 ├── typing/            # SubGoal, SubGoalPattern
 ├── decompose/         # AttrType, SubGoal, Decomposer, RuleBasedDecomposer
 ├── encoders/          # TextEncoder, TimeEncoder, NumericEncoder, GeoEncoder
+├── evaluation/        # SemBenchmarkLmArena fixed-cache evaluator
 ├── llm/               # LLMBackend, LLMResponse, HashEchoLLM, MockLLM, build_llm
 ├── cache/             # AttrSC (insert / lookup_two_tier), CacheEntry, tau_v5,
 │                      #   tier2_lookup, eviction, three_signal, aej

@@ -2,7 +2,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from baseline.vcache.vcache_wrapper import VCacheWrapper, _VerifiedProbe
+from baseline.vcache.vcache_wrapper import (
+    VCacheWrapper,
+    _LLMBackendInferenceEngine,
+    _VerifiedProbe,
+)
 
 
 def _unbuilt_wrapper(policy: str = "static") -> VCacheWrapper:
@@ -28,6 +32,7 @@ def _unbuilt_wrapper(policy: str = "static") -> VCacheWrapper:
         ({"threshold": -0.1}, "threshold"),
         ({"threshold": 1.1}, "threshold"),
         ({"comparison": "semantic"}, "comparison"),
+        ({"comparison": "llm"}, "judge_llm"),
     ],
 )
 def test_constructor_validates_configuration(monkeypatch, kwargs, message):
@@ -96,6 +101,118 @@ def test_verified_feedback_refreshes_metadata_before_update():
     assert fresh_metadata.observations == [(0.5, 1), (0.91, 1)]
     assert updates == [(3, fresh_metadata)]
     assert wrapper._last_verified_probe is None
+
+
+def test_llm_judge_adapter_uses_a_separate_deterministic_request():
+    requests = []
+
+    class JudgeLLM:
+        @staticmethod
+        def generate(prompt, *, system=None, **kwargs):
+            requests.append((prompt, system, kwargs))
+            return SimpleNamespace(
+                text="YES",
+                usage={"prompt_tokens": 17, "completion_tokens": 1},
+            )
+
+    engine = _LLMBackendInferenceEngine(JudgeLLM())
+
+    assert engine.create("compare these answers", "judge system") == "YES"
+    assert requests == [
+        ("compare these answers", "judge system", {"temperature": 0.0})
+    ]
+    assert engine.calls == 1
+    assert engine.usage == {"prompt_tokens": 17, "completion_tokens": 1}
+    assert engine.last_usage == {"prompt_tokens": 17, "completion_tokens": 1}
+
+
+def test_constructor_selects_upstream_llm_comparison_evaluator():
+    vcache = pytest.importorskip("vcache")
+
+    class JudgeLLM:
+        @staticmethod
+        def generate(prompt, *, system=None, **kwargs):
+            return SimpleNamespace(text="NO", usage={})
+
+    wrapper = VCacheWrapper(
+        capacity=0,
+        policy="verified",
+        comparison="llm",
+        judge_llm=JudgeLLM(),
+    )
+    try:
+        evaluator = wrapper._vcache.vcache_policy.similarity_evaluator
+        assert isinstance(evaluator, vcache.LLMComparisonSimilarityEvaluator)
+    finally:
+        wrapper.close()
+
+
+def test_llm_comparison_judges_explore_feedback_with_official_prompt():
+    vcache = pytest.importorskip("vcache")
+    requests = []
+
+    class JudgeLLM:
+        @staticmethod
+        def generate(prompt, *, system=None, **kwargs):
+            requests.append((prompt, system, kwargs))
+            return SimpleNamespace(
+                text="YES",
+                usage={"prompt_tokens": 23, "completion_tokens": 1},
+            )
+
+    judge_engine = _LLMBackendInferenceEngine(JudgeLLM())
+    evaluator = vcache.LLMComparisonSimilarityEvaluator(
+        inference_engine=judge_engine,
+    )
+    metadata = SimpleNamespace(response="cached answer", id_set=-1, observations=[])
+    updates = []
+
+    class Bayesian:
+        @staticmethod
+        def add_observation_to_metadata(similarity_score, is_correct, metadata):
+            metadata.observations.append((similarity_score, is_correct))
+
+    cache = SimpleNamespace(
+        get_metadata=lambda embedding_id: metadata,
+        update_metadata=lambda embedding_id, embedding_metadata: updates.append(
+            (embedding_id, embedding_metadata)
+        ),
+    )
+    wrapper = _unbuilt_wrapper("verified")
+    wrapper._judge_engine = judge_engine
+    wrapper._vcache = SimpleNamespace(
+        vcache_policy=SimpleNamespace(
+            cache=cache,
+            bayesian=Bayesian(),
+            similarity_evaluator=evaluator,
+        )
+    )
+    wrapper._last_verified_probe = _VerifiedProbe(
+        similarity=0.91,
+        embedding_id=3,
+        cached_response="cached answer",
+        cached_id_set=-1,
+    )
+
+    wrapper.write_back_verified_feedback("original query", "new answer")
+
+    assert metadata.observations == [(0.91, True)]
+    assert updates == [(3, metadata)]
+    assert wrapper.judge_calls == 1
+    assert wrapper.judge_usage == {"prompt_tokens": 23, "completion_tokens": 1}
+    assert len(requests) == 1
+    prompt, system, kwargs = requests[0]
+    assert prompt == (
+        "Answer 1: new answer\n\n"
+        "Answer 2: cached answer\n\n"
+        "Are these answers semantically equivalent?"
+    )
+    assert system == (
+        "You are a judge evaluating whether two answers are semantically equivalent. "
+        "Respond with only 'YES' if they convey the same meaning, or 'NO' if they "
+        "differ significantly."
+    )
+    assert kwargs == {"temperature": 0.0}
 
 
 def test_size_uses_upstream_cache_api():

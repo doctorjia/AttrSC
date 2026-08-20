@@ -21,7 +21,7 @@ smoke testing).
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from sentence_transformers import SentenceTransformer
@@ -70,10 +70,15 @@ class CortexWrapper:
         sim_threshold: float = 0.9,
         model_name: str = "all-MiniLM-L6-v2",
         judge_llm: "LLMBackend | None" = None,
+        sentence_model: Any | None = None,
     ) -> None:
         self.capacity = capacity
         self.sim_threshold = sim_threshold
-        self._model = SentenceTransformer(model_name, device="cpu")
+        self._model = (
+            sentence_model
+            if sentence_model is not None
+            else SentenceTransformer(model_name, device="cpu")
+        )
         self.judge_llm = judge_llm
         self._store: list[tuple[np.ndarray, str, str]] = []  # (emb, question, answer)
         self.hits = 0

@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from threading import Lock
 from typing import Any
 
 log = logging.getLogger(__name__)
@@ -56,6 +57,59 @@ class _VerifiedProbe:
     cached_id_set: int
 
 
+class _LLMBackendInferenceEngine:
+    """Adapt AttrSC's ``generate`` API to vCache's judge ``create`` API.
+
+    The official ``LLMComparisonSimilarityEvaluator`` accepts an inference
+    engine and issues a separate LLM request that compares the newly generated
+    response with the nearest cached response.  Keeping the adapter here lets
+    callers reuse any existing AttrSC-compatible LLM backend for that role.
+    """
+
+    def __init__(self, llm: Any) -> None:
+        self.llm = llm
+        self._lock = Lock()
+        self.calls = 0
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
+        self.last_usage: dict[str, int] = {}
+
+    def create(self, prompt: str, system_prompt: str | None = None) -> str:
+        response = self.llm.generate(
+            prompt,
+            system=system_prompt,
+            temperature=0.0,
+        )
+        text = getattr(response, "text", response)
+        if not isinstance(text, str):
+            raise TypeError("vCache judge LLM must return text or expose a string .text")
+
+        raw_usage = getattr(response, "usage", None) or {}
+        usage = {
+            "prompt_tokens": int(raw_usage.get("prompt_tokens", 0) or 0),
+            "completion_tokens": int(raw_usage.get("completion_tokens", 0) or 0),
+        }
+        with self._lock:
+            self.calls += 1
+            self.prompt_tokens += usage["prompt_tokens"]
+            self.completion_tokens += usage["completion_tokens"]
+            self.last_usage = usage
+        return text
+
+    @property
+    def usage(self) -> dict[str, int]:
+        with self._lock:
+            return {
+                "prompt_tokens": self.prompt_tokens,
+                "completion_tokens": self.completion_tokens,
+            }
+
+    @property
+    def latest_usage(self) -> dict[str, int]:
+        with self._lock:
+            return dict(self.last_usage)
+
+
 class VCacheWrapper:
     """Semantic cache backed by vCache with a local sentence-transformers encoder.
 
@@ -70,7 +124,12 @@ class VCacheWrapper:
         model_name: Sentence-transformers model for local embeddings.
         comparison: 'string' compares normalized answers, matching upstream's
                     classification setup; 'benchmark' compares ``id_set`` labels,
-                    matching upstream's SemBenchmark Arena/Search setup.
+                    matching upstream's SemBenchmark Arena/Search setup; 'llm'
+                    uses upstream's official LLM-as-judge evaluator on EXPLORE.
+        judge_llm:  AttrSC-compatible LLM backend used only when
+                    ``comparison='llm'``. The judge receives the new and cached
+                    answers in a separate request; it does not receive the input
+                    query.
     """
 
     def __init__(
@@ -81,6 +140,7 @@ class VCacheWrapper:
         threshold: float = 0.85,
         model_name: str = "BAAI/bge-base-en-v1.5",
         comparison: str = "string",
+        judge_llm: Any | None = None,
     ) -> None:
         if capacity < 0:
             raise ValueError("capacity must be non-negative")
@@ -90,8 +150,10 @@ class VCacheWrapper:
             raise ValueError("delta must be between 0 and 1")
         if not 0.0 <= threshold <= 1.0:
             raise ValueError("threshold must be between 0 and 1")
-        if comparison not in {"string", "benchmark"}:
-            raise ValueError("comparison must be 'string' or 'benchmark'")
+        if comparison not in {"string", "benchmark", "llm"}:
+            raise ValueError("comparison must be 'string', 'benchmark', or 'llm'")
+        if comparison == "llm" and judge_llm is None:
+            raise ValueError("comparison='llm' requires judge_llm")
 
         self.capacity = capacity
         self.policy_type = policy
@@ -99,11 +161,13 @@ class VCacheWrapper:
         self.threshold = threshold
         self.model_name = model_name
         self.comparison = comparison
+        self.judge_llm = judge_llm
 
         self._text_enc = None   # lazy-loaded sentence-transformers model
         self._vcache = None
         self._emb_engine = None
         self._inf_engine = None
+        self._judge_engine: _LLMBackendInferenceEngine | None = None
 
         self.hits = 0
         self.misses = 0
@@ -140,6 +204,7 @@ class VCacheWrapper:
             FIFOEvictionPolicy,
             HNSWLibVectorDB,
             InMemoryEmbeddingMetadataStorage,
+            LLMComparisonSimilarityEvaluator,
             NoEvictionPolicy,
             StringComparisonSimilarityEvaluator,
             VCache,
@@ -165,17 +230,23 @@ class VCacheWrapper:
         else:
             eviction = NoEvictionPolicy()
 
+        if self.comparison == "benchmark":
+            similarity_evaluator = BenchmarkComparisonSimilarityEvaluator()
+        elif self.comparison == "llm":
+            self._judge_engine = _LLMBackendInferenceEngine(self.judge_llm)
+            similarity_evaluator = LLMComparisonSimilarityEvaluator(
+                inference_engine=self._judge_engine,
+            )
+        else:
+            similarity_evaluator = StringComparisonSimilarityEvaluator()
+
         cfg = VCacheConfig(
             inference_engine=inf_engine,
             embedding_engine=emb_engine,
             vector_db=HNSWLibVectorDB(),
             embedding_metadata_storage=InMemoryEmbeddingMetadataStorage(),
             eviction_policy=eviction,
-            similarity_evaluator=(
-                BenchmarkComparisonSimilarityEvaluator()
-                if self.comparison == "benchmark"
-                else StringComparisonSimilarityEvaluator()
-            ),
+            similarity_evaluator=similarity_evaluator,
         )
 
         pol = (
@@ -494,6 +565,7 @@ class VCacheWrapper:
         self._vcache = None
         self._emb_engine = None
         self._inf_engine = None
+        self._judge_engine = None
         self._build_vcache()
 
     def best_match(self, query: str) -> tuple[str, float] | None:
@@ -527,6 +599,25 @@ class VCacheWrapper:
     def hit_rate(self) -> float:
         n = self.hits + self.misses
         return self.hits / n if n else 0.0
+
+    @property
+    def judge_calls(self) -> int:
+        """Number of separate LLM-as-judge requests made for EXPLORE feedback."""
+        return self._judge_engine.calls if self._judge_engine is not None else 0
+
+    @property
+    def judge_usage(self) -> dict[str, int]:
+        """Cumulative token usage from the optional LLM judge."""
+        if self._judge_engine is None:
+            return {"prompt_tokens": 0, "completion_tokens": 0}
+        return self._judge_engine.usage
+
+    @property
+    def last_judge_usage(self) -> dict[str, int]:
+        """Token usage from the most recently completed LLM judge request."""
+        if self._judge_engine is None:
+            return {}
+        return self._judge_engine.latest_usage
 
     @property
     def size(self) -> int:

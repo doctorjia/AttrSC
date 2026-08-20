@@ -100,6 +100,19 @@ def _format_examples(examples: Sequence[GenCacheExample]) -> str:
     return "\n\n====================\n\n".join(blocks)
 
 
+def _format_prompt_examples(examples: Sequence[GenCacheExample]) -> str:
+    """Format only prompts for guard synthesis.
+
+    A guard decides whether a request belongs to the prompt family; including
+    potentially very long responses wastes context and made local code models
+    prone to truncated Python output.
+    """
+    return "\n\n====================\n\n".join(
+        f"Example {index}\nPROMPT:\n{example.prompt}"
+        for index, example in enumerate(examples, start=1)
+    )
+
+
 def _response_text_and_usage(response: Any) -> tuple[str, LLMCallUsage]:
     text = getattr(response, "text", response)
     if not isinstance(text, str):
@@ -157,8 +170,19 @@ class CodeGenLLM:
         source = extract_python_source(text)
         return GeneratedSource(source=source, usage=usage)
 
-    def generate_guard(self, examples: Sequence[GenCacheExample]) -> GeneratedSource:
+    def generate_guard(
+        self,
+        examples: Sequence[GenCacheExample],
+        *,
+        reflection: str | None = None,
+    ) -> GeneratedSource:
         """Generate the restrictive regex/program guard stored with a cache."""
+        reflection_block = ""
+        if reflection:
+            reflection_block = (
+                "\nThe previous guard failed. Produce a corrected replacement after "
+                f"addressing this feedback:\n{reflection}\n"
+            )
         prompt = f"""Infer the common prompt structure in the examples below.
 
 Write a complete Python program that:
@@ -172,9 +196,14 @@ Write a complete Python program that:
 6. imports only from this allow-list: sys, re, json, ast, math, datetime,
    decimal, fractions, statistics, and string. Do not access files, the
    network, subprocesses, environment variables, or interpreter internals.
+7. remains compact (prefer fewer than 80 lines) and accepts every supplied
+   exemplar while still rejecting unrelated prompt families.
+8. uses Python ``re`` syntax only: use ``[\\s\\S]`` to match any character and
+   never use the JavaScript-only ``[^]`` pattern; compile only the final regex.
+{reflection_block}
 
 EXEMPLARS
-{_format_examples(examples)}
+{_format_prompt_examples(examples)}
 """
         return self._generate(prompt)
 
@@ -204,6 +233,8 @@ Write a complete Python program that:
 6. imports only from this allow-list: sys, re, json, ast, math, datetime,
    decimal, fractions, statistics, and string. Do not access files, the
    network, subprocesses, environment variables, or interpreter internals.
+7. remains compact (prefer fewer than 100 lines), avoids triple-quoted string
+   literals, and uses joined ordinary strings when constructing long output.
 {reflection_block}
 EXEMPLARS
 {_format_examples(examples)}
@@ -347,7 +378,10 @@ class ProgramExecutor:
                 if node.level or root not in self._ALLOWED_IMPORTS:
                     raise UnsafeProgramError(f"import from {node.module!r} is not allowed")
             elif isinstance(node, ast.Name):
-                if node.id.startswith("__") or node.id in self._BANNED_CALLS:
+                if (
+                    (node.id.startswith("__") and node.id != "__name__")
+                    or node.id in self._BANNED_CALLS
+                ):
                     raise UnsafeProgramError(f"name {node.id!r} is not allowed")
             elif isinstance(node, ast.Attribute):
                 if node.attr.startswith("__") or node.attr in self._BANNED_ATTRIBUTES:
@@ -396,9 +430,16 @@ class ProgramExecutor:
         return ProgramExecutionResult(ok=True, output=stdout, error=stderr[: self.max_output_chars])
 
 
-def guard_matches(output: str) -> bool:
-    """Interpret only explicit truth values from a generated prompt guard."""
+def guard_matches(output: str, *, upstream_stdout_semantics: bool = False) -> bool:
+    """Interpret a generated prompt guard's stdout.
+
+    Upstream GenCache calls ``bool(answer)`` on subprocess stdout, so even the
+    string ``"False"`` is accepted. The strict default retains the corrected
+    interpretation, while experiments can explicitly reproduce upstream.
+    """
     normalized = output.strip().lower()
+    if upstream_stdout_semantics:
+        return bool(normalized)
     return normalized in {"1", "true"}
 
 

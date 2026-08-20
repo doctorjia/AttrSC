@@ -150,8 +150,8 @@ def parse_ts_range(
 ) -> tuple[float, float] | None:
     """Parse ISO-8601 / year-only / year-month strings to (start_ts, end_ts).
 
-    Pure 4-digit year "2020" → [jan1_2020, jan1_2021) to avoid degenerate
-    Jaccard intervals. All other dates produce (ts, ts) point intervals.
+    Precision is preserved as a half-open interval: a year spans the full
+    year, a month spans the full month, and a date spans the full day.
 
     Uses stdlib only (re + datetime). No relative-date parsing — that
     capability is provided by attrhc.retrieval.doc_enricher in the legacy
@@ -163,15 +163,60 @@ def parse_ts_range(
     s_raw = start_str.strip()
     e_raw = (end_str if end_str is not None else start_str).strip()
 
-    s_ts = _parse_single_ts(s_raw)
-    if s_ts is None:
+    s_interval = _parse_single_interval(s_raw)
+    if s_interval is None:
         return None
-    e_ts = _parse_single_ts(e_raw) if e_raw != s_raw else s_ts
-    if e_ts is None:
-        e_ts = s_ts
+    e_interval = _parse_single_interval(e_raw) if e_raw != s_raw else s_interval
+    if e_interval is None:
+        e_interval = s_interval
+    s_ts = s_interval[0]
+    # Use the end of the expression's precision interval.  This makes a year
+    # a full year and a month a full month instead of a zero-width Jan-1 point.
+    e_ts = e_interval[1]
     if e_ts < s_ts:
         s_ts, e_ts = e_ts, s_ts
     return (s_ts, e_ts)
+
+
+def _parse_single_interval(text: str) -> tuple[float, float] | None:
+    """Return a half-open interval matching the precision of ``text``."""
+    if not text:
+        return None
+    m = _TS_YEAR_RE.match(text)
+    if m:
+        try:
+            year = int(m.group(1))
+            return (
+                datetime(year, 1, 1, tzinfo=timezone.utc).timestamp(),
+                datetime(year + 1, 1, 1, tzinfo=timezone.utc).timestamp(),
+            )
+        except Exception:
+            return None
+    m = _TS_YEARMONTH_RE.match(text)
+    if m:
+        try:
+            year, month = int(m.group(1)), int(m.group(2))
+            next_year, next_month = (year + 1, 1) if month == 12 else (year, month + 1)
+            return (
+                datetime(year, month, 1, tzinfo=timezone.utc).timestamp(),
+                datetime(next_year, next_month, 1, tzinfo=timezone.utc).timestamp(),
+            )
+        except Exception:
+            return None
+    m = _TS_YEARMONTHDAY_RE.match(text)
+    if m:
+        try:
+            from datetime import timedelta
+
+            start = datetime(
+                int(m.group(1)), int(m.group(2)), int(m.group(3)),
+                tzinfo=timezone.utc,
+            )
+            return (start.timestamp(), (start + timedelta(days=1)).timestamp())
+        except Exception:
+            return None
+    point = _parse_single_ts(text)
+    return (point, point) if point is not None else None
 
 
 def _parse_single_ts(text: str) -> float | None:

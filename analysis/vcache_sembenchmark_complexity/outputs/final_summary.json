@@ -1,0 +1,19 @@
+{
+  "source": "data/vCache_SemBenchmarkLmArena/train.parquet",
+  "query_rows": 63796,
+  "semantic_classes": 3500,
+  "primary_complex_queries": 30310,
+  "primary_complex_query_share": 0.47510815725123834,
+  "primary_simple_queries": 33486,
+  "primary_complex_classes": 1708,
+  "primary_complex_class_share": 0.488,
+  "low_confidence_classes_lt_0_8": 149,
+  "low_confidence_queries_lt_0_8": 2449,
+  "semantic_vs_structural_class_agreement": 0.6422857142857142,
+  "semantic_vs_structural_query_weighted_agreement": 0.6418897736535206,
+  "semantic_vs_broad_rule_class_agreement": 0.626,
+  "semantic_vs_broad_rule_query_weighted_agreement": 0.6218571697285096,
+  "classification_unit": "minimum-id canonical prompt per ID_Set, with one semantic label propagated to every paraphrase in that class",
+  "primary_method": "local qwen3.5:9b semantic adjudication at temperature 0 with validated JSON; complex means at least two atomic asks/subtasks, two substantive conditions/requirements, or a comparison/ranking/aggregation",
+  "important_caveat": "model-assisted analytical labels, not human gold annotations; aggregate structural-rule estimate is reported as a sensitivity check"
+}
