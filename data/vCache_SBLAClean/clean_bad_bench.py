@@ -177,3 +177,95 @@ def apply_fix(category: str, prompt: str) -> str:
     """Apply the category-specific stripper. Returns the cleaned prompt (may be '')."""
     stripper = _STRIPPERS[category]
     return stripper(prompt)
+
+
+def apply_cleaning(
+    df: pd.DataFrame, bad: dict[int, dict[str, Any]]
+) -> tuple[pd.DataFrame, pd.DataFrame, list[dict[str, Any]]]:
+    """Apply per-id actions. Mutates no inputs. Returns (main_df, residual_df, audit)."""
+    main_df = df.copy()
+    audit: list[dict[str, Any]] = []
+    rows_to_drop: list[int] = []
+    residual_rows: list[dict[str, Any]] = []
+
+    for prompt_id, entry in sorted(bad.items()):
+        category = entry["category"]
+        action = classify_action(category)
+        match_idx = main_df.index[main_df["id"] == prompt_id].tolist()
+        if not match_idx:
+            # id missing from df — record an audit warning, do not crash.
+            audit.append({
+                "id": prompt_id,
+                "class_id": entry["class_id"],
+                "category": category,
+                "severity": entry["severity"],
+                "action": "missing",
+                "prompt_before": entry["prompt_before"],
+                "prompt_after": None,
+                "embedding_inconsistent": False,
+                "note": "id not found in train.parquet",
+            })
+            continue
+        idx = match_idx[0]
+        row = main_df.loc[idx]
+        prompt_before = row["prompt"]
+
+        if action == "fix":
+            cleaned = apply_fix(category, prompt_before)
+            if cleaned == "":
+                # H category fallback: downgrade to delete.
+                rows_to_drop.append(idx)
+                audit.append({
+                    "id": int(prompt_id),
+                    "class_id": entry["class_id"],
+                    "category": category,
+                    "severity": entry["severity"],
+                    "action": "delete",
+                    "prompt_before": prompt_before,
+                    "prompt_after": "",
+                    "embedding_inconsistent": False,
+                    "note": "stripped to empty; downgraded fix → delete",
+                })
+            else:
+                main_df.at[idx, "prompt"] = cleaned
+                audit.append({
+                    "id": int(prompt_id),
+                    "class_id": entry["class_id"],
+                    "category": category,
+                    "severity": entry["severity"],
+                    "action": "fix",
+                    "prompt_before": prompt_before,
+                    "prompt_after": cleaned,
+                    "embedding_inconsistent": True,
+                })
+        elif action == "delete":
+            rows_to_drop.append(idx)
+            audit.append({
+                "id": int(prompt_id),
+                "class_id": entry["class_id"],
+                "category": category,
+                "severity": entry["severity"],
+                "action": "delete",
+                "prompt_before": prompt_before,
+                "prompt_after": None,
+                "embedding_inconsistent": False,
+            })
+        elif action == "move":
+            residual_rows.append(row.to_dict())
+            rows_to_drop.append(idx)
+            audit.append({
+                "id": int(prompt_id),
+                "class_id": entry["class_id"],
+                "category": category,
+                "severity": entry["severity"],
+                "action": "move",
+                "prompt_before": prompt_before,
+                "prompt_after": prompt_before,
+                "embedding_inconsistent": False,
+            })
+
+    if rows_to_drop:
+        main_df = main_df.drop(index=rows_to_drop).reset_index(drop=True)
+
+    residual_df = pd.DataFrame(residual_rows, columns=df.columns.tolist()) if residual_rows else df.iloc[0:0].copy()
+    return main_df, residual_df, audit
