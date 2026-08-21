@@ -107,3 +107,15 @@ def strip_c_meta(prompt: str) -> str:
             if end_idx != -1:
                 return rest_stripped[1:end_idx].strip()
     return rest_stripped.strip()
+
+
+_B_SYSTEM_RE = re.compile(
+    r"<SYSTEM>\s*(.*?)\s*</SYSTEM>", re.IGNORECASE | re.DOTALL
+)
+
+
+def strip_b_system(prompt: str) -> str:
+    """Strip <SYSTEM>...</SYSTEM> wrappers; preserve inner content."""
+    if not isinstance(prompt, str):
+        return prompt
+    return _B_SYSTEM_RE.sub(r"\1", prompt).strip()
