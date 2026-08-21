@@ -272,8 +272,18 @@ def apply_cleaning(
 
 
 def backup_parquet(src: Path) -> Path:
-    """Copy src to src.bak; returns the backup path."""
+    """Copy src to src.bak; returns the backup path.
+
+    Raises FileExistsError if the .bak already exists. Caller must remove
+    or rename the existing backup before re-running the cleaning script —
+    protects against accidentally destroying the only known-good baseline.
+    """
     bak = src.with_suffix(src.suffix + ".bak")
+    if bak.exists():
+        raise FileExistsError(
+            f"Backup already exists at {bak}. Remove or rename it before re-running "
+            f"the cleaning script to avoid destroying the known-good baseline."
+        )
     shutil.copy2(src, bak)
     return bak
 
@@ -312,9 +322,10 @@ def write_outputs(
     audit_path: Path,
 ) -> None:
     """Write main + residual parquets and the audit JSON. Asserts schema parity."""
-    assert list(df_main.columns) == list(df_residual.columns), (
-        f"Schema mismatch: main={list(df_main.columns)} residual={list(df_residual.columns)}"
-    )
+    if list(df_main.columns) != list(df_residual.columns):
+        raise ValueError(
+            f"Schema mismatch: main={list(df_main.columns)} residual={list(df_residual.columns)}"
+        )
     df_main.to_parquet(main_path, index=False)
     df_residual.to_parquet(residual_path, index=False)
     doc = {"metadata": _audit_metadata(audit, excel_path), "actions": audit}

@@ -1,4 +1,5 @@
 """Tests for data/vCache_SBLAClean/clean_bad_bench.py."""
+import shutil
 from pathlib import Path
 
 import pandas as pd
@@ -312,3 +313,66 @@ def test_write_outputs_round_trip(tmp_path):
     audit_doc = json.loads(audit_path.read_text())
     assert audit_doc["actions"] == audit
     assert "metadata" in audit_doc
+
+
+from unittest.mock import patch
+
+from data.vCache_SBLAClean.clean_bad_bench import run_clean
+
+
+def test_run_clean_end_to_end(tmp_path):
+    """End-to-end: load Excel → load parquet → apply cleaning → write outputs → backup created."""
+    # Set up inputs in tmp_path
+    excel_src = REPO_ROOT / "docs" / "bad_bench_data.xlsx"
+    parquet_src = REPO_ROOT / "data" / "vCache_SBLAClean" / "train.parquet"
+    backup_dst = tmp_path / "train.parquet.bak"
+    main_dst = tmp_path / "train.parquet"
+    residual_dst = tmp_path / "train_bad_bench_residual.parquet"
+    audit_dst = tmp_path / "bad_bench_audit.json"
+
+    # Seed main_dst with the real parquet so run_clean's pd.read_parquet(MAIN_PARQUET)
+    # call can read it. run_clean then overwrites main_dst in-place and creates
+    # backup_dst next to it. The real /root/AttrSC parquet is never touched.
+    shutil.copy2(parquet_src, main_dst)
+
+    # Patch the module constants to point at tmp_path
+    with patch(
+        "data.vCache_SBLAClean.clean_bad_bench.MAIN_PARQUET", main_dst
+    ), patch(
+        "data.vCache_SBLAClean.clean_bad_bench.BACKUP_PARQUET", backup_dst
+    ), patch(
+        "data.vCache_SBLAClean.clean_bad_bench.RESIDUAL_PARQUET", residual_dst
+    ), patch(
+        "data.vCache_SBLAClean.clean_bad_bench.AUDIT_PATH", audit_dst
+    ), patch(
+        "data.vCache_SBLAClean.clean_bad_bench.REPO_ROOT", tmp_path
+    ):
+        summary = run_clean(excel_src)
+
+    # Verify summary
+    assert summary["main_rows"] > 0
+    # 713 'move' IDs in the Excel, but 77 of them are absent from train.parquet
+    # (recorded as audit action="missing"). Only the 636 actually present land
+    # in the residual parquet.
+    assert summary["residual_rows"] == 636
+    assert summary["audit_total"] == 2481
+    assert summary["main_path"] == "train.parquet"  # REPO_ROOT-rel under tmp_path
+
+    # Verify outputs exist
+    assert main_dst.exists()
+    assert residual_dst.exists()
+    assert audit_dst.exists()
+    assert backup_dst.exists()
+    assert backup_dst.read_bytes()[:4] == b"PAR1"  # parquet magic bytes
+
+    # Verify schema parity
+    main_df = pd.read_parquet(main_dst)
+    residual_df = pd.read_parquet(residual_dst)
+    assert list(main_df.columns) == list(residual_df.columns)
+
+    # Verify audit JSON
+    audit_doc = json.loads(audit_dst.read_text())
+    assert audit_doc["metadata"]["total_actions"] == 2481
+    # 636 moves succeeded; the other 77 move IDs from the Excel were absent
+    # from train.parquet and recorded as action="missing".
+    assert audit_doc["metadata"]["move_count"] == 636
