@@ -9,13 +9,23 @@ venv/
 .mypy_cache/
 .ruff_cache/
 
-# data + artefacts
-data/
-datasets/
+# data + artefacts — ignore all contents of data/ and datasets/
+data/*
+datasets/*
 cache_store/
 *.pkl
 *.npy
 *.faiss
+
+# Whitelist metadata files under data/vCache_SBLAClean (track code/docs,
+# still ignore the large *.parquet data file itself).
+!data/vCache_SBLAClean/
+!data/vCache_SBLAClean/*.py
+!data/vCache_SBLAClean/*.md
+!data/vCache_SBLAClean/*.json
+# (do NOT whitelist *.parquet)
+# Catch-all for any *.parquet file anywhere (data/* doesn't recurse into subdirs).
+*.parquet
 
 # experiment outputs
 experiments/runs/
