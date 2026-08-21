@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from data.vCache_SBLAClean.clean_bad_bench import load_bad_bench
+from data.vCache_SBLAClean.clean_bad_bench import load_bad_bench, strip_c_meta
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXCEL_PATH = REPO_ROOT / "docs" / "bad_bench_data.xlsx"
@@ -36,3 +36,60 @@ def test_load_bad_bench_known_id():
     assert bad[730]["category"] == "C_Meta前缀污染"
     assert bad[730]["severity"] == "高"
     assert bad[730]["prompt_before"].startswith("Here is a semantically similar variation")
+
+
+def test_strip_c_meta_with_double_quotes():
+    s = 'Here is a semantically similar variation of the prompt:\n\n"Echoes of Intent"'
+    assert strip_c_meta(s) == "Echoes of Intent"
+
+
+def test_strip_c_meta_preserves_internal_newlines():
+    s = 'Here is a semantically similar variation of the prompt:\n\n"line1\nline2\nline3"'
+    assert strip_c_meta(s) == "line1\nline2\nline3"
+
+
+def test_strip_c_meta_i_will_respond_variant():
+    s = 'I will respond with a semantically similar variation of the prompt: \n\n"Hello world"'
+    assert strip_c_meta(s) == "Hello world"
+
+
+def test_strip_c_meta_curly_quotes():
+    s = 'Here is a semantically similar variation of the prompt:\n\n“Hello”'
+    assert strip_c_meta(s) == "Hello"
+
+
+def test_strip_c_meta_unclosed_quote_falls_back():
+    """If quote is unclosed, return the post-prefix text verbatim."""
+    s = 'Here is a semantically similar variation of the prompt:\n\nHello world'
+    assert strip_c_meta(s) == "Hello world"
+
+
+def test_strip_c_meta_no_match_returns_input():
+    """Non-C_Meta text should pass through unchanged."""
+    s = "What is the capital of France?"
+    assert strip_c_meta(s) == "What is the capital of France?"
+
+
+def test_strip_c_meta_heres_variant():
+    s = "Here's a semantically similar variation of the prompt:\n\n\"Hello world\""
+    assert strip_c_meta(s) == "Hello world"
+
+
+def test_strip_c_meta_reworded_prompt():
+    s = 'Here is a reworded prompt:\n\n"Create a hello world script"'
+    assert strip_c_meta(s) == "Create a hello world script"
+
+
+def test_strip_c_meta_reworded_version():
+    s = 'Here is a reworded version of the prompt:\n\n"Hello"'
+    assert strip_c_meta(s) == "Hello"
+
+
+def test_strip_c_meta_reworded_variation():
+    s = 'Here is a reworded variation of the prompt:\n\n"Hello"'
+    assert strip_c_meta(s) == "Hello"
+
+
+def test_strip_c_meta_sure_prefix():
+    s = 'Sure! Here is a semantically similar variation of the prompt:\n\n"Hello"'
+    assert strip_c_meta(s) == "Hello"

@@ -61,3 +61,49 @@ def load_bad_bench(excel_path: Path) -> dict[int, dict[str, Any]]:
         }
     wb.close()
     return bad
+
+
+import re
+
+_C_META_PREFIX_RE = re.compile(
+    r"^\s*(?:"
+    # Group A: standard "semantically similar variation" variants
+    r"here['’]?(?:\s+is|s)"
+    r"|i\s+will\s+respond\s+with"
+    r"|provide"
+    r"|generate"
+    r"|here\s+are(?:\s+(?:three|two|four|five|\d+))?\s+semantically\s+similar\s+variations?"
+    # Group B: "reworded" variants — same paraphrase intent, different phrasing
+    r"|here['’]?(?:\s+is|s)\s+a\s+reworded(?:\s+(?:prompt|version|variation))?"
+    r"|here\s+is\s+the\s+reworded\s+prompt"
+    # Group C: polite wrappers — strip prefix so the quoted query inside is recoverable
+    r"|sure!\s*here\s*is"
+    r")"
+    r"[^\n]*?(?:semantically\s+similar\s+variation|reworded(?:\s+(?:prompt|version|variation))?)?"
+    r"[^\n]*?:\s*\n*\s*",
+    re.IGNORECASE | re.DOTALL,
+)
+_QUOTE_CHARS = ('"', "“", "”")  # " "
+
+
+def strip_c_meta(prompt: str) -> str:
+    """Strip the 'semantically similar variation of the prompt' meta-instruction prefix and
+    return the quoted real query if present; otherwise return the post-prefix text.
+    """
+    if not isinstance(prompt, str):
+        return prompt
+    m = _C_META_PREFIX_RE.match(prompt)
+    if not m:
+        return prompt
+    rest = prompt[m.end():]
+    rest_stripped = rest.lstrip()
+    if not rest_stripped:
+        return ""
+    first = rest_stripped[0]
+    if first in _QUOTE_CHARS:
+        # Find matching closing quote (prefer same char if possible, else any quote).
+        for closer in (first, '"', "”"):
+            end_idx = rest_stripped.find(closer, 1)
+            if end_idx != -1:
+                return rest_stripped[1:end_idx].strip()
+    return rest_stripped.strip()
