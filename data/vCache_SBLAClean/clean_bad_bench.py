@@ -119,3 +119,34 @@ def strip_b_system(prompt: str) -> str:
     if not isinstance(prompt, str):
         return prompt
     return _B_SYSTEM_RE.sub(r"\1", prompt).strip()
+
+
+_H_SYSTEM_MARKER = "You are a helpful assistant that generates variations of a given prompt"
+_H_BLOCK_BACKTICK_RE = re.compile(
+    r"^\s*>\s*\n?\s*`\s*\n?"
+    + re.escape(_H_SYSTEM_MARKER)
+    + r".*?(?:\n`|\n```|$)",
+    re.IGNORECASE | re.DOTALL,
+)
+_H_BLOCK_FENCE_RE = re.compile(
+    r"^\s*>\s*\n?\s*```(?:markdown)?\s*\n?"
+    + re.escape(_H_SYSTEM_MARKER)
+    + r".*?(?:\n```|$)",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def strip_h_system_setting(prompt: str) -> str:
+    """Strip the leaked 'You are a helpful assistant that generates variations...' block.
+
+    The block may appear inside a single backtick fence (`...`) or triple-backtick
+    markdown fence. If after stripping nothing remains, returns '' (signals caller
+    to downgrade the action from fix to delete).
+    """
+    if not isinstance(prompt, str):
+        return prompt
+    for pat in (_H_BLOCK_FENCE_RE, _H_BLOCK_BACKTICK_RE):
+        m = pat.match(prompt)
+        if m:
+            return prompt[m.end():].strip()
+    return prompt.strip()

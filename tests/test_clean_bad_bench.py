@@ -3,7 +3,12 @@ from pathlib import Path
 
 import pytest
 
-from data.vCache_SBLAClean.clean_bad_bench import load_bad_bench, strip_b_system, strip_c_meta
+from data.vCache_SBLAClean.clean_bad_bench import (
+    load_bad_bench,
+    strip_b_system,
+    strip_c_meta,
+    strip_h_system_setting,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXCEL_PATH = REPO_ROOT / "docs" / "bad_bench_data.xlsx"
@@ -113,3 +118,48 @@ def test_strip_b_system_with_surrounding_text():
 def test_strip_b_system_no_match_returns_input():
     s = "no system tags here"
     assert strip_b_system(s) == "no system tags here"
+
+
+def test_strip_h_system_setting_backtick_block():
+    s = (
+        ">\n`You are a helpful assistant that generates variations of a given prompt. "
+        "Your task is to create a semantically similar prompt that asks for the same "
+        "information but is worded differently (but very similar!).\n"
+        "The variations should maintain the original intent and meaning of the prompt, "
+        "but use different wording, structure, or phrasing.\n"
+        "The answer should be the same as the original prompt.\n"
+        "Provide ONLY the reworded prompt without any explanations, notes, or additional text."
+    )
+    out = strip_h_system_setting(s)
+    # The block above IS the entire prompt; stripping it leaves empty string.
+    assert out == ""
+
+
+def test_strip_h_system_setting_markdown_fence():
+    s = (
+        ">\n```markdown\nYou are a helpful assistant that generates variations of a given prompt.\n"
+        "Provide ONLY the reworded prompt.\n```\n\nReal query starts here."
+    )
+    out = strip_h_system_setting(s)
+    assert "Real query starts here." in out
+    assert "You are a helpful assistant" not in out
+
+
+def test_strip_h_system_setting_no_match_returns_input():
+    s = "Just a regular prompt about cooking."
+    assert strip_h_system_setting(s) == s
+
+
+def test_strip_h_system_setting_real_id_31612_backtick():
+    """Real row from docs/bad_bench_data.xlsx — backtick-block variant, should strip to empty."""
+    bad = load_bad_bench(EXCEL_PATH)
+    out = strip_h_system_setting(bad[31612]["prompt_before"])
+    assert out == ""
+
+
+def test_strip_h_system_setting_real_id_31618_fence_truncated():
+    """Real row from docs/bad_bench_data.xlsx — fence variant, no closing backticks (truncated mid-sentence).
+    Must still strip the entire block to ''."""
+    bad = load_bad_bench(EXCEL_PATH)
+    out = strip_h_system_setting(bad[31618]["prompt_before"])
+    assert out == ""
