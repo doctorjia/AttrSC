@@ -324,15 +324,23 @@ def test_run_clean_end_to_end(tmp_path):
     """End-to-end: load Excel → load parquet → apply cleaning → write outputs → backup created."""
     # Set up inputs in tmp_path
     excel_src = REPO_ROOT / "docs" / "bad_bench_data.xlsx"
-    parquet_src = REPO_ROOT / "data" / "vCache_SBLAClean" / "train.parquet"
+    # Seed from the *pristine* pre-cleaning backup, never from train.parquet.
+    # train.parquet is the OUTPUT of the real cleaning run, so re-cleaning it is
+    # a no-op -- its 636 move-rows have already been relocated to the residual
+    # file and its 280 delete-rows are gone -- which would make the expected
+    # counts below all 0. The .bak is written once and never rewritten, so
+    # seeding from it keeps this test idempotent across repeated real runs.
+    parquet_src = REPO_ROOT / "data" / "vCache_SBLAClean" / "train.parquet.bak"
     backup_dst = tmp_path / "train.parquet.bak"
     main_dst = tmp_path / "train.parquet"
     residual_dst = tmp_path / "train_bad_bench_residual.parquet"
     audit_dst = tmp_path / "bad_bench_audit.json"
 
-    # Seed main_dst with the real parquet so run_clean's pd.read_parquet(MAIN_PARQUET)
+    # Seed main_dst with the pristine parquet so run_clean's pd.read_parquet(MAIN_PARQUET)
     # call can read it. run_clean then overwrites main_dst in-place and creates
     # backup_dst next to it. The real /root/AttrSC parquet is never touched.
+    if not parquet_src.exists():
+        pytest.skip(f"pristine source parquet not available: {parquet_src}")
     shutil.copy2(parquet_src, main_dst)
 
     # Patch the module constants to point at tmp_path
