@@ -150,3 +150,30 @@ def strip_h_system_setting(prompt: str) -> str:
         if m:
             return prompt[m.end():].strip()
     return prompt.strip()
+
+
+_CATEGORY_TO_ACTION: dict[str, str] = {
+    **{c: "fix" for c in FIX_CATEGORIES},
+    **{c: "delete" for c in DELETE_CATEGORIES},
+    **{c: "move" for c in MOVE_CATEGORIES},
+}
+
+
+def classify_action(category: str) -> str:
+    """Return 'fix' | 'delete' | 'move' based on the category from the Excel."""
+    if category not in _CATEGORY_TO_ACTION:
+        raise ValueError(f"Unknown category: {category!r}")
+    return _CATEGORY_TO_ACTION[category]
+
+
+_STRIPPERS = {
+    "C_Meta前缀污染": strip_c_meta,
+    "B_SYSTEM注入": strip_b_system,
+    "H_系统设定混入": strip_h_system_setting,
+}
+
+
+def apply_fix(category: str, prompt: str) -> str:
+    """Apply the category-specific stripper. Returns the cleaned prompt (may be '')."""
+    stripper = _STRIPPERS[category]
+    return stripper(prompt)

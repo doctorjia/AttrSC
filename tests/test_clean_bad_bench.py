@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from data.vCache_SBLAClean.clean_bad_bench import (
+    classify_action,
     load_bad_bench,
     strip_b_system,
     strip_c_meta,
@@ -163,3 +164,26 @@ def test_strip_h_system_setting_real_id_31618_fence_truncated():
     bad = load_bad_bench(EXCEL_PATH)
     out = strip_h_system_setting(bad[31618]["prompt_before"])
     assert out == ""
+
+
+def test_classify_action_fix_categories():
+    assert classify_action("C_Meta前缀污染") == "fix"
+    assert classify_action("B_SYSTEM注入") == "fix"
+    assert classify_action("H_系统设定混入") == "fix"
+
+
+def test_classify_action_delete_categories():
+    assert classify_action("A_Refusal混入") == "delete"
+
+
+def test_classify_action_move_categories():
+    assert classify_action("F_约束矛盾") == "move"
+    assert classify_action("F_约束歧义") == "move"
+    assert classify_action("D_方向反转") == "move"
+    assert classify_action("I_数字/列表漂移") == "move"
+    assert classify_action("G_长度极端发散") == "move"
+
+
+def test_classify_action_unknown_raises():
+    with pytest.raises(ValueError, match="Unknown category"):
+        classify_action("X_Unknown")
