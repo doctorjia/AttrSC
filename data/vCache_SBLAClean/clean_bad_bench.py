@@ -269,3 +269,98 @@ def apply_cleaning(
 
     residual_df = pd.DataFrame(residual_rows, columns=df.columns.tolist()) if residual_rows else df.iloc[0:0].copy()
     return main_df, residual_df, audit
+
+
+def backup_parquet(src: Path) -> Path:
+    """Copy src to src.bak; returns the backup path."""
+    bak = src.with_suffix(src.suffix + ".bak")
+    shutil.copy2(src, bak)
+    return bak
+
+
+def _audit_metadata(actions: list[dict[str, Any]], excel_path: Path) -> dict[str, Any]:
+    counts = {"fix": 0, "delete": 0, "move": 0, "missing": 0}
+    for a in actions:
+        counts[a["action"]] = counts.get(a["action"], 0) + 1
+    if excel_path.is_absolute():
+        try:
+            source_excel = str(excel_path.relative_to(REPO_ROOT))
+        except ValueError:
+            source_excel = str(excel_path)
+    else:
+        source_excel = str(excel_path)
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "source_excel": source_excel,
+        "source_sheet": EXCEL_SHEET,
+        "total_actions": len(actions),
+        "fix_count": counts["fix"],
+        "delete_count": counts["delete"],
+        "move_count": counts["move"],
+        "missing_count": counts.get("missing", 0),
+        "embedding_inconsistent_rows": sum(1 for a in actions if a.get("embedding_inconsistent")),
+    }
+
+
+def write_outputs(
+    df_main: pd.DataFrame,
+    df_residual: pd.DataFrame,
+    audit: list[dict[str, Any]],
+    excel_path: Path,
+    main_path: Path,
+    residual_path: Path,
+    audit_path: Path,
+) -> None:
+    """Write main + residual parquets and the audit JSON. Asserts schema parity."""
+    assert list(df_main.columns) == list(df_residual.columns), (
+        f"Schema mismatch: main={list(df_main.columns)} residual={list(df_residual.columns)}"
+    )
+    df_main.to_parquet(main_path, index=False)
+    df_residual.to_parquet(residual_path, index=False)
+    doc = {"metadata": _audit_metadata(audit, excel_path), "actions": audit}
+    audit_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2))
+
+
+def run_clean(excel_path: Path = EXCEL_PATH) -> dict[str, Any]:
+    """End-to-end: load Excel, load parquet, apply cleaning, write outputs. Returns summary."""
+    bad = load_bad_bench(excel_path)
+    df = pd.read_parquet(MAIN_PARQUET)
+    main_df, residual_df, audit = apply_cleaning(df, bad)
+    backup_parquet(MAIN_PARQUET)
+    write_outputs(
+        main_df, residual_df, audit,
+        excel_path=excel_path,
+        main_path=MAIN_PARQUET,
+        residual_path=RESIDUAL_PARQUET,
+        audit_path=AUDIT_PATH,
+    )
+    return {
+        "main_rows": len(main_df),
+        "residual_rows": len(residual_df),
+        "audit_total": len(audit),
+        "embedding_inconsistent": sum(1 for a in audit if a.get("embedding_inconsistent")),
+        "main_path": str(MAIN_PARQUET.relative_to(REPO_ROOT)),
+        "residual_path": str(RESIDUAL_PARQUET.relative_to(REPO_ROOT)),
+        "audit_path": str(AUDIT_PATH.relative_to(REPO_ROOT)),
+    }
+
+
+if __name__ == "__main__":
+    import argparse
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--excel", type=Path, default=EXCEL_PATH, help="bad_bench_data.xlsx path")
+    p.add_argument("--dry-run", action="store_true", help="Skip backup + writes; print summary only")
+    args = p.parse_args()
+    if args.dry_run:
+        bad = load_bad_bench(args.excel)
+        df = pd.read_parquet(MAIN_PARQUET)
+        main_df, residual_df, audit = apply_cleaning(df, bad)
+        print(json.dumps({
+            "main_rows": len(main_df),
+            "residual_rows": len(residual_df),
+            "audit_total": len(audit),
+            "embedding_inconsistent": sum(1 for a in audit if a.get("embedding_inconsistent")),
+        }, indent=2))
+    else:
+        summary = run_clean(args.excel)
+        print(json.dumps(summary, indent=2, ensure_ascii=False))

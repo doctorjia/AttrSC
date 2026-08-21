@@ -260,3 +260,55 @@ def test_apply_cleaning_audit_order_matches_input_rows():
     }
     _, _, audit = apply_cleaning(df, bad)
     assert [a["id"] for a in audit] == [1, 2]
+
+
+import json
+
+from data.vCache_SBLAClean.clean_bad_bench import (
+    backup_parquet, write_outputs, _audit_metadata,
+)
+
+
+def test_backup_parquet_creates_bak(tmp_path):
+    src = tmp_path / "src.parquet"
+    src.write_bytes(b"PARQUET_PLACEHOLDER")
+    bak = backup_parquet(src)
+    assert bak.exists()
+    assert bak.read_bytes() == b"PARQUET_PLACEHOLDER"
+    assert bak.name == "src.parquet.bak"
+
+
+def test_audit_metadata_counts_match():
+    meta = _audit_metadata(
+        actions=[
+            {"action": "fix"}, {"action": "fix"},
+            {"action": "delete"},
+            {"action": "move"}, {"action": "move"}, {"action": "move"},
+        ],
+        excel_path=Path("/tmp/x.xlsx"),
+    )
+    assert meta["fix_count"] == 2
+    assert meta["delete_count"] == 1
+    assert meta["move_count"] == 3
+    assert meta["total_actions"] == 6
+
+
+def test_write_outputs_round_trip(tmp_path):
+    df_main = _make_df([(1, "kept", 1), (2, "also kept", 2)])
+    df_residual = _make_df([(3, "moved", 3)])
+    audit = [{"id": 1, "action": "fix"}]
+    main_path = tmp_path / "main.parquet"
+    residual_path = tmp_path / "residual.parquet"
+    audit_path = tmp_path / "audit.json"
+    write_outputs(df_main, df_residual, audit, Path("/tmp/x.xlsx"), main_path, residual_path, audit_path)
+    assert main_path.exists()
+    assert residual_path.exists()
+    assert audit_path.exists()
+    loaded = pd.read_parquet(main_path)
+    assert loaded.shape[0] == 2
+    residual = pd.read_parquet(residual_path)
+    assert residual.shape[0] == 1
+    assert list(loaded.columns) == list(residual.columns)
+    audit_doc = json.loads(audit_path.read_text())
+    assert audit_doc["actions"] == audit
+    assert "metadata" in audit_doc
