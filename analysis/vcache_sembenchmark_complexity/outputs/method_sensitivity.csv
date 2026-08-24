@@ -1,4 +1,0 @@
-method,complex_classes,complex_class_share,complex_queries,complex_query_share,note
-Semantic adjudication (primary),1708,0.488,30310,0.47510815725123834,"Local qwen3.5:9b, temperature 0, canonical prompt per semantic class"
-Structural rules,1784,0.5097142857142857,31308,0.49075177127092606,"Explicit multi-ask, multi-step, enumeration, comparison, or aggregation signals"
-Broad rules incl. typed conditions,2337,0.6677142857142857,41674,0.6532384475515707,Structural rules plus at least two spaCy-recognized entities/numeric/time/location conditions

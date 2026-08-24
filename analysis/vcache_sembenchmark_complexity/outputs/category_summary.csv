@@ -1,6 +1,0 @@
-category,complex_primary,classes,queries,query_share,class_share
-Multiple asks / steps,True,1644,28812,0.4516270612577591,0.4697142857142857
-Multiple typed conditions,True,553,10366,0.16248667628064456,0.158
-Comparison / aggregation,True,108,1996,0.03128722803937551,0.030857142857142857
-Enumerated requirements,True,32,500,0.007837481973791461,0.009142857142857144
-Single / non-decomposable,False,1163,22122,0.3467615524484294,0.3322857142857143

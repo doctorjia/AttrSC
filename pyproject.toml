@@ -26,6 +26,11 @@ embeddings = [
     "transformers>=4.40",
     "torch>=2.1",
 ]
+vector_store = [
+    "openai>=1.30",
+    "pyarrow>=14",
+    "qdrant-client>=1.9",
+]
 openai_compat = [
     "openai>=1.30",  # also covers Anthropic-compatible & OpenAI-compatible (DeepSeek, Qwen API) endpoints via base_url override
 ]

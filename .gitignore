@@ -16,6 +16,15 @@ cache_store/
 *.pkl
 *.npy
 *.faiss
+*.bak
+
+# Local vector databases and derived similarity-mining artefacts.  These are
+# reproducible from the source dataset but are far too large for GitHub.
+**/qdrant*/
+**/hard_negative_candidates*/
+**/storage.sqlite
+**/storage.sqlite-shm
+**/storage.sqlite-wal
 
 # Whitelist metadata files under data/vCache_SBLAClean (track code/docs,
 # still ignore the large *.parquet data file itself).
@@ -30,6 +39,11 @@ cache_store/
 # experiment outputs
 experiments/runs/
 *.log
+*.nohup.out
+/results/
+
+# Generated analysis tables; keep analysis code, notebooks and reports.
+/analysis/**/outputs/
 
 # large model checkpoints (tracked via DVC or external storage)
 models/
@@ -43,3 +57,7 @@ baselines/semantic_caching/
 
 # historical / archived experiment outputs (not part of the paper repo)
 deprecated/results/
+/deprecated/cache_artifacts/
+
+# Independent upstream checkout (nested Git repository), not vendored here.
+/deprecated/baselines/semantic_caching/

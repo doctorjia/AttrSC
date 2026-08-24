@@ -89,6 +89,24 @@ python -m attrsc.evaluation.lmarena \
 Use `--embedding-source parquet` only for a secondary comparison against the
 embeddings bundled with `data/vCache_SemBenchmarkLmArena/train.parquet`.
 
+### Persist all LM Arena QA embeddings in Qdrant
+
+The streaming importer below embeds every `question` and `answer` in the
+cleaned 140K dataset with the local `qwen3-embedding:8b` Ollama model:
+
+```bash
+pip install -e '.[vector_store]'
+python scripts/embed_lmarena_qdrant.py
+```
+
+It writes two cosine collections, `lmarena_qa_queries_qwen3_embedding_8b` and
+`lmarena_qa_answers_qwen3_embedding_8b`, under
+`data/lmarena_arena_human_preference_140k_qa/qdrant_qwen3_embedding_8b/`.
+Both collections use the parquet row number as point ID and include the
+original text plus scalar metadata as payload. The atomic import manifest
+makes the command safe to resume. Pass `--qdrant-url http://localhost:6333`
+to target a separately running local Qdrant server.
+
 ## CLI
 
 A smoke entry point is shipped with the package:
