@@ -11,10 +11,11 @@ not change the standalone AttrSC production boundary.
 
 1. **Cluster database.** Prompt/response exemplars are grouped only when both
    prompt cosine exceeds `T_p` and response cosine exceeds `T_r`.
-2. **CodeGenLLM.** Once a cluster contains at least `nu` exemplars, the model
-   generates a restrictive prompt-structure guard and a Python program that
-   maps an input prompt to a newly constructed response. Synthesis uses at
-   most `3 * nu` cluster exemplars.
+2. **Bootstrap / CodeGenLLM.** The modified default (`nu=1`) stores the first
+   exemplar as a deterministic constant-response bootstrap program behind the
+   cluster-similarity guard. Once the cluster grows, the model replaces that
+   bootstrap with a restrictive prompt-structure guard and a Python program
+   that maps an input prompt to a newly constructed response.
 3. **ValidLLM.** The candidate program is executed on every guard-matching
    exemplar. ValidLLM returns one binary semantic-equivalence judgment per
    output. The program is stored only when at least a `gamma` fraction passes.
@@ -23,7 +24,8 @@ not change the standalone AttrSC production boundary.
 At lookup, prompt similarity selects a cluster. A hit requires a stored
 program, a positive guard result, and a successful program execution with a
 non-empty result other than the `None`/`null` failure sentinel. The wrapper
-does **not** return the nearest stored exemplar response.
+does not return the database value directly; single-example mode executes its
+bootstrap program. Set `nu=4` to reproduce the original synthesis prerequisite.
 
 ## Reproduction defaults
 
@@ -31,7 +33,7 @@ does **not** return the nearest stored exemplar response.
 |---|---|---:|
 | Prompt threshold `T_p` | `--gencache-prompt-sim` | `0.8` |
 | Response threshold `T_r` | `--gencache-output-sim` | `0.75` |
-| Minimum exemplars `nu` | `--gencache-min-examples` | `4` |
+| Minimum exemplars `nu` | `--gencache-min-examples` | `1` |
 | Validation fraction `gamma` | `--gencache-gamma` | `0.5` |
 | Code-generation attempts `rho` | `--gencache-max-reflections` | `30` |
 
@@ -66,4 +68,3 @@ timed-out, failing, or sentinel-producing program becomes a cache miss.
 
 - [Official GenCache repository](https://github.com/sarthak-chakraborty/GenCache)
 - [NeurIPS 2025 paper](https://openreview.net/forum?id=MHGViOjZ27)
-

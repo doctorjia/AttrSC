@@ -210,7 +210,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--cortex-threshold", type=float, default=0.9)
     parser.add_argument("--gencache-prompt-sim", type=float, default=0.8)
     parser.add_argument("--gencache-output-sim", type=float, default=0.75)
-    parser.add_argument("--gencache-min-examples", type=int, default=4)
+    parser.add_argument("--gencache-min-examples", type=int, default=1)
     parser.add_argument("--vcache-delta", type=float, default=0.02)
     parser.add_argument(
         "--ollama-url", default=os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")

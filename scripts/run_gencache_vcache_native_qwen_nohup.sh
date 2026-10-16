@@ -41,7 +41,7 @@ python "${DRIVER}" run \
   --out-dir "${OUT_DIR}" \
   --generation-model qwen3.5:9b \
   --baseline gencache \
-  --gencache-min-examples 4 \
+  --gencache-min-examples 1 \
   --gencache-max-reflections 3 \
   --gencache-upstream-guard-semantics \
   --max-new-tokens 2048 \

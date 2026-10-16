@@ -81,6 +81,10 @@ class KritesWrapper:
         model_name: str = "all-MiniLM-L6-v2",
         sentence_model: Any | None = None,
     ) -> None:
+        if capacity < 0:
+            raise ValueError("capacity must be non-negative")
+        if not 0.0 <= sigma_min <= threshold <= 1.0:
+            raise ValueError("require 0 <= sigma_min <= threshold <= 1")
         self.capacity = capacity
         self.threshold = threshold
         self.sigma_min = sigma_min
@@ -160,6 +164,30 @@ class KritesWrapper:
 
         Returns judge_usage dict with prompt_tokens / completion_tokens.
         """
+        _, judge_usage = self.verify_candidate(
+            query=query,
+            cached_q=cached_q,
+            cached_a=cached_a,
+            judge_llm=judge_llm,
+            promote=True,
+        )
+        return judge_usage
+
+    def verify_candidate(
+        self,
+        query: str,
+        cached_q: str,
+        cached_a: str,
+        judge_llm: "LLMBackend",
+        *,
+        promote: bool = False,
+    ) -> tuple[bool, dict]:
+        """Judge one grey-zone candidate and optionally promote it.
+
+        The returned boolean lets pairwise evaluators score Krites' verified
+        reuse decision immediately instead of discarding the asynchronous
+        promotion merely because an isolated episode has no later query.
+        """
         resp = judge_llm.generate(
             KRITES_JUDGE_TMPL.format(
                 cached_query=cached_q,
@@ -169,11 +197,12 @@ class KritesWrapper:
             system=KRITES_JUDGE_SYSTEM,
         )
         judge_usage = resp.usage or {}
-        if "yes" in resp.text.strip().lower()[:10]:
+        accepted = resp.text.strip().lower().split(maxsplit=1)[0].strip(".,:;!?") == "yes"
+        if accepted and promote:
             self.insert_dynamic(query, cached_a)
             self.promotions += 1
             log.debug("Krites: promoted '%s' → dynamic cache", query[:60])
-        return judge_usage
+        return accepted, judge_usage
 
     def reset(self) -> None:
         self._static.clear()

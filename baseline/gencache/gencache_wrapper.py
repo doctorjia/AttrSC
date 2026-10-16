@@ -13,10 +13,10 @@ Key differences from upstream:
 Algorithm:
   On insert: encode prompt+output, find cluster satisfying both thresholds
     (prompt_sim > 0.8 AND output_sim > 0.75). Create new cluster if none matches.
-  After a cluster accumulates nu exemplars: CodeGenLLM creates a prompt guard
-    and reusable Python response program. The program is executed on the
-    exemplars and ValidLLM accepts it only when at least gamma outputs match.
-    Failed programs are regenerated with ValidLLM reflection feedback.
+  The first cluster exemplar creates a deterministic constant-response
+    bootstrap program. When the cluster grows, CodeGenLLM upgrades it to a
+    prompt guard and reusable Python response program. The program is executed
+    on the exemplars and ValidLLM accepts it only when enough outputs match.
   On lookup: find a prompt-similar cluster, run its guard, then execute the
     validated program. Stored exemplar responses are never returned directly.
 
@@ -63,6 +63,7 @@ class ClusterDatabase:
         prompt_similarity_value: float = 0.8,
         output_similarity_value: float = 0.75,
         sentence_model: Any | None = None,
+        embed_outputs: bool = True,
     ) -> None:
         self.sentence_model = (
             sentence_model
@@ -71,6 +72,7 @@ class ClusterDatabase:
         )
         self.prompt_similarity_value = prompt_similarity_value
         self.output_similarity_value = output_similarity_value
+        self.embed_outputs = embed_outputs
 
         self.clusters: dict[int, list] = defaultdict(list)
         self.cluster_centers: dict[int, tuple] = {}
@@ -88,7 +90,7 @@ class ClusterDatabase:
         return self.sentence_model.encode(text).reshape(1, -1)
 
     def _encode_output(self, output: Any) -> np.ndarray | None:
-        if output is None:
+        if output is None or not self.embed_outputs:
             return None
         if isinstance(output, str):
             return self.sentence_model.encode(output).reshape(1, -1)
@@ -253,7 +255,9 @@ class GenCacheWrapper:
         output_sim:  Output cosine threshold (default 0.75 per paper).
         codegen_llm: LLM backend used in the CodeGenLLM role.
         valid_llm:   LLM backend used in the ValidLLM role.
-        min_examples: Minimum cluster exemplars nu before program generation.
+        min_examples: Minimum cluster exemplars before a cache program is
+                      available. The default 1 removes the former four-example
+                      prerequisite with a deterministic bootstrap program.
         validation_threshold: Required ValidLLM match fraction gamma.
         max_reflections: Maximum program-generation attempts rho, including
                          the initial attempt.
@@ -269,12 +273,13 @@ class GenCacheWrapper:
         output_sim: float = 0.75,
         codegen_llm: Any | None = None,
         valid_llm: Any | None = None,
-        min_examples: int = 4,
+        min_examples: int = 1,
         validation_threshold: float = 0.5,
         max_reflections: int = 30,
         upstream_guard_semantics: bool = False,
         program_timeout_s: float = 2.0,
         sentence_model: Any | None = None,
+        embed_outputs: bool = True,
     ) -> None:
         if min_examples < 1:
             raise ValueError("min_examples must be at least 1")
@@ -291,6 +296,7 @@ class GenCacheWrapper:
             prompt_similarity_value=prompt_sim,
             output_similarity_value=output_sim,
             sentence_model=sentence_model,
+            embed_outputs=embed_outputs,
         )
         self.min_examples = min_examples
         self.validation_threshold = validation_threshold
@@ -307,6 +313,10 @@ class GenCacheWrapper:
         self.inserts = 0
         self.program_executions = 0
         self.program_execution_failures = 0
+        # Evaluators may inspect the candidate set selected by the most recent
+        # lookup without repeating ClusterDatabase's full cluster scan.
+        self.last_lookup_cluster_id: int | None = None
+        self.last_lookup_entries: dict[Any, dict] = {}
 
     @property
     def size(self) -> int:
@@ -356,20 +366,41 @@ class GenCacheWrapper:
 
     def _cluster_examples(self, cluster_id: int) -> list[GenCacheExample]:
         entries = self._db.clusters.get(cluster_id, [])
-        # Upstream caps synthesis/validation context at 3 * nu exemplars.
-        limited = entries[: 3 * self.min_examples]
+        # Upstream caps synthesis/validation context at 3 * nu exemplars. Keep
+        # room for a bootstrap program to observe later examples when nu=1.
+        limited = entries[: max(3, 3 * self.min_examples)]
         return [
             GenCacheExample(prompt=str(elem[2]["prompt"]), response=str(elem[2]["output"]))
             for elem in limited
         ]
 
     def _maybe_generate_program(self, cluster_id: int) -> None:
-        if self._codegen is None or self._validator is None:
-            return
-        if cluster_id in self._programs:
-            return
         examples = self._cluster_examples(cluster_id)
         if len(examples) < self.min_examples:
+            return
+        existing = self._programs.get(cluster_id)
+        if existing is not None and not (
+            existing.bootstrap and len(examples) > existing.exemplar_count
+        ):
+            return
+
+        # One exemplar cannot identify a general prompt-to-response mapping.
+        # Store the only defensible deterministic program instead: return that
+        # exemplar's response after ClusterDatabase has already enforced prompt
+        # similarity.  A later exemplar triggers normal LLM synthesis below.
+        if len(examples) == 1:
+            response = examples[0].response
+            self._programs[cluster_id] = GenCacheProgram(
+                program_source=f"print({response!r})",
+                guard_source="print(True)",
+                validation_score=1.0,
+                exemplar_count=1,
+                generation_attempts=0,
+                bootstrap=True,
+            )
+            return
+
+        if self._codegen is None or self._validator is None:
             return
 
         guard = None
@@ -471,6 +502,7 @@ class GenCacheWrapper:
                     validation_score=validation.score,
                     exemplar_count=len(guarded_examples),
                     generation_attempts=attempt,
+                    bootstrap=False,
                 )
                 log.info(
                     "GenCache stored program for cluster %d (validation %.3f, %d exemplars)",
@@ -507,6 +539,12 @@ class GenCacheWrapper:
                 out_embs = [t[3] for t in kept if t[3] is not None]
                 new_o_center = np.mean(out_embs, axis=0) if out_embs else None
                 self._db.cluster_centers[cid] = (new_p_center, new_o_center)
+                existing = self._programs.get(cid)
+                if existing is not None and existing.bootstrap:
+                    # The constant program must never retain the response of
+                    # an exemplar that has just been evicted.
+                    self._programs.pop(cid, None)
+                    self._maybe_generate_program(cid)
             else:
                 del self._db.clusters[cid]
                 self._db.cluster_centers.pop(cid, None)
@@ -522,6 +560,8 @@ class GenCacheWrapper:
         a guard rejection, a program error, or a ``None`` sentinel is a miss.
         """
         cluster_id, entries = self._db.get_db(question)
+        self.last_lookup_cluster_id = cluster_id
+        self.last_lookup_entries = entries
         if cluster_id is None or not entries:
             self.misses += 1
             return None
@@ -572,6 +612,8 @@ class GenCacheWrapper:
         self.inserts = 0
         self.program_executions = 0
         self.program_execution_failures = 0
+        self.last_lookup_cluster_id = None
+        self.last_lookup_entries = {}
         if self._codegen is not None:
             self._codegen.calls = 0
             self._codegen.prompt_tokens = 0

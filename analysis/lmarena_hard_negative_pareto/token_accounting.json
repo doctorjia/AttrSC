@@ -1,0 +1,36 @@
+{
+  "benchmark": "vCache_LMArenaHardNegatives-query-pair-consensus",
+  "definition": {
+    "net_saved_tokens": "generation_avoided_tokens - judge_tokens - cache_construction_tokens",
+    "net_tokens_saved_per_evaluated_query": "net_saved_tokens / evaluated_query_events",
+    "fpr": "fp / (fp + tn)"
+  },
+  "query_counts": {
+    "prepared_unique_queries": 28309,
+    "unique_queries_covered_by_primary_pairs": 25001,
+    "evaluated_query_events": 388238,
+    "explanation": "The current isolated-pair evaluator runs both directions for 194,119 primary query pairs. Its token numerator therefore covers 388,238 cache-lookup query events, not a one-pass stream over 28,309 unique queries."
+  },
+  "generation_avoided_tokens": {
+    "gencache": 38414079,
+    "cortex": 15482163,
+    "krites": 53078390,
+    "vcache": 38415128,
+    "gptcache": 38414107,
+    "attrsc": 34431376
+  },
+  "cache_construction_tokens": {
+    "gencache": 0,
+    "cortex": 0,
+    "krites": 0,
+    "vcache": 0,
+    "gptcache": 0,
+    "attrsc": 0
+  },
+  "notes": [
+    "Generation-avoided totals count input prompt tokens plus canonical-answer output tokens for every predicted cache hit.",
+    "Judge tokens are read from each system's internal_llm.total_tokens in summary_all.json.",
+    "Local embedding computation is not denominated in LLM tokens and is therefore excluded.",
+    "Dividing by 28,309 would mix a repeated-event numerator with a unique-query denominator. A valid 28,309-query normalization requires a new run in which each prepared query is evaluated exactly once."
+  ]
+}

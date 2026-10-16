@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+<rect width="1600" height="1000" fill="#FFFFFF"/>
+<text x="170.0" y="58.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="34" font-weight="700" fill="#222222" text-anchor="start">Net tokens saved per evaluated query vs. false-positive rate</text>
+<text x="170.0" y="101.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="400" fill="#666666" text-anchor="start">Token numerator and denominator both cover 388,238 evaluated query events per method</text>
+<line x1="349.7" y1="155" x2="349.7" y2="820" stroke="#D9D9D9" stroke-width="1"/>
+<text x="349.7" y="862.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="400" fill="#666666" text-anchor="middle">10%</text>
+<line x1="709.2" y1="155" x2="709.2" y2="820" stroke="#D9D9D9" stroke-width="1"/>
+<text x="709.2" y="862.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="400" fill="#666666" text-anchor="middle">20%</text>
+<line x1="1068.6" y1="155" x2="1068.6" y2="820" stroke="#D9D9D9" stroke-width="1"/>
+<text x="1068.6" y="862.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="400" fill="#666666" text-anchor="middle">30%</text>
+<line x1="1428.1" y1="155" x2="1428.1" y2="820" stroke="#D9D9D9" stroke-width="1"/>
+<text x="1428.1" y="862.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="400" fill="#666666" text-anchor="middle">40%</text>
+<line x1="170" y1="763.4" x2="1500" y2="763.4" stroke="#D9D9D9" stroke-width="1"/>
+<text x="142.0" y="771.4" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="400" fill="#666666" text-anchor="end">-100</text>
+<line x1="170" y1="621.9" x2="1500" y2="621.9" stroke="#D9D9D9" stroke-width="1"/>
+<text x="142.0" y="629.9" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="400" fill="#666666" text-anchor="end">-50</text>
+<line x1="170" y1="480.4" x2="1500" y2="480.4" stroke="#8A8A8A" stroke-width="2" stroke-dasharray="9 8"/>
+<text x="142.0" y="488.4" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="400" fill="#666666" text-anchor="end">0</text>
+<line x1="170" y1="338.9" x2="1500" y2="338.9" stroke="#D9D9D9" stroke-width="1"/>
+<text x="142.0" y="346.9" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="400" fill="#666666" text-anchor="end">50</text>
+<line x1="170" y1="197.4" x2="1500" y2="197.4" stroke="#D9D9D9" stroke-width="1"/>
+<text x="142.0" y="205.4" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="400" fill="#666666" text-anchor="end">100</text>
+<line x1="170" y1="155" x2="170" y2="820" stroke="#222222" stroke-width="2"/>
+<line x1="170" y1="820" x2="1500" y2="820" stroke="#222222" stroke-width="2"/>
+<text x="835.0" y="908.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="25" font-weight="400" fill="#222222" text-anchor="middle">False-positive rate, FP / (FP + TN)  [lower is better]</text>
+<text x="50.0" y="487.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="25" font-weight="400" fill="#222222" text-anchor="middle" transform="rotate(-90 50.0 487.5)">Net tokens saved per evaluated query  [higher is better]</text>
+<text x="186.0" y="189.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="21" font-weight="700" fill="#0072B2" text-anchor="start">BETTER ↖</text>
+<polyline points="366.0,774.5 918.7,229.5 1001.7,200.4 1001.7,200.4 1001.7,200.4" fill="none" stroke="#0072B2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1349.5" cy="569.6" r="11" fill="#FFFFFF" stroke="#8C8C8C" stroke-width="4"/>
+<path d="M 366.0 761.5 L 379.0 774.5 L 366.0 787.5 L 353.0 774.5 Z" fill="#0072B2" stroke="#222222" stroke-width="2"/>
+<path d="M 918.7 216.5 L 931.7 229.5 L 918.7 242.5 L 905.7 229.5 Z" fill="#0072B2" stroke="#222222" stroke-width="2"/>
+<path d="M 1001.7 187.4 L 1014.7 200.4 L 1001.7 213.4 L 988.7 200.4 Z" fill="#0072B2" stroke="#222222" stroke-width="2"/>
+<path d="M 1001.7 187.4 L 1014.7 200.4 L 1001.7 213.4 L 988.7 200.4 Z" fill="#0072B2" stroke="#222222" stroke-width="2"/>
+<path d="M 1001.7 187.4 L 1014.7 200.4 L 1001.7 213.4 L 988.7 200.4 Z" fill="#0072B2" stroke="#222222" stroke-width="2"/>
+<line x1="366.0" y1="774.5" x2="386.0" y2="741.5" stroke="#0072B2" stroke-width="1.5"/>
+<text x="394.0" y="749.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="25" font-weight="700" fill="#0072B2" text-anchor="start">Cortex</text>
+<line x1="918.7" y1="229.5" x2="782.7" y2="193.5" stroke="#0072B2" stroke-width="1.5"/>
+<text x="790.7" y="201.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="25" font-weight="700" fill="#0072B2" text-anchor="start">AttrSC</text>
+<line x1="1349.5" y1="569.6" x2="1243.5" y2="534.6" stroke="#666666" stroke-width="1.5"/>
+<text x="1251.5" y="542.6" font-family="DejaVu Sans, Arial, sans-serif" font-size="25" font-weight="600" fill="#666666" text-anchor="start">Krites</text>
+<line x1="1001.7" y1="200.4" x2="1056.7" y2="265.4" stroke="#666666" stroke-width="1.5"/>
+<text x="1066.7" y="275.4" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" font-weight="600" fill="#666666" text-anchor="start">GenCache / GPTCache / vCache</text>
+<text x="1066.7" y="306.4" font-family="DejaVu Sans, Arial, sans-serif" font-size="21" font-weight="400" fill="#666666" text-anchor="start">(overlapping)</text>
+<path d="M 170 950 L 180 960 L 170 970 L 160 960 Z" fill="#0072B2" stroke="#222222" stroke-width="1.5"/>
+<text x="192.0" y="967.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="21" font-weight="400" fill="#222222" text-anchor="start">Pareto-efficient</text>
+<circle cx="415" cy="960" r="9" fill="#FFFFFF" stroke="#8C8C8C" stroke-width="3"/>
+<text x="433.0" y="967.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="21" font-weight="400" fill="#222222" text-anchor="start">Dominated</text>
+<text x="1500.0" y="967.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#0072B2" text-anchor="end">Frontier: Cortex → AttrSC → GenCache → GPTCache → vCache</text>
+</svg>

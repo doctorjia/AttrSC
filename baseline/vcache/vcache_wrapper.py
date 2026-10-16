@@ -16,8 +16,9 @@ This wrapper integrates vCache into the AttrSC experiment framework:
 
 Policy options:
   'verified' (default): VerifiedDecisionPolicy(delta) — true vCache.
-      Per-entry sigmoid model updated online. Needs ≥6 observations per entry to
-      stop always exploring. Provides formal error-rate guarantee: FP rate ≤ δ.
+      Per-entry sigmoid model updated online. During native Bayesian cold start,
+      a fixed similarity threshold permits immediate use of a newly stored entry;
+      after six observations the upstream verified decision rule takes over.
   'static': BenchmarkStaticDecisionPolicy(threshold) — vCache infrastructure
       (HNSW vector DB) with a fixed cosine threshold, equivalent to GPTCache.
 
@@ -29,11 +30,11 @@ Warmup/test protocol:
      - EXPLORE / MISS: vCache calls the BenchmarkInferenceEngine (returning gold_answer),
        updates the per-entry model (for 'verified') and returns is_hit=False.
 
-Note on 'verified' mode and hit rate: vCache needs ≥6 observations per entry before
-it can exploit confidently. With only 20 test paraphrases per question the first 6 will
-always explore (is_hit=False). This is correct vCache behaviour and reflects the ramp-up
-cost of online learning. For large-scale deployments (many queries per topic) vCache's
-hit rate converges well above GPTCache's at the same error bound.
+Note on 'verified' mode: upstream vCache always explores until an entry has six
+observations. This wrapper removes that storage-to-use prerequisite by default:
+before the Bayesian model is ready, entries whose cosine similarity reaches the
+configured threshold can be exploited immediately. The formal delta guarantee
+therefore applies only after the upstream Bayesian policy takes over.
 """
 from __future__ import annotations
 
@@ -55,6 +56,47 @@ class _VerifiedProbe:
     embedding_id: int
     cached_response: str
     cached_id_set: int
+
+
+class _ThresholdColdStartBayesian:
+    """Permit verified-policy exploitation before upstream's six observations.
+
+    Upstream metadata starts with two synthetic anchor observations and its
+    Bayesian algorithm hard-codes a six-observation minimum.  This adapter keeps
+    the upstream algorithm unchanged once it is ready, but uses the configured
+    cosine threshold during cold start.  Setting ``minimum_observations`` to six
+    reproduces upstream behavior.
+    """
+
+    _UPSTREAM_MIN_OBSERVATIONS = 6
+
+    def __init__(
+        self,
+        delegate: Any,
+        *,
+        threshold: float,
+        minimum_observations: int,
+    ) -> None:
+        self._delegate = delegate
+        self.threshold = threshold
+        self.minimum_observations = minimum_observations
+
+    def select_action(self, similarity_score: float, metadata: Any) -> Any:
+        native_action = self._delegate.select_action(
+            similarity_score=similarity_score,
+            metadata=metadata,
+        )
+        observation_count = len(getattr(metadata, "observations", ()))
+        if (
+            observation_count < self._UPSTREAM_MIN_OBSERVATIONS
+            and observation_count >= self.minimum_observations
+            and similarity_score >= self.threshold
+        ):
+            return type(native_action).EXPLOIT
+        return native_action
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._delegate, name)
 
 
 class _LLMBackendInferenceEngine:
@@ -130,6 +172,10 @@ class VCacheWrapper:
                     ``comparison='llm'``. The judge receives the new and cached
                     answers in a separate request; it does not receive the input
                     query.
+        minimum_observations_to_exploit: Number of per-entry observations needed
+                    before the cold-start similarity fallback may exploit. The
+                    default 0 removes the upstream six-observation prerequisite;
+                    set 6 to reproduce upstream cold-start behavior.
     """
 
     def __init__(
@@ -141,6 +187,7 @@ class VCacheWrapper:
         model_name: str = "BAAI/bge-base-en-v1.5",
         comparison: str = "string",
         judge_llm: Any | None = None,
+        minimum_observations_to_exploit: int = 0,
     ) -> None:
         if capacity < 0:
             raise ValueError("capacity must be non-negative")
@@ -154,6 +201,8 @@ class VCacheWrapper:
             raise ValueError("comparison must be 'string', 'benchmark', or 'llm'")
         if comparison == "llm" and judge_llm is None:
             raise ValueError("comparison='llm' requires judge_llm")
+        if minimum_observations_to_exploit < 0:
+            raise ValueError("minimum_observations_to_exploit must be non-negative")
 
         self.capacity = capacity
         self.policy_type = policy
@@ -162,6 +211,7 @@ class VCacheWrapper:
         self.model_name = model_name
         self.comparison = comparison
         self.judge_llm = judge_llm
+        self.minimum_observations_to_exploit = minimum_observations_to_exploit
 
         self._text_enc = None   # lazy-loaded sentence-transformers model
         self._vcache = None
@@ -249,11 +299,15 @@ class VCacheWrapper:
             similarity_evaluator=similarity_evaluator,
         )
 
-        pol = (
-            VerifiedDecisionPolicy(delta=self.delta)
-            if self.policy_type == "verified"
-            else BenchmarkStaticDecisionPolicy(threshold=self.threshold)
-        )
+        if self.policy_type == "verified":
+            pol = VerifiedDecisionPolicy(delta=self.delta)
+            pol.bayesian = _ThresholdColdStartBayesian(
+                pol.bayesian,
+                threshold=self.threshold,
+                minimum_observations=self.minimum_observations_to_exploit,
+            )
+        else:
+            pol = BenchmarkStaticDecisionPolicy(threshold=self.threshold)
 
         self._vcache = VCache(config=cfg, policy=pol)
         self._emb_engine = emb_engine

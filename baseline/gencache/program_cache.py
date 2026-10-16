@@ -78,6 +78,7 @@ class GenCacheProgram:
     validation_score: float
     exemplar_count: int
     generation_attempts: int
+    bootstrap: bool = False
 
 
 _CODEGEN_SYSTEM = """You are CodeGenLLM in the GenCache system. Infer a reusable,
@@ -233,7 +234,9 @@ Write a complete Python program that:
 6. imports only from this allow-list: sys, re, json, ast, math, datetime,
    decimal, fractions, statistics, and string. Do not access files, the
    network, subprocesses, environment variables, or interpreter internals.
-7. remains compact (prefer fewer than 100 lines), avoids triple-quoted string
+7. never calls eval, exec, compile, __import__, open, input, globals, locals,
+   vars, getattr, setattr, or delattr; parse and compute values explicitly.
+8. remains compact (prefer fewer than 100 lines), avoids triple-quoted string
    literals, and uses joined ordinary strings when constructing long output.
 {reflection_block}
 EXEMPLARS

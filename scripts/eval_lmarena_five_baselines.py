@@ -305,7 +305,7 @@ def _build_baseline(
     threshold: float,
     encoder: PrecomputedEncoder,
     llm: CountingOllamaLLM,
-    gencache_min_examples: int = 4,
+    gencache_min_examples: int = 1,
     gencache_max_reflections: int = 1,
     gencache_upstream_guard_semantics: bool = False,
 ) -> Any:
@@ -599,7 +599,7 @@ def run_baseline(args: argparse.Namespace) -> None:
                 "policy": "verified",
                 "delta": 0.02,
                 "feedback": "online benchmark ID_Set labels after real local-Qwen generation",
-                "minimum_observations_to_exploit": 6,
+                "minimum_observations_to_exploit": 0,
                 "initial_anchor_observations_per_entry": 2,
                 "exploit_hits": hits,
                 "explorations": total_explorations,
@@ -684,7 +684,7 @@ def parse_args() -> argparse.Namespace:
     run = sub.add_parser("run", parents=[common])
     run.add_argument("--baseline", choices=BASELINES, required=True)
     run.add_argument("--max-new-tokens", type=int)
-    run.add_argument("--gencache-min-examples", type=int, default=4)
+    run.add_argument("--gencache-min-examples", type=int, default=1)
     run.add_argument("--gencache-max-reflections", type=int, default=1)
     run.add_argument("--gencache-upstream-guard-semantics", action="store_true")
     run.add_argument("--vcache-online-feedback", action="store_true")

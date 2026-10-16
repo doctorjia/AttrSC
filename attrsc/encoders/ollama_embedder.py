@@ -79,6 +79,7 @@ class OllamaEmbedder:
         batch_size: int = 64,
         normalize: bool = True,
         timeout: float = 60.0,
+        max_retries: int = 2,
     ) -> None:
         from attrsc.llm.ollama import _default_base_url
 
@@ -88,6 +89,7 @@ class OllamaEmbedder:
         self.batch_size = batch_size
         self.normalize = normalize
         self.timeout = timeout
+        self.max_retries = max_retries
         self._dim = dim if dim is not None else _DEFAULT_DIMS.get(model, 4096)
         self._client: Any = None
 
@@ -109,6 +111,7 @@ class OllamaEmbedder:
                 api_key=api_key,
                 base_url=self.base_url,
                 timeout=self.timeout,
+                max_retries=self.max_retries,
             )
         return self._client
 

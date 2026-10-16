@@ -5,6 +5,7 @@ import pytest
 from baseline.vcache.vcache_wrapper import (
     VCacheWrapper,
     _LLMBackendInferenceEngine,
+    _ThresholdColdStartBayesian,
     _VerifiedProbe,
 )
 
@@ -33,6 +34,7 @@ def _unbuilt_wrapper(policy: str = "static") -> VCacheWrapper:
         ({"threshold": 1.1}, "threshold"),
         ({"comparison": "semantic"}, "comparison"),
         ({"comparison": "llm"}, "judge_llm"),
+        ({"minimum_observations_to_exploit": -1}, "minimum_observations"),
     ],
 )
 def test_constructor_validates_configuration(monkeypatch, kwargs, message):
@@ -50,6 +52,29 @@ def test_lookup_without_answer_is_read_only(monkeypatch):
 
     assert verified.lookup("verified query") == ("verified query", 0.9)
     assert static.lookup("static query") == ("static query", 0.8)
+
+
+def test_verified_cold_start_can_exploit_without_six_observations():
+    from enum import Enum
+
+    class Action(Enum):
+        EXPLORE = "explore"
+        EXPLOIT = "exploit"
+
+    delegate = SimpleNamespace(
+        select_action=lambda **kwargs: Action.EXPLORE,
+        add_observation_to_metadata=lambda **kwargs: None,
+    )
+    bayesian = _ThresholdColdStartBayesian(
+        delegate,
+        threshold=0.85,
+        minimum_observations=0,
+    )
+    metadata = SimpleNamespace(observations=[(0.0, 0), (1.0, 1)])
+
+    assert bayesian.select_action(0.91, metadata) is Action.EXPLOIT
+    assert bayesian.select_action(0.80, metadata) is Action.EXPLORE
+    assert bayesian.add_observation_to_metadata is delegate.add_observation_to_metadata
 
 
 def test_best_match_uses_public_cache_methods():
