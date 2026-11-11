@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "duplicate-query-causes",
+      "title": "完全相同 query 的来源",
+      "queries": [
+        {
+          "id": "duplicate-excess-decomposition",
+          "source": {
+            "label": "LM Arena 原始投票与清洗 QA",
+            "files": [
+              {
+                "label": "LM Arena 140k 原始 train parquet 分片"
+              },
+              {
+                "label": "LM Arena QA/train.parquet"
+              },
+              {
+                "label": "scripts/clean_lmarena_qa.py"
+              },
+              {
+                "label": "duplicate_query_causes.json"
+              }
+            ],
+            "metricDefinitions": [
+              {
+                "label": "重复增量",
+                "definition": "重复增量指每种最终 query 文本仅保留一条后减少的 QA 条数，共 22,596 条。"
+              }
+            ],
+            "filters": [
+              "清洗后全部 151,346 条 QA",
+              "query 按完全相同文本分组",
+              "每条原始投票选择其首个保留侧来比较对话输入"
+            ],
+            "caveats": [
+              "输入比较使用所选 conversation 中最终 assistant 回复之前的 role/text 消息，忽略 token 元数据。",
+              "不同投票或会话不能证明不同用户，也不能确定用户重复提问的动机。",
+              "三类数量是按先折叠 both_bad 双行、再折叠相同输入、最后折叠相同末轮文本得到的可加总分解。"
+            ],
+            "executedAt": "2026-10-21T15:02:16.817719+00:00",
+            "evidenceFlow": [
+              {
+                "kind": "validation",
+                "title": "覆盖与加总核对",
+                "detail": "原始 135,634 条投票的 ID 全部唯一；检查了 11,060 条跨投票重复 query 对应的所选对话；15,729 + 6,576 + 291 = 151,346 − 128,750 = 22,596。"
+              }
+            ]
+          },
+          "rows": [
+            {
+              "cause": "both_bad 拆分产生的第二条 QA",
+              "excess_rows": 15729
+            },
+            {
+              "cause": "相同对话输入出现在不同投票记录",
+              "excess_rows": 6576
+            },
+            {
+              "cause": "对话输入不同，但最后用户消息相同",
+              "excess_rows": 291
+            }
+          ],
+          "columns": [
+            {
+              "field": "cause",
+              "label": "来源"
+            },
+            {
+              "field": "excess_rows",
+              "label": "重复增量（QA 条）"
+            }
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "完整 QA 数据的重复增量分解；非抽样估计。",
+            "totalRows": 3
+          },
+          "methods": [
+            {
+              "language": "calculation",
+              "code": "151346 - 128750 = 22596\n15729 + 6576 + 291 = 22596"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

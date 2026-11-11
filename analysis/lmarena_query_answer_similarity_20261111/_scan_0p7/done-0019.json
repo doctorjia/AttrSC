@@ -1,0 +1,7 @@
+{
+  "outer_block": 19,
+  "compared_pairs": 81787904,
+  "stored_pairs": 25010,
+  "seconds": 4.323391239158809,
+  "max_matmul_einsum_difference": 7.748603820800781e-07
+}

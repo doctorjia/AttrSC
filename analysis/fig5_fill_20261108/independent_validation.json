@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "reviewer": "independent subagent fig5_protocol_audit",
+  "checks": [
+    "Results has 144 empty numeric cells",
+    "Historical_exposure has exactly five verified zero exposure points",
+    "All eight historical run N/H/class-proxy totals match independently inspected summaries",
+    "Cell_audit contains 144 unique keys",
+    "GenCache origin and zero-denominator limitations retained",
+    "Candidate flags remain separate from complete slice and human labels"
+  ]
+}

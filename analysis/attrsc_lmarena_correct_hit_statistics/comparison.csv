@@ -1,0 +1,11 @@
+Method,Hit Rate ↑,Hit Precision ↑,Recall ↑,FPR ↓,Net Tokens Saved / Query ↑
+"GPTCache (pairwise, threshold=0.85)",38.410%,40.105%,64.458%,30.230%,+51.71
+GenCache (pairwise),38.410%,40.105%,64.458%,30.230%,+51.71
+vCache (pairwise),38.410%,40.105%,64.458%,30.230%,+51.71
+AttrSC (pairwise),35.662%,40.638%,60.641%,27.817%,+45.78
+Cortex (pairwise),20.990%,51.390%,45.137%,13.407%,-158.54
+Krites (pairwise),50.682%,37.212%,78.918%,41.815%,-89.31
+GenCache (online),6.186%,40.442%,9.074%,5.079%,"-2,349.07"
+vCache (online),0.994%,53.300%,1.894%,0.644%,+2.73
+MVR-Cache (online),1.005%,47.622%,1.745%,0.725%,+2.41
+"GPTCache (pairwise replay, threshold=0.8)",100.000%,23.898%,100.000%,100.000%,+74.31

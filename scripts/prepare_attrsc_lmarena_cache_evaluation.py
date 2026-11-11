@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adapt attrsc_LMArena to the six-cache pair evaluator.
+"""Adapt AnswerReuse-Arena to the six-cache pair evaluator.
 
 The source benchmark already contains one row per exact prompt and one row per
 unique semantic pair.  This script therefore performs no relabelling: it maps
@@ -28,7 +28,7 @@ import pyarrow.parquet as pq
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SOURCE_DIR = REPO_ROOT / "data" / "attrsc_LMArena"
+DEFAULT_SOURCE_DIR = REPO_ROOT / "data" / "AnswerReuse-Arena"
 DEFAULT_EVALUATION_DIR = DEFAULT_SOURCE_DIR / "evaluation"
 DEFAULT_SHARED_DIR = REPO_ROOT / "results" / "attrsc_lmarena_six_caches" / "shared"
 DEFAULT_QDRANT_DIR = (
@@ -135,7 +135,7 @@ def _validate_source(
     if not np.isfinite(query_sim).all() or not np.isfinite(answer_sim).all():
         raise ValueError("pair similarities must be finite")
     if np.any(query_sim <= 0.8):
-        raise ValueError("attrsc_LMArena semantic pairs must satisfy query_sim > 0.8")
+        raise ValueError("AnswerReuse-Arena semantic pairs must satisfy query_sim > 0.8")
     if not np.array_equal(equivalent, answer_sim >= 0.8):
         raise ValueError("is_equivalent must equal answer_sim >= 0.8")
     if int(manifest["unique_query_count"]) != queries.num_rows:
@@ -269,7 +269,7 @@ def prepare_evaluation(
     manifest = {
         "schema_version": 1,
         "created_at": _utc_now(),
-        "benchmark": "attrsc_LMArena-unique-semantic-pairs",
+        "benchmark": "AnswerReuse-Arena-unique-semantic-pairs",
         "source": str(source_dir),
         "source_dataset_manifest_sha256": _sha256(source_dir / "dataset_manifest.json"),
         "source_queries_sha256": _sha256(source_dir / "train.parquet"),
@@ -280,7 +280,7 @@ def prepare_evaluation(
         ),
         "ground_truth": "ground_truth_label = int(answer_sim >= 0.8)",
         "answer_ambiguity": (
-            "not represented: attrsc_LMArena retains one canonical answer per exact prompt"
+            "not represented: AnswerReuse-Arena retains one canonical answer per exact prompt"
         ),
         "counts": {
             "source_rows": query_count,
@@ -380,7 +380,7 @@ def prepare_shared_vectors(
     sqlite_batch_size: int = 500,
     overwrite: bool = False,
 ) -> dict[str, Any]:
-    """Export only canonical attrsc_LMArena query vectors from local Qdrant."""
+    """Export only canonical AnswerReuse-Arena query vectors from local Qdrant."""
     if sqlite_batch_size < 1:
         raise ValueError("sqlite_batch_size must be positive")
     source_queries, _, source_manifest = _validate_source(source_dir)
@@ -483,7 +483,7 @@ def prepare_shared_vectors(
         "protocol": "shared exact-query embeddings for isolated pair episodes",
         "created_at": _utc_now(),
         "export_started_at": started_at,
-        "benchmark": "attrsc_LMArena-unique-semantic-pairs",
+        "benchmark": "AnswerReuse-Arena-unique-semantic-pairs",
         "queries": str(evaluation_queries),
         "queries_sha256": _sha256(evaluation_queries),
         "prepared_manifest_sha256": _sha256(evaluation_manifest),

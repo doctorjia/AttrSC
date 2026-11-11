@@ -1,0 +1,100 @@
+{
+  "created_at_hkt": "2026-11-08T14:04:16.651442+08:00",
+  "scope": "Table IV plus computable supplementary descriptive statistics; no new experiments or evaluation calls",
+  "dataset": {
+    "all_eligible_baseline_tokens": 46777767,
+    "baseline_tokens_by_split": {
+      "calibration": 9490544,
+      "test": 37287223
+    },
+    "eligible": 42572,
+    "eligible_both_bad": 14252,
+    "eligible_query_chars_quantiles": {
+      "max": 84390.0,
+      "min": 1.0,
+      "p50": 54.0,
+      "p95": 1122.449999999997
+    },
+    "eligible_zero_neighbor": 11595,
+    "exclusions": {
+      "unavailable_context": 8
+    },
+    "grouping_limit": "No inferred semantic families; exact normalized duplicates and observed source lineage only",
+    "groups": 36735,
+    "largest_group": 13,
+    "other_excluded": 0,
+    "prefix_needed": 5063,
+    "prefix_recovered": 5055,
+    "qa_rows": 151346,
+    "raw_battles": 135634,
+    "reference_invalid": null,
+    "reference_not_scored": 42572,
+    "reference_quality_status": "NOT_SCORED",
+    "reference_unresolved": null,
+    "reference_valid": null,
+    "selected": 42580,
+    "selected_both_bad": 14255,
+    "selected_normalized_query_excess": 1510,
+    "selected_sessions": 38217,
+    "split_requests": {
+      "calibration": 8542,
+      "test": 34030
+    },
+    "unavailable_context_excluded": 8
+  },
+  "split_group_counts": {
+    "calibration": 7347,
+    "test": 29388
+  },
+  "split_seed": 20261105,
+  "audit_status_snapshot": {
+    "status": "GROWING_UNFROZEN_POOL",
+    "unique_tasks": 11487,
+    "exposures": {
+      "common_no_cache": 25626,
+      "paired_reference": 44710,
+      "served": 44710
+    },
+    "committed_formal_events": 44710,
+    "complete_raw_runs": 5,
+    "expected_raw_runs": 252,
+    "audit_sample_frozen": false,
+    "formal_Terra_labels": 0,
+    "selection_complete": false,
+    "model_calls": 0,
+    "at_hkt": "2026-11-08T14:03:24.404321+08:00",
+    "scope_id": "4b2c22c02b75e6b8be57e022a0c8170a4860f025ab48c4a1d944039d9db840e4",
+    "active_methods": [
+      "gptcache",
+      "filtered_gptcache",
+      "cortex",
+      "krites",
+      "vcache",
+      "mvr_cache_online",
+      "attrsc"
+    ],
+    "top_level_answer_sources": 8
+  },
+  "original_table_iv_columns": [
+    "Workload",
+    "Cache",
+    "+/V",
+    "+/I",
+    "−/V",
+    "−/I",
+    "U",
+    "ΔR_hit (pp)",
+    "Δcredit (tokens/event)",
+    "Proxy rank",
+    "Human rank"
+  ],
+  "current_protocol_header": "Terra rank (AI reference)",
+  "table_source_thread": "01a1b9b8-a8f2-70b2-9bf6-85c84702bbea",
+  "experiment_thread": "01a1ac94-27be-7870-9ac9-fd1745011999",
+  "provenance": [
+    "results/attrsc_lmarena_paper_ai_audit_v2/m3/audit-pool-active7-v1/status.json",
+    "results/attrsc_lmarena_paper_v1/data/input_audit.json",
+    "results/attrsc_lmarena_paper_v1/data/split_manifest.json",
+    "results/attrsc_lmarena_paper_ai_audit_v2/m3/cost-snapshots/20261108T115702.json"
+  ]
+}

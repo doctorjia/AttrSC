@@ -1,0 +1,9 @@
+﻿Method,Config,Seed,N,HIT,MISS,HR_pct,Final_entries,Gross_reused_tokens,Gross_savings_pct,Online_aux_LLM_tokens,LLM_only_balance_tokens,LLM_only_balance_pct_B
+GPTCache,"{""cosine_threshold"": 0.82}",142,8542,1938,6604,22.687895106532427,6604,1875594,19.762765970001297,0,1875594,19.762765970001297
+Filtered GPTCache,"{""cosine_threshold"": 0.82}",142,8542,1767,6775,20.686022008897215,6775,1596674,16.82384065655246,0,1596674,16.82384065655246
+GenCache,,,,,,,,,,,,
+Cortex,"{""cosine_threshold"": 0.82}",142,8542,942,7600,11.027862327323811,7600,761019,8.018707884395246,2670269,-1909250,-20.11739263839881
+Krites,"{""cosine_threshold"": 0.8, ""grey_zone_width"": 0.0, ""static_prefix_requests"": 512}",142,8542,2287,6255,26.77358932334348,6255,2161140,22.771508145370802,0,2161140,22.771508145370802
+Reference vCache,"{""delta"": 0.01, ""min_real_observations"": 16, ""synthetic_anchor_count"": 2, ""fixed_cosine_fallback"": false}",142,8542,15,8527,0.17560290330133457,7647,1706,0.017975787267832066,0,1706,0.017975787267832066
+MVR-Cache-online,,,,,,,,,,,,
+AttrSC,,,,,,,,,,,,

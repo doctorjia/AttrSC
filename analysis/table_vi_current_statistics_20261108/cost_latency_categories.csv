@@ -1,0 +1,8 @@
+method,category,calls,input_tokens,output_tokens,seconds,gpu_seconds,optimizer_steps,note
+gptcache,embedding,8542,0,0,0.7573208073154092,0.0,0,event counters; embedding calls include cached query-vector access; physical embedding tokens are in separate receipts
+filtered_gptcache,embedding,8542,0,0,0.6032847622409463,0.0,0,event counters; embedding calls include cached query-vector access; physical embedding tokens are in separate receipts
+cortex,embedding,8542,0,0,0.7558018174022436,0.0,0,event counters; embedding calls include cached query-vector access; physical embedding tokens are in separate receipts
+cortex,judge,2112,2666045,4224,2219.513089388609,0.0,0,event counters; embedding calls include cached query-vector access; physical embedding tokens are in separate receipts
+krites,embedding,8542,0,0,0.7448976589366794,0.0,0,event counters; embedding calls include cached query-vector access; physical embedding tokens are in separate receipts
+vcache,embedding,25594,0,0,16878.66206777934,0.0,0,event counters; embedding calls include cached query-vector access; physical embedding tokens are in separate receipts
+vcache,training,242,0,0,1.308964910916984,0.0,7296,event counters; embedding calls include cached query-vector access; physical embedding tokens are in separate receipts

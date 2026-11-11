@@ -1,0 +1,57 @@
+{
+  "sources": [
+    {
+      "path": "/root/AttrSC/analysis/lmarena_query_answer_similarity_20261111/semantic_pairs_qsim_0p70_0p80.parquet",
+      "sha256": "f656c6009e5617d4483504453364194edf3c8ccf6b3d8b47f9748e6769a5958b"
+    },
+    {
+      "path": "/root/AttrSC/analysis/lmarena_query_answer_similarity_20261111/semantic_pairs_qsim_gt_0p80_recomputed.parquet",
+      "sha256": "8dc502daa949c087aa3ce1b8babfe5925033e9264c105544a444ed8389cc58f2"
+    }
+  ],
+  "population": "All 128750 exact-prompt-deduplicated questions from local LM Arena 140k-derived QA",
+  "scanned_query_pairs": 8288216875,
+  "included_query_pairs": 2129516,
+  "observed_query_range": [
+    0.7000000476837158,
+    0.9999845623970032
+  ],
+  "answer_proxy_threshold": 0.8,
+  "answer_filter": "none",
+  "low_query_pairs": 1872522,
+  "low_query_positive_pairs": 50625,
+  "high_query_pairs": 256994,
+  "high_query_positive_pairs": 61417,
+  "low_query_positive_fraction": 0.027035730421324823,
+  "high_query_positive_fraction": 0.23898223304824237,
+  "positive_prevalence_ratio": 8.839496078853548,
+  "high_query_negative_pairs": 195577,
+  "query_histogram_bin_width": 0.01,
+  "answer_histogram_bin_width": 0.05,
+  "histogram_display_clipping": {
+    "range": [
+      -1.0,
+      1.0
+    ],
+    "answer_values_clipped": 193,
+    "raw_answer_min": -0.11183321475982666,
+    "raw_answer_max": 1.0000007152557373,
+    "scope": "Histogram display only; all reported threshold statistics use original scores."
+  },
+  "histogram_counts_reconciled": true,
+  "figure_size_inches": [
+    9.6,
+    5.0
+  ],
+  "minimum_font_points": 10.8,
+  "minimum_font_points_at_7p2in_width": 8.100000000000001,
+  "limitations": [
+    "No answer distribution is claimed below query cosine 0.70.",
+    "No optimality or natural discontinuity at 0.80 is established.",
+    "Answer cosine >=0.80 is a proxy requiring independent calibration for reusability claims.",
+    "Lower-similarity pairs still contain 50,625 proxy positives; scarcity refers to prevalence, not their absolute count.",
+    "At query >0.80, 195,577 low-answer-similarity pairs remain useful contrasts and are retained in AnswerReuse-Arena.",
+    "All observations are pair-weighted; shared endpoints are not independent samples.",
+    "Recomputation includes one additional floating-point-boundary negative pair compared with the frozen 256,993-pair benchmark."
+  ]
+}

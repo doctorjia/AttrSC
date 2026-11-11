@@ -1,0 +1,45 @@
+{
+  "analysis_started_at": "2026-10-27T16:59:10.833693+00:00",
+  "dataset_created_at": "2026-08-27T18:17:03.754013+00:00",
+  "source_sha256": {
+    "train.parquet": "8d629621f87532715824541a03c63d1f211e3aecc1810f325ea7882520d216b1",
+    "semantic_pairs.parquet": "c7aacac6a428f79680b5ccede2d2c04b52489419a5f1d323d172b9936709ecc7"
+  },
+  "query_similarity_rule": "query_sim > 0.8",
+  "answer_similarity_rule": "answer_sim >= 0.8 versus answer_sim < 0.8",
+  "query_count": 42580,
+  "unique_undirected_pairs": 256993,
+  "zero_neighbor_queries": 11597,
+  "zero_neighbor_share": 0.27235791451385627,
+  "one_neighbor_queries": 12332,
+  "one_neighbor_share": 0.2896195396899953,
+  "N_le_5_share": 0.7624706434945984,
+  "N_mean": 12.071066228276186,
+  "N_max": 481,
+  "N_quantiles": {
+    "0.25": 0.0,
+    "0.5": 1.0,
+    "0.75": 5.0,
+    "0.9": 28.0,
+    "0.95": 68.0,
+    "0.99": 206.0
+  },
+  "observed_N_categories": 348,
+  "answer_ge_08_unique_pairs": 61417,
+  "answer_lt_08_unique_pairs": 195576,
+  "answer_eq_08_unique_pairs": 0,
+  "answer_ge_08_pair_rate": 0.23898316296552824,
+  "answer_lt_08_pair_rate": 0.7610168370344718,
+  "query_mean_answer_ge_08_rate_active": 0.298988270651908,
+  "validation": {
+    "manifest_checksums_match": true,
+    "unique_pairs_no_self_edges": true,
+    "all_endpoints_in_query_table": true,
+    "no_missing_scores": true,
+    "recomputed_counts_match_all_three_stored_count_columns": true,
+    "threshold_matches_stored_is_equivalent": true,
+    "degree_sum_equals_twice_pairs": true,
+    "group_totals_reconcile": true
+  },
+  "denominator": "For a group G, sum_i_in_G N_i. Each undirected pair contributes once per endpoint; both endpoints can be in different groups. N=0 ratios are null."
+}

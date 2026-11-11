@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plot the query-similarity distribution for attrsc_LMArena semantic pairs."""
+"""Plot the query-similarity distribution for AnswerReuse-Arena semantic pairs."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def main() -> None:
     parser.add_argument(
         "--input",
         type=Path,
-        default=Path("data/attrsc_LMArena/semantic_pairs.parquet"),
+        default=Path("data/AnswerReuse-Arena/semantic_pairs.parquet"),
     )
     parser.add_argument(
         "--output",
@@ -176,7 +176,7 @@ def main() -> None:
     text(
         draw,
         (80, 923),
-        f"Range: {min_value:.6f}–{max_value:.6f}  |  Source: data/attrsc_LMArena/semantic_pairs.parquet",
+        f"Range: {min_value:.6f}–{max_value:.6f}  |  Source: data/AnswerReuse-Arena/semantic_pairs.parquet",
         16,
         MUTED,
     )

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build attrsc_LMArena from all unique queries in semantic-similar pairs.
+"""Build AnswerReuse-Arena from all unique queries in semantic-similar pairs.
 
 Inclusion depends only on query cosine similarity. Answer cosine is computed
 for every retained unique query pair and used as its equivalence label; it is
@@ -45,7 +45,7 @@ DEFAULT_MINING_MANIFEST = (
     / "hard_negative_candidates_qwen3_embedding_8b/mining_manifest.json"
 )
 DEFAULT_REFERENCE = REPO_ROOT / "data/vCache_SBLAClean/train.parquet"
-DEFAULT_OUTPUT = REPO_ROOT / "data/attrsc_LMArena"
+DEFAULT_OUTPUT = REPO_ROOT / "data/AnswerReuse-Arena"
 DEFAULT_QUERY_COLLECTION = "lmarena_qa_queries_qwen3_embedding_8b"
 DEFAULT_ANSWER_COLLECTION = "lmarena_qa_answers_qwen3_embedding_8b"
 
@@ -385,7 +385,7 @@ def write_dataset(
         "id": pa.array(ids),
         "prompt": pc.take(source["question"], pa.array(canonical_ids)),
         "ID_Set": pa.array(ids),
-        "dataset_name": pa.array(["attrsc lm arena"] * row_count),
+        "dataset_name": pa.array(["AnswerReuse-Arena"] * row_count),
         "response_gpt-4.1-nano": pc.take(source["answer"], pa.array(canonical_ids)),
         "source_row_id": pa.array(canonical_ids),
         "source_occurrence_count": pa.array(occurrences),
@@ -409,7 +409,7 @@ def write_dataset(
     result = {
         "schema_version": 2,
         "created_at": _utc_now(),
-        "benchmark": "attrsc_LMArena",
+        "benchmark": "AnswerReuse-Arena",
         "source": str(source_path),
         "source_sha256": source_sha256 or _sha256(source_path),
         "embedding_model": embedding_model,

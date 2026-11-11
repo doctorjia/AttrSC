@@ -64,7 +64,7 @@ def test_scan_includes_all_pair_endpoints_without_answer_filter() -> None:
 def test_write_dataset_exactly_deduplicates_endpoint_prompts(tmp_path: Path) -> None:
     source_path = tmp_path / "source.parquet"
     reference_path = tmp_path / "reference.parquet"
-    output_dir = tmp_path / "attrsc_LMArena"
+    output_dir = tmp_path / "AnswerReuse-Arena"
     pq.write_table(
         pa.table(
             {
@@ -121,7 +121,7 @@ def test_write_dataset_exactly_deduplicates_endpoint_prompts(tmp_path: Path) -> 
 def test_duplicate_only_query_remains_in_benchmark(tmp_path: Path) -> None:
     source_path = tmp_path / "source.parquet"
     reference_path = tmp_path / "reference.parquet"
-    output_dir = tmp_path / "attrsc_LMArena"
+    output_dir = tmp_path / "AnswerReuse-Arena"
     pq.write_table(
         pa.table({"question": ["same", "same"], "answer": ["a", "b"]}),
         source_path,

@@ -38,6 +38,11 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from attrsc.llm.base import LLMResponse
+from scripts.cache_token_accounting import (
+    HIGH_LEVEL_METRIC_DEFINITIONS,
+    TOKEN_ACCOUNTING_VERSION,
+    token_savings,
+)
 
 
 SYSTEMS = ("gencache", "cortex", "krites", "vcache", "gptcache", "attrsc")
@@ -53,15 +58,6 @@ DEFAULT_TOKENIZER_DIR = (
     / "snapshots"
     / "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
 )
-HIGH_LEVEL_METRIC_DEFINITIONS = {
-    "net_saved_tokens": (
-        "generation_avoided_tokens - judge_tokens - cache_construction_tokens"
-    ),
-    "net_tokens_saved_per_evaluated_query": (
-        "net_saved_tokens / evaluated_query_events"
-    ),
-    "fpr": "fp / (fp + tn)",
-}
 
 
 @dataclass(frozen=True)
@@ -1468,14 +1464,18 @@ def compute_high_level_metrics(
     *,
     cache_construction_tokens: int = 0,
 ) -> dict[str, int | float]:
-    """Compute the Pareto experiment's token-savings metric and FPR."""
+    """Credit only correct hits in net savings; retain gross avoidance and FPR."""
     generation_avoided_tokens = 0
+    correct_hit_avoided_tokens = 0
     for record in records:
         if not record["predicted_hit"]:
             continue
         query_id = int(record["test_query_id"])
         try:
-            generation_avoided_tokens += generation_token_counts[query_id]
+            tokens = generation_token_counts[query_id]
+            generation_avoided_tokens += tokens
+            if record["outcome"] == "tp":
+                correct_hit_avoided_tokens += tokens
         except KeyError as exc:
             raise ValueError(
                 f"trace references test_query_id absent from queries.parquet: {query_id}"
@@ -1497,19 +1497,13 @@ def compute_high_level_metrics(
     if evaluated_query_events != int(metrics["decisions"]):
         raise ValueError("evaluated-query denominator disagrees with trace decisions")
     judge_tokens = int((summary.get("internal_llm") or {}).get("total_tokens", 0))
-    net_saved_tokens = (
-        generation_avoided_tokens - judge_tokens - cache_construction_tokens
-    )
     return {
-        "generation_avoided_tokens": generation_avoided_tokens,
-        "judge_tokens": judge_tokens,
-        "cache_construction_tokens": cache_construction_tokens,
-        "net_saved_tokens": net_saved_tokens,
-        "evaluated_query_events": evaluated_query_events,
-        "net_tokens_saved_per_evaluated_query": (
-            net_saved_tokens / evaluated_query_events
-            if evaluated_query_events
-            else 0.0
+        **token_savings(
+            generation_avoided_tokens=generation_avoided_tokens,
+            correct_hit_avoided_tokens=correct_hit_avoided_tokens,
+            judge_tokens=judge_tokens,
+            cache_construction_tokens=cache_construction_tokens,
+            evaluated_query_events=evaluated_query_events,
         ),
         "fpr": fpr,
     }
@@ -1769,6 +1763,7 @@ def aggregate(args: argparse.Namespace) -> None:
         }
 
     token_accounting = {
+        "version": TOKEN_ACCOUNTING_VERSION,
         "definition": HIGH_LEVEL_METRIC_DEFINITIONS,
         "data_dir": str(accounting_data_dir),
         **token_provenance,
@@ -1777,6 +1772,7 @@ def aggregate(args: argparse.Namespace) -> None:
                 "Generation-avoided totals count chat-template input tokens plus "
                 "canonical-answer output tokens for every predicted cache hit (TP + FP)."
             ),
+            "Net savings credit only correct_hit_avoided_tokens (TP); incorrect hits receive zero credit.",
             (
                 "Judge tokens are summed from trace llm_usage into each system's "
                 "internal_llm.total_tokens."

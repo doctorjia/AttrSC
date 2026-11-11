@@ -1,0 +1,268 @@
+{
+  "status": "PLANNING_ONLY_NOT_BENCHMARKED_NOT_A_COMPLETION_GUARANTEE",
+  "planning_date_hkt": "2026-11-11",
+  "frozen_plan_id": "5d285d32484bfed29962596084e09845ed7fd97692cfe1d20bdee6f24634b0d3",
+  "scope": {
+    "methods": 8,
+    "calibration_trajectories": 288,
+    "test_trajectories_max": 72,
+    "logical_trajectories_max": 456,
+    "tables": 9,
+    "figures": 1
+  },
+  "hardware": {
+    "gpu": "Tesla V100-SXM2-32GB",
+    "vcpus": 8,
+    "ram_gib_approx": 38
+  },
+  "historical_unbounded_hash_costs": [
+    {
+      "method": "gptcache",
+      "wall_hours": 1.8093140363488864,
+      "hash_hours": 1.5597504828911688,
+      "hash_fraction": 0.8620673092431619
+    },
+    {
+      "method": "filtered_gptcache",
+      "wall_hours": 3.4249877618310145,
+      "hash_hours": 2.7961876338120137,
+      "hash_fraction": 0.8164080657377761
+    },
+    {
+      "method": "cortex",
+      "wall_hours": 2.51355109719068,
+      "hash_hours": 1.7131268378494617,
+      "hash_fraction": 0.6815564003310582
+    },
+    {
+      "method": "krites",
+      "wall_hours": 5.652325324963571,
+      "hash_hours": 1.5463802974081289,
+      "hash_fraction": 0.2735830314965275
+    },
+    {
+      "method": "vcache",
+      "wall_hours": 6.6437759659516935,
+      "hash_hours": 1.8511676469248617,
+      "hash_fraction": 0.2786318588121882
+    }
+  ],
+  "historical_unbounded_mvr": [
+    {
+      "config_id": "04d484f16640",
+      "events": 8542,
+      "capacity": null,
+      "event_phase_hours": 15.824344589126866,
+      "hash_hours": 3.8870237304860105,
+      "category_hours": {
+        "embedding": 7.6540377839975475,
+        "reindex": 0.7730611267023616,
+        "training": 3.3624988582114588
+      },
+      "training_updates": 34,
+      "training_hours_times_36_scenario": 121.04995889561252
+    },
+    {
+      "config_id": "137cc8d5a909",
+      "events": 8542,
+      "capacity": null,
+      "event_phase_hours": 13.221675036665467,
+      "hash_hours": 3.8969130626851176,
+      "category_hours": {
+        "embedding": 5.009105234442589,
+        "reindex": 0.7748709833070946,
+        "training": 3.394204452489244
+      },
+      "training_updates": 34,
+      "training_hours_times_36_scenario": 122.19136028961279
+    }
+  ],
+  "workload_scenario": {
+    "semcache_n_unverified_historical_count": 63796,
+    "external_n_each_proposed_not_frozen": 10000,
+    "events": {
+      "E1": 2460096,
+      "E2_max": 2450160,
+      "E3_scenario": 1531104,
+      "E6_max": 408360,
+      "E7_max": 408360,
+      "E9_scenario": 480000
+    },
+    "total_replay_events": 7738080,
+    "excludes": [
+      "E0 reference exposure",
+      "E4 historical directed pairs",
+      "E5 snapshot lookups",
+      "offline audit tasks"
+    ]
+  },
+  "deadline_budgets_not_estimates": {
+    "engineering_hours": 24,
+    "execution_hours": 108,
+    "statistics_and_delivery_hours": 12,
+    "contingency_hours": 24,
+    "total_hours": 168,
+    "required_aggregate_replay_events_per_second": 19.90246913580247,
+    "mvr_events_scenario": 865170,
+    "mvr_lane_budget_hours": 86,
+    "mvr_required_mean_seconds_per_event": 0.3578487464891293,
+    "other_gpu_windows_hours": 22
+  },
+  "api_judge_scenarios": [
+    {
+      "unique_tasks": 100000,
+      "assumed_mean_seconds": 4,
+      "configured_concurrency": 16,
+      "assumed_effective_fraction": 0.7,
+      "hours": 9.920634920634921,
+      "peak_usd_no_prompt_cache": 69.0,
+      "peak_usd_with_20pct_usage_allowance": 82.8
+    },
+    {
+      "unique_tasks": 100000,
+      "assumed_mean_seconds": 4,
+      "configured_concurrency": 32,
+      "assumed_effective_fraction": 0.7,
+      "hours": 4.9603174603174605,
+      "peak_usd_no_prompt_cache": 69.0,
+      "peak_usd_with_20pct_usage_allowance": 82.8
+    },
+    {
+      "unique_tasks": 100000,
+      "assumed_mean_seconds": 4,
+      "configured_concurrency": 64,
+      "assumed_effective_fraction": 0.7,
+      "hours": 2.4801587301587302,
+      "peak_usd_no_prompt_cache": 69.0,
+      "peak_usd_with_20pct_usage_allowance": 82.8
+    },
+    {
+      "unique_tasks": 500000,
+      "assumed_mean_seconds": 4,
+      "configured_concurrency": 16,
+      "assumed_effective_fraction": 0.7,
+      "hours": 49.60317460317461,
+      "peak_usd_no_prompt_cache": 345.0,
+      "peak_usd_with_20pct_usage_allowance": 414.0
+    },
+    {
+      "unique_tasks": 500000,
+      "assumed_mean_seconds": 4,
+      "configured_concurrency": 32,
+      "assumed_effective_fraction": 0.7,
+      "hours": 24.801587301587304,
+      "peak_usd_no_prompt_cache": 345.0,
+      "peak_usd_with_20pct_usage_allowance": 414.0
+    },
+    {
+      "unique_tasks": 500000,
+      "assumed_mean_seconds": 4,
+      "configured_concurrency": 64,
+      "assumed_effective_fraction": 0.7,
+      "hours": 12.400793650793652,
+      "peak_usd_no_prompt_cache": 345.0,
+      "peak_usd_with_20pct_usage_allowance": 414.0
+    },
+    {
+      "unique_tasks": 1000000,
+      "assumed_mean_seconds": 4,
+      "configured_concurrency": 16,
+      "assumed_effective_fraction": 0.7,
+      "hours": 99.20634920634922,
+      "peak_usd_no_prompt_cache": 690.0,
+      "peak_usd_with_20pct_usage_allowance": 828.0
+    },
+    {
+      "unique_tasks": 1000000,
+      "assumed_mean_seconds": 4,
+      "configured_concurrency": 32,
+      "assumed_effective_fraction": 0.7,
+      "hours": 49.60317460317461,
+      "peak_usd_no_prompt_cache": 690.0,
+      "peak_usd_with_20pct_usage_allowance": 828.0
+    },
+    {
+      "unique_tasks": 1000000,
+      "assumed_mean_seconds": 4,
+      "configured_concurrency": 64,
+      "assumed_effective_fraction": 0.7,
+      "hours": 24.801587301587304,
+      "peak_usd_no_prompt_cache": 690.0,
+      "peak_usd_with_20pct_usage_allowance": 828.0
+    }
+  ],
+  "api_assumptions": {
+    "input_tokens_per_task": 1500,
+    "output_tokens_per_task": 200,
+    "peak_input_usd_per_million": 0.3,
+    "peak_output_usd_per_million": 1.2,
+    "model": "deepseek-flash",
+    "price_source": "https://api-docs.deepseek.com/quick_start/pricing/",
+    "online_calls_excluded_from_judge_scenarios": true,
+    "example_online_100k_calls_5000_input_800_output_peak_usd": 246.0
+  },
+  "terra_scenarios_not_prescribed_sample_sizes": [
+    {
+      "unique_tasks_scenario": 5000,
+      "hours_at_historical_two_worker_rate": 25.608010691446843,
+      "total_tokens_at_historical_rate": 323987122.3021583,
+      "llama_hours_at_historical_serial_rate": 7.021340373441945,
+      "currency_cost": null
+    },
+    {
+      "unique_tasks_scenario": 10000,
+      "hours_at_historical_two_worker_rate": 51.216021382893686,
+      "total_tokens_at_historical_rate": 647974244.6043166,
+      "llama_hours_at_historical_serial_rate": 14.04268074688389,
+      "currency_cost": null
+    },
+    {
+      "unique_tasks_scenario": 12000,
+      "hours_at_historical_two_worker_rate": 61.45922565947241,
+      "total_tokens_at_historical_rate": 777569093.5251799,
+      "llama_hours_at_historical_serial_rate": 16.85121689626067,
+      "currency_cost": null
+    }
+  ],
+  "sources": [
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2_capacity1000_v1/status.json",
+      "sha256": "66ca701e1effcee4156f474225820c31d6de1107c2989d1bbf24a3b6811ffcd9"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2_capacity1000_v1/restart-plan-active8-v2.json",
+      "sha256": "4e8769ec6c929fcc5334e71b4f88a9187d92c284aae7d35164a8a235ee08ae72"
+    },
+    {
+      "path": "/root/AttrSC/analysis/table_vi_current_statistics_20261108/cost_latency.json",
+      "sha256": "f619461a4eb15c2fcbcd7a90137ca0bc6dffffcce3b5e78d3cfeb742747f6509"
+    },
+    {
+      "path": "/root/AttrSC/analysis/experiment_capacity_estimate_20261108/estimate.json",
+      "sha256": "52b3c865d38a23527b3af1a2f91781fc3b6dc231c6ad22b9f2f9250071e5a9ad"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/calibration/mvr_cache_online/04d484f16640/seed-142/result.json",
+      "sha256": "1ee1c47ab2d0f302ac95348e0885df903d85529cb7952753f791941b8a2c5802"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/calibration/mvr_cache_online/04d484f16640/seed-142/trace.jsonl",
+      "sha256": "bab249f8cfee83b197d664693a94a2b7c2f4ecc9eeb65880f5a74bde1c2e95e4"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/calibration/mvr_cache_online/137cc8d5a909/seed-142/result.json",
+      "sha256": "cc6e567ac0cbd735364144ca41e7403e64af0ee38bbd1fc26a0224bef32597ed"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/calibration/mvr_cache_online/137cc8d5a909/seed-142/trace.jsonl",
+      "sha256": "fa2673bc8827ee9a773b9115c9d462dbc63326ba27410921ffb48f5d0adb0ab4"
+    }
+  ],
+  "limits": [
+    "No capacity-1000 accelerated full trajectory or DeepSeek latency measured in this planning task.",
+    "Historical event-phase and category times are not isolated GPU service-time measurements.",
+    "External sample sizes, SemCache eligibility, audit precision and final deduplicated task counts require freezing.",
+    "Do not multiply microbenchmark speedups, assumed concurrency and hash savings together.",
+    "The resource and phase dependency schedule must both fit; aggregate throughput alone is insufficient."
+  ]
+}

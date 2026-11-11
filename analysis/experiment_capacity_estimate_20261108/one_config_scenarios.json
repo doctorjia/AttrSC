@@ -1,0 +1,60 @@
+{
+  "as_of_hkt": "2026-11-08T22:30:52.013870+08:00",
+  "scope": "Hypothetical one configuration per active method; excludes GenCache; no running queue or protocol changed",
+  "timing_source": "/root/AttrSC/analysis/experiment_capacity_estimate_20261108/estimate.json",
+  "total_hours_one_calibration_order_all_methods": 37.685778667082594,
+  "total_hours_one_test_order_all_methods": 369.4391991364141,
+  "current_completed_calibration_hours": 20.043954186285845,
+  "MVR_committed_events": 6900,
+  "MVR_committed_phase_hours": 10.082921775837116,
+  "scenarios": [
+    {
+      "orders_per_split": 3,
+      "calibration_runs": 21,
+      "test_runs": 21,
+      "remaining_calibration_days_if_existing_configs_reused": 3.4554358349635343,
+      "calibration_days_if_new_configs": 4.710722333385324,
+      "test_days": 46.179899892051765,
+      "raw_main_remaining_days_with_reuse": 49.635335727015296,
+      "raw_main_days_without_reuse": 50.89062222543709
+    },
+    {
+      "orders_per_split": 1,
+      "calibration_runs": 7,
+      "test_runs": 7,
+      "remaining_calibration_days_if_existing_configs_reused": 0.31495427937331816,
+      "calibration_days_if_new_configs": 1.5702407777951082,
+      "test_days": 15.393299964017254,
+      "raw_main_remaining_days_with_reuse": 15.708254243390575,
+      "raw_main_days_without_reuse": 16.963540741812363
+    }
+  ],
+  "audit_sensitivity": [
+    {
+      "hypothetical_all_stage_Qwen_unique_tasks": 50000,
+      "hypothetical_all_stage_Terra_and_Llama_sample_tasks": 5000,
+      "local_serial_judge_days": 2.661907812873598,
+      "Terra_days_at_pilot_concurrency_2": 1.0670004454769517,
+      "both_queues_serial_days": 3.7289082583505495,
+      "both_queues_overlap_ideal_days": 2.661907812873598,
+      "status": "sensitivity scenario, not a frozen or sufficient audit budget"
+    },
+    {
+      "hypothetical_all_stage_Qwen_unique_tasks": 100000,
+      "hypothetical_all_stage_Terra_and_Llama_sample_tasks": 10000,
+      "local_serial_judge_days": 5.323815625747196,
+      "Terra_days_at_pilot_concurrency_2": 2.1340008909539034,
+      "both_queues_serial_days": 7.457816516701099,
+      "both_queues_overlap_ideal_days": 5.323815625747196,
+      "status": "sensitivity scenario, not a frozen or sufficient audit budget"
+    }
+  ],
+  "caveats": [
+    "The new configuration choices are unspecified. Timings use representative observed configurations and the prior growth extrapolation, not demonstrated fastest configurations.",
+    "Reuse applies only to identical method/config/order/data/model/code/evaluation identities. New configurations require new runs.",
+    "Three risk criteria can score the same fixed configuration trajectory; passing all three is not guaranteed.",
+    "Reducing to one order is an additional protocol change beyond choosing one configuration.",
+    "E3/E4/E5/E6/E7/E8/E9 and reporting/statistical acceptance are excluded from raw-main estimates. E3/E9 already use fixed configurations, so removing E1 grid search does not eliminate their work.",
+    "Audit counts are unfrozen. Sensitivity budgets are not recommended sample sizes or statistical acceptance."
+  ]
+}

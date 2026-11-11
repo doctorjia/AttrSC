@@ -1,0 +1,4 @@
+run_id,seed,shard,lookup_requests,warm_insert_inputs,cache_inserts_across_resets,entries_ge4_feedback,actual_feedback_updates,note
+results/attrsc_lmarena_six_caches/vcache/shard-000-of-003,42,0,171329,171329,171329,0,0,"Each episode resets, inserts one entry, then read-only lookup. Fixed-cosine cold-start fallback; not a native Bayesian 2+0 sweep."
+results/attrsc_lmarena_six_caches/vcache/shard-001-of-003,42,1,171329,171329,171329,0,0,"Each episode resets, inserts one entry, then read-only lookup. Fixed-cosine cold-start fallback; not a native Bayesian 2+0 sweep."
+results/attrsc_lmarena_six_caches/vcache/shard-002-of-003,42,2,171328,171328,171328,0,0,"Each episode resets, inserts one entry, then read-only lookup. Fixed-cosine cold-start fallback; not a native Bayesian 2+0 sweep."

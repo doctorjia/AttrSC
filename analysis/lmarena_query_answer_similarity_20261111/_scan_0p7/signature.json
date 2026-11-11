@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "source_sha256": "15cf9263badea06bbb8d8405c8806fce61998db507688b4e2e4b418b5ff62d86",
+  "import_manifest_sha256": "7caadbe0af0b3d42f7d7ef395d36a94bafdc077c7c915068282e2883b584660b",
+  "source_rows": 151346,
+  "unique_queries": 128750,
+  "dim": 4096,
+  "block_size": 2048,
+  "query_min_inclusive": 0.7,
+  "candidate_margin": 0.001,
+  "final_score": "normalized float32 np.einsum ij,ij->i; float64 boundary comparison"
+}

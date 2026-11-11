@@ -1,0 +1,107 @@
+{
+  "executed_at_hkt": "2026-11-10T19:07:09.699178+08:00",
+  "scope": "Existing local SemCacheLMArena experiments only; no new benchmark, model calls, or policy replay.",
+  "counts": {
+    "setting": "2+4",
+    "seed": 42,
+    "delta": 0.02,
+    "test_query_inputs": 2000,
+    "warmup_query_inputs": 250,
+    "all_query_inputs_including_warmup": 2250,
+    "test_cache_inserts": 28,
+    "warmup_cache_inserts": 250,
+    "cumulative_cache_inserts_including_warmup": 278,
+    "entries_ever_received_at_least_four_real_feedbacks": 252,
+    "final_cache_size": 250,
+    "actual_feedback_updates": 1384
+  },
+  "definitions": {
+    "setting": "Two synthetic anchors plus minimum required real feedback; not a cap on lifetime observations.",
+    "query_inputs": "Tests are online query inputs; warmup is reported separately and in the inclusive total.",
+    "cache_inserts": "Cumulative created entries, including the 250 force-inserted warmup entries and later evictions.",
+    "real_feedback": "One positive or negative ID_Set comparison appended during EXPLORE; excludes synthetic anchors and unverified HITs. This is not an LLM-judge call count.",
+    "four_feedback_entries": "Number of EXPLORE events with nearest_observations_before=5, each appending the fourth real feedback. Counts entry lifetimes, not distinct classes or final residents."
+  },
+  "limitations": [
+    "No matching local SemCacheLMArena online runs found for gates 2+0, 2+1, 2+2, or 2+3; missing is not zero.",
+    "This is a 250-class subset, not all 63,796 dataset rows.",
+    "The trace does not retain entry IDs or final observation metadata. Cumulative maturity crossings are recoverable; final-resident mature entries and a complete per-entry distribution are not supplied.",
+    "The wrapper now has different cold-start defaults. Historical summary and ea0b63e source establish this recorded run used 2+4.",
+    "AttrSC_LMArena / AnswerReuse-Arena observation-gate runs and fixed-history gate replays are different workloads and are excluded."
+  ],
+  "verification": {
+    "trace_matches_summary": true,
+    "unique_test_query_ids": true,
+    "no_feedback_update_failure_logged": true,
+    "cold_start_explorations_match": true,
+    "explore_total_observations_before_histogram": {
+      "2": 273,
+      "3": 260,
+      "4": 259,
+      "5": 252,
+      "6": 201,
+      "7": 92,
+      "8": 31,
+      "9": 11,
+      "10": 5
+    },
+    "negative_feedback_insertion_events": 28,
+    "distinct_classes_crossing_four_feedbacks": 250
+  },
+  "other_semcache_runs": [
+    {
+      "source": "results/lmarena_five_baselines_qwen/vcache/summary.json",
+      "protocol": "fixed class-balanced warm cache; no test-time write-back",
+      "test_query_inputs": 2000,
+      "warmup_cache_inserts": 250,
+      "test_cache_inserts": 0,
+      "cumulative_cache_inserts": 250,
+      "entries_ever_received_at_least_four_real_feedbacks": 0,
+      "note": "Read-only fixed-cache run; not an online observation-gate sweep."
+    },
+    {
+      "source": "results/cache_update_judge_lmarena_pilot/summary.json",
+      "test_query_inputs": 100,
+      "warmup_query_inputs": 100,
+      "final_cache_size": 196,
+      "four_feedback_entries": null,
+      "note": "Admission pilot lacks nearest-entry observation traces; final size is not used as an inferred cumulative insert count."
+    },
+    {
+      "source": "results/vcache_update_judge_lmarena_ollama_pilot/summary.json",
+      "test_query_inputs": 100,
+      "warmup_query_inputs": 100,
+      "final_cache_size": 168,
+      "four_feedback_entries": null,
+      "note": "Admission pilot lacks nearest-entry observation traces; final size is not used as an inferred cumulative insert count."
+    }
+  ],
+  "source_files": {
+    "results/lmarena_gencache_vcache_native_qwen/vcache/summary.json": {
+      "sha256": "2da32abdc669df9af54a3678a12b485f3dbe36aa924a2dc2c19fb402710ce5c9",
+      "bytes": 4050
+    },
+    "results/lmarena_gencache_vcache_native_qwen/vcache/online_trace.jsonl": {
+      "sha256": "9db8e5d0aa41554a6166ebe2bfd53ff5eda54d6c3607d8ecf4e12af158c149a2",
+      "bytes": 492346
+    },
+    "results/lmarena_gencache_vcache_native_qwen/vcache/nohup.out": {
+      "sha256": "78ff9e4b455f507cc316869a31945e36b1ac491fa4a2163eac8295c6b23bb458",
+      "bytes": 386708
+    },
+    "results/lmarena_five_baselines_qwen/vcache/summary.json": {
+      "sha256": "19ee3850c1be2ed13dae583e1e8ead78c51b2a6c7cc809821971b9f4fa29aa7f",
+      "bytes": 1965
+    }
+  },
+  "historical_code": {
+    "baseline/vcache/vcache_wrapper.py": {
+      "git_revision": "ea0b63e",
+      "sha256": "949a6c7a2ef2e6a138422a1d320d1a2bfb21335aa7a5d93e310d07e5e3d51cc6"
+    },
+    "scripts/eval_lmarena_five_baselines.py": {
+      "git_revision": "ea0b63e",
+      "sha256": "d429bbd297dbb4e8a59364d876bea7f39e7dc6bf350b710d630572aaf23495e3"
+    }
+  }
+}

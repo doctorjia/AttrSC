@@ -1,0 +1,11 @@
+{
+  "asset": "attrsc_logo_ai.png",
+  "purpose": "AttrSC README project logo",
+  "generation_tool": "image_gen.imagegen (built-in)",
+  "transparent_background_requested": true,
+  "generated_at_utc": "2026-11-11T15:27:47Z",
+  "generated_at_asia_hong_kong": "2026-11-11T23:27:47+08:00",
+  "source_image": "/root/.codex/generated_images/01a1cb38-3f4c-7832-8cbc-7b867c645025/exec-5861a5aa-39bc-495c-b69e-d31a75f506aa.png",
+  "prompt": "Use case: logo-brand\nAsset type: a polished original wide logo for the README of AttrSC, an academic open-source semantic answer caching research project.\nPrimary request: create an exceptionally clean, compact logo that communicates attribute-aware reuse of answers. An abstract symbol on the left integrates three small distinct attribute tokens (a circle, square, and triangle), a simple selective gate, and one circular reuse arrow into a single coherent mark. Keep the icon intentionally simple enough to recognize at 48 pixels.\nScene/backdrop: genuinely transparent background, no canvas color, no checkerboard baked into the image.\nStyle/medium: flat geometric graphic design, crisp edges, refined balanced spacing, restrained academic identity.\nComposition/framing: horizontal lockup, icon on left and large wordmark on right, vertically centered, ample but not excessive clear space around the lockup, approximately 3:1 overall canvas.\nColor palette: deep navy (#15324F) with a teal (#13A89E) accent; high contrast on a white GitHub README.\nText (verbatim): \"AttrSC\". Spell exactly A-t-t-r-S-C, preserving uppercase A, S, and C and lowercase t-t-r. Clean modern sans serif, medium-bold weight, optically balanced. No other text.\nConstraints: transparent alpha, no border, no shadow, no gradients, no fine decorative lines, no slogan, no watermark.\nAvoid: robots, brains, database-cylinder clipart, magnifying glasses, shields, certification checkmarks, photorealism, glossy 3D, excessive detail.",
+  "postprocessing": "None; copied the original generated PNG, preserving its alpha channel."
+}

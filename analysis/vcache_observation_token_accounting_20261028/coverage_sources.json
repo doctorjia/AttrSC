@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "five-gate-coverage",
+      "title": "五种门槛的运行覆盖与门槛前账目",
+      "queries": [
+        {
+          "id": "actual-gate-inventory",
+          "source": {
+            "label": "正式 campaign 及各 vCache 运行日志",
+            "files": [
+              {
+                "label": "p5_formal/campaign.json"
+              },
+              {
+                "label": "actual_token_accounts.csv"
+              },
+              {
+                "label": "run_inventory.csv"
+              }
+            ],
+            "caveats": [
+              "门槛 1 只有 212 条中断轨迹；门槛 2、8、16 没有正长度结果。缺失不是零。",
+              "门槛 4 的 seed 42 完整，seed 43 是 32,325 条中断轨迹，seed 44 是 16 条失败轨迹，不能作为三个完整种子的对照。"
+            ],
+            "metricDefinitions": [
+              {
+                "label": "门槛前反馈",
+                "definition": "门槛前反馈按候选条目在本次决策前的真实观测数小于该运行的实际门槛筛选，包含使计数达到门槛的最后一次反馈。"
+              }
+            ],
+            "evidenceFlow": [
+              {
+                "kind": "validation",
+                "title": "计数交叉检查",
+                "detail": "逐事件计数与逐条目 sum(min(最终真实观测数, 实际门槛)) 一致，所有 HIT 的事前观测数均达到运行门槛。"
+              }
+            ]
+          },
+          "columns": [
+            "gate",
+            "seed",
+            "status",
+            "requests",
+            "pre_gate_feedback_observations",
+            "pre_gate_actual_judge_tokens",
+            "pre_gate_avoided_tokens",
+            "correct_hit_avoided_tokens"
+          ],
+          "rows": [
+            {
+              "gate": 4,
+              "seed": 42,
+              "status": "complete",
+              "requests": 42580,
+              "pre_gate_feedback_observations": 33909,
+              "pre_gate_actual_judge_tokens": 0,
+              "pre_gate_avoided_tokens": 0,
+              "correct_hit_avoided_tokens": 118321
+            },
+            {
+              "gate": 4,
+              "seed": 43,
+              "status": "interrupted",
+              "requests": 32325,
+              "pre_gate_feedback_observations": 25529,
+              "pre_gate_actual_judge_tokens": 0,
+              "pre_gate_avoided_tokens": 0,
+              "correct_hit_avoided_tokens": 76339
+            },
+            {
+              "gate": 4,
+              "seed": 44,
+              "status": "failed",
+              "requests": 16,
+              "pre_gate_feedback_observations": 15,
+              "pre_gate_actual_judge_tokens": 0,
+              "pre_gate_avoided_tokens": 0,
+              "correct_hit_avoided_tokens": 0
+            },
+            {
+              "gate": 1,
+              "seed": 42,
+              "status": "interrupted",
+              "requests": 212,
+              "pre_gate_feedback_observations": 82,
+              "pre_gate_actual_judge_tokens": 0,
+              "pre_gate_avoided_tokens": 0,
+              "correct_hit_avoided_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "label-mechanism",
+      "title": "真实观测标签不要求 LLM-as-judge",
+      "queries": [
+        {
+          "id": "label-source-code",
+          "source": {
+            "label": "streaming v2 feedback 与 answer scoring 实现",
+            "files": [
+              {
+                "label": "benchmarks/lmarena_stream/engine.py"
+              },
+              {
+                "label": "benchmarks/lmarena_stream/scoring.py"
+              },
+              {
+                "label": "benchmarks/lmarena_stream/adapters/vcache.py"
+              }
+            ],
+            "metricDefinitions": [
+              {
+                "label": "观测标签",
+                "definition": "本实验在 MISS 后比较候选答案与规范答案的 Qwen3 embedding 余弦相似度，以 0.8 为等价阈值；相同字符串直接判等。"
+              },
+              {
+                "label": "真实观测门槛",
+                "definition": "门槛限制每个候选何时允许随机 exploit，不指定标签必须来自何种判定器；未达门槛的候选不能 HIT。"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

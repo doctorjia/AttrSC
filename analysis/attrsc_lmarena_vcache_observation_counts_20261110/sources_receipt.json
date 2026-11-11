@@ -1,0 +1,543 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "online-counts",
+      "title": "vCache 在线 observation 统计",
+      "queries": [
+        {
+          "id": "reconstructed-traces",
+          "source": {
+            "label": "AttrSC_LMArena 历史原始日志与结果摘要",
+            "files": [
+              {
+                "label": "Track B trace.jsonl / summary.json"
+              },
+              {
+                "label": "Streaming-v2 events.jsonl / result.json"
+              },
+              {
+                "label": "LLM feedback events.jsonl / result.json"
+              },
+              {
+                "label": "Paper calibration trace.jsonl / result.json"
+              },
+              {
+                "label": "recorded_runs.csv"
+              }
+            ],
+            "executedAt": "2026-11-10T19:21:43.401833+08:00",
+            "metricDefinitions": [
+              {
+                "label": "请求数",
+                "definition": "请求数按成功提交的事件计；摘要包含的失败请求另外列示。"
+              },
+              {
+                "label": "累计插入",
+                "definition": "累计插入为 admissions 之和；所列在线实验均从空缓存开始，未发生淘汰。"
+              },
+              {
+                "label": "四次实际反馈条目",
+                "definition": "至少四次实际反馈条目数按条目累计正负反馈计数，排除两个初始化锚点。"
+              }
+            ],
+            "caveats": [
+              "不同数据子集、seed 和反馈协议分别列示，不应合并成独立查询总数或直接归因于 observation 门槛。",
+              "Streaming-v2 2+0 失败运行摘要为 503 请求，提交日志为 502；LLM smoke-v2 摘要为 23，提交日志为 22。",
+              "旧版 Stage A 的 seed43 快照为 20,001；当前原始结果已到 32,325，使用后者。",
+              "论文校准子集来自 42,580 条原始选择中通过筛选的 42,572 条，校准流为 8,542 条。"
+            ],
+            "evidenceFlow": [
+              {
+                "kind": "calculation",
+                "title": "逐条目重建",
+                "detail": "按时间顺序创建新条目；候选收到一次实际反馈时计数加一；最终统计计数 ≥4 的条目。"
+              },
+              {
+                "kind": "validation",
+                "title": "摘要与历史统计核对",
+                "detail": "全部重建的累计插入和反馈总数与原始摘要/诊断一致；旧 Track B 三个 seed 和完整 Streaming-v2 与 Stage A 四项指标逐项一致。"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "field": "experiment",
+              "label": "实验"
+            },
+            {
+              "field": "setting",
+              "label": "门槛"
+            },
+            "seed",
+            "delta",
+            {
+              "field": "status",
+              "label": "状态"
+            },
+            {
+              "field": "summary_requests",
+              "label": "摘要请求数"
+            },
+            {
+              "field": "committed_requests",
+              "label": "已提交请求数"
+            },
+            {
+              "field": "cache_inserts",
+              "label": "累计插入"
+            },
+            {
+              "field": "actual_feedback_updates",
+              "label": "实际反馈次数"
+            },
+            {
+              "field": "entries_ge4_feedback",
+              "label": "至少四次反馈条目数"
+            }
+          ],
+          "rows": [
+            {
+              "experiment": "旧版 Track B",
+              "setting": "2+4",
+              "seed": 42,
+              "delta": 0.02,
+              "status": "complete",
+              "summary_requests": 30983,
+              "committed_requests": 30983,
+              "cache_inserts": 23742,
+              "actual_feedback_updates": 30673,
+              "entries_ge4_feedback": 2078
+            },
+            {
+              "experiment": "旧版 Track B",
+              "setting": "2+4",
+              "seed": 43,
+              "delta": 0.02,
+              "status": "complete",
+              "summary_requests": 30983,
+              "committed_requests": 30983,
+              "cache_inserts": 23749,
+              "actual_feedback_updates": 30662,
+              "entries_ge4_feedback": 2067
+            },
+            {
+              "experiment": "旧版 Track B",
+              "setting": "2+4",
+              "seed": 44,
+              "delta": 0.02,
+              "status": "complete",
+              "summary_requests": 30983,
+              "committed_requests": 30983,
+              "cache_inserts": 23838,
+              "actual_feedback_updates": 30687,
+              "entries_ge4_feedback": 2090
+            },
+            {
+              "experiment": "Streaming-v2",
+              "setting": "2+1",
+              "seed": 42,
+              "delta": 0.02,
+              "status": "interrupted",
+              "summary_requests": 212,
+              "committed_requests": 212,
+              "cache_inserts": 206,
+              "actual_feedback_updates": 208,
+              "entries_ge4_feedback": 14
+            },
+            {
+              "experiment": "Streaming-v2",
+              "setting": "2+4",
+              "seed": 42,
+              "delta": 0.02,
+              "status": "complete",
+              "summary_requests": 42580,
+              "committed_requests": 42580,
+              "cache_inserts": 35239,
+              "actual_feedback_updates": 42160,
+              "entries_ge4_feedback": 3115
+            },
+            {
+              "experiment": "Streaming-v2",
+              "setting": "2+4",
+              "seed": 43,
+              "delta": 0.02,
+              "status": "interrupted",
+              "summary_requests": 32325,
+              "committed_requests": 32325,
+              "cache_inserts": 27463,
+              "actual_feedback_updates": 32046,
+              "entries_ge4_feedback": 2334
+            },
+            {
+              "experiment": "Streaming-v2",
+              "setting": "2+4",
+              "seed": 44,
+              "delta": 0.02,
+              "status": "failed",
+              "summary_requests": 16,
+              "committed_requests": 16,
+              "cache_inserts": 16,
+              "actual_feedback_updates": 15,
+              "entries_ge4_feedback": 2
+            },
+            {
+              "experiment": "Streaming-v2",
+              "setting": "2+0",
+              "seed": 42,
+              "delta": 0.02,
+              "status": "failed",
+              "summary_requests": 503,
+              "committed_requests": 502,
+              "cache_inserts": 479,
+              "actual_feedback_updates": 485,
+              "entries_ge4_feedback": 41
+            },
+            {
+              "experiment": "LLM 反馈正式运行",
+              "setting": "2+4",
+              "seed": 42,
+              "delta": 0.02,
+              "status": "complete",
+              "summary_requests": 42580,
+              "committed_requests": 42580,
+              "cache_inserts": 37919,
+              "actual_feedback_updates": 42212,
+              "entries_ge4_feedback": 3012
+            },
+            {
+              "experiment": "LLM 反馈 smoke",
+              "setting": "2+4",
+              "seed": 42,
+              "delta": 0.02,
+              "status": "failed",
+              "summary_requests": 23,
+              "committed_requests": 22,
+              "cache_inserts": 22,
+              "actual_feedback_updates": 21,
+              "entries_ge4_feedback": 1
+            },
+            {
+              "experiment": "LLM 反馈 smoke",
+              "setting": "2+4",
+              "seed": 42,
+              "delta": 0.02,
+              "status": "interrupted",
+              "summary_requests": 24,
+              "committed_requests": 24,
+              "cache_inserts": 24,
+              "actual_feedback_updates": 23,
+              "entries_ge4_feedback": 2
+            },
+            {
+              "experiment": "论文校准子集",
+              "setting": "2+16",
+              "seed": 142,
+              "delta": 0.01,
+              "status": "COMPLETE",
+              "summary_requests": 8542,
+              "committed_requests": 8542,
+              "cache_inserts": 7647,
+              "actual_feedback_updates": 8526,
+              "entries_ge4_feedback": 605
+            },
+            {
+              "experiment": "论文校准子集",
+              "setting": "2+0",
+              "seed": 142,
+              "delta": 0.01,
+              "status": "COMPLETE",
+              "summary_requests": 8542,
+              "committed_requests": 8542,
+              "cache_inserts": 7423,
+              "actual_feedback_updates": 8203,
+              "entries_ge4_feedback": 590
+            },
+            {
+              "experiment": "论文 pilot",
+              "setting": "2+4",
+              "seed": 142,
+              "delta": 0.02,
+              "status": "INTERRUPTED",
+              "summary_requests": 1000,
+              "committed_requests": 1000,
+              "cache_inserts": 965,
+              "actual_feedback_updates": 996,
+              "entries_ge4_feedback": 75
+            },
+            {
+              "experiment": "论文工程 probe",
+              "setting": "2+4",
+              "seed": 142,
+              "delta": 0.02,
+              "status": "INTERRUPTED",
+              "summary_requests": 100,
+              "committed_requests": 100,
+              "cache_inserts": 99,
+              "actual_feedback_updates": 99,
+              "entries_ge4_feedback": 7
+            },
+            {
+              "experiment": "P5 恢复测试",
+              "setting": "2+4",
+              "seed": 42,
+              "delta": 0.02,
+              "status": "interrupted",
+              "summary_requests": 8,
+              "committed_requests": 8,
+              "cache_inserts": 8,
+              "actual_feedback_updates": 7,
+              "entries_ge4_feedback": 0
+            },
+            {
+              "experiment": "P3 smoke",
+              "setting": "2+4",
+              "seed": 42,
+              "delta": 0.02,
+              "status": "smoke_complete",
+              "summary_requests": 16,
+              "committed_requests": 16,
+              "cache_inserts": 15,
+              "actual_feedback_updates": 15,
+              "entries_ge4_feedback": 1
+            }
+          ],
+          "methods": [
+            {
+              "language": "python",
+              "code": "# Each entry begins with zero real feedback, plus two synthetic anchors.\nif observed_feedback:\n    feedback_count[candidate_id] += 1\nif admission:\n    feedback_count[new_entry_id] = 0\ninsert_count = len(feedback_count)\nfeedback_total = sum(feedback_count.values())\nmature_entries = sum(n >= 4 for n in feedback_count.values())"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "coverage",
+      "title": "门槛覆盖与无有效记录的配置",
+      "queries": [
+        {
+          "id": "campaign-inventory",
+          "source": {
+            "label": "历史 campaign 与论文 calibration 队列",
+            "files": [
+              {
+                "label": "Streaming-v2 campaign.json / queue.json"
+              },
+              {
+                "label": "calibration-queue-active7-v1.json"
+              },
+              {
+                "label": "gate_inventory.csv"
+              }
+            ],
+            "executedAt": "2026-11-10T19:21:43.401833+08:00",
+            "caveats": [
+              "无结果文件不等于零请求实验结果。",
+              "零事件失败仅说明该次尝试没有提交请求，不支持性能结论。",
+              "两个搜索网格均不包含 2+3。"
+            ]
+          },
+          "columns": [
+            "campaign",
+            "setting",
+            "registered",
+            "positive_trace",
+            "zero_event_failure",
+            "absent_result"
+          ],
+          "rows": [
+            {
+              "campaign": "streaming_v2",
+              "setting": "2+0",
+              "registered": 6,
+              "positive_trace": 1,
+              "zero_event_failure": 1,
+              "absent_result": 4
+            },
+            {
+              "campaign": "streaming_v2",
+              "setting": "2+1",
+              "registered": 6,
+              "positive_trace": 1,
+              "zero_event_failure": 1,
+              "absent_result": 4
+            },
+            {
+              "campaign": "streaming_v2",
+              "setting": "2+2",
+              "registered": 6,
+              "positive_trace": 0,
+              "zero_event_failure": 1,
+              "absent_result": 5
+            },
+            {
+              "campaign": "streaming_v2",
+              "setting": "2+3",
+              "registered": 0,
+              "positive_trace": 0,
+              "zero_event_failure": 0,
+              "absent_result": 0
+            },
+            {
+              "campaign": "streaming_v2",
+              "setting": "2+4",
+              "registered": 6,
+              "positive_trace": 3,
+              "zero_event_failure": 1,
+              "absent_result": 2
+            },
+            {
+              "campaign": "streaming_v2",
+              "setting": "2+8",
+              "registered": 6,
+              "positive_trace": 0,
+              "zero_event_failure": 1,
+              "absent_result": 5
+            },
+            {
+              "campaign": "streaming_v2",
+              "setting": "2+16",
+              "registered": 6,
+              "positive_trace": 0,
+              "zero_event_failure": 1,
+              "absent_result": 5
+            },
+            {
+              "campaign": "paper_calibration",
+              "setting": "2+0",
+              "registered": 6,
+              "positive_trace": 1,
+              "zero_event_failure": 0,
+              "absent_result": 5
+            },
+            {
+              "campaign": "paper_calibration",
+              "setting": "2+1",
+              "registered": 6,
+              "positive_trace": 0,
+              "zero_event_failure": 0,
+              "absent_result": 6
+            },
+            {
+              "campaign": "paper_calibration",
+              "setting": "2+2",
+              "registered": 6,
+              "positive_trace": 0,
+              "zero_event_failure": 0,
+              "absent_result": 6
+            },
+            {
+              "campaign": "paper_calibration",
+              "setting": "2+3",
+              "registered": 0,
+              "positive_trace": 0,
+              "zero_event_failure": 0,
+              "absent_result": 0
+            },
+            {
+              "campaign": "paper_calibration",
+              "setting": "2+4",
+              "registered": 6,
+              "positive_trace": 0,
+              "zero_event_failure": 0,
+              "absent_result": 6
+            },
+            {
+              "campaign": "paper_calibration",
+              "setting": "2+8",
+              "registered": 6,
+              "positive_trace": 0,
+              "zero_event_failure": 0,
+              "absent_result": 6
+            },
+            {
+              "campaign": "paper_calibration",
+              "setting": "2+16",
+              "registered": 6,
+              "positive_trace": 1,
+              "zero_event_failure": 0,
+              "absent_result": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "non-online-records",
+      "title": "独立配对实验与固定历史回放",
+      "queries": [
+        {
+          "id": "pair-episodes",
+          "source": {
+            "label": "AttrSC_LMArena six-caches 配对实验",
+            "files": [
+              {
+                "label": "3 shards summary.json"
+              },
+              {
+                "label": "eval_lmarena_hard_negative_caches.py"
+              }
+            ],
+            "metricDefinitions": [
+              {
+                "label": "配对查找",
+                "definition": "每个 episode 重置缓存、插入一个端点、对另一个端点只读查询。"
+              }
+            ],
+            "caveats": [
+              "冷启动使用固定余弦阈值，不是原生 Bayesian 2+0 在线轨迹。"
+            ]
+          },
+          "rows": [
+            {
+              "shard": 0,
+              "lookup_requests": 171329,
+              "cache_inserts_across_resets": 171329,
+              "actual_feedback_updates": 0,
+              "entries_ge4_feedback": 0
+            },
+            {
+              "shard": 1,
+              "lookup_requests": 171329,
+              "cache_inserts_across_resets": 171329,
+              "actual_feedback_updates": 0,
+              "entries_ge4_feedback": 0
+            },
+            {
+              "shard": 2,
+              "lookup_requests": 171328,
+              "cache_inserts_across_resets": 171328,
+              "actual_feedback_updates": 0,
+              "entries_ge4_feedback": 0
+            }
+          ],
+          "columns": [
+            "shard",
+            "lookup_requests",
+            "cache_inserts_across_resets",
+            "actual_feedback_updates",
+            "entries_ge4_feedback"
+          ]
+        },
+        {
+          "id": "fixed-replay",
+          "source": {
+            "label": "Observation Gate Stage B",
+            "files": [
+              {
+                "label": "pooled_metrics.csv"
+              },
+              {
+                "label": "Stage A per_run.csv"
+              }
+            ],
+            "caveats": [
+              "2+0、2+1、2+2、2+4、2+8 只改变固定历史上的门槛；不产生各策略自己的插入和反馈轨迹。"
+            ]
+          },
+          "summary": "vCache 回放基于三个历史 seed 的 92,949 次请求；底层原始轨迹共 71,329 次插入，6,235 个条目达到四次实际反馈。"
+        }
+      ]
+    }
+  ]
+}

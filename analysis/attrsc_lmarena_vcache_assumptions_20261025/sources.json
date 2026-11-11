@@ -1,0 +1,346 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "iid-protocol",
+      "title": "i.i.d. 与随机回放",
+      "queries": [
+        {
+          "id": "population",
+          "source": {
+            "label": "AttrSC_LMArena 来源与协议",
+            "files": [
+              {
+                "label": "dataset_manifest.json"
+              },
+              {
+                "label": "train.parquet"
+              },
+              {
+                "label": "order_seed_42.npy / 43.npy / 44.npy"
+              }
+            ],
+            "metricDefinitions": [
+              {
+                "label": "分析范围",
+                "definition": "完整 AttrSC_LMArena 包含 42,580 条去重查询；三个评测顺序都让每条查询恰好出现一次。"
+              }
+            ],
+            "caveats": [
+              "固定语料上的无放回随机排列具有相同边际分布，但条件抽样不独立。",
+              "同一 session 的多条查询是独立性风险；仅有语义相似性不能证明不独立。"
+            ]
+          },
+          "columns": [
+            "measure",
+            "count"
+          ],
+          "rows": [
+            {
+              "measure": "unique_queries",
+              "count": 42580
+            },
+            {
+              "measure": "sessions",
+              "count": 38217
+            },
+            {
+              "measure": "multi_query_sessions",
+              "count": 3386
+            },
+            {
+              "measure": "queries_in_multi_query_sessions",
+              "count": 7749
+            }
+          ]
+        },
+        {
+          "id": "orders",
+          "source": {
+            "label": "回放顺序诊断",
+            "files": [
+              {
+                "label": "order_deciles.csv"
+              }
+            ],
+            "filters": [
+              "Seeds: 42, 43, 44",
+              "特征：英语比例、bad-answer 比例、log(1+query 长度)、log(1+degree)"
+            ],
+            "caveats": [
+              "未发现这四项特征的明显位置漂移不等于证明 i.i.d.。"
+            ]
+          },
+          "columns": [
+            "seed",
+            "permutation_p_999"
+          ],
+          "rows": [
+            {
+              "seed": 42,
+              "permutation_p_999": 0.997
+            },
+            {
+              "seed": 43,
+              "permutation_p_999": 0.414
+            },
+            {
+              "seed": 44,
+              "permutation_p_999": 0.323
+            }
+          ],
+          "methods": [
+            {
+              "language": "calculation",
+              "code": "每个顺序分成十等分窗口；统计四项特征的最大标准化窗口极差，与 999 次随机排列比较。p = (1 + exceedances) / 1000。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "global-sigmoid",
+      "title": "全局 sigmoid 拟合",
+      "queries": [
+        {
+          "id": "bins",
+          "source": {
+            "label": "语义相似 pair 全量统计",
+            "files": [
+              {
+                "label": "semantic_pairs.parquet"
+              },
+              {
+                "label": "pair_similarity_bins.csv"
+              }
+            ],
+            "metricDefinitions": [
+              {
+                "label": "等价率",
+                "definition": "等价率为各 query cosine 区间内 answer cosine 至少为 0.8 的 pair 比例。"
+              }
+            ],
+            "filters": [
+              "Query cosine > 0.8",
+              "全部 256,993 条不重复无向 pair"
+            ],
+            "caveats": [
+              "答案 cosine 是代理标签；静态 pair 总体不等于在线最近邻条件分布。"
+            ]
+          },
+          "columns": [
+            "query_sim",
+            "n",
+            "positives",
+            "rate"
+          ],
+          "rows": [
+            {
+              "query_sim": "[0.8, 0.85)",
+              "n": 158282,
+              "positives": 21829,
+              "rate": 0.137912080969409
+            },
+            {
+              "query_sim": "[0.85, 0.9)",
+              "n": 61138,
+              "positives": 18115,
+              "rate": 0.296296902090353
+            },
+            {
+              "query_sim": "[0.9, 0.95)",
+              "n": 28003,
+              "positives": 14856,
+              "rate": 0.530514587722744
+            },
+            {
+              "query_sim": "[0.95, 0.98)",
+              "n": 6856,
+              "positives": 4597,
+              "rate": 0.6705075845974329
+            },
+            {
+              "query_sim": "[0.98, 1.0)",
+              "n": 2714,
+              "positives": 2020,
+              "rate": 0.7442888725128961
+            }
+          ]
+        },
+        {
+          "id": "global-cv",
+          "source": {
+            "label": "按 session 隔离的三折验证",
+            "files": [
+              {
+                "label": "global_cross_validation.csv"
+              }
+            ],
+            "metricDefinitions": [
+              {
+                "label": "Brier",
+                "definition": "Brier 为留出样本上预测等价概率与二元标签之间的均方误差，越低越好。"
+              }
+            ],
+            "caveats": [
+              "全局 sigmoid 拟合不能证明各条目的 sigmoid 假设。"
+            ]
+          },
+          "columns": [
+            "model",
+            "brier",
+            "log_loss"
+          ],
+          "rows": [
+            {
+              "model": "constant",
+              "brier": 0.18618960567326026,
+              "log_loss": 0.5598193904521163
+            },
+            {
+              "model": "eq9",
+              "brier": 0.15803087572358798,
+              "log_loss": 0.4896614917964179
+            },
+            {
+              "model": "isotonic",
+              "brier": 0.15816125416858323,
+              "log_loss": 0.4901762557184643
+            },
+            {
+              "model": "unrestricted_logistic",
+              "brier": 0.15803087572358798,
+              "log_loss": 0.4896614917964179
+            }
+          ],
+          "methods": [
+            {
+              "language": "calculation",
+              "code": "按原始 session 分三折。每折训练边两端均不在测试 fold，测试边两端均在测试 fold；跨边省略。均方误差按测试 pair 数加权汇总。"
+            }
+          ]
+        },
+        {
+          "id": "paper",
+          "source": {
+            "label": "vCache v5",
+            "links": [
+              {
+                "label": "vCache: Verified Semantic Prompt Caching",
+                "url": "https://arxiv.org/html/2502.03771v5"
+              }
+            ]
+          },
+          "summary": "§4.2、§4.3 与 Appendix E 的 sigmoid 假设针对每个缓存条目，参数 gamma > 0，0 <= t <= 1。"
+        }
+      ]
+    },
+    {
+      "id": "entry-sigmoid",
+      "title": "条目级证据及其局限",
+      "queries": [
+        {
+          "id": "entry-check",
+          "source": {
+            "label": "条目级拟合与诊断",
+            "files": [
+              {
+                "label": "per_entry_diagnostics.csv"
+              },
+              {
+                "label": "per_entry_cross_validation.csv"
+              }
+            ],
+            "filters": [
+              "条目邻居数至少 40：共 3,314 个条目",
+              "每个条目按邻居的来源 session 分三折验证"
+            ],
+            "caveats": [
+              "局部下降采用单侧 Fisher 与 Holm 校正；条目内独立 Bernoulli 仅为工作零假设。",
+              "未发现稳健单调性反例不等于证明精确 sigmoid；大量条目缺少足够样本。",
+              "这些是静态高相似邻域，不是固定缓存状态下最近邻路由的完整条件分布。"
+            ]
+          },
+          "columns": [
+            "measure",
+            "value"
+          ],
+          "rows": [
+            {
+              "measure": "eligible_entries",
+              "value": 3314
+            },
+            {
+              "measure": "raw_quartile_reversals",
+              "value": 179
+            },
+            {
+              "measure": "holm_p_below_005",
+              "value": 0
+            },
+            {
+              "measure": "entry_eq9_brier",
+              "value": 0.08900518585916298
+            },
+            {
+              "measure": "entry_isotonic_brier",
+              "value": 0.09274874296749668
+            },
+            {
+              "measure": "entry_constant_brier",
+              "value": 0.09917269417401921
+            }
+          ],
+          "methods": [
+            {
+              "language": "calculation",
+              "code": "对每个至少有 40 个邻居的固定条目，比较相似度最低与最高四分位的等价率。单侧 Fisher 检验的备择为低四分位等价率更高；对全部 3,314 项进行 Holm 校正。预测评估按原始 session 分三折，仅在留出邻居计算误差。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "empirical-error",
+      "title": "当前完整 seed42 的经验错误率",
+      "queries": [
+        {
+          "id": "completed-run",
+          "source": {
+            "label": "streaming-v2 vCache seed42",
+            "files": [
+              {
+                "label": "vcache/7c71ce334690/seed_42/result.json"
+              }
+            ],
+            "metricDefinitions": [
+              {
+                "label": "错误请求率",
+                "definition": "错误请求率为错误缓存命中数除以全部请求数。"
+              }
+            ],
+            "caveats": [
+              "单次实验的汇总错误率低于 delta 不证明 i.i.d.、sigmoid 或逐请求理论保证。"
+            ]
+          },
+          "columns": [
+            "requests",
+            "hits",
+            "wrong_hits",
+            "error_per_request",
+            "delta"
+          ],
+          "rows": [
+            {
+              "requests": 42580,
+              "hits": 419,
+              "wrong_hits": 233,
+              "error_per_request": 0.005472052606857679,
+              "delta": 0.02
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "status": "VERIFIED",
+  "sample_checks": [
+    {
+      "query_id": 6415,
+      "source_row_id": 20317,
+      "text_match": true,
+      "historical_export_vector_exact_match": true
+    },
+    {
+      "query_id": 32492,
+      "source_row_id": 111996,
+      "text_match": true,
+      "historical_export_vector_exact_match": true
+    },
+    {
+      "query_id": 22240,
+      "source_row_id": 74522,
+      "text_match": true,
+      "historical_export_vector_exact_match": true
+    },
+    {
+      "query_id": 38563,
+      "source_row_id": 135479,
+      "text_match": true,
+      "historical_export_vector_exact_match": true
+    },
+    {
+      "query_id": 0,
+      "source_row_id": 2,
+      "text_match": true,
+      "historical_export_vector_exact_match": true
+    },
+    {
+      "query_id": 10000,
+      "source_row_id": 32042,
+      "text_match": true,
+      "historical_export_vector_exact_match": true
+    },
+    {
+      "query_id": 20000,
+      "source_row_id": 66546,
+      "text_match": true,
+      "historical_export_vector_exact_match": true
+    },
+    {
+      "query_id": 30000,
+      "source_row_id": 102646,
+      "text_match": true,
+      "historical_export_vector_exact_match": true
+    },
+    {
+      "query_id": 40000,
+      "source_row_id": 141155,
+      "text_match": true,
+      "historical_export_vector_exact_match": true
+    }
+  ],
+  "all_trace_hashes_matched_result_manifest": true,
+  "all_count_and_token_identities_reconciled": true,
+  "historical_order_sha_matches_source_manifest": true,
+  "historical_canonical_parquet_sha_matches_source_manifest": true,
+  "historical_answer_vector_full_sha_matches_export_receipt": true,
+  "script_sha256": "79835346628955bde9dbbab080dd586066854c9aaa3ed764faefdd331ade4782"
+}

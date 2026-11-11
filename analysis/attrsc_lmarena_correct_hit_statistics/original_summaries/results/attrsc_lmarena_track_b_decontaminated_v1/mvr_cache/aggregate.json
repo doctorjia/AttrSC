@@ -1,0 +1,57 @@
+{
+  "complete": true,
+  "checkpoint_sha256": "504a4421c53f29bcd89b0b2d29c168f6a3584067e55867a2b0268d95a9071eac",
+  "shared_manifest_sha256": "db9703b9d66e53566b320ba47194ad001bbc7a9e6e6a881977b4158d7f741d7c",
+  "events_per_round": 30285,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "total_events": 90855,
+  "metrics": {
+    "hit_rate": {
+      "mean": 0.01004897914258984,
+      "sample_std": 0.0006785785104528472,
+      "per_seed": [
+        0.010698365527488856,
+        0.010104011887072809,
+        0.009344560013207858
+      ]
+    },
+    "precision": {
+      "mean": 0.47622261398561083,
+      "sample_std": 0.01027902499477505,
+      "per_seed": [
+        0.47530864197530864,
+        0.4869281045751634,
+        0.4664310954063604
+      ]
+    },
+    "recall_tpr": {
+      "mean": 0.017448916504720538,
+      "sample_std": 0.0013472785898940244,
+      "per_seed": [
+        0.01844974242242722,
+        0.017979968625558104,
+        0.015917038466176293
+      ]
+    },
+    "fpr": {
+      "mean": 0.007250752242123801,
+      "sample_std": 0.0004523439928587019,
+      "per_seed": [
+        0.007749111131370225,
+        0.007137012455677789,
+        0.0068661331393233905
+      ]
+    }
+  },
+  "net_saved_tokens_per_seed": [
+    176257,
+    186092,
+    145002
+  ],
+  "trace_order_and_no_hit_feedback_checks_passed": true,
+  "comparison_note": "Compare only with systems rerun on this exact common subset; legacy full-set scores are not comparable"
+}

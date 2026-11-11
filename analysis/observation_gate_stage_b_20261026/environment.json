@@ -1,0 +1,23 @@
+{
+  "python": "/root/miniforge3/envs/mvr-cache/bin/python",
+  "python_version": "3.11.15 | packaged by conda-forge | (main, Mar  5 2026, 16:45:40) [GCC 14.3.0]",
+  "packages": {
+    "numpy": "1.26.4",
+    "pandas": "2.3.3",
+    "pyarrow": "22.0.0",
+    "scipy": "1.15.3",
+    "scikit-learn": "1.8.0",
+    "statsmodels": "0.14.6",
+    "matplotlib": "3.11.2"
+  },
+  "command": [
+    "/root/miniforge3/envs/mvr-cache/bin/python",
+    "/root/AttrSC/analysis/observation_gate_stage_b_20261026/run_replay.py",
+    "--out",
+    "/tmp/observation-gate-stage-b-rerun"
+  ],
+  "environment": {
+    "OPENBLAS_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1"
+  }
+}

@@ -1,0 +1,3 @@
+﻿Prompt_flag,Dataset_flagged_rows,Dataset_flagged_classes,Test_flagged_requests,GPTCache_flagged_HIT_requests,GPTCache_flagged_share_pct,vCache_native_flagged_HIT_requests,vCache_native_flagged_share_pct,Caveat
+D_方向反转,4,1,0,0,0.0,0,0.0,Candidate prompt flag only; neither a complete slice nor actual-answer V/I/U
+I_数字/列表漂移,666,36,43,35,1.968503937007874,7,1.1363636363636365,Candidate prompt flag only; neither a complete slice nor actual-answer V/I/U

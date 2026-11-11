@@ -1,0 +1,4 @@
+series,queries,pairs,equivalent_pairs,median_graph_degree,zero_graph_degree_queries
+vcache_historical,30983,256993,61417,2.0,0
+mvr_frozen,30285,225269,40507,2.0,77
+vcache_full,42580,256993,61417,1.0,11597

@@ -1,0 +1,16 @@
+﻿Source,Bytes,SHA256,Verification
+/root/.codex/attachments/03a724d6-0278-414c-ac6e-d2e72f587d46/challenge_results.xlsx,6904,899ba5651def78c7d3e52b7a792a40920a4bab6d6448745dbfb1ac924ff1308b,Read and hashed in this audit
+/root/AttrSC/docs/bad_bench_data.xlsx,1063269,70fd11bab9e3d0bd4b5de4c1e5766f442afbdbb55a44fecbec9d42d8e0562f3b,Read and hashed in this audit
+/root/AttrSC/results/attrsc_lmarena/summary_qwen.json,9489,4f9f96364bd03ace653d7fcdd1d57ad79f6b18c65e3dedb21d4d6e08d3cef005,Read and hashed in this audit
+/root/AttrSC/results/lmarena_five_baselines_qwen/cortex/summary.json,1849,8fa4796a596c4d651c6e5d28c4d9d75e7baa650cd63bec4cefc08462c4dac430,Read and hashed in this audit
+/root/AttrSC/results/lmarena_five_baselines_qwen/gencache/summary.json,1976,7763e73323d3f32f0a016a9ac99c9856de1b79a6762f483b976fc58bc542fae1,Read and hashed in this audit
+/root/AttrSC/results/lmarena_five_baselines_qwen/gptcache/summary.json,5852,6416c17487c7580d36532031b64c5dc1f8af63808e76632dce62df6945a2cc66,Read and hashed in this audit
+/root/AttrSC/results/lmarena_five_baselines_qwen/krites/summary.json,6013,7c993b68eb3522c10f86bffb8d09e36c25314606b26e33bc5f95156a5b5ad34b,Read and hashed in this audit
+/root/AttrSC/results/lmarena_five_baselines_qwen/shared/rows.jsonl,5584241,bfbd1a8f00606290d9a9387606183c19f9a3e158e5f9a27eab0fae010b145f8f,Read and hashed in this audit
+/root/AttrSC/results/lmarena_five_baselines_qwen/shared/texts.json,1005819,d9227b43fe69707b0770da355b2a016b8ed5db038bde0e818574dc15959e2fdd,Read and hashed in this audit
+/root/AttrSC/results/lmarena_five_baselines_qwen/shared/vectors.npy,38404224,e41149b4cc0a0366079752778f9cfebd4c6392abaacd2430b95b2b1e2860dc2a,Read and hashed in this audit
+/root/AttrSC/results/lmarena_five_baselines_qwen/vcache/summary.json,1965,19ee3850c1be2ed13dae583e1e8ead78c51b2a6c7cc809821971b9f4fa29aa7f,Read and hashed in this audit
+/root/AttrSC/results/lmarena_gencache_vcache_native_qwen/gencache/summary.json,5918,8fac403138e8371ba37e016b880ff1d5bab7c3d7e072892955ffdcde7dc08756,Read and hashed in this audit
+/root/AttrSC/results/lmarena_gencache_vcache_native_qwen/vcache/online_trace.jsonl,492346,9db8e5d0aa41554a6166ebe2bfd53ff5eda54d6c3607d8ecf4e12af158c149a2,Read and hashed in this audit
+/root/AttrSC/results/lmarena_gencache_vcache_native_qwen/vcache/summary.json,4050,2da32abdc669df9af54a3678a12b485f3dbe36aa924a2dc2c19fb402710ce5c9,Read and hashed in this audit
+/root/AttrSC/data/vCache_SemBenchmarkLmArena/train.parquet,6595558805,ee562ac2d9395cedad16bfdcdd3caa6b17d04368646daa7c3253deac92746c1b,"SHA-256 from archived identity manifest; projected rows/text checked here, not whole-file rehashed"

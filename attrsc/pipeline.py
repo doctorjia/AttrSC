@@ -185,8 +185,7 @@ class AttrSCPipeline:
             )
 
         # ---- MISS path: invoke LLM, insert, persist ----
-        prompt = build_prompt(query, decomposed)
-        raw = self.llm.generate(prompt)
+        raw = self.llm.generate(query)
         answer = raw.text if isinstance(raw, LLMResponse) else str(raw)
 
         cache_entry = self._insert_cache(query, decomposed, answer, query_emb)

@@ -1,0 +1,127 @@
+{
+  "schema_source": "User-referenced chat; parent verified manuscript Table IV = proxy shift, whereas Linux plan calls this Table V/tab:proxy_shift",
+  "columns": [
+    "Workload",
+    "Cache",
+    "+/V",
+    "+/I",
+    "−/V",
+    "−/I",
+    "U",
+    "ΔR_hit (pp)",
+    "Δcredit (tokens/event)",
+    "Proxy rank",
+    "Terra rank"
+  ],
+  "rename_note": "Human rank in older manuscript must become Terra rank under AI-only audit protocol.",
+  "expanded_policies": [
+    "GPTCache",
+    "Filtered GPTCache",
+    "GenCache",
+    "Cortex",
+    "Krites",
+    "Reference vCache",
+    "MVR-Cache-online",
+    "AttrSC"
+  ],
+  "workloads": [
+    "SemCacheLMArena",
+    "AnswerReuse-Arena"
+  ],
+  "missing_rule": "Leave unmeasured cells blank; NOT_SCORED is not unresolved or zero.",
+  "confirmed_formal_Terra_labels": 0,
+  "formal_labels_status_source": "results/attrsc_lmarena_paper_ai_audit_v2/m3/audit-pool-active7-v1/status.json",
+  "formal_label_status_observed_at_hkt": "2026-11-08T14:01:17.531233+08:00",
+  "formal_evaluation_columns_fillable": [],
+  "exploratory_only_column": "Proxy rank may be computed among completed five configurations on calibration seed142 if the ranking metric is specified and its limited scope declared; not final Table IV rank.",
+  "current_configs": {
+    "GPTCache": {
+      "cosine_threshold": 0.82
+    },
+    "Filtered GPTCache": {
+      "cosine_threshold": 0.82
+    },
+    "Cortex": {
+      "cosine_threshold": 0.82
+    },
+    "Krites": {
+      "cosine_threshold": 0.8,
+      "grey_zone_width": 0,
+      "static_prefix_requests": 512
+    },
+    "Reference vCache": {
+      "delta": 0.01,
+      "min_real_observations": 16,
+      "synthetic_anchor_count": 2,
+      "fixed_cosine_fallback": false
+    }
+  },
+  "planned_fixed_rq1_configs": {
+    "GPTCache": {
+      "cosine_threshold": 0.85
+    },
+    "Filtered GPTCache": {
+      "cosine_threshold": 0.85
+    },
+    "Cortex": {
+      "cosine_threshold": 0.85
+    },
+    "Krites": {
+      "cosine_threshold": 0.85,
+      "grey_zone_width": 0.03,
+      "static_prefix_requests": 512
+    },
+    "Reference vCache": {
+      "delta": 0.02,
+      "min_real_observations": 4,
+      "synthetic_anchor_count": 2
+    }
+  },
+  "formulas": {
+    "notation": "For cross-cells define D=weighted reviewed, proxy-defined HIT sample; at complete census this is all proxy-covered HIT event exposures. N=all request event exposures in the declared comparable population; b_i=no-cache generation-token baseline; p_i=proxy positive indicator; y_i=final Terra V/I/U. Weight w_i must respect task-to-event multiplicity and registered inclusion design. Unreviewed NOT_SCORED events are not included as U or interpreted as reviewed denominator.",
+    "four_cells": "sum_{i in D} w_i I[p_i=p, y_i=y] / sum_{i in D} w_i for p in {+,-}, y in {V,I}; shares are fractions and all four plus U sum to 1.",
+    "unresolved": "sum_{i in D} w_i I[y_i=U] / sum_{i in D} w_i; fraction, not percentage.",
+    "proxy_risk": "For all proxy-covered HIT exposures H_p: sum_{H_p} w_i I[p_i=0] / sum_{H_p} w_i. Comparison with Terra must use the same target population, with registered estimation design.",
+    "terra_risk_bounds": "For the same proxy-covered target H_p, [estimated invalid HIT total, estimated invalid+unresolved HIT total] / known target HIT total. A complete census reduces to [sum_{H_p} w_i I[y_i=I], sum_{H_p} w_i I[y_i in {I,U}]] / sum_{H_p} w_i.",
+    "risk_shift_pp": "100 * (Terra risk - proxy risk)",
+    "gross_credit_shift": "(sum_H w_i b_i I[y_i=V] - sum_H w_i b_i p_i) / sum_all w_i; conservative U=0; no online cost deduction",
+    "formal_difference_estimator": "Full Qwen total + sum_sample (Terra contribution - Qwen contribution) / task union pi; preserve all event multiplicities."
+  },
+  "confounds": [
+    "Calibration single seed is not held-out test or three-order pooled result.",
+    "Historical Arena pairs (513986 directed events) are a distinct population from current calibration stream (8542 requests).",
+    "Legacy GenCache is excluded operationally; a blank matching template row does not reauthorize it.",
+    "Pilot labels and engineering probes cannot become formal labels.",
+    "Answer-cosine proxy validity is not independent actual-answer correctness."
+  ],
+  "local_attachment_found": {
+    "path": "/root/.codex/attachments/03a724d6-0278-414c-ac6e-d2e72f587d46/challenge_results.xlsx",
+    "modified_utc": "2026-11-08T05:31:55Z",
+    "sheets": [
+      "Results",
+      "Instructions"
+    ],
+    "results_shape": [
+      25,
+      8
+    ],
+    "content": "Table III challenge slices, 8 methods x 3 slices, all result cells blank; does not match requested proxy-shift schema."
+  },
+  "evidence_paths": [
+    "docs/experiments/experiment-plan-linux.md:287",
+    "docs/experiments/experiment-plan-linux.md:297",
+    "docs/experiments/experiment-plan-linux.md:305",
+    "docs/experiments/experiment-plan-linux.md:309",
+    "docs/experiments/experiment-plan-linux.md:313",
+    "docs/experiments/experiment-plan-linux.md:315",
+    "docs/experiments/experiment-plan-linux.md:317",
+    "docs/experiments/attrsc-lmarena-active-seven-20261107.md:5",
+    "docs/experiments/attrsc-lmarena-active-seven-20261107.md:24",
+    "docs/experiments/attrsc-lmarena-codex-terra-ai-audit-v2.md:65",
+    "benchmarks/lmarena_paper/metrics.py:19",
+    "benchmarks/lmarena_paper/metrics.py:113",
+    "results/attrsc_lmarena_paper_ai_audit_v2/m3/calibration-queue-active7-v1.json"
+  ],
+  "user_scope_confirmed": "Table IV plus supplementary statistics; method-by-workload cross-cell shares are fractions, not percentages.",
+  "units_override_note": "Manuscript/workbook shares are fractions; older Linux plan line313 says 100%. The user-confirmed attached-table schema controls presentation; risk shift alone remains percentage points."
+}

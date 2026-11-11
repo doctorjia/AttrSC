@@ -1,0 +1,11 @@
+{
+  "executed_at_utc": "2026-11-07T11:51:09.487033+00:00",
+  "classification_queries": 24000,
+  "exhaustive_combo_cross_pairs": 84000000,
+  "source_weighted_pairwise_mean_reconciled": true,
+  "nearest_threshold_counts_reconciled": true,
+  "every_full_source_nearest_ge_combo_nearest": true,
+  "main_global_max_independent_float64_cosine": 0.776879916500286,
+  "main_global_max_float32_cosine": 0.776880145072937,
+  "source_row_membership_checks": "Both component populations matched against their original source files in analyze.py."
+}

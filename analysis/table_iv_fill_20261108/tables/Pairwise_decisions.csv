@@ -1,0 +1,11 @@
+﻿method_a,method_b,both_hit,only_a_hit,only_b_hit,both_miss,both_hit_a_proxy_negative_b_positive,both_hit_a_proxy_positive_b_negative
+gptcache,filtered_gptcache,1753,185,14,6590,11,7
+gptcache,cortex,890,1048,52,6552,40,13
+gptcache,krites,1866,72,421,6183,36,40
+gptcache,vcache,14,1924,1,6603,1,0
+filtered_gptcache,cortex,845,922,97,6678,40,13
+filtered_gptcache,krites,1697,70,590,6185,38,49
+filtered_gptcache,vcache,14,1753,1,6774,1,0
+cortex,krites,898,44,1389,6211,26,57
+cortex,vcache,13,929,2,7598,0,0
+krites,vcache,14,2273,1,6254,4,0

@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "equivalent-answer",
+      "title": "存在等价答案的 QA 记录",
+      "queries": [
+        {
+          "id": "equivalent-answer-counts",
+          "source": {
+            "label": "LM Arena QA 与 AttrSC_LMArena",
+            "files": [
+              {
+                "label": "LM Arena QA/train.parquet"
+              },
+              {
+                "label": "AttrSC_LMArena/train.parquet"
+              },
+              {
+                "label": "AttrSC_LMArena/semantic_pairs.parquet"
+              },
+              {
+                "label": "全量融合统计/statistics.json"
+              }
+            ],
+            "metricDefinitions": [
+              {
+                "label": "存在等价答案的 QA 记录",
+                "definition": "存在等价答案指至少有一条其他 QA 满足 query cosine > 0.8 且 answer cosine ≥ 0.8；每条 QA 最多计一次。"
+              }
+            ],
+            "filters": [
+              "完整 QA 清洗版，共 151,346 条记录",
+              "tie 取 A；both_bad 保留 A/B 两条",
+              "排除与本条 QA 自身比较"
+            ],
+            "caveats": [
+              "答案等价是 qwen3-embedding:8b 向量阈值标签，并非人工确认的答案可互换性。",
+              "直接回填标签使用每个 query 的 canonical answer；4,787 条继承正标签的 QA 使用了不同答案。",
+              "未搜索 query cosine ≤ 0.8 的记录之间是否存在等价答案。"
+            ],
+            "executedAt": "2026-10-21T14:56:48.495862+00:00",
+            "evidenceFlow": [
+              {
+                "kind": "validation",
+                "title": "源记录交叉核对",
+                "detail": "151,346 条记录的答案等价标志均与原始挖掘记录核对一致；495,809 对语义相似关系减去 353,001 对非等价关系，得到 142,808 对答案等价关系。"
+              }
+            ]
+          },
+          "rows": [
+            {
+              "basis": "按 query 直接回填已有标签",
+              "count": 19150,
+              "percent": 12.653125949810368,
+              "denominator": 151346
+            },
+            {
+              "basis": "按实际答案复核，只计不同 query 文本",
+              "count": 19988,
+              "percent": 13.20682409842348,
+              "denominator": 151346
+            },
+            {
+              "basis": "按实际答案复核，包含重复 query",
+              "count": 43183,
+              "percent": 28.532633832410504,
+              "denominator": 151346
+            }
+          ],
+          "columns": [
+            {
+              "field": "basis",
+              "label": "统计口径"
+            },
+            {
+              "field": "count",
+              "label": "QA 条数"
+            },
+            {
+              "field": "percent",
+              "label": "占比（%）"
+            },
+            {
+              "field": "denominator",
+              "label": "分母"
+            }
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "完整 QA 数据的聚合统计；不是抽样估计。",
+            "totalRows": 3
+          },
+          "methods": [
+            {
+              "language": "calculation",
+              "code": "按 query 直接回填已有标签: 19150 / 151346 × 100 = 12.653126%\n按实际答案复核，只计不同 query 文本: 19988 / 151346 × 100 = 13.206824%\n按实际答案复核，包含重复 query: 43183 / 151346 × 100 = 28.532634%"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "semantic-neighbor",
+      "title": "存在语义相似 query 的 QA 记录",
+      "queries": [
+        {
+          "id": "semantic-neighbor-counts",
+          "source": {
+            "label": "LM Arena QA 与 AttrSC_LMArena",
+            "files": [
+              {
+                "label": "LM Arena QA/train.parquet"
+              },
+              {
+                "label": "AttrSC_LMArena/train.parquet"
+              },
+              {
+                "label": "AttrSC_LMArena/semantic_pairs.parquet"
+              },
+              {
+                "label": "全量融合统计/statistics.json"
+              }
+            ],
+            "metricDefinitions": [
+              {
+                "label": "存在语义相似 query 的 QA 记录",
+                "definition": "存在语义相似 query 指至少有另一条 QA 的 query cosine > 0.8；每条 QA 最多计一次。"
+              }
+            ],
+            "filters": [
+              "完整 QA 清洗版，共 151,346 条记录",
+              "tie 取 A；both_bad 保留 A/B 两条",
+              "排除与本条 QA 自身比较"
+            ],
+            "caveats": [
+              "151,346 是按现有规则清洗后的 QA 条数；原始名为 140k 的数据实际有 135,634 条投票记录。",
+              "不同文本与包含重复文本两种口径使用相同的 151,346 条 QA 作为分母。"
+            ],
+            "executedAt": "2026-10-21T14:56:48.495862+00:00",
+            "evidenceFlow": [
+              {
+                "kind": "validation",
+                "title": "源记录交叉核对",
+                "detail": "151,346 条记录的答案等价标志均与原始挖掘记录核对一致；495,809 对语义相似关系减去 353,001 对非等价关系，得到 142,808 对答案等价关系。"
+              }
+            ]
+          },
+          "rows": [
+            {
+              "basis": "只计不同 query 文本",
+              "count": 39719,
+              "percent": 26.24383862143697,
+              "denominator": 151346
+            },
+            {
+              "basis": "包含完全相同的重复 query",
+              "count": 65176,
+              "percent": 43.06423691409089,
+              "denominator": 151346
+            }
+          ],
+          "columns": [
+            {
+              "field": "basis",
+              "label": "统计口径"
+            },
+            {
+              "field": "count",
+              "label": "QA 条数"
+            },
+            {
+              "field": "percent",
+              "label": "占比（%）"
+            },
+            {
+              "field": "denominator",
+              "label": "分母"
+            }
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "完整 QA 数据的聚合统计；不是抽样估计。",
+            "totalRows": 2
+          },
+          "methods": [
+            {
+              "language": "calculation",
+              "code": "只计不同 query 文本: 39719 / 151346 × 100 = 26.243839%\n包含完全相同的重复 query: 65176 / 151346 × 100 = 43.064237%"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "calibration": {
+    "requests": 8542,
+    "ref_equals_train_answer": 8542,
+    "ref_equals_source_qa_answer": 8542,
+    "query_equals_train_prompt": 8542,
+    "query_equals_source_qa_question": 8542,
+    "source_row_matches": 8542
+  },
+  "test": {
+    "requests": 34030,
+    "ref_equals_train_answer": 34030,
+    "ref_equals_source_qa_answer": 34030,
+    "query_equals_train_prompt": 34030,
+    "query_equals_source_qa_question": 34030,
+    "source_row_matches": 34030
+  }
+}

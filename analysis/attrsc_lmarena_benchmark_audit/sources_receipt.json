@@ -1,0 +1,363 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "dataset-profile",
+      "title": "数据规模、来源与结构完整性",
+      "queries": [
+        {
+          "id": "profile",
+          "source": {
+            "label": "AttrSC_LMArena 本地快照",
+            "files": [
+              {
+                "label": "train.parquet"
+              },
+              {
+                "label": "semantic_pairs.parquet"
+              },
+              {
+                "label": "dataset_manifest.json"
+              },
+              {
+                "label": "audit.py"
+              }
+            ],
+            "caveats": [
+              "正负标签来自答案cosine阈值，并非人工gold。",
+              "语言、任务和代码标签继承canonical源会话元数据。"
+            ]
+          },
+          "summary": "42,580个唯一查询、256,993个配对；主外键、精确去重、来源映射和文件SHA-256与manifest一致。",
+          "rows": [
+            {
+              "metric": "queries",
+              "value": 42580
+            },
+            {
+              "metric": "pairs",
+              "value": 256993
+            },
+            {
+              "metric": "positive_pairs",
+              "value": 61417
+            },
+            {
+              "metric": "negative_pairs",
+              "value": 195576
+            },
+            {
+              "metric": "positive_rate",
+              "value": 0.23898316296552824
+            },
+            {
+              "metric": "source_qa_rows",
+              "value": 151346
+            },
+            {
+              "metric": "source_unique_queries",
+              "value": 128750
+            },
+            {
+              "metric": "selected_share_of_unique_source",
+              "value": 0.3307184466019418
+            },
+            {
+              "metric": "active_queries",
+              "value": 30983
+            },
+            {
+              "metric": "isolated_queries",
+              "value": 11597
+            },
+            {
+              "metric": "queries_with_positive_neighbor",
+              "value": 14314
+            },
+            {
+              "metric": "queries_with_only_negative_neighbors",
+              "value": 16669
+            },
+            {
+              "metric": "normalized_unique_prompts",
+              "value": 41070
+            },
+            {
+              "metric": "normalized_duplicate_excess_rows",
+              "value": 1510
+            },
+            {
+              "metric": "normalized_duplicate_pairs",
+              "value": 1886
+            },
+            {
+              "metric": "normalized_duplicate_pairs_labeled_negative",
+              "value": 702
+            },
+            {
+              "metric": "source_prompts_with_multiple_answers",
+              "value": 17467
+            },
+            {
+              "metric": "selected_prompts_with_multiple_source_answers",
+              "value": 17467
+            },
+            {
+              "metric": "canonical_bad_but_good_variant_exists",
+              "value": 544
+            },
+            {
+              "metric": "pairs_touching_bad_canonical_answer",
+              "value": 52329
+            },
+            {
+              "metric": "positive_pairs_touching_bad_canonical_answer",
+              "value": 8603
+            },
+            {
+              "metric": "answer_threshold_within_001",
+              "value": 10441
+            },
+            {
+              "metric": "answer_threshold_within_002",
+              "value": 21019
+            }
+          ],
+          "columns": [
+            "metric",
+            "value"
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "全量本地快照的聚合统计"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection-bias",
+      "title": "源数据转换和去重顺序造成选择偏差",
+      "queries": [
+        {
+          "id": "selection",
+          "source": {
+            "label": "QA清洗与实际保留记录",
+            "files": [
+              {
+                "label": "clean_lmarena_qa.py"
+              },
+              {
+                "label": "build_attrsc_lmarena_dataset.py"
+              },
+              {
+                "label": "audit_results.json"
+              }
+            ],
+            "caveats": [
+              "bad表示原始投票both_bad，不是逐项事实核验。",
+              "孤立点不能代表无偏自然单例样本。"
+            ]
+          },
+          "summary": "both_bad产生两条QA，query相似度筛选先于精确去重；不同群体的保留率不同。",
+          "rows": [
+            {
+              "population": "source_unique",
+              "rows": 128750,
+              "bad": 14267,
+              "multiturn": 18962
+            },
+            {
+              "population": "benchmark",
+              "rows": 42580,
+              "bad": 14255,
+              "multiturn": 5063
+            },
+            {
+              "population": "active_benchmark",
+              "rows": 30983,
+              "bad": 4194,
+              "multiturn": 3294
+            },
+            {
+              "population": "isolated_benchmark",
+              "rows": 11597,
+              "bad": 10061,
+              "multiturn": 1769
+            }
+          ],
+          "columns": [
+            "population",
+            "rows",
+            "bad",
+            "multiturn"
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "全量本地快照的聚合统计"
+          }
+        }
+      ]
+    },
+    {
+      "id": "label-reliability",
+      "title": "标签需要独立答案复用验证",
+      "queries": [
+        {
+          "id": "label",
+          "source": {
+            "label": "配对检查与已核读案例",
+            "files": [
+              {
+                "label": "semantic_pairs.parquet"
+              },
+              {
+                "label": "normalized_duplicate_negative_examples.csv"
+              },
+              {
+                "label": "audit_results.json"
+              }
+            ],
+            "caveats": [
+              "单个案例由本次阅读检查，未经过独立双人裁决。",
+              "大小写、Unicode和空白的变化可能改变代码或格式语义。"
+            ]
+          },
+          "summary": "pair_id=2582的两个天空颜色问题都有合理回答，但answer_sim=0.743454导致负标签。另有702个归一化同文配对为负；这些只是复核候选，不能全部自动翻标签。",
+          "rows": [
+            {
+              "band": "[0.8, 0.85)",
+              "pairs": 158282,
+              "positive": 21829,
+              "mean_answer_sim": 0.5903494954109192,
+              "positive_rate": 0.13791208096940902
+            },
+            {
+              "band": "[0.85, 0.9)",
+              "pairs": 61138,
+              "positive": 18115,
+              "mean_answer_sim": 0.6587294340133667,
+              "positive_rate": 0.296296902090353
+            },
+            {
+              "band": "[0.9, 0.95)",
+              "pairs": 28003,
+              "positive": 14856,
+              "mean_answer_sim": 0.7389228343963623,
+              "positive_rate": 0.530514587722744
+            },
+            {
+              "band": "[0.95, 1.0)",
+              "pairs": 9570,
+              "positive": 6617,
+              "mean_answer_sim": 0.8107119798660278,
+              "positive_rate": 0.6914315569487983
+            }
+          ],
+          "columns": [
+            "band",
+            "pairs",
+            "positive",
+            "positive_rate"
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "全量本地快照的聚合统计"
+          }
+        }
+      ]
+    },
+    {
+      "id": "protocol-scope",
+      "title": "评测群体、相关性与去污染版本",
+      "queries": [
+        {
+          "id": "protocol",
+          "source": {
+            "label": "图结构与冻结评测manifest",
+            "files": [
+              {
+                "label": "audit_results.json"
+              },
+              {
+                "label": "selection_freeze.json"
+              },
+              {
+                "label": "dataset_manifest.json"
+              },
+              {
+                "label": "eval_attrsc_lmarena_track_b_native.py"
+              }
+            ],
+            "caveats": [
+              "去污染针对既有MVR训练暴露，不是所有模型均无污染的证明。",
+              "已有成本统计是canonical答案长度截断后的离线估算。"
+            ]
+          },
+          "summary": "最大连通分量含239,445对。去污染子集为30,285查询、225,269对，需所有系统使用相同子集重跑。",
+          "rows": [
+            {
+              "population": "full pairs",
+              "queries": 30983,
+              "pairs": 256993,
+              "positive": 61417
+            },
+            {
+              "population": "decontaminated v1",
+              "queries": 30285,
+              "pairs": 225269,
+              "positive": 40507
+            }
+          ],
+          "columns": [
+            "population",
+            "queries",
+            "pairs",
+            "positive"
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "全量本地快照的聚合统计"
+          }
+        }
+      ]
+    },
+    {
+      "id": "external-comparison",
+      "title": "比较依据与上游授权说明",
+      "queries": [
+        {
+          "id": "primary-sources",
+          "source": {
+            "label": "公开原始论文及数据卡",
+            "links": [
+              {
+                "label": "vCache论文",
+                "url": "https://arxiv.org/html/2502.03771v4"
+              },
+              {
+                "label": "SemBenchmarkLmArena",
+                "url": "https://huggingface.co/datasets/vCache/SemBenchmarkLmArena"
+              },
+              {
+                "label": "SemBenchmarkSearchQueries",
+                "url": "https://huggingface.co/datasets/vCache/SemBenchmarkSearchQueries"
+              },
+              {
+                "label": "PAWS论文",
+                "url": "https://arxiv.org/abs/1904.01130"
+              },
+              {
+                "label": "Arena原始数据卡",
+                "url": "https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k"
+              }
+            ],
+            "caveats": [
+              "本次没有在共同人工gold上估计跨数据集的标签准确率，不能声称AttrSC标签质量已优于其他数据集。"
+            ]
+          },
+          "summary": "vCache LMArena由真实seed合成改写；SearchQueries来自真实ORCAS；PAWS有人类标注。Arena用户prompt为CC-BY-4.0，模型回答另受提供方条款约束。"
+        }
+      ]
+    }
+  ]
+}

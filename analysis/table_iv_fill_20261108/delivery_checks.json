@@ -1,0 +1,29 @@
+{
+  "workbook": "/root/AttrSC/analysis/table_iv_fill_20261108/Table_IV_and_supplementary_statistics.xlsx",
+  "sheets": [
+    "说明",
+    "Table_IV_formal",
+    "Table_IV_calib_preview",
+    "E1_metrics",
+    "E1_cost_time",
+    "E1_segments",
+    "E1_timing_details",
+    "Proxy_sensitivity",
+    "Pairwise_decisions",
+    "Historical_replay",
+    "Historical_original3",
+    "Data_profile",
+    "Provenance"
+  ],
+  "formal_rows": 16,
+  "formal_result_cells_blank": 144,
+  "preview_proxy_rank_cells": 5,
+  "proxy_ranks_among_completed_calibration_only": {
+    "krites": 1,
+    "gptcache": 2,
+    "filtered_gptcache": 3,
+    "cortex": 4,
+    "vcache": 5
+  },
+  "checks": "passed"
+}

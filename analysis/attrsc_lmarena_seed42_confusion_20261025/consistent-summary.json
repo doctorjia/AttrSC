@@ -1,0 +1,1644 @@
+{
+  "schema": 1,
+  "kind": "consistent_frozen_vector_offline_supplement_on_realized_trajectory",
+  "oracle": "historical Qwen3-embedding:8b answer vectors; float64 normalized cosine >= 0.8, identical-text shortcut",
+  "original_live_trial_results_modified": false,
+  "decision_and_admission_trajectory_modified": false,
+  "offline_availability_and_hit_scores_use_same_vectors": true,
+  "note": "Historical vectors differ numerically from the live service. This is a supplementary offline rescore, not a bitwise reconstruction of missing live MISS labels.",
+  "original_label_supplement": "/root/AttrSC/analysis/attrsc_lmarena_seed42_confusion_20261025/summary.json",
+  "original_audit_sha256": "161532b85aea98d9cfa337ad317ababcaf1201220300f0bb6366e3642c21e385",
+  "query_source_sha256": "8d629621f87532715824541a03c63d1f211e3aecc1810f325ea7882520d216b1",
+  "results": {
+    "attrsc": {
+      "requests": 42580,
+      "counts": {
+        "tp": 5253,
+        "fp": 6508,
+        "tn": 27515,
+        "fn": 3304
+      },
+      "hit_precision": 0.4466456933934189,
+      "operational_fpr": 0.19128236781001087,
+      "correct_hit_avoided_tokens": 5154798,
+      "actual_extra_llm_tokens": 0,
+      "net_correct_hit_token_savings": 5154798,
+      "net_tokens_saved_per_query": 121.0614842649131,
+      "changed_hit_labels": 77,
+      "label_changes": [
+        {
+          "position": 5574,
+          "query_id": 1456,
+          "origin_query_id": 30979,
+          "original_similarity": 0.7979207691608761,
+          "offline_similarity": 0.8033987784420621,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 121
+        },
+        {
+          "position": 6303,
+          "query_id": 6024,
+          "origin_query_id": 28580,
+          "original_similarity": 0.7974070389300644,
+          "offline_similarity": 0.8011359129141321,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1824
+        },
+        {
+          "position": 7207,
+          "query_id": 23757,
+          "origin_query_id": 31456,
+          "original_similarity": 0.8109632737581107,
+          "offline_similarity": 0.7981715915801957,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 61
+        },
+        {
+          "position": 8008,
+          "query_id": 603,
+          "origin_query_id": 14481,
+          "original_similarity": 0.8004637201204088,
+          "offline_similarity": 0.7986698182887144,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 1224
+        },
+        {
+          "position": 8364,
+          "query_id": 41323,
+          "origin_query_id": 17657,
+          "original_similarity": 0.8027746779223358,
+          "offline_similarity": 0.7997187265082266,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 1909
+        },
+        {
+          "position": 8467,
+          "query_id": 14882,
+          "origin_query_id": 18392,
+          "original_similarity": 0.7994829257766545,
+          "offline_similarity": 0.8053604946255468,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1128
+        },
+        {
+          "position": 9193,
+          "query_id": 14766,
+          "origin_query_id": 15234,
+          "original_similarity": 0.7946219933694842,
+          "offline_similarity": 0.8016049363805013,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 736
+        },
+        {
+          "position": 9772,
+          "query_id": 14706,
+          "origin_query_id": 35064,
+          "original_similarity": 0.795571893519742,
+          "offline_similarity": 0.8057037055121867,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 429
+        },
+        {
+          "position": 9996,
+          "query_id": 24822,
+          "origin_query_id": 2146,
+          "original_similarity": 0.7989518595592244,
+          "offline_similarity": 0.8038575588860133,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 308
+        },
+        {
+          "position": 10087,
+          "query_id": 36377,
+          "origin_query_id": 3630,
+          "original_similarity": 0.7987746174768262,
+          "offline_similarity": 0.8000937623464326,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 553
+        },
+        {
+          "position": 11014,
+          "query_id": 30317,
+          "origin_query_id": 31717,
+          "original_similarity": 0.8005809012097949,
+          "offline_similarity": 0.7946743914332384,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 450
+        },
+        {
+          "position": 12112,
+          "query_id": 40115,
+          "origin_query_id": 21961,
+          "original_similarity": 0.7987300814624083,
+          "offline_similarity": 0.8007827978541264,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1361
+        },
+        {
+          "position": 14246,
+          "query_id": 8003,
+          "origin_query_id": 32283,
+          "original_similarity": 0.8016179321611181,
+          "offline_similarity": 0.7987063035196693,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 990
+        },
+        {
+          "position": 14366,
+          "query_id": 16648,
+          "origin_query_id": 6782,
+          "original_similarity": 0.7930490567054151,
+          "offline_similarity": 0.80064451885782,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 239
+        },
+        {
+          "position": 14901,
+          "query_id": 9427,
+          "origin_query_id": 31642,
+          "original_similarity": 0.7985205797083126,
+          "offline_similarity": 0.80129479788142,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1066
+        },
+        {
+          "position": 15777,
+          "query_id": 16891,
+          "origin_query_id": 16178,
+          "original_similarity": 0.796064025134958,
+          "offline_similarity": 0.8004332098202742,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1321
+        },
+        {
+          "position": 15901,
+          "query_id": 5663,
+          "origin_query_id": 36969,
+          "original_similarity": 0.7980484313845506,
+          "offline_similarity": 0.800165224983189,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 85
+        },
+        {
+          "position": 17641,
+          "query_id": 28987,
+          "origin_query_id": 36789,
+          "original_similarity": 0.794819360113165,
+          "offline_similarity": 0.8006285080620577,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 177
+        },
+        {
+          "position": 17929,
+          "query_id": 34083,
+          "origin_query_id": 34103,
+          "original_similarity": 0.7994824294348812,
+          "offline_similarity": 0.8018241114765006,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 894
+        },
+        {
+          "position": 18754,
+          "query_id": 20069,
+          "origin_query_id": 30346,
+          "original_similarity": 0.7982070926225506,
+          "offline_similarity": 0.8028895616883227,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1453
+        },
+        {
+          "position": 19199,
+          "query_id": 34661,
+          "origin_query_id": 16500,
+          "original_similarity": 0.8025738650398586,
+          "offline_similarity": 0.7996508146237569,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 55
+        },
+        {
+          "position": 20572,
+          "query_id": 13175,
+          "origin_query_id": 3220,
+          "original_similarity": 0.80328614770791,
+          "offline_similarity": 0.7978912014573809,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 1250
+        },
+        {
+          "position": 21257,
+          "query_id": 27554,
+          "origin_query_id": 18158,
+          "original_similarity": 0.8041053808156151,
+          "offline_similarity": 0.7992649284806786,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 80
+        },
+        {
+          "position": 21317,
+          "query_id": 28160,
+          "origin_query_id": 37187,
+          "original_similarity": 0.8022761963474847,
+          "offline_similarity": 0.7986328912327657,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 117
+        },
+        {
+          "position": 21484,
+          "query_id": 5818,
+          "origin_query_id": 135,
+          "original_similarity": 0.8007657336116276,
+          "offline_similarity": 0.7968613670273635,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 455
+        },
+        {
+          "position": 21984,
+          "query_id": 41301,
+          "origin_query_id": 27117,
+          "original_similarity": 0.7990777159904694,
+          "offline_similarity": 0.8026742667781084,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 109
+        },
+        {
+          "position": 22730,
+          "query_id": 24797,
+          "origin_query_id": 26451,
+          "original_similarity": 0.7984614520302554,
+          "offline_similarity": 0.8008752000740678,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1714
+        },
+        {
+          "position": 22835,
+          "query_id": 13677,
+          "origin_query_id": 34085,
+          "original_similarity": 0.8018696496666528,
+          "offline_similarity": 0.7998225920675556,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 292
+        },
+        {
+          "position": 23832,
+          "query_id": 30024,
+          "origin_query_id": 13703,
+          "original_similarity": 0.7918254297653748,
+          "offline_similarity": 0.8005064515788467,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 194
+        },
+        {
+          "position": 24571,
+          "query_id": 12270,
+          "origin_query_id": 36347,
+          "original_similarity": 0.7988561414772265,
+          "offline_similarity": 0.8019660021911779,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1424
+        },
+        {
+          "position": 24943,
+          "query_id": 29886,
+          "origin_query_id": 20299,
+          "original_similarity": 0.7997499029427274,
+          "offline_similarity": 0.8003683122037406,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 897
+        },
+        {
+          "position": 25283,
+          "query_id": 38118,
+          "origin_query_id": 5041,
+          "original_similarity": 0.7993500237018092,
+          "offline_similarity": 0.8020725403918447,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 236
+        },
+        {
+          "position": 25647,
+          "query_id": 21367,
+          "origin_query_id": 1647,
+          "original_similarity": 0.7981751834959212,
+          "offline_similarity": 0.8031741848436842,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1119
+        },
+        {
+          "position": 25653,
+          "query_id": 33624,
+          "origin_query_id": 33007,
+          "original_similarity": 0.7990629036980827,
+          "offline_similarity": 0.8016160695456348,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 2533
+        },
+        {
+          "position": 25707,
+          "query_id": 34057,
+          "origin_query_id": 20299,
+          "original_similarity": 0.8067034939183972,
+          "offline_similarity": 0.7966575542334886,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 760
+        },
+        {
+          "position": 25775,
+          "query_id": 25272,
+          "origin_query_id": 21961,
+          "original_similarity": 0.8008558534556152,
+          "offline_similarity": 0.7985999619956952,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 315
+        },
+        {
+          "position": 25861,
+          "query_id": 22990,
+          "origin_query_id": 34712,
+          "original_similarity": 0.7982017925822669,
+          "offline_similarity": 0.8017348953063124,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 274
+        },
+        {
+          "position": 27307,
+          "query_id": 39670,
+          "origin_query_id": 6517,
+          "original_similarity": 0.7989437148833143,
+          "offline_similarity": 0.8027275610586211,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 983
+        },
+        {
+          "position": 27827,
+          "query_id": 21864,
+          "origin_query_id": 30687,
+          "original_similarity": 0.794854895266607,
+          "offline_similarity": 0.8019424073901125,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 817
+        },
+        {
+          "position": 29025,
+          "query_id": 15583,
+          "origin_query_id": 11585,
+          "original_similarity": 0.8005576982916114,
+          "offline_similarity": 0.7981348312469176,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 3655
+        },
+        {
+          "position": 29221,
+          "query_id": 11326,
+          "origin_query_id": 34991,
+          "original_similarity": 0.7969823605492933,
+          "offline_similarity": 0.8008161037141202,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 355
+        },
+        {
+          "position": 29876,
+          "query_id": 2274,
+          "origin_query_id": 16954,
+          "original_similarity": 0.7964721630310821,
+          "offline_similarity": 0.8012743718035311,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 834
+        },
+        {
+          "position": 30250,
+          "query_id": 3386,
+          "origin_query_id": 28492,
+          "original_similarity": 0.7985165321070302,
+          "offline_similarity": 0.8014815212566436,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 232
+        },
+        {
+          "position": 30500,
+          "query_id": 8802,
+          "origin_query_id": 12402,
+          "original_similarity": 0.7917554284261432,
+          "offline_similarity": 0.8017225392821505,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1405
+        },
+        {
+          "position": 31208,
+          "query_id": 20667,
+          "origin_query_id": 40840,
+          "original_similarity": 0.7998856342607191,
+          "offline_similarity": 0.8019688954755511,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 675
+        },
+        {
+          "position": 31409,
+          "query_id": 37763,
+          "origin_query_id": 23254,
+          "original_similarity": 0.8022028324015618,
+          "offline_similarity": 0.7922260656494761,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 101
+        },
+        {
+          "position": 31688,
+          "query_id": 11432,
+          "origin_query_id": 18158,
+          "original_similarity": 0.8030953717472342,
+          "offline_similarity": 0.7963032815972095,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 145
+        },
+        {
+          "position": 32089,
+          "query_id": 2869,
+          "origin_query_id": 22731,
+          "original_similarity": 0.794039894130255,
+          "offline_similarity": 0.801156955366396,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 433
+        },
+        {
+          "position": 32269,
+          "query_id": 10853,
+          "origin_query_id": 34455,
+          "original_similarity": 0.8018568932563604,
+          "offline_similarity": 0.7985584820457932,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 951
+        },
+        {
+          "position": 32990,
+          "query_id": 41495,
+          "origin_query_id": 2224,
+          "original_similarity": 0.8048433151539399,
+          "offline_similarity": 0.7997283475233052,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 37
+        },
+        {
+          "position": 33346,
+          "query_id": 35279,
+          "origin_query_id": 34668,
+          "original_similarity": 0.80083891811487,
+          "offline_similarity": 0.788996027790967,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 107
+        },
+        {
+          "position": 34092,
+          "query_id": 23050,
+          "origin_query_id": 9153,
+          "original_similarity": 0.7996494956550766,
+          "offline_similarity": 0.8035758141176846,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 302
+        },
+        {
+          "position": 34228,
+          "query_id": 7554,
+          "origin_query_id": 9963,
+          "original_similarity": 0.8021021206985214,
+          "offline_similarity": 0.7978916644720568,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 167
+        },
+        {
+          "position": 34482,
+          "query_id": 26985,
+          "origin_query_id": 18158,
+          "original_similarity": 0.8023886296089425,
+          "offline_similarity": 0.7952459703904535,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 101
+        },
+        {
+          "position": 34925,
+          "query_id": 37863,
+          "origin_query_id": 11407,
+          "original_similarity": 0.7976091741071315,
+          "offline_similarity": 0.8008547758015728,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 837
+        },
+        {
+          "position": 35884,
+          "query_id": 6435,
+          "origin_query_id": 1214,
+          "original_similarity": 0.7965807393586575,
+          "offline_similarity": 0.8014134775679871,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 2495
+        },
+        {
+          "position": 35926,
+          "query_id": 33409,
+          "origin_query_id": 27332,
+          "original_similarity": 0.8007273928101097,
+          "offline_similarity": 0.7982564642203717,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 661
+        },
+        {
+          "position": 35966,
+          "query_id": 31434,
+          "origin_query_id": 25851,
+          "original_similarity": 0.8038947353291788,
+          "offline_similarity": 0.7978702883138853,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 92
+        },
+        {
+          "position": 36747,
+          "query_id": 35324,
+          "origin_query_id": 13498,
+          "original_similarity": 0.8012497366842565,
+          "offline_similarity": 0.799848917407546,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 2198
+        },
+        {
+          "position": 36780,
+          "query_id": 28778,
+          "origin_query_id": 2358,
+          "original_similarity": 0.7985515828129217,
+          "offline_similarity": 0.8064799506535478,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 300
+        },
+        {
+          "position": 36948,
+          "query_id": 25584,
+          "origin_query_id": 25144,
+          "original_similarity": 0.7922319513791578,
+          "offline_similarity": 0.8017506379533886,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 84
+        },
+        {
+          "position": 37231,
+          "query_id": 19592,
+          "origin_query_id": 15998,
+          "original_similarity": 0.8018483243310928,
+          "offline_similarity": 0.7987474556747256,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 889
+        },
+        {
+          "position": 37302,
+          "query_id": 38083,
+          "origin_query_id": 1860,
+          "original_similarity": 0.7960823431289805,
+          "offline_similarity": 0.8044528250183249,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 98
+        },
+        {
+          "position": 37353,
+          "query_id": 15571,
+          "origin_query_id": 14407,
+          "original_similarity": 0.7994074013283557,
+          "offline_similarity": 0.8002476054505343,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1200
+        },
+        {
+          "position": 37455,
+          "query_id": 12245,
+          "origin_query_id": 2341,
+          "original_similarity": 0.7983410580014836,
+          "offline_similarity": 0.8013789192807736,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 919
+        },
+        {
+          "position": 37659,
+          "query_id": 35829,
+          "origin_query_id": 10823,
+          "original_similarity": 0.8086909724841412,
+          "offline_similarity": 0.7992640159480229,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 91
+        },
+        {
+          "position": 38285,
+          "query_id": 13721,
+          "origin_query_id": 18554,
+          "original_similarity": 0.8050979415823525,
+          "offline_similarity": 0.7946675539328144,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 667
+        },
+        {
+          "position": 38316,
+          "query_id": 6817,
+          "origin_query_id": 22864,
+          "original_similarity": 0.8036579901510773,
+          "offline_similarity": 0.7987938503248369,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 2469
+        },
+        {
+          "position": 40036,
+          "query_id": 16487,
+          "origin_query_id": 28243,
+          "original_similarity": 0.7984452674452951,
+          "offline_similarity": 0.8013019479724626,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 34
+        },
+        {
+          "position": 40421,
+          "query_id": 16097,
+          "origin_query_id": 19346,
+          "original_similarity": 0.7982898264462274,
+          "offline_similarity": 0.8023179611187226,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 61
+        },
+        {
+          "position": 40642,
+          "query_id": 26181,
+          "origin_query_id": 12057,
+          "original_similarity": 0.7999287710082679,
+          "offline_similarity": 0.8039511033059574,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 765
+        },
+        {
+          "position": 41128,
+          "query_id": 28638,
+          "origin_query_id": 1950,
+          "original_similarity": 0.7983020600722421,
+          "offline_similarity": 0.8028471121481686,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 2608
+        },
+        {
+          "position": 41405,
+          "query_id": 40974,
+          "origin_query_id": 14084,
+          "original_similarity": 0.7978685406092159,
+          "offline_similarity": 0.8053099042409299,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 391
+        },
+        {
+          "position": 41480,
+          "query_id": 30431,
+          "origin_query_id": 3031,
+          "original_similarity": 0.8023891332461103,
+          "offline_similarity": 0.7959932036658481,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 1956
+        },
+        {
+          "position": 42284,
+          "query_id": 36810,
+          "origin_query_id": 7853,
+          "original_similarity": 0.8067375767617745,
+          "offline_similarity": 0.7971968060963701,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 3877
+        },
+        {
+          "position": 42322,
+          "query_id": 2297,
+          "origin_query_id": 11407,
+          "original_similarity": 0.7987839728136878,
+          "offline_similarity": 0.8023988407387335,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 933
+        },
+        {
+          "position": 42355,
+          "query_id": 2648,
+          "origin_query_id": 8742,
+          "original_similarity": 0.7969910683096172,
+          "offline_similarity": 0.8029340320020371,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1343
+        }
+      ],
+      "original_live_hit_precision": 0.44520023807499365,
+      "original_live_net_tokens_saved_per_query": 120.77550493189291
+    },
+    "gptcache": {
+      "requests": 42580,
+      "counts": {
+        "tp": 5691,
+        "fp": 6982,
+        "tn": 27141,
+        "fn": 2766
+      },
+      "hit_precision": 0.44906494121360374,
+      "operational_fpr": 0.20461272455528529,
+      "correct_hit_avoided_tokens": 5847937,
+      "actual_extra_llm_tokens": 0,
+      "net_correct_hit_token_savings": 5847937,
+      "net_tokens_saved_per_query": 137.33999530295912,
+      "changed_hit_labels": 82,
+      "label_changes": [
+        {
+          "position": 5574,
+          "query_id": 1456,
+          "origin_query_id": 30979,
+          "original_similarity": 0.7979207691608761,
+          "offline_similarity": 0.8033987784420621,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 121
+        },
+        {
+          "position": 6303,
+          "query_id": 6024,
+          "origin_query_id": 28580,
+          "original_similarity": 0.7974070389300644,
+          "offline_similarity": 0.8011359129141321,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1824
+        },
+        {
+          "position": 7207,
+          "query_id": 23757,
+          "origin_query_id": 31456,
+          "original_similarity": 0.8109632737581107,
+          "offline_similarity": 0.7981715915801957,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 61
+        },
+        {
+          "position": 8008,
+          "query_id": 603,
+          "origin_query_id": 14481,
+          "original_similarity": 0.8004637201204088,
+          "offline_similarity": 0.7986698182887144,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 1224
+        },
+        {
+          "position": 8364,
+          "query_id": 41323,
+          "origin_query_id": 17657,
+          "original_similarity": 0.8027746779223358,
+          "offline_similarity": 0.7997187265082266,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 1909
+        },
+        {
+          "position": 8467,
+          "query_id": 14882,
+          "origin_query_id": 18392,
+          "original_similarity": 0.7994829257766545,
+          "offline_similarity": 0.8053604946255468,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1128
+        },
+        {
+          "position": 9193,
+          "query_id": 14766,
+          "origin_query_id": 15234,
+          "original_similarity": 0.7946219933694842,
+          "offline_similarity": 0.8016049363805013,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 736
+        },
+        {
+          "position": 9772,
+          "query_id": 14706,
+          "origin_query_id": 35064,
+          "original_similarity": 0.795571893519742,
+          "offline_similarity": 0.8057037055121867,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 429
+        },
+        {
+          "position": 9996,
+          "query_id": 24822,
+          "origin_query_id": 2146,
+          "original_similarity": 0.7989518595592244,
+          "offline_similarity": 0.8038575588860133,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 308
+        },
+        {
+          "position": 10087,
+          "query_id": 36377,
+          "origin_query_id": 3630,
+          "original_similarity": 0.7987746174768262,
+          "offline_similarity": 0.8000937623464326,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 553
+        },
+        {
+          "position": 11014,
+          "query_id": 30317,
+          "origin_query_id": 31717,
+          "original_similarity": 0.8005809012097949,
+          "offline_similarity": 0.7946743914332384,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 450
+        },
+        {
+          "position": 12112,
+          "query_id": 40115,
+          "origin_query_id": 21961,
+          "original_similarity": 0.7987300814624083,
+          "offline_similarity": 0.8007827978541264,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1361
+        },
+        {
+          "position": 14246,
+          "query_id": 8003,
+          "origin_query_id": 32283,
+          "original_similarity": 0.8016179321611181,
+          "offline_similarity": 0.7987063035196693,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 990
+        },
+        {
+          "position": 14366,
+          "query_id": 16648,
+          "origin_query_id": 6782,
+          "original_similarity": 0.7930490567054151,
+          "offline_similarity": 0.80064451885782,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 239
+        },
+        {
+          "position": 14901,
+          "query_id": 9427,
+          "origin_query_id": 31642,
+          "original_similarity": 0.7985205797083126,
+          "offline_similarity": 0.80129479788142,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1066
+        },
+        {
+          "position": 15771,
+          "query_id": 32471,
+          "origin_query_id": 19182,
+          "original_similarity": 0.7982182468612358,
+          "offline_similarity": 0.8017899448912529,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1817
+        },
+        {
+          "position": 15777,
+          "query_id": 16891,
+          "origin_query_id": 16178,
+          "original_similarity": 0.796064025134958,
+          "offline_similarity": 0.8004332098202742,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1321
+        },
+        {
+          "position": 15901,
+          "query_id": 5663,
+          "origin_query_id": 36969,
+          "original_similarity": 0.7980484313845506,
+          "offline_similarity": 0.800165224983189,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 85
+        },
+        {
+          "position": 17641,
+          "query_id": 28987,
+          "origin_query_id": 36789,
+          "original_similarity": 0.794819360113165,
+          "offline_similarity": 0.8006285080620577,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 177
+        },
+        {
+          "position": 17929,
+          "query_id": 34083,
+          "origin_query_id": 34103,
+          "original_similarity": 0.7994824294348812,
+          "offline_similarity": 0.8018241114765006,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 894
+        },
+        {
+          "position": 18754,
+          "query_id": 20069,
+          "origin_query_id": 30346,
+          "original_similarity": 0.7982070926225506,
+          "offline_similarity": 0.8028895616883227,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1453
+        },
+        {
+          "position": 19199,
+          "query_id": 34661,
+          "origin_query_id": 16500,
+          "original_similarity": 0.8025738650398586,
+          "offline_similarity": 0.7996508146237569,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 55
+        },
+        {
+          "position": 20572,
+          "query_id": 13175,
+          "origin_query_id": 3220,
+          "original_similarity": 0.80328614770791,
+          "offline_similarity": 0.7978912014573809,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 1250
+        },
+        {
+          "position": 21257,
+          "query_id": 27554,
+          "origin_query_id": 18158,
+          "original_similarity": 0.8041053808156151,
+          "offline_similarity": 0.7992649284806786,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 80
+        },
+        {
+          "position": 21317,
+          "query_id": 28160,
+          "origin_query_id": 37187,
+          "original_similarity": 0.8022761963474847,
+          "offline_similarity": 0.7986328912327657,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 117
+        },
+        {
+          "position": 21484,
+          "query_id": 5818,
+          "origin_query_id": 135,
+          "original_similarity": 0.8007657336116276,
+          "offline_similarity": 0.7968613670273635,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 455
+        },
+        {
+          "position": 21984,
+          "query_id": 41301,
+          "origin_query_id": 27117,
+          "original_similarity": 0.7990777159904694,
+          "offline_similarity": 0.8026742667781084,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 109
+        },
+        {
+          "position": 22730,
+          "query_id": 24797,
+          "origin_query_id": 26451,
+          "original_similarity": 0.7984614520302554,
+          "offline_similarity": 0.8008752000740678,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1714
+        },
+        {
+          "position": 22835,
+          "query_id": 13677,
+          "origin_query_id": 34085,
+          "original_similarity": 0.8018696496666528,
+          "offline_similarity": 0.7998225920675556,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 292
+        },
+        {
+          "position": 23832,
+          "query_id": 30024,
+          "origin_query_id": 13703,
+          "original_similarity": 0.7918254297653748,
+          "offline_similarity": 0.8005064515788467,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 194
+        },
+        {
+          "position": 23976,
+          "query_id": 175,
+          "origin_query_id": 31067,
+          "original_similarity": 0.7988532278603812,
+          "offline_similarity": 0.8000980279909579,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 963
+        },
+        {
+          "position": 24571,
+          "query_id": 12270,
+          "origin_query_id": 36347,
+          "original_similarity": 0.7988561414772265,
+          "offline_similarity": 0.8019660021911779,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1424
+        },
+        {
+          "position": 24943,
+          "query_id": 29886,
+          "origin_query_id": 20299,
+          "original_similarity": 0.7997499029427274,
+          "offline_similarity": 0.8003683122037406,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 897
+        },
+        {
+          "position": 25283,
+          "query_id": 38118,
+          "origin_query_id": 5041,
+          "original_similarity": 0.7993500237018092,
+          "offline_similarity": 0.8020725403918447,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 236
+        },
+        {
+          "position": 25647,
+          "query_id": 21367,
+          "origin_query_id": 1647,
+          "original_similarity": 0.7981751834959212,
+          "offline_similarity": 0.8031741848436842,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1119
+        },
+        {
+          "position": 25653,
+          "query_id": 33624,
+          "origin_query_id": 33007,
+          "original_similarity": 0.7990629036980827,
+          "offline_similarity": 0.8016160695456348,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 2533
+        },
+        {
+          "position": 25707,
+          "query_id": 34057,
+          "origin_query_id": 20299,
+          "original_similarity": 0.8067034939183972,
+          "offline_similarity": 0.7966575542334886,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 760
+        },
+        {
+          "position": 27307,
+          "query_id": 39670,
+          "origin_query_id": 6517,
+          "original_similarity": 0.7989437148833143,
+          "offline_similarity": 0.8027275610586211,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 983
+        },
+        {
+          "position": 27827,
+          "query_id": 21864,
+          "origin_query_id": 30687,
+          "original_similarity": 0.794854895266607,
+          "offline_similarity": 0.8019424073901125,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 817
+        },
+        {
+          "position": 29025,
+          "query_id": 15583,
+          "origin_query_id": 11585,
+          "original_similarity": 0.8005576982916114,
+          "offline_similarity": 0.7981348312469176,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 3655
+        },
+        {
+          "position": 29055,
+          "query_id": 693,
+          "origin_query_id": 39682,
+          "original_similarity": 0.793381988308539,
+          "offline_similarity": 0.8039189451384279,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 318
+        },
+        {
+          "position": 29221,
+          "query_id": 11326,
+          "origin_query_id": 34991,
+          "original_similarity": 0.7969823605492933,
+          "offline_similarity": 0.8008161037141202,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 355
+        },
+        {
+          "position": 29876,
+          "query_id": 2274,
+          "origin_query_id": 16954,
+          "original_similarity": 0.7964721630310821,
+          "offline_similarity": 0.8012743718035311,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 834
+        },
+        {
+          "position": 30250,
+          "query_id": 3386,
+          "origin_query_id": 28492,
+          "original_similarity": 0.7985165321070302,
+          "offline_similarity": 0.8014815212566436,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 232
+        },
+        {
+          "position": 30261,
+          "query_id": 221,
+          "origin_query_id": 10740,
+          "original_similarity": 0.7932675161688063,
+          "offline_similarity": 0.8001117921904276,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 763
+        },
+        {
+          "position": 30500,
+          "query_id": 8802,
+          "origin_query_id": 12402,
+          "original_similarity": 0.7917554284261432,
+          "offline_similarity": 0.8017225392821505,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1405
+        },
+        {
+          "position": 31013,
+          "query_id": 39196,
+          "origin_query_id": 19293,
+          "original_similarity": 0.7988248135976093,
+          "offline_similarity": 0.801767883161215,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 19872
+        },
+        {
+          "position": 31208,
+          "query_id": 20667,
+          "origin_query_id": 40840,
+          "original_similarity": 0.7998856342607191,
+          "offline_similarity": 0.8019688954755511,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 675
+        },
+        {
+          "position": 31409,
+          "query_id": 37763,
+          "origin_query_id": 23254,
+          "original_similarity": 0.8022028324015618,
+          "offline_similarity": 0.7922260656494761,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 101
+        },
+        {
+          "position": 31688,
+          "query_id": 11432,
+          "origin_query_id": 18158,
+          "original_similarity": 0.8030953717472342,
+          "offline_similarity": 0.7963032815972095,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 145
+        },
+        {
+          "position": 32089,
+          "query_id": 2869,
+          "origin_query_id": 22731,
+          "original_similarity": 0.794039894130255,
+          "offline_similarity": 0.801156955366396,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 433
+        },
+        {
+          "position": 32269,
+          "query_id": 10853,
+          "origin_query_id": 34455,
+          "original_similarity": 0.8018568932563604,
+          "offline_similarity": 0.7985584820457932,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 951
+        },
+        {
+          "position": 32990,
+          "query_id": 41495,
+          "origin_query_id": 2224,
+          "original_similarity": 0.8048433151539399,
+          "offline_similarity": 0.7997283475233052,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 37
+        },
+        {
+          "position": 33346,
+          "query_id": 35279,
+          "origin_query_id": 34668,
+          "original_similarity": 0.80083891811487,
+          "offline_similarity": 0.788996027790967,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 107
+        },
+        {
+          "position": 34092,
+          "query_id": 23050,
+          "origin_query_id": 9153,
+          "original_similarity": 0.7996494956550766,
+          "offline_similarity": 0.8035758141176846,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 302
+        },
+        {
+          "position": 34228,
+          "query_id": 7554,
+          "origin_query_id": 9963,
+          "original_similarity": 0.8021021206985214,
+          "offline_similarity": 0.7978916644720568,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 167
+        },
+        {
+          "position": 34482,
+          "query_id": 26985,
+          "origin_query_id": 18158,
+          "original_similarity": 0.8023886296089425,
+          "offline_similarity": 0.7952459703904535,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 101
+        },
+        {
+          "position": 34852,
+          "query_id": 32806,
+          "origin_query_id": 35023,
+          "original_similarity": 0.8021303374001537,
+          "offline_similarity": 0.7982722826199313,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 998
+        },
+        {
+          "position": 34925,
+          "query_id": 37863,
+          "origin_query_id": 11407,
+          "original_similarity": 0.7976091741071315,
+          "offline_similarity": 0.8008547758015728,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 837
+        },
+        {
+          "position": 35884,
+          "query_id": 6435,
+          "origin_query_id": 1214,
+          "original_similarity": 0.7965807393586575,
+          "offline_similarity": 0.8014134775679871,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 2495
+        },
+        {
+          "position": 35926,
+          "query_id": 33409,
+          "origin_query_id": 27332,
+          "original_similarity": 0.8007273928101097,
+          "offline_similarity": 0.7982564642203717,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 661
+        },
+        {
+          "position": 35966,
+          "query_id": 31434,
+          "origin_query_id": 25851,
+          "original_similarity": 0.8038947353291788,
+          "offline_similarity": 0.7978702883138853,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 92
+        },
+        {
+          "position": 36747,
+          "query_id": 35324,
+          "origin_query_id": 13498,
+          "original_similarity": 0.8012497366842565,
+          "offline_similarity": 0.799848917407546,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 2198
+        },
+        {
+          "position": 36780,
+          "query_id": 28778,
+          "origin_query_id": 2358,
+          "original_similarity": 0.7985515828129217,
+          "offline_similarity": 0.8064799506535478,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 300
+        },
+        {
+          "position": 36948,
+          "query_id": 25584,
+          "origin_query_id": 25144,
+          "original_similarity": 0.7922319513791578,
+          "offline_similarity": 0.8017506379533886,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 84
+        },
+        {
+          "position": 37231,
+          "query_id": 19592,
+          "origin_query_id": 15998,
+          "original_similarity": 0.8018483243310928,
+          "offline_similarity": 0.7987474556747256,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 889
+        },
+        {
+          "position": 37302,
+          "query_id": 38083,
+          "origin_query_id": 1860,
+          "original_similarity": 0.7960823431289805,
+          "offline_similarity": 0.8044528250183249,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 98
+        },
+        {
+          "position": 37353,
+          "query_id": 15571,
+          "origin_query_id": 14407,
+          "original_similarity": 0.7994074013283557,
+          "offline_similarity": 0.8002476054505343,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1200
+        },
+        {
+          "position": 37455,
+          "query_id": 12245,
+          "origin_query_id": 2341,
+          "original_similarity": 0.7983410580014836,
+          "offline_similarity": 0.8013789192807736,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 919
+        },
+        {
+          "position": 37659,
+          "query_id": 35829,
+          "origin_query_id": 10823,
+          "original_similarity": 0.8086909724841412,
+          "offline_similarity": 0.7992640159480229,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 91
+        },
+        {
+          "position": 38285,
+          "query_id": 13721,
+          "origin_query_id": 18554,
+          "original_similarity": 0.8050979415823525,
+          "offline_similarity": 0.7946675539328144,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 667
+        },
+        {
+          "position": 38316,
+          "query_id": 6817,
+          "origin_query_id": 22864,
+          "original_similarity": 0.8036579901510773,
+          "offline_similarity": 0.7987938503248369,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 2469
+        },
+        {
+          "position": 39424,
+          "query_id": 25991,
+          "origin_query_id": 6950,
+          "original_similarity": 0.8018355077285232,
+          "offline_similarity": 0.7994531250111683,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 1209
+        },
+        {
+          "position": 40036,
+          "query_id": 16487,
+          "origin_query_id": 28243,
+          "original_similarity": 0.7984452674452951,
+          "offline_similarity": 0.8013019479724626,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 34
+        },
+        {
+          "position": 40421,
+          "query_id": 16097,
+          "origin_query_id": 19346,
+          "original_similarity": 0.7982898264462274,
+          "offline_similarity": 0.8023179611187226,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 61
+        },
+        {
+          "position": 40642,
+          "query_id": 26181,
+          "origin_query_id": 12057,
+          "original_similarity": 0.7999287710082679,
+          "offline_similarity": 0.8039511033059574,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 765
+        },
+        {
+          "position": 41405,
+          "query_id": 40974,
+          "origin_query_id": 14084,
+          "original_similarity": 0.7978685406092159,
+          "offline_similarity": 0.8053099042409299,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 391
+        },
+        {
+          "position": 41480,
+          "query_id": 30431,
+          "origin_query_id": 3031,
+          "original_similarity": 0.8023891332461103,
+          "offline_similarity": 0.7959932036658481,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 1956
+        },
+        {
+          "position": 42125,
+          "query_id": 33783,
+          "origin_query_id": 6554,
+          "original_similarity": 0.8043904442518119,
+          "offline_similarity": 0.7971297317577908,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 2186
+        },
+        {
+          "position": 42284,
+          "query_id": 36810,
+          "origin_query_id": 7853,
+          "original_similarity": 0.8067375767617745,
+          "offline_similarity": 0.7971968060963701,
+          "original_outcome": "tp",
+          "offline_outcome": "fp",
+          "baseline_tokens": 3877
+        },
+        {
+          "position": 42322,
+          "query_id": 2297,
+          "origin_query_id": 11407,
+          "original_similarity": 0.7987839728136878,
+          "offline_similarity": 0.8023988407387335,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 933
+        },
+        {
+          "position": 42355,
+          "query_id": 2648,
+          "origin_query_id": 8742,
+          "original_similarity": 0.7969910683096172,
+          "offline_similarity": 0.8029340320020371,
+          "original_outcome": "fp",
+          "offline_outcome": "tp",
+          "baseline_tokens": 1343
+        }
+      ],
+      "original_live_hit_precision": 0.44764459875325496,
+      "original_live_net_tokens_saved_per_query": 136.66009863785814
+    }
+  }
+}

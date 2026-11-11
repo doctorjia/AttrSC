@@ -1,0 +1,707 @@
+{
+  "schemaVersion": 1,
+  "id": "vcache-actual-token-accounts",
+  "title": "vCache 实际账目：完整 seed 42，真实观测门槛 4",
+  "description": "节省沿用实验的规范答案回放 token 估算；judge 为实际用量。",
+  "chart": {
+    "type": "line",
+    "x": "requests",
+    "y": "tokens",
+    "series": "metric",
+    "xLabel": "已处理查询数",
+    "yLabel": "累计 token",
+    "showXAxisLabel": true,
+    "startAtZero": true
+  },
+  "rows": [
+    {
+      "requests": 1000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 17632
+    },
+    {
+      "requests": 1000,
+      "metric": "正确命中节省 token",
+      "tokens": 1073
+    },
+    {
+      "requests": 1000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 2000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 19034
+    },
+    {
+      "requests": 2000,
+      "metric": "正确命中节省 token",
+      "tokens": 1329
+    },
+    {
+      "requests": 2000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 3000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 28689
+    },
+    {
+      "requests": 3000,
+      "metric": "正确命中节省 token",
+      "tokens": 1436
+    },
+    {
+      "requests": 3000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 4000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 34436
+    },
+    {
+      "requests": 4000,
+      "metric": "正确命中节省 token",
+      "tokens": 1436
+    },
+    {
+      "requests": 4000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 5000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 38350
+    },
+    {
+      "requests": 5000,
+      "metric": "正确命中节省 token",
+      "tokens": 1573
+    },
+    {
+      "requests": 5000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 6000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 39524
+    },
+    {
+      "requests": 6000,
+      "metric": "正确命中节省 token",
+      "tokens": 1736
+    },
+    {
+      "requests": 6000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 7000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 51966
+    },
+    {
+      "requests": 7000,
+      "metric": "正确命中节省 token",
+      "tokens": 1800
+    },
+    {
+      "requests": 7000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 8000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 58249
+    },
+    {
+      "requests": 8000,
+      "metric": "正确命中节省 token",
+      "tokens": 1800
+    },
+    {
+      "requests": 8000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 9000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 61399
+    },
+    {
+      "requests": 9000,
+      "metric": "正确命中节省 token",
+      "tokens": 2953
+    },
+    {
+      "requests": 9000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 10000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 65975
+    },
+    {
+      "requests": 10000,
+      "metric": "正确命中节省 token",
+      "tokens": 3898
+    },
+    {
+      "requests": 10000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 11000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 68237
+    },
+    {
+      "requests": 11000,
+      "metric": "正确命中节省 token",
+      "tokens": 4136
+    },
+    {
+      "requests": 11000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 12000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 72548
+    },
+    {
+      "requests": 12000,
+      "metric": "正确命中节省 token",
+      "tokens": 6862
+    },
+    {
+      "requests": 12000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 13000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 77431
+    },
+    {
+      "requests": 13000,
+      "metric": "正确命中节省 token",
+      "tokens": 7337
+    },
+    {
+      "requests": 13000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 14000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 86536
+    },
+    {
+      "requests": 14000,
+      "metric": "正确命中节省 token",
+      "tokens": 11203
+    },
+    {
+      "requests": 14000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 15000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 91261
+    },
+    {
+      "requests": 15000,
+      "metric": "正确命中节省 token",
+      "tokens": 14205
+    },
+    {
+      "requests": 15000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 16000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 95639
+    },
+    {
+      "requests": 16000,
+      "metric": "正确命中节省 token",
+      "tokens": 18011
+    },
+    {
+      "requests": 16000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 17000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 99986
+    },
+    {
+      "requests": 17000,
+      "metric": "正确命中节省 token",
+      "tokens": 18434
+    },
+    {
+      "requests": 17000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 18000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 104941
+    },
+    {
+      "requests": 18000,
+      "metric": "正确命中节省 token",
+      "tokens": 19880
+    },
+    {
+      "requests": 18000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 19000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 106250
+    },
+    {
+      "requests": 19000,
+      "metric": "正确命中节省 token",
+      "tokens": 21103
+    },
+    {
+      "requests": 19000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 20000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 132395
+    },
+    {
+      "requests": 20000,
+      "metric": "正确命中节省 token",
+      "tokens": 21480
+    },
+    {
+      "requests": 20000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 21000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 134382
+    },
+    {
+      "requests": 21000,
+      "metric": "正确命中节省 token",
+      "tokens": 21480
+    },
+    {
+      "requests": 21000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 22000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 145441
+    },
+    {
+      "requests": 22000,
+      "metric": "正确命中节省 token",
+      "tokens": 28604
+    },
+    {
+      "requests": 22000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 23000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 157553
+    },
+    {
+      "requests": 23000,
+      "metric": "正确命中节省 token",
+      "tokens": 28760
+    },
+    {
+      "requests": 23000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 24000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 162790
+    },
+    {
+      "requests": 24000,
+      "metric": "正确命中节省 token",
+      "tokens": 31683
+    },
+    {
+      "requests": 24000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 25000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 178356
+    },
+    {
+      "requests": 25000,
+      "metric": "正确命中节省 token",
+      "tokens": 36106
+    },
+    {
+      "requests": 25000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 26000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 194621
+    },
+    {
+      "requests": 26000,
+      "metric": "正确命中节省 token",
+      "tokens": 36181
+    },
+    {
+      "requests": 26000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 27000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 202856
+    },
+    {
+      "requests": 27000,
+      "metric": "正确命中节省 token",
+      "tokens": 37738
+    },
+    {
+      "requests": 27000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 28000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 214102
+    },
+    {
+      "requests": 28000,
+      "metric": "正确命中节省 token",
+      "tokens": 44852
+    },
+    {
+      "requests": 28000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 29000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 219127
+    },
+    {
+      "requests": 29000,
+      "metric": "正确命中节省 token",
+      "tokens": 46350
+    },
+    {
+      "requests": 29000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 30000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 224881
+    },
+    {
+      "requests": 30000,
+      "metric": "正确命中节省 token",
+      "tokens": 48630
+    },
+    {
+      "requests": 30000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 31000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 231557
+    },
+    {
+      "requests": 31000,
+      "metric": "正确命中节省 token",
+      "tokens": 48873
+    },
+    {
+      "requests": 31000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 32000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 239519
+    },
+    {
+      "requests": 32000,
+      "metric": "正确命中节省 token",
+      "tokens": 53988
+    },
+    {
+      "requests": 32000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 33000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 243081
+    },
+    {
+      "requests": 33000,
+      "metric": "正确命中节省 token",
+      "tokens": 56473
+    },
+    {
+      "requests": 33000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 34000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 248153
+    },
+    {
+      "requests": 34000,
+      "metric": "正确命中节省 token",
+      "tokens": 57548
+    },
+    {
+      "requests": 34000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 35000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 260629
+    },
+    {
+      "requests": 35000,
+      "metric": "正确命中节省 token",
+      "tokens": 66921
+    },
+    {
+      "requests": 35000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 36000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 274513
+    },
+    {
+      "requests": 36000,
+      "metric": "正确命中节省 token",
+      "tokens": 75899
+    },
+    {
+      "requests": 36000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 37000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 280762
+    },
+    {
+      "requests": 37000,
+      "metric": "正确命中节省 token",
+      "tokens": 79279
+    },
+    {
+      "requests": 37000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 38000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 291119
+    },
+    {
+      "requests": 38000,
+      "metric": "正确命中节省 token",
+      "tokens": 89552
+    },
+    {
+      "requests": 38000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 39000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 306364
+    },
+    {
+      "requests": 39000,
+      "metric": "正确命中节省 token",
+      "tokens": 97455
+    },
+    {
+      "requests": 39000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 40000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 310433
+    },
+    {
+      "requests": 40000,
+      "metric": "正确命中节省 token",
+      "tokens": 101022
+    },
+    {
+      "requests": 40000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 41000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 322573
+    },
+    {
+      "requests": 41000,
+      "metric": "正确命中节省 token",
+      "tokens": 102733
+    },
+    {
+      "requests": 41000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 42000,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 333693
+    },
+    {
+      "requests": 42000,
+      "metric": "正确命中节省 token",
+      "tokens": 112434
+    },
+    {
+      "requests": 42000,
+      "metric": "实际 judge token",
+      "tokens": 0
+    },
+    {
+      "requests": 42580,
+      "metric": "全部命中绕过的生成 token",
+      "tokens": 342752
+    },
+    {
+      "requests": 42580,
+      "metric": "正确命中节省 token",
+      "tokens": 118321
+    },
+    {
+      "requests": 42580,
+      "metric": "实际 judge token",
+      "tokens": 0
+    }
+  ],
+  "source": {
+    "label": "AttrSC_LMArena streaming v2 · vCache seed 42",
+    "files": [
+      {
+        "label": "vcache/7c71ce334690/seed_42/events.jsonl"
+      },
+      {
+        "label": "vcache/7c71ce334690/seed_42/result.json"
+      },
+      {
+        "label": "vcache/7c71ce334690/seed_42/billing.jsonl"
+      }
+    ],
+    "filters": [
+      "真实观测门槛：4",
+      "delta：0.02",
+      "seed：42",
+      "完整查询数：42,580"
+    ],
+    "caveats": [
+      "节省值是实验日志中的规范答案回放 token 估算，包含输入和输出，不是实际线上账单差额。",
+      "错误命中不计入正确命中节省。",
+      "Judge token 为实测零；embedding 服务和模型拟合仍有资源开销。"
+    ],
+    "metricDefinitions": [
+      {
+        "label": "正确命中节省",
+        "definition": "正确命中节省为正确 HIT 对应的 baseline_estimate.input_tokens 与 output_tokens 之和。"
+      },
+      {
+        "label": "实际 judge token",
+        "definition": "实际 judge token 为已记录 judge 调用的输入和输出用量，本运行没有 judge 调用。"
+      }
+    ],
+    "evidenceFlow": [
+      {
+        "kind": "validation",
+        "title": "逐条核对",
+        "detail": "42,580 条事件与结果摘要一致；419 次 HIT 中 186 次正确、233 次错误。全部命中绕过 342,752 token，正确命中节省 118,321 token。LLM billing 文件为空，physical_costs 的生成式 LLM token 合计为 0。"
+      }
+    ]
+  },
+  "theme": "codex-classic",
+  "height": 380
+}

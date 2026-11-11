@@ -1,0 +1,144 @@
+{
+  "computed_at_utc": "2026-11-11T08:47:53.222573+00:00",
+  "embedding_model": "qwen3-embedding:8b",
+  "sources": [
+    {
+      "path": "/root/AttrSC/analysis/lmarena_query_answer_similarity_20261111/semantic_pairs_qsim_0p70_0p80.parquet",
+      "query_interval": "[0.70,0.80]",
+      "pair_count": 1872522,
+      "sha256": "f656c6009e5617d4483504453364194edf3c8ccf6b3d8b47f9748e6769a5958b"
+    },
+    {
+      "path": "/root/AttrSC/analysis/lmarena_query_answer_similarity_20261111/semantic_pairs_qsim_gt_0p80_recomputed.parquet",
+      "query_interval": ">0.80",
+      "pair_count": 256994,
+      "sha256": "8dc502daa949c087aa3ce1b8babfe5925033e9264c105544a444ed8389cc58f2"
+    }
+  ],
+  "legacy_validation_source": {
+    "path": "/root/AttrSC/data/AnswerReuse-Arena/semantic_pairs.parquet",
+    "pair_count": 256993,
+    "sha256": "c7aacac6a428f79680b5ccede2d2c04b52489419a5f1d323d172b9936709ecc7"
+  },
+  "source_qa": "/root/AttrSC/data/lmarena_arena_human_preference_140k_qa/train.parquet",
+  "source_qa_rows": 151346,
+  "source_unique_question_count": 128750,
+  "population": "All exact-prompt-deduplicated source questions; the lowest source row ID supplies the canonical question and answer.",
+  "scan_manifest_path": "/root/AttrSC/analysis/lmarena_query_answer_similarity_20261111/scan_manifest.json",
+  "scan_manifest": {
+    "version": 1,
+    "source_sha256": "15cf9263badea06bbb8d8405c8806fce61998db507688b4e2e4b418b5ff62d86",
+    "import_manifest_sha256": "7caadbe0af0b3d42f7d7ef395d36a94bafdc077c7c915068282e2883b584660b",
+    "source_rows": 151346,
+    "unique_queries": 128750,
+    "dim": 4096,
+    "block_size": 2048,
+    "query_min_inclusive": 0.7,
+    "candidate_margin": 0.001,
+    "final_score": "normalized float32 np.einsum ij,ij->i; float64 boundary comparison",
+    "completed_at_utc": "2026-11-11T08:47:02.944026+00:00",
+    "status": "complete",
+    "elapsed_seconds": 6.442836153320968,
+    "compared_unordered_pairs": 8288216875,
+    "pairs_qsim_ge_0p7": 2129516,
+    "pairs_qsim_0p7_to_0p8": 1872522,
+    "validation_above_0p8": {
+      "old_pairs": 256993,
+      "rescanned_above_0p8": 256994,
+      "same_pair_set": false,
+      "missing_count": 0,
+      "extra_count": 1,
+      "pairs_equal_float32_0p8": 0,
+      "missing_key_examples": [],
+      "extra_key_examples": [
+        16915472605
+      ],
+      "max_query_sim_difference": 0.0,
+      "max_answer_sim_difference": 0.0,
+      "all_legacy_pairs_reproduced": true,
+      "all_extra_pairs_within_boundary_margin": true,
+      "extra_pairs": [
+        {
+          "source_row_id_1": 111766,
+          "source_row_id_2": 135569,
+          "canonical_einsum_query_sim": 0.8000003099441528,
+          "answer_sim": 0.6492211818695068,
+          "original_1024_block_matmul_query_sim": 0.800000011920929,
+          "float64_normalized_query_cosine": 0.7999999364980531,
+          "reason": "The original strict matmul >0.8 prefilter excluded this rounding-boundary pair; the guard-band scan retains it under the common canonical einsum score."
+        }
+      ]
+    },
+    "raw_answers": "original selected Arena answers; lowest source row for exact duplicate prompt",
+    "weighting": "one observation per distinct unordered exact-prompt pair",
+    "answer_filter": "none",
+    "elapsed_scope": "current invocation including reused completed blocks",
+    "scan_compute_seconds": 445.7439933279529
+  },
+  "pair_count": 2129516,
+  "supplemental_pair_count": 1872522,
+  "upper_pair_count": 256994,
+  "legacy_pair_count": 256993,
+  "boundary_corrections": [
+    {
+      "source_row_id_1": 111766,
+      "source_row_id_2": 135569,
+      "query_sim": 0.8000003099441528,
+      "answer_sim": 0.6492211818695068
+    }
+  ],
+  "queries_in_pairs": 64085,
+  "answer_ge_0_8_count": 112042,
+  "answer_ge_0_8_rate": 0.05261383337810094,
+  "query_range": [
+    0.7000000476837158,
+    0.9999845623970032
+  ],
+  "answer_range": [
+    -0.11183321475982666,
+    1.0000007152557373
+  ],
+  "answer_mean": 0.4775090521222012,
+  "answer_median": 0.47389736771583557,
+  "query_similarity_bins": [
+    "[0.70,0.80]",
+    "(0.80,0.85)",
+    "[0.85,0.90)",
+    "[0.90,0.95)",
+    "[0.95,0.98)",
+    "[0.98,1.00]"
+  ],
+  "fine_query_similarity_bins": [
+    "[0.70,0.75)",
+    "[0.75,0.80]",
+    "(0.80,0.85)",
+    "[0.85,0.90)",
+    "[0.90,0.95)",
+    "[0.95,0.98)",
+    "[0.98,1.00]"
+  ],
+  "checks": {
+    "nulls": 0,
+    "duplicate_unordered_pairs": 0,
+    "self_pairs": 0,
+    "overlap_between_lower_and_upper_pairs": 0,
+    "supplemental_query_interval_verified": true,
+    "answer_equivalence_labels_verified": true,
+    "all_legacy_pairs_reproduced": true,
+    "legacy_pair_scores_and_labels_identical": true,
+    "legacy_original_outputs_unchanged": true,
+    "upper_bins_unchanged_except_boundary_bin": true,
+    "boundary_pairs_added": 1,
+    "fine_bin_counts_reconcile": true,
+    "scan_manifest_counts_and_legacy_validation_reconcile": true
+  },
+  "caveats": [
+    "The supplemental [0.70,0.80] interval was enumerated over the full source question population, not just the old >0.80 benchmark endpoints.",
+    "Original answer_similarity_by_query_bin.csv, answer_similarity_histogram.csv, and summary.json retain their >0.80 scope; extended files use the _0p7_to_1 suffix.",
+    "Each unique unordered question pair has equal weight; a question may contribute to many pairs.",
+    "Answer cosine is a model-dependent similarity proxy, not an independent correctness or reusability judgment.",
+    "Answers are selected original Arena answers; response_gpt-4.1-nano is a compatibility column name.",
+    "Binning promotes stored float32 scores to float64 before comparison. Scores are not clipped; tiny roundoff values above 1 are included in the final bin.",
+    "The recomputed upper band adds 1 pair(s) near 0.80 missed by the original matrix-multiplication candidate cutoff. All 256993 legacy pairs and their canonical scores are reproduced exactly; extended outputs consistently use the canonical float32 einsum scores."
+  ]
+}

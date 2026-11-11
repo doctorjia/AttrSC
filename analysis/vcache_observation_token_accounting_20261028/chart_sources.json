@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "actual-token-accounts",
+      "title": "默认门槛 4 的实际用量与已记录节省",
+      "queries": [
+        {
+          "id": "seed42-accounts",
+          "source": {
+            "label": "AttrSC_LMArena streaming v2 · vCache seed 42",
+            "files": [
+              {
+                "label": "vcache/7c71ce334690/seed_42/events.jsonl"
+              },
+              {
+                "label": "vcache/7c71ce334690/seed_42/result.json"
+              },
+              {
+                "label": "vcache/7c71ce334690/seed_42/billing.jsonl"
+              }
+            ],
+            "filters": [
+              "真实观测门槛：4",
+              "delta：0.02",
+              "seed：42",
+              "完整查询数：42,580"
+            ],
+            "caveats": [
+              "节省值是实验日志中的规范答案回放 token 估算，包含输入和输出，不是实际线上账单差额。",
+              "错误命中不计入正确命中节省。",
+              "Judge token 为实测零；embedding 服务和模型拟合仍有资源开销。"
+            ],
+            "metricDefinitions": [
+              {
+                "label": "正确命中节省",
+                "definition": "正确命中节省为正确 HIT 对应的 baseline_estimate.input_tokens 与 output_tokens 之和。"
+              },
+              {
+                "label": "实际 judge token",
+                "definition": "实际 judge token 为已记录 judge 调用的输入和输出用量，本运行没有 judge 调用。"
+              }
+            ],
+            "evidenceFlow": [
+              {
+                "kind": "validation",
+                "title": "逐条核对",
+                "detail": "42,580 条事件与结果摘要一致；419 次 HIT 中 186 次正确、233 次错误。全部命中绕过 342,752 token，正确命中节省 118,321 token。LLM billing 文件为空，physical_costs 的生成式 LLM token 合计为 0。"
+              }
+            ]
+          },
+          "columns": [
+            "requests",
+            "gross_avoided_tokens",
+            "correct_hit_avoided_tokens",
+            "actual_judge_tokens"
+          ],
+          "rows": [
+            {
+              "requests": 1000,
+              "gross_avoided_tokens": 17632,
+              "correct_hit_avoided_tokens": 1073,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 2000,
+              "gross_avoided_tokens": 19034,
+              "correct_hit_avoided_tokens": 1329,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 3000,
+              "gross_avoided_tokens": 28689,
+              "correct_hit_avoided_tokens": 1436,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 4000,
+              "gross_avoided_tokens": 34436,
+              "correct_hit_avoided_tokens": 1436,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 5000,
+              "gross_avoided_tokens": 38350,
+              "correct_hit_avoided_tokens": 1573,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 6000,
+              "gross_avoided_tokens": 39524,
+              "correct_hit_avoided_tokens": 1736,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 7000,
+              "gross_avoided_tokens": 51966,
+              "correct_hit_avoided_tokens": 1800,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 8000,
+              "gross_avoided_tokens": 58249,
+              "correct_hit_avoided_tokens": 1800,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 9000,
+              "gross_avoided_tokens": 61399,
+              "correct_hit_avoided_tokens": 2953,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 10000,
+              "gross_avoided_tokens": 65975,
+              "correct_hit_avoided_tokens": 3898,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 11000,
+              "gross_avoided_tokens": 68237,
+              "correct_hit_avoided_tokens": 4136,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 12000,
+              "gross_avoided_tokens": 72548,
+              "correct_hit_avoided_tokens": 6862,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 13000,
+              "gross_avoided_tokens": 77431,
+              "correct_hit_avoided_tokens": 7337,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 14000,
+              "gross_avoided_tokens": 86536,
+              "correct_hit_avoided_tokens": 11203,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 15000,
+              "gross_avoided_tokens": 91261,
+              "correct_hit_avoided_tokens": 14205,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 16000,
+              "gross_avoided_tokens": 95639,
+              "correct_hit_avoided_tokens": 18011,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 17000,
+              "gross_avoided_tokens": 99986,
+              "correct_hit_avoided_tokens": 18434,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 18000,
+              "gross_avoided_tokens": 104941,
+              "correct_hit_avoided_tokens": 19880,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 19000,
+              "gross_avoided_tokens": 106250,
+              "correct_hit_avoided_tokens": 21103,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 20000,
+              "gross_avoided_tokens": 132395,
+              "correct_hit_avoided_tokens": 21480,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 21000,
+              "gross_avoided_tokens": 134382,
+              "correct_hit_avoided_tokens": 21480,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 22000,
+              "gross_avoided_tokens": 145441,
+              "correct_hit_avoided_tokens": 28604,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 23000,
+              "gross_avoided_tokens": 157553,
+              "correct_hit_avoided_tokens": 28760,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 24000,
+              "gross_avoided_tokens": 162790,
+              "correct_hit_avoided_tokens": 31683,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 25000,
+              "gross_avoided_tokens": 178356,
+              "correct_hit_avoided_tokens": 36106,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 26000,
+              "gross_avoided_tokens": 194621,
+              "correct_hit_avoided_tokens": 36181,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 27000,
+              "gross_avoided_tokens": 202856,
+              "correct_hit_avoided_tokens": 37738,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 28000,
+              "gross_avoided_tokens": 214102,
+              "correct_hit_avoided_tokens": 44852,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 29000,
+              "gross_avoided_tokens": 219127,
+              "correct_hit_avoided_tokens": 46350,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 30000,
+              "gross_avoided_tokens": 224881,
+              "correct_hit_avoided_tokens": 48630,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 31000,
+              "gross_avoided_tokens": 231557,
+              "correct_hit_avoided_tokens": 48873,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 32000,
+              "gross_avoided_tokens": 239519,
+              "correct_hit_avoided_tokens": 53988,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 33000,
+              "gross_avoided_tokens": 243081,
+              "correct_hit_avoided_tokens": 56473,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 34000,
+              "gross_avoided_tokens": 248153,
+              "correct_hit_avoided_tokens": 57548,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 35000,
+              "gross_avoided_tokens": 260629,
+              "correct_hit_avoided_tokens": 66921,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 36000,
+              "gross_avoided_tokens": 274513,
+              "correct_hit_avoided_tokens": 75899,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 37000,
+              "gross_avoided_tokens": 280762,
+              "correct_hit_avoided_tokens": 79279,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 38000,
+              "gross_avoided_tokens": 291119,
+              "correct_hit_avoided_tokens": 89552,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 39000,
+              "gross_avoided_tokens": 306364,
+              "correct_hit_avoided_tokens": 97455,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 40000,
+              "gross_avoided_tokens": 310433,
+              "correct_hit_avoided_tokens": 101022,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 41000,
+              "gross_avoided_tokens": 322573,
+              "correct_hit_avoided_tokens": 102733,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 42000,
+              "gross_avoided_tokens": 333693,
+              "correct_hit_avoided_tokens": 112434,
+              "actual_judge_tokens": 0
+            },
+            {
+              "requests": 42580,
+              "gross_avoided_tokens": 342752,
+              "correct_hit_avoided_tokens": 118321,
+              "actual_judge_tokens": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

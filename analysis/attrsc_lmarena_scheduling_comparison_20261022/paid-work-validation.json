@@ -1,0 +1,1158 @@
+{
+  "same_paid_work_in_all_rounds": true,
+  "differences": [],
+  "work_by_round": [
+    {
+      "attrsc": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 7330,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 12,
+            "input_tokens": 9759,
+            "failures": 0
+          }
+        }
+      },
+      "cortex": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "judge": {
+            "calls": 8,
+            "input_tokens": 2938,
+            "output_tokens": 16,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 1753,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 10,
+            "input_tokens": 3240,
+            "failures": 0
+          }
+        }
+      },
+      "gencache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 63,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "construction": {
+            "calls": 6,
+            "input_tokens": 2826,
+            "output_tokens": 2989,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 63,
+            "input_tokens": 29832,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 2,
+            "input_tokens": 26,
+            "failures": 0
+          }
+        }
+      },
+      "gptcache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 740,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 10,
+            "input_tokens": 7812,
+            "failures": 0
+          }
+        }
+      },
+      "krites": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 10206,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 8,
+            "input_tokens": 4518,
+            "failures": 0
+          }
+        }
+      },
+      "vcache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "training": {
+            "calls": 7,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 206
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 1819,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 62,
+            "input_tokens": 41381,
+            "failures": 0
+          }
+        }
+      }
+    },
+    {
+      "attrsc": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 7330,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 12,
+            "input_tokens": 9759,
+            "failures": 0
+          }
+        }
+      },
+      "cortex": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "judge": {
+            "calls": 8,
+            "input_tokens": 2938,
+            "output_tokens": 16,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 1753,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 10,
+            "input_tokens": 3240,
+            "failures": 0
+          }
+        }
+      },
+      "gencache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 63,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "construction": {
+            "calls": 6,
+            "input_tokens": 2826,
+            "output_tokens": 2989,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 63,
+            "input_tokens": 29832,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 2,
+            "input_tokens": 26,
+            "failures": 0
+          }
+        }
+      },
+      "gptcache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 740,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 10,
+            "input_tokens": 7812,
+            "failures": 0
+          }
+        }
+      },
+      "krites": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 10206,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 8,
+            "input_tokens": 4518,
+            "failures": 0
+          }
+        }
+      },
+      "vcache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "training": {
+            "calls": 7,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 206
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 1819,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 62,
+            "input_tokens": 41381,
+            "failures": 0
+          }
+        }
+      }
+    },
+    {
+      "attrsc": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 7330,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 12,
+            "input_tokens": 9759,
+            "failures": 0
+          }
+        }
+      },
+      "cortex": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "judge": {
+            "calls": 8,
+            "input_tokens": 2938,
+            "output_tokens": 16,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 1753,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 10,
+            "input_tokens": 3240,
+            "failures": 0
+          }
+        }
+      },
+      "gencache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 63,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "construction": {
+            "calls": 6,
+            "input_tokens": 2826,
+            "output_tokens": 2989,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 63,
+            "input_tokens": 29832,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 2,
+            "input_tokens": 26,
+            "failures": 0
+          }
+        }
+      },
+      "gptcache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 740,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 10,
+            "input_tokens": 7812,
+            "failures": 0
+          }
+        }
+      },
+      "krites": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 10206,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 8,
+            "input_tokens": 4518,
+            "failures": 0
+          }
+        }
+      },
+      "vcache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "training": {
+            "calls": 7,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 206
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 1819,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 62,
+            "input_tokens": 41381,
+            "failures": 0
+          }
+        }
+      }
+    },
+    {
+      "attrsc": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 7330,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 12,
+            "input_tokens": 9759,
+            "failures": 0
+          }
+        }
+      },
+      "cortex": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "judge": {
+            "calls": 8,
+            "input_tokens": 2938,
+            "output_tokens": 16,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 1753,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 10,
+            "input_tokens": 3240,
+            "failures": 0
+          }
+        }
+      },
+      "gencache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 63,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "construction": {
+            "calls": 6,
+            "input_tokens": 2826,
+            "output_tokens": 2989,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 63,
+            "input_tokens": 29832,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 2,
+            "input_tokens": 26,
+            "failures": 0
+          }
+        }
+      },
+      "gptcache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 740,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 10,
+            "input_tokens": 7812,
+            "failures": 0
+          }
+        }
+      },
+      "krites": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 10206,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 8,
+            "input_tokens": 4518,
+            "failures": 0
+          }
+        }
+      },
+      "vcache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "training": {
+            "calls": 7,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 206
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 1819,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 62,
+            "input_tokens": 41381,
+            "failures": 0
+          }
+        }
+      }
+    },
+    {
+      "attrsc": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 7330,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 12,
+            "input_tokens": 9759,
+            "failures": 0
+          }
+        }
+      },
+      "cortex": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "judge": {
+            "calls": 8,
+            "input_tokens": 2938,
+            "output_tokens": 16,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 1753,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 10,
+            "input_tokens": 3240,
+            "failures": 0
+          }
+        }
+      },
+      "gencache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 63,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "construction": {
+            "calls": 6,
+            "input_tokens": 2826,
+            "output_tokens": 2989,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 63,
+            "input_tokens": 29832,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 2,
+            "input_tokens": 26,
+            "failures": 0
+          }
+        }
+      },
+      "gptcache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 740,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 10,
+            "input_tokens": 7812,
+            "failures": 0
+          }
+        }
+      },
+      "krites": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 10206,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 8,
+            "input_tokens": 4518,
+            "failures": 0
+          }
+        }
+      },
+      "vcache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "training": {
+            "calls": 7,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 206
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 1819,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 62,
+            "input_tokens": 41381,
+            "failures": 0
+          }
+        }
+      }
+    },
+    {
+      "attrsc": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 7330,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 12,
+            "input_tokens": 9759,
+            "failures": 0
+          }
+        }
+      },
+      "cortex": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "judge": {
+            "calls": 8,
+            "input_tokens": 2938,
+            "output_tokens": 16,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 1753,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 10,
+            "input_tokens": 3240,
+            "failures": 0
+          }
+        }
+      },
+      "gencache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 63,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "construction": {
+            "calls": 6,
+            "input_tokens": 2826,
+            "output_tokens": 2989,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 63,
+            "input_tokens": 29832,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 2,
+            "input_tokens": 26,
+            "failures": 0
+          }
+        }
+      },
+      "gptcache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 740,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 10,
+            "input_tokens": 7812,
+            "failures": 0
+          }
+        }
+      },
+      "krites": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 10206,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 8,
+            "input_tokens": 4518,
+            "failures": 0
+          }
+        }
+      },
+      "vcache": {
+        "cost_work": {
+          "embedding": {
+            "calls": 32,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 0
+          },
+          "training": {
+            "calls": 7,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "optimizer_steps": 206
+          }
+        },
+        "physical_embedding_work": {
+          "policy": {
+            "calls": 32,
+            "input_tokens": 1819,
+            "failures": 0
+          },
+          "private_scoring": {
+            "calls": 62,
+            "input_tokens": 41381,
+            "failures": 0
+          }
+        }
+      }
+    }
+  ],
+  "same_final_policy_state_excluding_entry_wall_clock_fields": true,
+  "final_policy_state_digests": [
+    {
+      "attrsc": {
+        "numeric_arrays_sha256": "963cfe7deee54746540c2487cab3b9f308c2a24a0fa8472a572adb09c70f6bbe",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "e1c5ece47c2157ba51265524c1ef8f73d4896d8d6cbc2beb6bb948b1d8a8c6e0"
+      },
+      "cortex": {
+        "numeric_arrays_sha256": "848795889fe7c6046f71f77c7360aa21b3180f8264c1721d59d5dcf9f8a15713",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "f33918ea1d48dd6b3805bd23ee6fd1c20eaeb7f14ca978a6f0aab0c21b55ef69"
+      },
+      "gencache": {
+        "numeric_arrays_sha256": "f1e178b44d8a8342c27c3f73c832fbca57711ba44eb50182b5a72b6f61e68a96",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "480f902b76bd08a42b9f6baaef6e4a73fa560120cdb09edc4616273759d1d4d8"
+      },
+      "gptcache": {
+        "numeric_arrays_sha256": "1086b1868d0c7328ced05b8ee28107f3907aa3dd889c9971c137b002a514a689",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "1eb1bd9c9d2e84b53cbf75a703d8d76c57299eeaeabde48dc491fe2595aa2aa2"
+      },
+      "krites": {
+        "numeric_arrays_sha256": "18e68984912c6416ceaaa6c5acbe138763c59b34ae8b0bb9576f1ee8e1136881",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "13e1dacc5356eab1886e4a6a44e1d4cdf170aaaa583be1cb7c2d490addb38451"
+      },
+      "vcache": {
+        "numeric_arrays_sha256": "182c2e938730cf3207d9e90d3c55d8ea6e83a966129e6071dc8dbeb7d1e99232",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "32c435659d25b7560904ea27e1f7ac44bd4b8fb35dc76e16d82fd8781d624392"
+      }
+    },
+    {
+      "attrsc": {
+        "numeric_arrays_sha256": "963cfe7deee54746540c2487cab3b9f308c2a24a0fa8472a572adb09c70f6bbe",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "e1c5ece47c2157ba51265524c1ef8f73d4896d8d6cbc2beb6bb948b1d8a8c6e0"
+      },
+      "cortex": {
+        "numeric_arrays_sha256": "848795889fe7c6046f71f77c7360aa21b3180f8264c1721d59d5dcf9f8a15713",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "f33918ea1d48dd6b3805bd23ee6fd1c20eaeb7f14ca978a6f0aab0c21b55ef69"
+      },
+      "gencache": {
+        "numeric_arrays_sha256": "f1e178b44d8a8342c27c3f73c832fbca57711ba44eb50182b5a72b6f61e68a96",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "480f902b76bd08a42b9f6baaef6e4a73fa560120cdb09edc4616273759d1d4d8"
+      },
+      "gptcache": {
+        "numeric_arrays_sha256": "1086b1868d0c7328ced05b8ee28107f3907aa3dd889c9971c137b002a514a689",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "1eb1bd9c9d2e84b53cbf75a703d8d76c57299eeaeabde48dc491fe2595aa2aa2"
+      },
+      "krites": {
+        "numeric_arrays_sha256": "18e68984912c6416ceaaa6c5acbe138763c59b34ae8b0bb9576f1ee8e1136881",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "13e1dacc5356eab1886e4a6a44e1d4cdf170aaaa583be1cb7c2d490addb38451"
+      },
+      "vcache": {
+        "numeric_arrays_sha256": "182c2e938730cf3207d9e90d3c55d8ea6e83a966129e6071dc8dbeb7d1e99232",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "32c435659d25b7560904ea27e1f7ac44bd4b8fb35dc76e16d82fd8781d624392"
+      }
+    },
+    {
+      "attrsc": {
+        "numeric_arrays_sha256": "963cfe7deee54746540c2487cab3b9f308c2a24a0fa8472a572adb09c70f6bbe",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "e1c5ece47c2157ba51265524c1ef8f73d4896d8d6cbc2beb6bb948b1d8a8c6e0"
+      },
+      "cortex": {
+        "numeric_arrays_sha256": "848795889fe7c6046f71f77c7360aa21b3180f8264c1721d59d5dcf9f8a15713",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "f33918ea1d48dd6b3805bd23ee6fd1c20eaeb7f14ca978a6f0aab0c21b55ef69"
+      },
+      "gencache": {
+        "numeric_arrays_sha256": "f1e178b44d8a8342c27c3f73c832fbca57711ba44eb50182b5a72b6f61e68a96",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "480f902b76bd08a42b9f6baaef6e4a73fa560120cdb09edc4616273759d1d4d8"
+      },
+      "gptcache": {
+        "numeric_arrays_sha256": "1086b1868d0c7328ced05b8ee28107f3907aa3dd889c9971c137b002a514a689",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "1eb1bd9c9d2e84b53cbf75a703d8d76c57299eeaeabde48dc491fe2595aa2aa2"
+      },
+      "krites": {
+        "numeric_arrays_sha256": "18e68984912c6416ceaaa6c5acbe138763c59b34ae8b0bb9576f1ee8e1136881",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "13e1dacc5356eab1886e4a6a44e1d4cdf170aaaa583be1cb7c2d490addb38451"
+      },
+      "vcache": {
+        "numeric_arrays_sha256": "182c2e938730cf3207d9e90d3c55d8ea6e83a966129e6071dc8dbeb7d1e99232",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "32c435659d25b7560904ea27e1f7ac44bd4b8fb35dc76e16d82fd8781d624392"
+      }
+    },
+    {
+      "attrsc": {
+        "numeric_arrays_sha256": "963cfe7deee54746540c2487cab3b9f308c2a24a0fa8472a572adb09c70f6bbe",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "e1c5ece47c2157ba51265524c1ef8f73d4896d8d6cbc2beb6bb948b1d8a8c6e0"
+      },
+      "cortex": {
+        "numeric_arrays_sha256": "848795889fe7c6046f71f77c7360aa21b3180f8264c1721d59d5dcf9f8a15713",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "f33918ea1d48dd6b3805bd23ee6fd1c20eaeb7f14ca978a6f0aab0c21b55ef69"
+      },
+      "gencache": {
+        "numeric_arrays_sha256": "f1e178b44d8a8342c27c3f73c832fbca57711ba44eb50182b5a72b6f61e68a96",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "480f902b76bd08a42b9f6baaef6e4a73fa560120cdb09edc4616273759d1d4d8"
+      },
+      "gptcache": {
+        "numeric_arrays_sha256": "1086b1868d0c7328ced05b8ee28107f3907aa3dd889c9971c137b002a514a689",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "1eb1bd9c9d2e84b53cbf75a703d8d76c57299eeaeabde48dc491fe2595aa2aa2"
+      },
+      "krites": {
+        "numeric_arrays_sha256": "18e68984912c6416ceaaa6c5acbe138763c59b34ae8b0bb9576f1ee8e1136881",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "13e1dacc5356eab1886e4a6a44e1d4cdf170aaaa583be1cb7c2d490addb38451"
+      },
+      "vcache": {
+        "numeric_arrays_sha256": "182c2e938730cf3207d9e90d3c55d8ea6e83a966129e6071dc8dbeb7d1e99232",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "32c435659d25b7560904ea27e1f7ac44bd4b8fb35dc76e16d82fd8781d624392"
+      }
+    },
+    {
+      "attrsc": {
+        "numeric_arrays_sha256": "963cfe7deee54746540c2487cab3b9f308c2a24a0fa8472a572adb09c70f6bbe",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "e1c5ece47c2157ba51265524c1ef8f73d4896d8d6cbc2beb6bb948b1d8a8c6e0"
+      },
+      "cortex": {
+        "numeric_arrays_sha256": "848795889fe7c6046f71f77c7360aa21b3180f8264c1721d59d5dcf9f8a15713",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "f33918ea1d48dd6b3805bd23ee6fd1c20eaeb7f14ca978a6f0aab0c21b55ef69"
+      },
+      "gencache": {
+        "numeric_arrays_sha256": "f1e178b44d8a8342c27c3f73c832fbca57711ba44eb50182b5a72b6f61e68a96",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "480f902b76bd08a42b9f6baaef6e4a73fa560120cdb09edc4616273759d1d4d8"
+      },
+      "gptcache": {
+        "numeric_arrays_sha256": "1086b1868d0c7328ced05b8ee28107f3907aa3dd889c9971c137b002a514a689",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "1eb1bd9c9d2e84b53cbf75a703d8d76c57299eeaeabde48dc491fe2595aa2aa2"
+      },
+      "krites": {
+        "numeric_arrays_sha256": "18e68984912c6416ceaaa6c5acbe138763c59b34ae8b0bb9576f1ee8e1136881",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "13e1dacc5356eab1886e4a6a44e1d4cdf170aaaa583be1cb7c2d490addb38451"
+      },
+      "vcache": {
+        "numeric_arrays_sha256": "182c2e938730cf3207d9e90d3c55d8ea6e83a966129e6071dc8dbeb7d1e99232",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "32c435659d25b7560904ea27e1f7ac44bd4b8fb35dc76e16d82fd8781d624392"
+      }
+    },
+    {
+      "attrsc": {
+        "numeric_arrays_sha256": "963cfe7deee54746540c2487cab3b9f308c2a24a0fa8472a572adb09c70f6bbe",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "e1c5ece47c2157ba51265524c1ef8f73d4896d8d6cbc2beb6bb948b1d8a8c6e0"
+      },
+      "cortex": {
+        "numeric_arrays_sha256": "848795889fe7c6046f71f77c7360aa21b3180f8264c1721d59d5dcf9f8a15713",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "f33918ea1d48dd6b3805bd23ee6fd1c20eaeb7f14ca978a6f0aab0c21b55ef69"
+      },
+      "gencache": {
+        "numeric_arrays_sha256": "f1e178b44d8a8342c27c3f73c832fbca57711ba44eb50182b5a72b6f61e68a96",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "480f902b76bd08a42b9f6baaef6e4a73fa560120cdb09edc4616273759d1d4d8"
+      },
+      "gptcache": {
+        "numeric_arrays_sha256": "1086b1868d0c7328ced05b8ee28107f3907aa3dd889c9971c137b002a514a689",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "1eb1bd9c9d2e84b53cbf75a703d8d76c57299eeaeabde48dc491fe2595aa2aa2"
+      },
+      "krites": {
+        "numeric_arrays_sha256": "18e68984912c6416ceaaa6c5acbe138763c59b34ae8b0bb9576f1ee8e1136881",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "13e1dacc5356eab1886e4a6a44e1d4cdf170aaaa583be1cb7c2d490addb38451"
+      },
+      "vcache": {
+        "numeric_arrays_sha256": "182c2e938730cf3207d9e90d3c55d8ea6e83a966129e6071dc8dbeb7d1e99232",
+        "policy_metadata_sha256_excluding_entry_wall_clock_fields": "32c435659d25b7560904ea27e1f7ac44bd4b8fb35dc76e16d82fd8781d624392"
+      }
+    }
+  ],
+  "ignored_policy_clock_fields": {
+    "created_at": "New entry creation wall time.",
+    "last_hit_at": "AttrSC access wall time; fixed cosine lookup and unlimited capacity do not use recency.",
+    "last_accessed": "vCache wall time; NoEvictionPolicy ignores it and the Bayesian gate uses observations/model parameters."
+  },
+  "same_semantic_trace_in_all_rounds": true,
+  "profiling_costs_separate_from_formal_trials": {
+    "embedding": {
+      "calls": 1338,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "seconds": 1346.262372566387,
+      "gpu_seconds": 0.0,
+      "optimizer_steps": 0
+    },
+    "judge": {
+      "calls": 48,
+      "input_tokens": 17628,
+      "output_tokens": 96,
+      "seconds": 94.93405895866454,
+      "gpu_seconds": 0.0,
+      "optimizer_steps": 0
+    },
+    "construction": {
+      "calls": 36,
+      "input_tokens": 16956,
+      "output_tokens": 17934,
+      "seconds": 327.95821027923375,
+      "gpu_seconds": 0.0,
+      "optimizer_steps": 0
+    },
+    "training": {
+      "calls": 42,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "seconds": 0.22717687766999006,
+      "gpu_seconds": 0.0,
+      "optimizer_steps": 1236
+    }
+  },
+  "profiling_cost_note": "Only the new 32-request windows are aggregated. Per-call wall seconds overlap across workers and are not GPU device-hours. Physical evaluator embeddings are listed separately in work_by_round.",
+  "makespan_seconds": {
+    "concurrent": {
+      "values": [
+        318.7236227989197,
+        323.0551187992096
+      ],
+      "mean": 320.88937079906464,
+      "range": [
+        318.7236227989197,
+        323.0551187992096
+      ]
+    },
+    "serial": {
+      "values": [
+        627.8413770198822,
+        626.0510041713715
+      ],
+      "mean": 626.9461905956268,
+      "range": [
+        626.0510041713715,
+        627.8413770198822
+      ]
+    },
+    "grouped": {
+      "values": [
+        517.4053404331207,
+        525.251437664032
+      ],
+      "mean": 521.3283890485764,
+      "range": [
+        517.4053404331207,
+        525.251437664032
+      ]
+    }
+  },
+  "measured_fastest": "concurrent",
+  "fair_comparison_passed": true,
+  "recommended_mode_for_measured_window": "concurrent",
+  "all_service_model_digests_match_formal": true,
+  "model_digest_checks": 24
+}

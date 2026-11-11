@@ -12,6 +12,7 @@ test runs offline.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import tempfile
@@ -29,6 +30,7 @@ def test_pipeline_miss_then_hit():
         q = "What is the capital of France?"
         r1 = pipeline.run(q)
         assert r1.answer
+        assert r1.answer == hashlib.sha256(q.encode()).hexdigest()  # MISS sends exactly the raw query.
         assert r1.cache_hit is False
         r2 = pipeline.run(q)
         assert r2.cache_hit is True

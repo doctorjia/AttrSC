@@ -1,0 +1,11 @@
+﻿Policy,Run,Warmup_N,Test_N,HITs,Class_proxy_positive,Class_proxy_negative,Scope_notes,Source
+GPTCache,fixed-250,250,2000,1778,1766,12,"250 warm; fixed cache; source-class proxy, not answer validity",results/lmarena_five_baselines_qwen/gptcache/summary.json
+GenCache,fixed-250,250,2000,0,0,0,"250 warm; fixed cache; source-class proxy, not answer validity; no programs and zero hits",results/lmarena_five_baselines_qwen/gencache/summary.json
+Cortex,fixed-250,250,2000,1423,1423,0,"250 warm; fixed cache; source-class proxy, not answer validity",results/lmarena_five_baselines_qwen/cortex/summary.json
+Krites,fixed-250,250,2000,1778,1766,12,"250 warm; fixed cache; source-class proxy, not answer validity",results/lmarena_five_baselines_qwen/krites/summary.json
+vCache,fixed-250,250,2000,0,0,0,"250 warm; fixed cache; source-class proxy, not answer validity; no online feedback and zero hits",results/lmarena_five_baselines_qwen/vcache/summary.json
+AttrSC,fixed-250-qwen,250,2000,1694,1682,12,"Lookup-only; cached answer is str(class_id), not a substantive answer",results/attrsc_lmarena/summary_qwen.json
+GenCache,native,1000,2000,346,346,0,"1000 warm; 10 of 250 classes replaced; class inferred from nearest exemplar, not unique program-output origin",results/lmarena_gencache_vcache_native_qwen/gencache/summary.json
+vCache,native,250,2000,616,616,0,250 warm; online feedback uses dataset ID_Set labels; protocol differs from fixed-cache runs,results/lmarena_gencache_vcache_native_qwen/vcache/summary.json
+Filtered GPTCache,no-applicable-run-found,,,,,,No applicable SemCacheLMArena cache evaluation found; Arena runs/training are not substitutes,
+MVR-Cache-online,no-applicable-run-found,,,,,,No applicable SemCacheLMArena cache evaluation found; Arena runs/training are not substitutes,

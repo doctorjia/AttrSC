@@ -1,0 +1,25 @@
+﻿Topic,Interpretation
+Scope,"Current five COMPLETE E1 calibration trajectories, seed=142, one configuration each. Not E2 held-out results, selected operating points, seed averages or matched-risk ranking."
+Generated at Hong Kong time,2026-11-08T14:50:33.061732+08:00
+Independent population,"Each trajectory contains the same 8,542 requests. Five traces total 42,710 method-event exposures, not 42,710 unique requests."
+Empty cells,Missing/unmeasured/unscored values are blank. Measured zero values remain numeric 0. Unscored is not unresolved.
+Table numbering,"The user manuscript Table VI is the same-cache lookup diagnostic; it maps to Linux plan Table VIII / E5. Match by purpose and schema, not numeral alone."
+Table VI baseline,Five zeros in No gate are defined relative to itself. They do not imply that held-out E5 was run.
+Table VI missing,"No held-out no-gate carrier, four-rule frozen-state outputs, tuned control or formal independent validity labels. All three variant rows remain blank."
+Evaluation reference,"Active execution protocol is ai_terra. Formal Terra label count is zero. Human-validity columns, if kept in the manuscript, are also blank."
+Baseline token meaning,"b_i is a frozen-tokenizer counterfactual input+reference-output workload. B=9,490,544 on calibration. Replay does not perform backend generation."
+Cost meaning,LLM-only balance subtracts measured online auxiliary LLM tokens from gross avoided backend tokens. Embedding/shared preparation are separate. It is neither complete cost nor independently valid savings.
+Cortex upper bound,"Even assigning validity to every observed Cortex HIT, S_valid is at most -20.1173926384% under the stated generation-token definition; nonnegative additional preparation overhead can only lower it."
+Embedding,"vCache uses 17,052 physical answer-encoding calls and 13,497,211 input tokens. All methods access precomputed query vectors; zero in-trace physical query encoding is not zero preparation cost."
+Latency,"online_seconds measures replay policy overhead, not end-to-end latency: excludes real backend generation, query encoding, audit hashing/checkpoints/setup. Timings overlap and must not be added."
+Resources,"Runner RSS is a sampled peak. Shared-service RSS / whole-device VRAM include contention and loaded models, not isolated method attribution."
+Currency,No billing prices/receipts for a currency conversion. Currency and speedup columns remain blank.
+Proxy labels,"Historical stored answer cosine >=0.8 is only an offline proxy. It is not human/Terra validity, does not independently assess context, and can differ from live encoding."
+Proxy verification,"Current trace hashes and vector hashes verified, query/reference text identity checked, actual-hit dot products recomputed. All five counts and credit totals reconcile with prior analysis."
+Cross-trajectory comparison,Methods share requests but evolve different caches. event_id is method-specific; join on position and query_id. Displaced proxy counts are not fixed-state Table VI results.
+Gate candidate pairs,"Gate counts measure request-entry exposures, not unique cache entries or invalid answers. The same entry may be counted on many requests."
+Gate reasons,Per-attribute rejection reasons are absent from raw audit fields; leave unavailable type-specific counts blank.
+Order slices,"half and quarter mean request-sequence portions, not calendar periods. Per-slice denominators are explicit in CSV."
+Online verdicts,"Cortex valid/invalid/unresolved and vCache cosine feedback are policy decisions, separate from independent labels. Cortex three unresolved events are local context preflight skips."
+Missing methods,MVR partial work is not mixed into full-stream comparisons; AttrSC has no complete calibration trajectory. GenCache is excluded from the active campaign and kept as an empty template row.
+No experiment mutations,"Analysis reads source files and writes only this analysis directory. No new model calls, threshold selection, campaign status changes or manuscript edits."

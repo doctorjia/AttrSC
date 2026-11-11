@@ -1,0 +1,22 @@
+﻿项目,内容
+范围,Table IV 与可计算的补充统计；原始实验、配置、审核和运行进程均未修改，未调用模型。
+生成时间（香港）,2026-11-08T14:08:29.771320+08:00
+正式表,Table_IV_formal 按两个 workload 各八个 Cache 扩展，共16行。尚无正式固定轨迹重评分及独立审核，正式结果全部留白。
+阶段性表,Table_IV_calib_preview 的五个 Proxy rank 仅指 E1 calibration seed142 已完成的五个配置；此表将 Arena 明确标为校准流，不能替代历史 query-pair replay 或最终论文结果。
+审核命名,执行协议已将人审替换为 Terra AI 审核，表头采用 Terra rank。若继续沿用 Human rank，其所有单元格仍应留白。正式 Terra 标签数为0；pilot不可挪用。
+空白语义,空白表示尚无对应结果；NOT_SCORED 不等于 unresolved，U不能填0或1。已观测的零费用等保留数值0。
+方法集合,每个workload保留 GPTCache、Filtered GPTCache、GenCache、Cortex、Krites、Reference vCache、MVR-Cache-online、AttrSC。GenCache 当前排除，仅保留空白模板行。
+当前样本,"每条完整轨迹 N=8,542，seed142，同一请求顺序，B=9,490,544。五条是五个不同方法的重复曝光，不是42,710个独立query。"
+当前参数,GPTCache/Filtered/Cortex τ=.82；Krites τ=.80、grey=0、prefix512；vCache δ=.01、m=16、anchors=2、无固定余弦回退。尚未选点。
+代理定义,仅对实际HIT重算：历史已存答案向量的 cosine≥.8。逐条校验向量文本与当前reference完全相同、实际返回答案来自此前缓存。不是独立有效性标签，也不保证与在线重新embedding完全一致。
+Table IV 单位,+/V、+/I、−/V、−/I、U为比例（0.08表示8%），共用已审核且有proxy的加权命中分母；ΔR_hit为百分点；Δcredit为tokens/event。
+排名指标,Proxy rank按 Σ(hit × proxy_positive × b_i)/N 从高到低，仅在五个已完成配置中排名，不按HR、不按扣成本后的净额排名。
+风险与credit,proxy R_hit=proxy负HIT/H；WRP_proxy=proxy负HIT/N；credit_proxy=proxy正HIT的b_i合计/N；b_i为该目标请求反事实无缓存输入+输出token。
+成本界限,online-LLM-only余额=(credit_proxy−已记录在线LLM输入输出token)/B。不是正式S_valid，尚未纳入完整准备成本摊销；embedding输入token单列，不视为生成token或同价费用。
+可证明的上限,(全部HIT的b_i合计−已记录在线LLM token)/B是当前配置S_valid的上限；额外准备成本只能降低它。上限不依赖HIT是否有效。
+时间与内存,p50/p95为现有回放lookup观测值；共享模型服务、预计算query向量、无真实MISS生成。在线总耗时与lookup/update嵌套，不能相加。RSS是采样峰值，不能当独占部署基准。
+成对决策与敏感性,Pairwise_decisions是不同已演化缓存轨迹的描述性决策交集，不能解释为相同快照上的gate消融。Proxy_sensitivity仅改变离线代理阈值，主表仍用预定.8，不用敏感性结果重选标签。
+历史结果,"Historical_replay与Historical_original3仅为旧513,986有向pair事件；3 shards是一轮的分片。旧token答案上限1024，B=180,818,421，与当前全长流式账本分开。"
+历史方法身份,旧vCache为m=0+阈值回退；旧Krites灰区接受作用于当前返回；旧AttrSC为typed gate；旧GenCache为单样本bootstrap。不得填入当前正式方法行。
+不可填写,独立审核四格、U、Δrisk、Δcredit、Terra/Human rank、正式S_valid、Q/Q0、风险达标状态、跨seed区间仍无结果。
+模型与金额,未产生新模型调用。模型token为工作量；没有价格账单，货币费用留空。

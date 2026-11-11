@@ -1,0 +1,683 @@
+{
+  "benchmark": "attrsc_LMArena-unique-semantic-pairs",
+  "strictly_comparable_trial_sets": true,
+  "trial_set_mismatch": {},
+  "token_accounting": {
+    "definition": {
+      "net_saved_tokens": "generation_avoided_tokens - judge_tokens - cache_construction_tokens",
+      "net_tokens_saved_per_evaluated_query": "net_saved_tokens / evaluated_query_events",
+      "fpr": "fp / (fp + tn)"
+    },
+    "data_dir": "/root/AttrSC/data/attrsc_LMArena/evaluation",
+    "tokenizer_dir": "/root/AttrSC/cache/qwen3_5_tokenizer/models--Qwen--Qwen3.5-9B/snapshots/c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+    "tokenizer_json_sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+    "prompt_accounting": "Qwen3.5 chat template with add_generation_prompt=true and enable_thinking=false",
+    "completion_accounting": "canonical answer token count capped by max_new_tokens",
+    "max_new_tokens": 1024,
+    "prepared_unique_queries": 42580,
+    "notes": [
+      "Generation-avoided totals count chat-template input tokens plus canonical-answer output tokens for every predicted cache hit (TP + FP).",
+      "Judge tokens are summed from trace llm_usage into each system's internal_llm.total_tokens.",
+      "Cache-construction tokens are zero in this six-method protocol; no method makes an LLM cache-construction call.",
+      "Local embedding computation is excluded because it is not an LLM-token cost.",
+      "The denominator is directional evaluated query events, not prepared unique queries."
+    ]
+  },
+  "systems": {
+    "gencache": {
+      "trace_files": [
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/gencache/shard-000-of-003/trace.jsonl",
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/gencache/shard-001-of-003/trace.jsonl",
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/gencache/shard-002-of-003/trace.jsonl"
+      ],
+      "metrics": {
+        "decisions": 513986,
+        "tp": 79176,
+        "fn": 43658,
+        "fp": 118245,
+        "tn": 272907,
+        "positive_decisions": 122834,
+        "negative_decisions": 391152,
+        "hits": 197421,
+        "misses": 316565,
+        "hit_rate": 0.38409801045164654,
+        "accuracy": 0.6850050390477561,
+        "precision": 0.4010515598644521,
+        "recall_tpr": 0.6445772343162317,
+        "specificity_tnr": 0.6977006381151062,
+        "false_positive_rate": 0.30229936188489387,
+        "false_negative_rate": 0.35542276568376835,
+        "balanced_accuracy": 0.671138936215669
+      },
+      "by_direction": {
+        "high-to-low": {
+          "decisions": 256993,
+          "tp": 39588,
+          "fn": 21829,
+          "fp": 59123,
+          "tn": 136453,
+          "positive_decisions": 61417,
+          "negative_decisions": 195576,
+          "hits": 98711,
+          "misses": 158282,
+          "hit_rate": 0.3840999560299308,
+          "accuracy": 0.685003093469472,
+          "precision": 0.4010495284213512,
+          "recall_tpr": 0.6445772343162317,
+          "specificity_tnr": 0.6976980815642001,
+          "false_positive_rate": 0.3023019184357999,
+          "false_negative_rate": 0.35542276568376835,
+          "balanced_accuracy": 0.671137657940216
+        },
+        "low-to-high": {
+          "decisions": 256993,
+          "tp": 39588,
+          "fn": 21829,
+          "fp": 59122,
+          "tn": 136454,
+          "positive_decisions": 61417,
+          "negative_decisions": 195576,
+          "hits": 98710,
+          "misses": 158283,
+          "hit_rate": 0.3840960648733623,
+          "accuracy": 0.6850069846260404,
+          "precision": 0.4010535913281329,
+          "recall_tpr": 0.6445772343162317,
+          "specificity_tnr": 0.6977031946660122,
+          "false_positive_rate": 0.3022968053339878,
+          "false_negative_rate": 0.35542276568376835,
+          "balanced_accuracy": 0.6711402144911219
+        }
+      },
+      "by_answer_ambiguity": {
+        "unambiguous": {
+          "decisions": 513986,
+          "tp": 79176,
+          "fn": 43658,
+          "fp": 118245,
+          "tn": 272907,
+          "positive_decisions": 122834,
+          "negative_decisions": 391152,
+          "hits": 197421,
+          "misses": 316565,
+          "hit_rate": 0.38409801045164654,
+          "accuracy": 0.6850050390477561,
+          "precision": 0.4010515598644521,
+          "recall_tpr": 0.6445772343162317,
+          "specificity_tnr": 0.6977006381151062,
+          "false_positive_rate": 0.30229936188489387,
+          "false_negative_rate": 0.35542276568376835,
+          "balanced_accuracy": 0.671138936215669
+        }
+      },
+      "score_coverage": 1.0,
+      "score_mean": 0.849496996049324,
+      "timing_seconds": {
+        "total_lookup": 4679.1868075854145,
+        "lookup_mean": 0.009103724240709698,
+        "lookup_p50": 0.0009195060702040792,
+        "lookup_p95": 0.024563594022765756
+      },
+      "stage_counts": {},
+      "internal_llm": {},
+      "high_level_metrics": {
+        "generation_avoided_tokens": 65929825,
+        "judge_tokens": 0,
+        "cache_construction_tokens": 0,
+        "net_saved_tokens": 65929825,
+        "evaluated_query_events": 513986,
+        "net_tokens_saved_per_evaluated_query": 128.2716358033098,
+        "fpr": 0.30229936188489387
+      }
+    },
+    "vcache": {
+      "trace_files": [
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/vcache/shard-000-of-003/trace.jsonl",
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/vcache/shard-001-of-003/trace.jsonl",
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/vcache/shard-002-of-003/trace.jsonl"
+      ],
+      "metrics": {
+        "decisions": 513986,
+        "tp": 79176,
+        "fn": 43658,
+        "fp": 118246,
+        "tn": 272906,
+        "positive_decisions": 122834,
+        "negative_decisions": 391152,
+        "hits": 197422,
+        "misses": 316564,
+        "hit_rate": 0.3840999560299308,
+        "accuracy": 0.685003093469472,
+        "precision": 0.4010495284213512,
+        "recall_tpr": 0.6445772343162317,
+        "specificity_tnr": 0.6976980815642001,
+        "false_positive_rate": 0.3023019184357999,
+        "false_negative_rate": 0.35542276568376835,
+        "balanced_accuracy": 0.671137657940216
+      },
+      "by_direction": {
+        "high-to-low": {
+          "decisions": 256993,
+          "tp": 39588,
+          "fn": 21829,
+          "fp": 59123,
+          "tn": 136453,
+          "positive_decisions": 61417,
+          "negative_decisions": 195576,
+          "hits": 98711,
+          "misses": 158282,
+          "hit_rate": 0.3840999560299308,
+          "accuracy": 0.685003093469472,
+          "precision": 0.4010495284213512,
+          "recall_tpr": 0.6445772343162317,
+          "specificity_tnr": 0.6976980815642001,
+          "false_positive_rate": 0.3023019184357999,
+          "false_negative_rate": 0.35542276568376835,
+          "balanced_accuracy": 0.671137657940216
+        },
+        "low-to-high": {
+          "decisions": 256993,
+          "tp": 39588,
+          "fn": 21829,
+          "fp": 59123,
+          "tn": 136453,
+          "positive_decisions": 61417,
+          "negative_decisions": 195576,
+          "hits": 98711,
+          "misses": 158282,
+          "hit_rate": 0.3840999560299308,
+          "accuracy": 0.685003093469472,
+          "precision": 0.4010495284213512,
+          "recall_tpr": 0.6445772343162317,
+          "specificity_tnr": 0.6976980815642001,
+          "false_positive_rate": 0.3023019184357999,
+          "false_negative_rate": 0.35542276568376835,
+          "balanced_accuracy": 0.671137657940216
+        }
+      },
+      "by_answer_ambiguity": {
+        "unambiguous": {
+          "decisions": 513986,
+          "tp": 79176,
+          "fn": 43658,
+          "fp": 118246,
+          "tn": 272906,
+          "positive_decisions": 122834,
+          "negative_decisions": 391152,
+          "hits": 197422,
+          "misses": 316564,
+          "hit_rate": 0.3840999560299308,
+          "accuracy": 0.685003093469472,
+          "precision": 0.4010495284213512,
+          "recall_tpr": 0.6445772343162317,
+          "specificity_tnr": 0.6976980815642001,
+          "false_positive_rate": 0.3023019184357999,
+          "false_negative_rate": 0.35542276568376835,
+          "balanced_accuracy": 0.671137657940216
+        }
+      },
+      "score_coverage": 1.0,
+      "score_mean": 0.8494971210237225,
+      "timing_seconds": {
+        "total_lookup": 2249.7435760693625,
+        "lookup_mean": 0.004377052246694195,
+        "lookup_p50": 0.0035318138543516397,
+        "lookup_p95": 0.006515420973300934
+      },
+      "stage_counts": {},
+      "internal_llm": {},
+      "high_level_metrics": {
+        "generation_avoided_tokens": 65929853,
+        "judge_tokens": 0,
+        "cache_construction_tokens": 0,
+        "net_saved_tokens": 65929853,
+        "evaluated_query_events": 513986,
+        "net_tokens_saved_per_evaluated_query": 128.27169027950177,
+        "fpr": 0.3023019184357999
+      }
+    },
+    "gptcache": {
+      "trace_files": [
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/gptcache/shard-000-of-003/trace.jsonl",
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/gptcache/shard-001-of-003/trace.jsonl",
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/gptcache/shard-002-of-003/trace.jsonl"
+      ],
+      "metrics": {
+        "decisions": 513986,
+        "tp": 79176,
+        "fn": 43658,
+        "fp": 118246,
+        "tn": 272906,
+        "positive_decisions": 122834,
+        "negative_decisions": 391152,
+        "hits": 197422,
+        "misses": 316564,
+        "hit_rate": 0.3840999560299308,
+        "accuracy": 0.685003093469472,
+        "precision": 0.4010495284213512,
+        "recall_tpr": 0.6445772343162317,
+        "specificity_tnr": 0.6976980815642001,
+        "false_positive_rate": 0.3023019184357999,
+        "false_negative_rate": 0.35542276568376835,
+        "balanced_accuracy": 0.671137657940216
+      },
+      "by_direction": {
+        "high-to-low": {
+          "decisions": 256993,
+          "tp": 39588,
+          "fn": 21829,
+          "fp": 59123,
+          "tn": 136453,
+          "positive_decisions": 61417,
+          "negative_decisions": 195576,
+          "hits": 98711,
+          "misses": 158282,
+          "hit_rate": 0.3840999560299308,
+          "accuracy": 0.685003093469472,
+          "precision": 0.4010495284213512,
+          "recall_tpr": 0.6445772343162317,
+          "specificity_tnr": 0.6976980815642001,
+          "false_positive_rate": 0.3023019184357999,
+          "false_negative_rate": 0.35542276568376835,
+          "balanced_accuracy": 0.671137657940216
+        },
+        "low-to-high": {
+          "decisions": 256993,
+          "tp": 39588,
+          "fn": 21829,
+          "fp": 59123,
+          "tn": 136453,
+          "positive_decisions": 61417,
+          "negative_decisions": 195576,
+          "hits": 98711,
+          "misses": 158282,
+          "hit_rate": 0.3840999560299308,
+          "accuracy": 0.685003093469472,
+          "precision": 0.4010495284213512,
+          "recall_tpr": 0.6445772343162317,
+          "specificity_tnr": 0.6976980815642001,
+          "false_positive_rate": 0.3023019184357999,
+          "false_negative_rate": 0.35542276568376835,
+          "balanced_accuracy": 0.671137657940216
+        }
+      },
+      "by_answer_ambiguity": {
+        "unambiguous": {
+          "decisions": 513986,
+          "tp": 79176,
+          "fn": 43658,
+          "fp": 118246,
+          "tn": 272906,
+          "positive_decisions": 122834,
+          "negative_decisions": 391152,
+          "hits": 197422,
+          "misses": 316564,
+          "hit_rate": 0.3840999560299308,
+          "accuracy": 0.685003093469472,
+          "precision": 0.4010495284213512,
+          "recall_tpr": 0.6445772343162317,
+          "specificity_tnr": 0.6976980815642001,
+          "false_positive_rate": 0.3023019184357999,
+          "false_negative_rate": 0.35542276568376835,
+          "balanced_accuracy": 0.671137657940216
+        }
+      },
+      "score_coverage": 1.0,
+      "score_mean": 0.8494969929133849,
+      "timing_seconds": {
+        "total_lookup": 76.44765706593171,
+        "lookup_mean": 0.0001487349014680005,
+        "lookup_p50": 0.00012170302215963602,
+        "lookup_p95": 0.00024510198272764683
+      },
+      "stage_counts": {},
+      "internal_llm": {},
+      "high_level_metrics": {
+        "generation_avoided_tokens": 65929853,
+        "judge_tokens": 0,
+        "cache_construction_tokens": 0,
+        "net_saved_tokens": 65929853,
+        "evaluated_query_events": 513986,
+        "net_tokens_saved_per_evaluated_query": 128.27169027950177,
+        "fpr": 0.3023019184357999
+      }
+    },
+    "attrsc": {
+      "trace_files": [
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/attrsc/shard-000-of-003/trace.jsonl",
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/attrsc/shard-001-of-003/trace.jsonl",
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/attrsc/shard-002-of-003/trace.jsonl"
+      ],
+      "metrics": {
+        "decisions": 513986,
+        "tp": 74488,
+        "fn": 48346,
+        "fp": 108808,
+        "tn": 282344,
+        "positive_decisions": 122834,
+        "negative_decisions": 391152,
+        "hits": 183296,
+        "misses": 330690,
+        "hit_rate": 0.35661671718684945,
+        "accuracy": 0.6942445903195806,
+        "precision": 0.40638093575418993,
+        "recall_tpr": 0.6064119054984776,
+        "specificity_tnr": 0.7218268090154211,
+        "false_positive_rate": 0.2781731909845789,
+        "false_negative_rate": 0.3935880945015224,
+        "balanced_accuracy": 0.6641193572569493
+      },
+      "by_direction": {
+        "high-to-low": {
+          "decisions": 256993,
+          "tp": 37232,
+          "fn": 24185,
+          "fp": 54391,
+          "tn": 141185,
+          "positive_decisions": 61417,
+          "negative_decisions": 195576,
+          "hits": 91623,
+          "misses": 165370,
+          "hit_rate": 0.35651943827263777,
+          "accuracy": 0.6942484814761491,
+          "precision": 0.406360848258625,
+          "recall_tpr": 0.606216519856066,
+          "specificity_tnr": 0.7218932793389782,
+          "false_positive_rate": 0.2781067206610218,
+          "false_negative_rate": 0.3937834801439341,
+          "balanced_accuracy": 0.6640548995975221
+        },
+        "low-to-high": {
+          "decisions": 256993,
+          "tp": 37256,
+          "fn": 24161,
+          "fp": 54417,
+          "tn": 141159,
+          "positive_decisions": 61417,
+          "negative_decisions": 195576,
+          "hits": 91673,
+          "misses": 165320,
+          "hit_rate": 0.35671399610106114,
+          "accuracy": 0.6942406991630122,
+          "precision": 0.4064010122936961,
+          "recall_tpr": 0.6066072911408893,
+          "specificity_tnr": 0.7217603386918641,
+          "false_positive_rate": 0.278239661308136,
+          "false_negative_rate": 0.39339270885911065,
+          "balanced_accuracy": 0.6641838149163767
+        }
+      },
+      "by_answer_ambiguity": {
+        "unambiguous": {
+          "decisions": 513986,
+          "tp": 74488,
+          "fn": 48346,
+          "fp": 108808,
+          "tn": 282344,
+          "positive_decisions": 122834,
+          "negative_decisions": 391152,
+          "hits": 183296,
+          "misses": 330690,
+          "hit_rate": 0.35661671718684945,
+          "accuracy": 0.6942445903195806,
+          "precision": 0.40638093575418993,
+          "recall_tpr": 0.6064119054984776,
+          "specificity_tnr": 0.7218268090154211,
+          "false_positive_rate": 0.2781731909845789,
+          "false_negative_rate": 0.3935880945015224,
+          "balanced_accuracy": 0.6641193572569493
+        }
+      },
+      "score_coverage": 0.9055382831438988,
+      "score_mean": 0.8505051453307074,
+      "timing_seconds": {
+        "total_lookup": 6346.554501803592,
+        "lookup_mean": 0.012347718618412938,
+        "lookup_p50": 0.00034483312629163265,
+        "lookup_p95": 0.027779642026871443
+      },
+      "stage_counts": {},
+      "internal_llm": {},
+      "high_level_metrics": {
+        "generation_avoided_tokens": 58418445,
+        "judge_tokens": 0,
+        "cache_construction_tokens": 0,
+        "net_saved_tokens": 58418445,
+        "evaluated_query_events": 513986,
+        "net_tokens_saved_per_evaluated_query": 113.65765799068457,
+        "fpr": 0.2781731909845789
+      }
+    },
+    "cortex": {
+      "trace_files": [
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/cortex/shard-000-of-003/trace.jsonl",
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/cortex/shard-001-of-003/trace.jsonl",
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/cortex/shard-002-of-003/trace.jsonl"
+      ],
+      "metrics": {
+        "decisions": 513986,
+        "tp": 55443,
+        "fn": 67391,
+        "fp": 52443,
+        "tn": 338709,
+        "positive_decisions": 122834,
+        "negative_decisions": 391152,
+        "hits": 107886,
+        "misses": 406100,
+        "hit_rate": 0.20990065877280703,
+        "accuracy": 0.7668535718871721,
+        "precision": 0.5139035648740337,
+        "recall_tpr": 0.45136525717635184,
+        "specificity_tnr": 0.8659268008344582,
+        "false_positive_rate": 0.13407319916554178,
+        "false_negative_rate": 0.5486347428236482,
+        "balanced_accuracy": 0.658646029005405
+      },
+      "by_direction": {
+        "high-to-low": {
+          "decisions": 256993,
+          "tp": 27757,
+          "fn": 33660,
+          "fp": 26486,
+          "tn": 169090,
+          "positive_decisions": 61417,
+          "negative_decisions": 195576,
+          "hits": 54243,
+          "misses": 202750,
+          "hit_rate": 0.21106800574334708,
+          "accuracy": 0.7659624970329931,
+          "precision": 0.5117157974300831,
+          "recall_tpr": 0.45194327303515314,
+          "specificity_tnr": 0.8645743854051622,
+          "false_positive_rate": 0.13542561459483782,
+          "false_negative_rate": 0.5480567269648469,
+          "balanced_accuracy": 0.6582588292201577
+        },
+        "low-to-high": {
+          "decisions": 256993,
+          "tp": 27686,
+          "fn": 33731,
+          "fp": 25957,
+          "tn": 169619,
+          "positive_decisions": 61417,
+          "negative_decisions": 195576,
+          "hits": 53643,
+          "misses": 203350,
+          "hit_rate": 0.20873331180226698,
+          "accuracy": 0.7677446467413509,
+          "precision": 0.5161158026210316,
+          "recall_tpr": 0.4507872413175505,
+          "specificity_tnr": 0.8672792162637543,
+          "false_positive_rate": 0.13272078373624577,
+          "false_negative_rate": 0.5492127586824495,
+          "balanced_accuracy": 0.6590332287906524
+        }
+      },
+      "by_answer_ambiguity": {
+        "unambiguous": {
+          "decisions": 513986,
+          "tp": 55443,
+          "fn": 67391,
+          "fp": 52443,
+          "tn": 338709,
+          "positive_decisions": 122834,
+          "negative_decisions": 391152,
+          "hits": 107886,
+          "misses": 406100,
+          "hit_rate": 0.20990065877280703,
+          "accuracy": 0.7668535718871721,
+          "precision": 0.5139035648740337,
+          "recall_tpr": 0.45136525717635184,
+          "specificity_tnr": 0.8659268008344582,
+          "false_positive_rate": 0.13407319916554178,
+          "false_negative_rate": 0.5486347428236482,
+          "balanced_accuracy": 0.658646029005405
+        }
+      },
+      "score_coverage": 1.0,
+      "score_mean": 0.849496996049556,
+      "timing_seconds": {
+        "total_lookup": 230338.7542320683,
+        "lookup_mean": 0.4481420782512915,
+        "lookup_p50": 0.0009402428986504674,
+        "lookup_p95": 1.727539108833298
+      },
+      "stage_counts": {
+        "cosine_reject": 316564,
+        "judge_accept": 107886,
+        "judge_reject": 89536
+      },
+      "internal_llm": {
+        "calls": 197422,
+        "completion_tokens": 394844,
+        "prompt_tokens": 98522235,
+        "total_tokens": 98917079
+      },
+      "high_level_metrics": {
+        "generation_avoided_tokens": 32855792,
+        "judge_tokens": 98917079,
+        "cache_construction_tokens": 0,
+        "net_saved_tokens": -66061287,
+        "evaluated_query_events": 513986,
+        "net_tokens_saved_per_evaluated_query": -128.5274054157117,
+        "fpr": 0.13407319916554178
+      }
+    },
+    "krites": {
+      "trace_files": [
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/krites/shard-000-of-003/trace.jsonl",
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/krites/shard-001-of-003/trace.jsonl",
+        "/root/AttrSC/results/attrsc_lmarena_six_caches/krites/shard-002-of-003/trace.jsonl"
+      ],
+      "metrics": {
+        "decisions": 513986,
+        "tp": 96938,
+        "fn": 25896,
+        "fp": 163561,
+        "tn": 227591,
+        "positive_decisions": 122834,
+        "negative_decisions": 391152,
+        "hits": 260499,
+        "misses": 253487,
+        "hit_rate": 0.5068211974645224,
+        "accuracy": 0.6313965750039884,
+        "precision": 0.37212426919105257,
+        "recall_tpr": 0.7891788918377648,
+        "specificity_tnr": 0.5818479772569232,
+        "false_positive_rate": 0.41815202274307683,
+        "false_negative_rate": 0.2108211081622352,
+        "balanced_accuracy": 0.6855134345473439
+      },
+      "by_direction": {
+        "high-to-low": {
+          "decisions": 256993,
+          "tp": 48410,
+          "fn": 13007,
+          "fp": 81674,
+          "tn": 113902,
+          "positive_decisions": 61417,
+          "negative_decisions": 195576,
+          "hits": 130084,
+          "misses": 126909,
+          "hit_rate": 0.5061772110524411,
+          "accuracy": 0.6315814049409906,
+          "precision": 0.3721441530088251,
+          "recall_tpr": 0.7882182457625739,
+          "specificity_tnr": 0.58239252259991,
+          "false_positive_rate": 0.41760747740008997,
+          "false_negative_rate": 0.21178175423742612,
+          "balanced_accuracy": 0.685305384181242
+        },
+        "low-to-high": {
+          "decisions": 256993,
+          "tp": 48528,
+          "fn": 12889,
+          "fp": 81887,
+          "tn": 113689,
+          "positive_decisions": 61417,
+          "negative_decisions": 195576,
+          "hits": 130415,
+          "misses": 126578,
+          "hit_rate": 0.5074651838766037,
+          "accuracy": 0.6312117450669863,
+          "precision": 0.37210443583943564,
+          "recall_tpr": 0.7901395379129557,
+          "specificity_tnr": 0.5813034319139363,
+          "false_positive_rate": 0.4186965680860637,
+          "false_negative_rate": 0.2098604620870443,
+          "balanced_accuracy": 0.685721484913446
+        }
+      },
+      "by_answer_ambiguity": {
+        "unambiguous": {
+          "decisions": 513986,
+          "tp": 96938,
+          "fn": 25896,
+          "fp": 163561,
+          "tn": 227591,
+          "positive_decisions": 122834,
+          "negative_decisions": 391152,
+          "hits": 260499,
+          "misses": 253487,
+          "hit_rate": 0.5068211974645224,
+          "accuracy": 0.6313965750039884,
+          "precision": 0.37212426919105257,
+          "recall_tpr": 0.7891788918377648,
+          "specificity_tnr": 0.5818479772569232,
+          "false_positive_rate": 0.41815202274307683,
+          "false_negative_rate": 0.2108211081622352,
+          "balanced_accuracy": 0.6855134345473439
+        }
+      },
+      "score_coverage": 1.0,
+      "score_mean": 0.8494970012489852,
+      "timing_seconds": {
+        "total_lookup": 176856.7287898697,
+        "lookup_mean": 0.34408861095413046,
+        "lookup_p50": 0.0007023094221949577,
+        "lookup_p95": 1.6255688979290426
+      },
+      "stage_counts": {
+        "below_sigma_min": 165920,
+        "judge_accept": 63077,
+        "judge_reject": 87567,
+        "threshold_hit": 197422
+      },
+      "internal_llm": {
+        "calls": 150644,
+        "completion_tokens": 301288,
+        "prompt_tokens": 76893220,
+        "total_tokens": 77194508
+      },
+      "high_level_metrics": {
+        "generation_avoided_tokens": 85704959,
+        "judge_tokens": 77194508,
+        "cache_construction_tokens": 0,
+        "net_saved_tokens": 8510451,
+        "evaluated_query_events": 513986,
+        "net_tokens_saved_per_evaluated_query": 16.557748654632615,
+        "fpr": 0.41815202274307683
+      }
+    }
+  }
+}

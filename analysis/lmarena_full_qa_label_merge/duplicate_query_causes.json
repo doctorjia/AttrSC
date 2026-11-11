@@ -1,0 +1,27 @@
+{
+  "executed_at": "2026-10-21T15:02:16.817719+00:00",
+  "raw_vote_rows": 135634,
+  "retained_vote_rows": 135617,
+  "qa_rows": 151346,
+  "unique_final_query_texts": 128750,
+  "repeated_final_query_texts": 17511,
+  "qa_rows_in_repeated_query_groups": 40107,
+  "duplicate_excess_rows": 22596,
+  "duplicate_excess_decomposition": {
+    "both_bad_second_answer": 15729,
+    "repeated_identical_selected_conversation_input_across_votes": 6576,
+    "different_selected_conversation_inputs_sharing_final_query_text": 291
+  },
+  "multi_vote_query_groups": 4193,
+  "multi_vote_groups_with_only_one_session": 791,
+  "multi_vote_groups_with_multiple_sessions": 3402,
+  "multi_vote_query_groups_with_different_contexts": 223,
+  "multi_vote_records_with_prior_history": 391,
+  "definitions": {
+    "duplicate_excess": "QA rows minus distinct exact final-user-message text; not all rows participating in duplicates.",
+    "input_comparison": "For the first retained QA per vote, compare role/text messages from the selected conversation preceding its final assistant response, ignoring token metadata.",
+    "context_collision": "Distinct compared inputs minus distinct final-query texts, after collapsing identical inputs and both_bad double emission.",
+    "session_caveat": "Different evaluation_session_id values do not establish different users or why a query was repeated."
+  },
+  "raw_vote_ids_unique": true
+}

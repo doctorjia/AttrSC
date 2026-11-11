@@ -1,0 +1,40 @@
+{
+  "computed_at_utc": "2026-11-11T08:47:50.666124+00:00",
+  "source": "/root/AttrSC/data/AnswerReuse-Arena/semantic_pairs.parquet",
+  "source_sha256": "c7aacac6a428f79680b5ccede2d2c04b52489419a5f1d323d172b9936709ecc7",
+  "source_manifest": "/root/AttrSC/data/AnswerReuse-Arena/dataset_manifest.json",
+  "embedding_model": "qwen3-embedding:8b",
+  "query_count_in_benchmark": 42580,
+  "queries_in_pairs": 30983,
+  "pair_count": 256993,
+  "answer_ge_0_8_count": 61417,
+  "answer_ge_0_8_rate": 0.23898316296552824,
+  "query_range": [
+    0.8000007271766663,
+    0.9999845623970032
+  ],
+  "answer_range": [
+    -0.08301151543855667,
+    1.0000007152557373
+  ],
+  "answer_mean": 0.6310119785141045,
+  "answer_median": 0.6658177375793457,
+  "pearson_correlation": 0.3172754651670858,
+  "spearman_correlation": 0.31730567556004774,
+  "checks": {
+    "nulls": 0,
+    "duplicate_unordered_pairs": 0,
+    "self_pairs": 0,
+    "existing_bin_counts_and_positive_counts_match": true
+  },
+  "caveats": [
+    "Only existing query_sim > 0.8 pairs are included; no estimate for 0.7-0.8 is made.",
+    "Each unique unordered query pair has equal weight; queries with many neighbors contribute more pairs.",
+    "Answer cosine is a model-dependent similarity proxy, not an independent correctness or reusability judgment.",
+    "Answers are selected original Arena answers. response_gpt-4.1-nano is a compatibility column name, not their model provenance.",
+    "Exact prompts are deduplicated; the lowest source row ID supplies the canonical answer.",
+    "The source is a frozen derived subset of local Arena QA, not all possible pairs of the original corpus.",
+    "117 stored answer cosine values slightly exceed 1 (maximum 1.000000715), consistent with float32 roundoff; scores are not clipped and high-end bins include them.",
+    "Binning promotes stored float32 scores to float64 before comparison; this matches the existing pandas.cut analysis."
+  ]
+}

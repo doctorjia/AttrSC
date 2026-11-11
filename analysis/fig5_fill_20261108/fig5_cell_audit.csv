@@ -1,0 +1,145 @@
+﻿Policy,Slice,Statistic,Formal_value,Historical_value,Status,Reason
+GPTCache,Cross-class duplicate,Exposure (%),,0.0,HISTORICAL_ONLY,Historical census 0/H only. Fixed warm/test slice or class-feedback run differs from planned Fig. 5 population and protocol.
+GPTCache,Cross-class duplicate,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+GPTCache,Cross-class duplicate,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+GPTCache,Cross-class duplicate,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GPTCache,Cross-class duplicate,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GPTCache,Cross-class duplicate,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GPTCache,Reversed roles,Exposure (%),,,MISSING_OR_UNDEFINED,No complete pair-level slice classification. Existing direction / numeric-list flags are not this slice.
+GPTCache,Reversed roles,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+GPTCache,Reversed roles,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+GPTCache,Reversed roles,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GPTCache,Reversed roles,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GPTCache,Reversed roles,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GPTCache,Changed quantity,Exposure (%),,,MISSING_OR_UNDEFINED,No complete pair-level slice classification. Existing direction / numeric-list flags are not this slice.
+GPTCache,Changed quantity,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+GPTCache,Changed quantity,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+GPTCache,Changed quantity,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GPTCache,Changed quantity,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GPTCache,Changed quantity,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Filtered GPTCache,Cross-class duplicate,Exposure (%),,,MISSING_OR_UNDEFINED,No applicable historical SemCacheLMArena cache trace found.
+Filtered GPTCache,Cross-class duplicate,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Filtered GPTCache,Cross-class duplicate,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Filtered GPTCache,Cross-class duplicate,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Filtered GPTCache,Cross-class duplicate,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Filtered GPTCache,Cross-class duplicate,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Filtered GPTCache,Reversed roles,Exposure (%),,,MISSING_OR_UNDEFINED,No applicable historical SemCacheLMArena cache trace found.
+Filtered GPTCache,Reversed roles,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Filtered GPTCache,Reversed roles,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Filtered GPTCache,Reversed roles,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Filtered GPTCache,Reversed roles,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Filtered GPTCache,Reversed roles,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Filtered GPTCache,Changed quantity,Exposure (%),,,MISSING_OR_UNDEFINED,No applicable historical SemCacheLMArena cache trace found.
+Filtered GPTCache,Changed quantity,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Filtered GPTCache,Changed quantity,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Filtered GPTCache,Changed quantity,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Filtered GPTCache,Changed quantity,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Filtered GPTCache,Changed quantity,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GenCache,Cross-class duplicate,Exposure (%),,,MISSING_OR_UNDEFINED,Initial run H=0 (Exposure undefined); native program-output run lacks unique auditable source origin.
+GenCache,Cross-class duplicate,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+GenCache,Cross-class duplicate,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+GenCache,Cross-class duplicate,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GenCache,Cross-class duplicate,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GenCache,Cross-class duplicate,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GenCache,Reversed roles,Exposure (%),,,MISSING_OR_UNDEFINED,No complete pair-level slice classification. Existing direction / numeric-list flags are not this slice.
+GenCache,Reversed roles,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+GenCache,Reversed roles,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+GenCache,Reversed roles,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GenCache,Reversed roles,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GenCache,Reversed roles,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GenCache,Changed quantity,Exposure (%),,,MISSING_OR_UNDEFINED,No complete pair-level slice classification. Existing direction / numeric-list flags are not this slice.
+GenCache,Changed quantity,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+GenCache,Changed quantity,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+GenCache,Changed quantity,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GenCache,Changed quantity,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+GenCache,Changed quantity,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Cortex,Cross-class duplicate,Exposure (%),,0.0,HISTORICAL_ONLY,Historical census 0/H only. Fixed warm/test slice or class-feedback run differs from planned Fig. 5 population and protocol.
+Cortex,Cross-class duplicate,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Cortex,Cross-class duplicate,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Cortex,Cross-class duplicate,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Cortex,Cross-class duplicate,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Cortex,Cross-class duplicate,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Cortex,Reversed roles,Exposure (%),,,MISSING_OR_UNDEFINED,No complete pair-level slice classification. Existing direction / numeric-list flags are not this slice.
+Cortex,Reversed roles,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Cortex,Reversed roles,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Cortex,Reversed roles,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Cortex,Reversed roles,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Cortex,Reversed roles,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Cortex,Changed quantity,Exposure (%),,,MISSING_OR_UNDEFINED,No complete pair-level slice classification. Existing direction / numeric-list flags are not this slice.
+Cortex,Changed quantity,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Cortex,Changed quantity,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Cortex,Changed quantity,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Cortex,Changed quantity,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Cortex,Changed quantity,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Krites,Cross-class duplicate,Exposure (%),,0.0,HISTORICAL_ONLY,Historical census 0/H only. Fixed warm/test slice or class-feedback run differs from planned Fig. 5 population and protocol.
+Krites,Cross-class duplicate,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Krites,Cross-class duplicate,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Krites,Cross-class duplicate,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Krites,Cross-class duplicate,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Krites,Cross-class duplicate,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Krites,Reversed roles,Exposure (%),,,MISSING_OR_UNDEFINED,No complete pair-level slice classification. Existing direction / numeric-list flags are not this slice.
+Krites,Reversed roles,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Krites,Reversed roles,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Krites,Reversed roles,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Krites,Reversed roles,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Krites,Reversed roles,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Krites,Changed quantity,Exposure (%),,,MISSING_OR_UNDEFINED,No complete pair-level slice classification. Existing direction / numeric-list flags are not this slice.
+Krites,Changed quantity,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Krites,Changed quantity,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+Krites,Changed quantity,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Krites,Changed quantity,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+Krites,Changed quantity,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+vCache,Cross-class duplicate,Exposure (%),,0.0,HISTORICAL_ONLY,Historical census 0/H only. Fixed warm/test slice or class-feedback run differs from planned Fig. 5 population and protocol.
+vCache,Cross-class duplicate,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+vCache,Cross-class duplicate,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+vCache,Cross-class duplicate,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+vCache,Cross-class duplicate,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+vCache,Cross-class duplicate,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+vCache,Reversed roles,Exposure (%),,,MISSING_OR_UNDEFINED,No complete pair-level slice classification. Existing direction / numeric-list flags are not this slice.
+vCache,Reversed roles,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+vCache,Reversed roles,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+vCache,Reversed roles,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+vCache,Reversed roles,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+vCache,Reversed roles,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+vCache,Changed quantity,Exposure (%),,,MISSING_OR_UNDEFINED,No complete pair-level slice classification. Existing direction / numeric-list flags are not this slice.
+vCache,Changed quantity,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+vCache,Changed quantity,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+vCache,Changed quantity,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+vCache,Changed quantity,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+vCache,Changed quantity,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+MVR-Cache-online,Cross-class duplicate,Exposure (%),,,MISSING_OR_UNDEFINED,No applicable historical SemCacheLMArena cache trace found.
+MVR-Cache-online,Cross-class duplicate,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+MVR-Cache-online,Cross-class duplicate,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+MVR-Cache-online,Cross-class duplicate,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+MVR-Cache-online,Cross-class duplicate,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+MVR-Cache-online,Cross-class duplicate,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+MVR-Cache-online,Reversed roles,Exposure (%),,,MISSING_OR_UNDEFINED,No applicable historical SemCacheLMArena cache trace found.
+MVR-Cache-online,Reversed roles,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+MVR-Cache-online,Reversed roles,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+MVR-Cache-online,Reversed roles,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+MVR-Cache-online,Reversed roles,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+MVR-Cache-online,Reversed roles,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+MVR-Cache-online,Changed quantity,Exposure (%),,,MISSING_OR_UNDEFINED,No applicable historical SemCacheLMArena cache trace found.
+MVR-Cache-online,Changed quantity,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+MVR-Cache-online,Changed quantity,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+MVR-Cache-online,Changed quantity,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+MVR-Cache-online,Changed quantity,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+MVR-Cache-online,Changed quantity,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+AttrSC,Cross-class duplicate,Exposure (%),,0.0,HISTORICAL_ONLY,Historical census 0/H only. Fixed warm/test slice or class-feedback run differs from planned Fig. 5 population and protocol.
+AttrSC,Cross-class duplicate,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+AttrSC,Cross-class duplicate,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+AttrSC,Cross-class duplicate,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+AttrSC,Cross-class duplicate,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+AttrSC,Cross-class duplicate,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+AttrSC,Reversed roles,Exposure (%),,,MISSING_OR_UNDEFINED,No complete pair-level slice classification. Existing direction / numeric-list flags are not this slice.
+AttrSC,Reversed roles,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+AttrSC,Reversed roles,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+AttrSC,Reversed roles,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+AttrSC,Reversed roles,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+AttrSC,Reversed roles,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+AttrSC,Changed quantity,Exposure (%),,,MISSING_OR_UNDEFINED,No complete pair-level slice classification. Existing direction / numeric-list flags are not this slice.
+AttrSC,Changed quantity,CI low (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+AttrSC,Changed quantity,CI high (%),,,MISSING_OR_UNDEFINED,No Fig. 5 probability-sample inclusion probabilities / cluster replicate design found; historical census has no inferred CI.
+AttrSC,Changed quantity,Invalid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+AttrSC,Changed quantity,Valid,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.
+AttrSC,Changed quantity,Unresolved,,,MISSING_OR_UNDEFINED,No applicable independent challenge-sample human answer verdicts; unreviewed is not Unresolved or zero.

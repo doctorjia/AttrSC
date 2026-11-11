@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "created_at": "2026-08-27T18:17:03.754013+00:00",
+  "benchmark": "attrsc_LMArena",
+  "source": "/root/AttrSC/data/lmarena_arena_human_preference_140k_qa/train.parquet",
+  "source_sha256": "15cf9263badea06bbb8d8405c8806fce61998db507688b4e2e4b418b5ff62d86",
+  "embedding_model": "qwen3-embedding:8b",
+  "selection": {
+    "query_sim": "> 0.8",
+    "answer_sim": "not filtered"
+  },
+  "equivalence": {
+    "is_equivalent": "answer_sim >= 0.8"
+  },
+  "deduplication": "exact prompt text; lowest source_row_id is canonical",
+  "source_semantic_pair_count": 495809,
+  "source_endpoint_count": 65176,
+  "unique_query_count": 42580,
+  "unique_semantic_pair_count": 256993,
+  "equivalent_pair_count": 61417,
+  "non_equivalent_pair_count": 195576,
+  "duplicate_endpoint_rows_removed": 22596,
+  "self_pairs_removed_after_query_deduplication": 33861,
+  "duplicate_only_unique_query_count": 11597,
+  "query_columns": [
+    "id",
+    "prompt",
+    "ID_Set",
+    "dataset_name",
+    "response_gpt-4.1-nano",
+    "source_row_id",
+    "source_occurrence_count",
+    "semantic_neighbor_count",
+    "equivalent_neighbor_count",
+    "non_equivalent_neighbor_count",
+    "max_query_sim"
+  ],
+  "pair_columns": [
+    "pair_id",
+    "query_id_1",
+    "query_id_2",
+    "source_row_id_1",
+    "source_row_id_2",
+    "query_sim",
+    "answer_sim",
+    "is_equivalent"
+  ],
+  "id_set_semantics": "one unique ID_Set per exact prompt; equivalence lives in semantic_pairs.parquet",
+  "outputs": {
+    "queries": {
+      "path": "/root/AttrSC/data/attrsc_LMArena/train.parquet",
+      "bytes": 71950664,
+      "sha256": "8d629621f87532715824541a03c63d1f211e3aecc1810f325ea7882520d216b1"
+    },
+    "semantic_pairs": {
+      "path": "/root/AttrSC/data/attrsc_LMArena/semantic_pairs.parquet",
+      "bytes": 5292782,
+      "sha256": "c7aacac6a428f79680b5ccede2d2c04b52489419a5f1d323d172b9936709ecc7"
+    }
+  },
+  "semantic_pair_validation": {
+    "reference_manifest": "/root/AttrSC/data/lmarena_arena_human_preference_140k_qa/hard_negative_candidates_qwen3_embedding_8b/mining_manifest.json",
+    "expected": 495809,
+    "observed": 495809,
+    "matched": true
+  }
+}

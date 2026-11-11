@@ -1,0 +1,12 @@
+﻿Item,Description
+结论,正式Results的144个统计单元均未达到原Fig.5口径；Historical_exposure填入5个可验证历史普查点值。
+历史Exposure定义,跨类同文HIT = target prompt与所选源prompt原文完全相同且ID_Set不同；分母为该历史run全部HIT。不是“target属于全数据集重复组”的比例。
+历史值边界,GPTCache/Cortex/Krites/AttrSC为250 warm、2000 test、seed42。vCache为有ID_Set反馈的native run，不是同协议横向比较。均不能外推到63796行完整数据集。
+AttrSC,旧评估缓存的answer=str(class_id)，仅验证lookup，不能据此审核真实答案。
+GenCache,fixed-250 H=0，Exposure无定义；native H=346，但nearest exemplar class不等于生成程序答案的唯一来源。
+人工标签,没有适用的独立挑战样本人工V/I/U。未审核不可记Unresolved，缺数据不可填0。当前Terra协议即使产出也属于AI参考，不是人工金标准。
+角色/数量,D_方向反转是电车驶向/驶离，非角色互换；I_数字/列表漂移是候选请求标记，非完整pair标签。
+置信区间,没有Fig.5抽样设计，全部留空。没有用普通二项区间或三次seed标准差伪造CI。
+工作负载,排除AnswerReuse-Arena校准/test及SemBenchmarkCombo的3500 singleton LM Arena子集。
+原始文件,不覆盖源工作簿、历史summary或实验产物。Results保留原表结构，Historical_exposure不可无说明替换正式图。
+计算范围,仅读取旧结果、连接ID、复算保存向量的GPTCache决策；没有新模型调用或新缓存实验。

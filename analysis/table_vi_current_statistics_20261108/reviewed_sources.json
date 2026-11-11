@@ -1,0 +1,402 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "calibration",
+      "title": "五条完整校准轨迹",
+      "queries": [
+        {
+          "id": "calibration-source",
+          "source": {
+            "label": "活动校准轨迹与完成收据",
+            "files": [
+              {
+                "label": "trace.jsonl"
+              },
+              {
+                "label": "result.json"
+              },
+              {
+                "label": "calibration-queue-active7-v1.json"
+              }
+            ],
+            "filters": [
+              "E1 calibration",
+              "seed=142",
+              "每方法一条已完成轨迹"
+            ],
+            "caveats": [
+              "42,710是方法事件曝光数，独立请求只有8,542。",
+              "尚未完成校准选点和held-out测试，不能据此作同风险最终排名。"
+            ]
+          },
+          "summary": "五种方法处理相同8542个请求；这些是单配置校准结果。",
+          "rows": [
+            {
+              "Method": "GPTCache",
+              "N": 8542,
+              "HIT": 1938,
+              "MISS": 6604,
+              "HR_pct": 22.687895106532427
+            },
+            {
+              "Method": "Filtered GPTCache",
+              "N": 8542,
+              "HIT": 1767,
+              "MISS": 6775,
+              "HR_pct": 20.686022008897215
+            },
+            {
+              "Method": "Cortex",
+              "N": 8542,
+              "HIT": 942,
+              "MISS": 7600,
+              "HR_pct": 11.027862327323811
+            },
+            {
+              "Method": "Krites",
+              "N": 8542,
+              "HIT": 2287,
+              "MISS": 6255,
+              "HR_pct": 26.77358932334348
+            },
+            {
+              "Method": "Reference vCache",
+              "N": 8542,
+              "HIT": 15,
+              "MISS": 8527,
+              "HR_pct": 0.17560290330133457
+            }
+          ],
+          "columns": [
+            "Method",
+            "N",
+            "HIT",
+            "MISS",
+            "HR_pct"
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "由完整已提交轨迹计算的汇总；不展示请求或答案文本。"
+          },
+          "methods": [
+            {
+              "language": "calculation",
+              "code": "HR = H / N × 100%; N = H + MISS"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cost-latency",
+      "title": "Token与回放在线开销",
+      "queries": [
+        {
+          "id": "cost-latency-source",
+          "source": {
+            "label": "Token账本与逐事件时序",
+            "files": [
+              {
+                "label": "baseline_tokens.parquet"
+              },
+              {
+                "label": "usage.jsonl"
+              },
+              {
+                "label": "embedding-usage.jsonl"
+              },
+              {
+                "label": "trace.jsonl"
+              }
+            ],
+            "filters": [
+              "E1 calibration",
+              "seed=142",
+              "每方法一条已完成轨迹"
+            ],
+            "caveats": [
+              "后端MISS token是反事实估计，MISS实际回放答案。",
+              "在线开销不含真实后端生成、query编码和检查点；不是端到端响应时间。",
+              "答案编码token单列，未换算币值；LLM余额不是有效答案收益。"
+            ]
+          },
+          "summary": "基准B为9490544 token；在线辅助LLM和答案编码按真实调用收据计算。",
+          "rows": [
+            {
+              "method": "gptcache",
+              "gross_reused_tokens": 1875594,
+              "actual_online_aux_total_tokens": 0,
+              "online_physical_embedding_input_tokens": 0,
+              "online_overhead_p50_ms": 81.0680272988975,
+              "online_overhead_p95_ms": 163.951761322096
+            },
+            {
+              "method": "filtered_gptcache",
+              "gross_reused_tokens": 1596674,
+              "actual_online_aux_total_tokens": 0,
+              "online_physical_embedding_input_tokens": 0,
+              "online_overhead_p50_ms": 105.31813651323318,
+              "online_overhead_p95_ms": 600.8626840543
+            },
+            {
+              "method": "cortex",
+              "gross_reused_tokens": 761019,
+              "actual_online_aux_total_tokens": 2670269,
+              "online_physical_embedding_input_tokens": 0,
+              "online_overhead_p50_ms": 58.49962588399649,
+              "online_overhead_p95_ms": 1335.2677031885823
+            },
+            {
+              "method": "krites",
+              "gross_reused_tokens": 2161140,
+              "actual_online_aux_total_tokens": 0,
+              "online_physical_embedding_input_tokens": 0,
+              "online_overhead_p50_ms": 1516.1260329186916,
+              "online_overhead_p95_ms": 4606.226280424744
+            },
+            {
+              "method": "vcache",
+              "gross_reused_tokens": 1706,
+              "actual_online_aux_total_tokens": 0,
+              "online_physical_embedding_input_tokens": 13497211,
+              "online_overhead_p50_ms": 1543.4923800639808,
+              "online_overhead_p95_ms": 5102.887344546615
+            }
+          ],
+          "columns": [
+            "method",
+            "gross_reused_tokens",
+            "actual_online_aux_total_tokens",
+            "online_physical_embedding_input_tokens",
+            "online_overhead_p50_ms",
+            "online_overhead_p95_ms"
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "由完整已提交轨迹计算的汇总；不展示请求或答案文本。"
+          },
+          "methods": [
+            {
+              "language": "calculation",
+              "code": "B = 2675464 + 6815080 = 9490544\nLLM-only balance = (gross reused tokens − measured online auxiliary LLM tokens) / B"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gate",
+      "title": "候选过滤与Table VI可填写范围",
+      "queries": [
+        {
+          "id": "gate-source",
+          "source": {
+            "label": "属性gate审计",
+            "files": [
+              {
+                "label": "trace.jsonl"
+              },
+              {
+                "label": "experiment-plan-linux.md"
+              },
+              {
+                "label": "table_vi_audit.json"
+              }
+            ],
+            "filters": [
+              "E1 calibration",
+              "seed=142",
+              "每方法一条已完成轨迹"
+            ],
+            "caveats": [
+              "候选对拒绝不等于移除无效命中；单一缓存条目会在多个请求中重复计数。",
+              "No gate相对自身的五个0是定义值，其余正式Table VI单元格为空。"
+            ]
+          },
+          "summary": "当前只能统计实际轨迹候选拒绝；尚无四规则同快照test重放和独立有效性标签。",
+          "rows": [
+            {
+              "candidate_pairs": 30520748,
+              "rejected_pairs": 8503941,
+              "requests_with_rejection": 5143,
+              "requests": 8542
+            }
+          ],
+          "columns": [
+            "candidate_pairs",
+            "rejected_pairs",
+            "requests_with_rejection",
+            "requests"
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "由完整已提交轨迹计算的汇总；不展示请求或答案文本。"
+          },
+          "methods": [
+            {
+              "language": "calculation",
+              "code": "8503941 / 30520748 × 100% = 27.8628197%\n5143 / 8542 × 100% = 60.2083821%"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "proxy",
+      "title": "离线答案余弦代理统计",
+      "queries": [
+        {
+          "id": "proxy-source",
+          "source": {
+            "label": "已存答案向量及实际命中",
+            "files": [
+              {
+                "label": "answer_vectors.npy"
+              },
+              {
+                "label": "reference_answers.parquet"
+              },
+              {
+                "label": "trace.jsonl"
+              },
+              {
+                "label": "proxy_diagnostics.py"
+              }
+            ],
+            "filters": [
+              "E1 calibration",
+              "seed=142",
+              "每方法一条已完成轨迹"
+            ],
+            "caveats": [
+              "代理评分不是Terra或人工独立有效性判定。",
+              "不同方法的缓存状态不同；配对差异不能填入同快照Table VI。"
+            ]
+          },
+          "summary": "对实际HIT重算历史答案向量cosine，阈值固定0.8。",
+          "rows": [
+            {
+              "method": "gptcache",
+              "N": 8542,
+              "H": 1938,
+              "proxy_positive": 744,
+              "proxy_negative": 1194,
+              "proxy_negative_pct": 61.60990712074303,
+              "proxy_positive_hit_pct": 8.709904003746196,
+              "proxy_wrong_reuse_pct": 13.977991102786232,
+              "proxy_credit_tokens": 889324,
+              "proxy_credit_tokens_per_request": 104.11191758370406,
+              "proxy_credit_pct_B": 9.370632494828536,
+              "proxy_credit_minus_online_llm_pct_B": 9.370632494828536,
+              "exact_reference_text_hits": 4,
+              "positive_mean_b": 1195.3279569892472,
+              "negative_mean_b": 826.0217755443886,
+              "answer_cosine_p50": 0.7462643981720833,
+              "answer_cosine_p05": 0.2857671638027112,
+              "answer_cosine_p95": 0.9322829008141897
+            },
+            {
+              "method": "filtered_gptcache",
+              "N": 8542,
+              "H": 1767,
+              "proxy_positive": 671,
+              "proxy_negative": 1096,
+              "proxy_negative_pct": 62.02603282399547,
+              "proxy_positive_hit_pct": 7.855303207679701,
+              "proxy_wrong_reuse_pct": 12.830718801217515,
+              "proxy_credit_tokens": 740487,
+              "proxy_credit_tokens_per_request": 86.68777803793023,
+              "proxy_credit_pct_B": 7.8023662289537885,
+              "proxy_credit_minus_online_llm_pct_B": 7.8023662289537885,
+              "exact_reference_text_hits": 4,
+              "positive_mean_b": 1103.5573770491803,
+              "negative_mean_b": 781.1925182481751,
+              "answer_cosine_p50": 0.7452788756395015,
+              "answer_cosine_p05": 0.28657149751353117,
+              "answer_cosine_p95": 0.9323425136363356
+            },
+            {
+              "method": "cortex",
+              "N": 8542,
+              "H": 942,
+              "proxy_positive": 521,
+              "proxy_negative": 421,
+              "proxy_negative_pct": 44.69214437367304,
+              "proxy_positive_hit_pct": 6.099274174666355,
+              "proxy_wrong_reuse_pct": 4.928588152657457,
+              "proxy_credit_tokens": 501887,
+              "proxy_credit_tokens_per_request": 58.755209552797936,
+              "proxy_credit_pct_B": 5.288284844367194,
+              "proxy_credit_minus_online_llm_pct_B": -22.847815678426862,
+              "exact_reference_text_hits": 2,
+              "positive_mean_b": 963.3147792706334,
+              "negative_mean_b": 615.5154394299287,
+              "answer_cosine_p50": 0.8187232215637126,
+              "answer_cosine_p05": 0.43884193424288787,
+              "answer_cosine_p95": 0.944360103934444
+            },
+            {
+              "method": "krites",
+              "N": 8542,
+              "H": 2287,
+              "proxy_positive": 767,
+              "proxy_negative": 1520,
+              "proxy_negative_pct": 66.46261477918671,
+              "proxy_positive_hit_pct": 8.979161788808241,
+              "proxy_wrong_reuse_pct": 17.794427534535238,
+              "proxy_credit_tokens": 898326,
+              "proxy_credit_tokens_per_request": 105.16576914071646,
+              "proxy_credit_pct_B": 9.465484802557157,
+              "proxy_credit_minus_online_llm_pct_B": 9.465484802557157,
+              "exact_reference_text_hits": 5,
+              "positive_mean_b": 1171.2203389830509,
+              "negative_mean_b": 830.7986842105263,
+              "answer_cosine_p50": 0.7229794119268192,
+              "answer_cosine_p05": 0.26523242618307735,
+              "answer_cosine_p95": 0.926725301615325
+            },
+            {
+              "method": "vcache",
+              "N": 8542,
+              "H": 15,
+              "proxy_positive": 14,
+              "proxy_negative": 1,
+              "proxy_negative_pct": 6.666666666666667,
+              "proxy_positive_hit_pct": 0.1638960430812456,
+              "proxy_wrong_reuse_pct": 0.011706860220088973,
+              "proxy_credit_tokens": 1503,
+              "proxy_credit_tokens_per_request": 0.17595410910793724,
+              "proxy_credit_pct_B": 0.015836816098213125,
+              "proxy_credit_minus_online_llm_pct_B": 0.015836816098213125,
+              "exact_reference_text_hits": 0,
+              "positive_mean_b": 107.35714285714286,
+              "negative_mean_b": 203.0,
+              "answer_cosine_p50": 0.886939527406843,
+              "answer_cosine_p05": 0.5745076170587661,
+              "answer_cosine_p95": 0.9619216219155399
+            }
+          ],
+          "columns": [
+            "method",
+            "H",
+            "proxy_positive",
+            "proxy_negative",
+            "proxy_credit_tokens",
+            "proxy_credit_tokens_per_request"
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "由完整已提交轨迹计算的汇总；不展示请求或答案文本。"
+          },
+          "methods": [
+            {
+              "language": "calculation",
+              "code": "proxy positive = answer cosine ≥ 0.8\nproxy credit = sum of b_i over proxy-positive HITs"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

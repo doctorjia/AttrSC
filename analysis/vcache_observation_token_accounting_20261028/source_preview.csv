@@ -1,0 +1,6 @@
+position,candidate_entry_id,prior_real_observations,kind,baseline_input_tokens,baseline_output_tokens,recorded_extra_llm_tokens
+0,,,miss,632,748,0
+1,vcache:0,0,miss,60,1911,0
+2,vcache:1,0,miss,36,386,0
+3,vcache:2,0,miss,26,83,0
+4,vcache:3,0,miss,16,1496,0

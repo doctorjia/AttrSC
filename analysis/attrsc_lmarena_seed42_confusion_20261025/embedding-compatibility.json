@@ -1,0 +1,1612 @@
+{
+  "methods": {
+    "attrsc": {
+      "checked_hits": 11761,
+      "label_disagreements": 77,
+      "max_absolute_similarity_error": 0.02002579040612662,
+      "median_absolute_similarity_error": 0.0017367535881541718,
+      "disagreements": [
+        {
+          "position": 5574,
+          "query_id": 1456,
+          "origin_query_id": 30979,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7979207691608761
+          },
+          "offline_similarity": 0.8033987784420621
+        },
+        {
+          "position": 6303,
+          "query_id": 6024,
+          "origin_query_id": 28580,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7974070389300644
+          },
+          "offline_similarity": 0.8011359129141321
+        },
+        {
+          "position": 7207,
+          "query_id": 23757,
+          "origin_query_id": 31456,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8109632737581107
+          },
+          "offline_similarity": 0.7981715915801957
+        },
+        {
+          "position": 8008,
+          "query_id": 603,
+          "origin_query_id": 14481,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8004637201204088
+          },
+          "offline_similarity": 0.7986698182887144
+        },
+        {
+          "position": 8364,
+          "query_id": 41323,
+          "origin_query_id": 17657,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8027746779223358
+          },
+          "offline_similarity": 0.7997187265082266
+        },
+        {
+          "position": 8467,
+          "query_id": 14882,
+          "origin_query_id": 18392,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7994829257766545
+          },
+          "offline_similarity": 0.8053604946255468
+        },
+        {
+          "position": 9193,
+          "query_id": 14766,
+          "origin_query_id": 15234,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7946219933694842
+          },
+          "offline_similarity": 0.8016049363805013
+        },
+        {
+          "position": 9772,
+          "query_id": 14706,
+          "origin_query_id": 35064,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.795571893519742
+          },
+          "offline_similarity": 0.8057037055121867
+        },
+        {
+          "position": 9996,
+          "query_id": 24822,
+          "origin_query_id": 2146,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7989518595592244
+          },
+          "offline_similarity": 0.8038575588860133
+        },
+        {
+          "position": 10087,
+          "query_id": 36377,
+          "origin_query_id": 3630,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7987746174768262
+          },
+          "offline_similarity": 0.8000937623464326
+        },
+        {
+          "position": 11014,
+          "query_id": 30317,
+          "origin_query_id": 31717,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8005809012097949
+          },
+          "offline_similarity": 0.7946743914332384
+        },
+        {
+          "position": 12112,
+          "query_id": 40115,
+          "origin_query_id": 21961,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7987300814624083
+          },
+          "offline_similarity": 0.8007827978541264
+        },
+        {
+          "position": 14246,
+          "query_id": 8003,
+          "origin_query_id": 32283,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8016179321611181
+          },
+          "offline_similarity": 0.7987063035196693
+        },
+        {
+          "position": 14366,
+          "query_id": 16648,
+          "origin_query_id": 6782,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7930490567054151
+          },
+          "offline_similarity": 0.80064451885782
+        },
+        {
+          "position": 14901,
+          "query_id": 9427,
+          "origin_query_id": 31642,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7985205797083126
+          },
+          "offline_similarity": 0.80129479788142
+        },
+        {
+          "position": 15777,
+          "query_id": 16891,
+          "origin_query_id": 16178,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.796064025134958
+          },
+          "offline_similarity": 0.8004332098202742
+        },
+        {
+          "position": 15901,
+          "query_id": 5663,
+          "origin_query_id": 36969,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7980484313845506
+          },
+          "offline_similarity": 0.800165224983189
+        },
+        {
+          "position": 17641,
+          "query_id": 28987,
+          "origin_query_id": 36789,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.794819360113165
+          },
+          "offline_similarity": 0.8006285080620577
+        },
+        {
+          "position": 17929,
+          "query_id": 34083,
+          "origin_query_id": 34103,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7994824294348812
+          },
+          "offline_similarity": 0.8018241114765006
+        },
+        {
+          "position": 18754,
+          "query_id": 20069,
+          "origin_query_id": 30346,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7982070926225506
+          },
+          "offline_similarity": 0.8028895616883227
+        },
+        {
+          "position": 19199,
+          "query_id": 34661,
+          "origin_query_id": 16500,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8025738650398586
+          },
+          "offline_similarity": 0.7996508146237569
+        },
+        {
+          "position": 20572,
+          "query_id": 13175,
+          "origin_query_id": 3220,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.80328614770791
+          },
+          "offline_similarity": 0.7978912014573809
+        },
+        {
+          "position": 21257,
+          "query_id": 27554,
+          "origin_query_id": 18158,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8041053808156151
+          },
+          "offline_similarity": 0.7992649284806786
+        },
+        {
+          "position": 21317,
+          "query_id": 28160,
+          "origin_query_id": 37187,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8022761963474847
+          },
+          "offline_similarity": 0.7986328912327657
+        },
+        {
+          "position": 21484,
+          "query_id": 5818,
+          "origin_query_id": 135,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8007657336116276
+          },
+          "offline_similarity": 0.7968613670273635
+        },
+        {
+          "position": 21984,
+          "query_id": 41301,
+          "origin_query_id": 27117,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7990777159904694
+          },
+          "offline_similarity": 0.8026742667781084
+        },
+        {
+          "position": 22730,
+          "query_id": 24797,
+          "origin_query_id": 26451,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7984614520302554
+          },
+          "offline_similarity": 0.8008752000740678
+        },
+        {
+          "position": 22835,
+          "query_id": 13677,
+          "origin_query_id": 34085,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8018696496666528
+          },
+          "offline_similarity": 0.7998225920675556
+        },
+        {
+          "position": 23832,
+          "query_id": 30024,
+          "origin_query_id": 13703,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7918254297653748
+          },
+          "offline_similarity": 0.8005064515788467
+        },
+        {
+          "position": 24571,
+          "query_id": 12270,
+          "origin_query_id": 36347,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7988561414772265
+          },
+          "offline_similarity": 0.8019660021911779
+        },
+        {
+          "position": 24943,
+          "query_id": 29886,
+          "origin_query_id": 20299,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7997499029427274
+          },
+          "offline_similarity": 0.8003683122037406
+        },
+        {
+          "position": 25283,
+          "query_id": 38118,
+          "origin_query_id": 5041,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7993500237018092
+          },
+          "offline_similarity": 0.8020725403918447
+        },
+        {
+          "position": 25647,
+          "query_id": 21367,
+          "origin_query_id": 1647,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7981751834959212
+          },
+          "offline_similarity": 0.8031741848436842
+        },
+        {
+          "position": 25653,
+          "query_id": 33624,
+          "origin_query_id": 33007,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7990629036980827
+          },
+          "offline_similarity": 0.8016160695456348
+        },
+        {
+          "position": 25707,
+          "query_id": 34057,
+          "origin_query_id": 20299,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8067034939183972
+          },
+          "offline_similarity": 0.7966575542334886
+        },
+        {
+          "position": 25775,
+          "query_id": 25272,
+          "origin_query_id": 21961,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8008558534556152
+          },
+          "offline_similarity": 0.7985999619956952
+        },
+        {
+          "position": 25861,
+          "query_id": 22990,
+          "origin_query_id": 34712,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7982017925822669
+          },
+          "offline_similarity": 0.8017348953063124
+        },
+        {
+          "position": 27307,
+          "query_id": 39670,
+          "origin_query_id": 6517,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7989437148833143
+          },
+          "offline_similarity": 0.8027275610586211
+        },
+        {
+          "position": 27827,
+          "query_id": 21864,
+          "origin_query_id": 30687,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.794854895266607
+          },
+          "offline_similarity": 0.8019424073901125
+        },
+        {
+          "position": 29025,
+          "query_id": 15583,
+          "origin_query_id": 11585,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8005576982916114
+          },
+          "offline_similarity": 0.7981348312469176
+        },
+        {
+          "position": 29221,
+          "query_id": 11326,
+          "origin_query_id": 34991,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7969823605492933
+          },
+          "offline_similarity": 0.8008161037141202
+        },
+        {
+          "position": 29876,
+          "query_id": 2274,
+          "origin_query_id": 16954,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7964721630310821
+          },
+          "offline_similarity": 0.8012743718035311
+        },
+        {
+          "position": 30250,
+          "query_id": 3386,
+          "origin_query_id": 28492,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7985165321070302
+          },
+          "offline_similarity": 0.8014815212566436
+        },
+        {
+          "position": 30500,
+          "query_id": 8802,
+          "origin_query_id": 12402,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7917554284261432
+          },
+          "offline_similarity": 0.8017225392821505
+        },
+        {
+          "position": 31208,
+          "query_id": 20667,
+          "origin_query_id": 40840,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7998856342607191
+          },
+          "offline_similarity": 0.8019688954755511
+        },
+        {
+          "position": 31409,
+          "query_id": 37763,
+          "origin_query_id": 23254,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8022028324015618
+          },
+          "offline_similarity": 0.7922260656494761
+        },
+        {
+          "position": 31688,
+          "query_id": 11432,
+          "origin_query_id": 18158,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8030953717472342
+          },
+          "offline_similarity": 0.7963032815972095
+        },
+        {
+          "position": 32089,
+          "query_id": 2869,
+          "origin_query_id": 22731,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.794039894130255
+          },
+          "offline_similarity": 0.801156955366396
+        },
+        {
+          "position": 32269,
+          "query_id": 10853,
+          "origin_query_id": 34455,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8018568932563604
+          },
+          "offline_similarity": 0.7985584820457932
+        },
+        {
+          "position": 32990,
+          "query_id": 41495,
+          "origin_query_id": 2224,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8048433151539399
+          },
+          "offline_similarity": 0.7997283475233052
+        },
+        {
+          "position": 33346,
+          "query_id": 35279,
+          "origin_query_id": 34668,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.80083891811487
+          },
+          "offline_similarity": 0.788996027790967
+        },
+        {
+          "position": 34092,
+          "query_id": 23050,
+          "origin_query_id": 9153,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7996494956550766
+          },
+          "offline_similarity": 0.8035758141176846
+        },
+        {
+          "position": 34228,
+          "query_id": 7554,
+          "origin_query_id": 9963,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8021021206985214
+          },
+          "offline_similarity": 0.7978916644720568
+        },
+        {
+          "position": 34482,
+          "query_id": 26985,
+          "origin_query_id": 18158,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8023886296089425
+          },
+          "offline_similarity": 0.7952459703904535
+        },
+        {
+          "position": 34925,
+          "query_id": 37863,
+          "origin_query_id": 11407,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7976091741071315
+          },
+          "offline_similarity": 0.8008547758015728
+        },
+        {
+          "position": 35884,
+          "query_id": 6435,
+          "origin_query_id": 1214,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7965807393586575
+          },
+          "offline_similarity": 0.8014134775679871
+        },
+        {
+          "position": 35926,
+          "query_id": 33409,
+          "origin_query_id": 27332,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8007273928101097
+          },
+          "offline_similarity": 0.7982564642203717
+        },
+        {
+          "position": 35966,
+          "query_id": 31434,
+          "origin_query_id": 25851,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8038947353291788
+          },
+          "offline_similarity": 0.7978702883138853
+        },
+        {
+          "position": 36747,
+          "query_id": 35324,
+          "origin_query_id": 13498,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8012497366842565
+          },
+          "offline_similarity": 0.799848917407546
+        },
+        {
+          "position": 36780,
+          "query_id": 28778,
+          "origin_query_id": 2358,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7985515828129217
+          },
+          "offline_similarity": 0.8064799506535478
+        },
+        {
+          "position": 36948,
+          "query_id": 25584,
+          "origin_query_id": 25144,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7922319513791578
+          },
+          "offline_similarity": 0.8017506379533886
+        },
+        {
+          "position": 37231,
+          "query_id": 19592,
+          "origin_query_id": 15998,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8018483243310928
+          },
+          "offline_similarity": 0.7987474556747256
+        },
+        {
+          "position": 37302,
+          "query_id": 38083,
+          "origin_query_id": 1860,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7960823431289805
+          },
+          "offline_similarity": 0.8044528250183249
+        },
+        {
+          "position": 37353,
+          "query_id": 15571,
+          "origin_query_id": 14407,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7994074013283557
+          },
+          "offline_similarity": 0.8002476054505343
+        },
+        {
+          "position": 37455,
+          "query_id": 12245,
+          "origin_query_id": 2341,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7983410580014836
+          },
+          "offline_similarity": 0.8013789192807736
+        },
+        {
+          "position": 37659,
+          "query_id": 35829,
+          "origin_query_id": 10823,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8086909724841412
+          },
+          "offline_similarity": 0.7992640159480229
+        },
+        {
+          "position": 38285,
+          "query_id": 13721,
+          "origin_query_id": 18554,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8050979415823525
+          },
+          "offline_similarity": 0.7946675539328144
+        },
+        {
+          "position": 38316,
+          "query_id": 6817,
+          "origin_query_id": 22864,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8036579901510773
+          },
+          "offline_similarity": 0.7987938503248369
+        },
+        {
+          "position": 40036,
+          "query_id": 16487,
+          "origin_query_id": 28243,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7984452674452951
+          },
+          "offline_similarity": 0.8013019479724626
+        },
+        {
+          "position": 40421,
+          "query_id": 16097,
+          "origin_query_id": 19346,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7982898264462274
+          },
+          "offline_similarity": 0.8023179611187226
+        },
+        {
+          "position": 40642,
+          "query_id": 26181,
+          "origin_query_id": 12057,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7999287710082679
+          },
+          "offline_similarity": 0.8039511033059574
+        },
+        {
+          "position": 41128,
+          "query_id": 28638,
+          "origin_query_id": 1950,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7983020600722421
+          },
+          "offline_similarity": 0.8028471121481686
+        },
+        {
+          "position": 41405,
+          "query_id": 40974,
+          "origin_query_id": 14084,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7978685406092159
+          },
+          "offline_similarity": 0.8053099042409299
+        },
+        {
+          "position": 41480,
+          "query_id": 30431,
+          "origin_query_id": 3031,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8023891332461103
+          },
+          "offline_similarity": 0.7959932036658481
+        },
+        {
+          "position": 42284,
+          "query_id": 36810,
+          "origin_query_id": 7853,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8067375767617745
+          },
+          "offline_similarity": 0.7971968060963701
+        },
+        {
+          "position": 42322,
+          "query_id": 2297,
+          "origin_query_id": 11407,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7987839728136878
+          },
+          "offline_similarity": 0.8023988407387335
+        },
+        {
+          "position": 42355,
+          "query_id": 2648,
+          "origin_query_id": 8742,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7969910683096172
+          },
+          "offline_similarity": 0.8029340320020371
+        }
+      ]
+    },
+    "gptcache": {
+      "checked_hits": 12673,
+      "label_disagreements": 82,
+      "max_absolute_similarity_error": 0.02002579040612662,
+      "median_absolute_similarity_error": 0.001755449282112631,
+      "disagreements": [
+        {
+          "position": 5574,
+          "query_id": 1456,
+          "origin_query_id": 30979,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7979207691608761
+          },
+          "offline_similarity": 0.8033987784420621
+        },
+        {
+          "position": 6303,
+          "query_id": 6024,
+          "origin_query_id": 28580,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7974070389300644
+          },
+          "offline_similarity": 0.8011359129141321
+        },
+        {
+          "position": 7207,
+          "query_id": 23757,
+          "origin_query_id": 31456,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8109632737581107
+          },
+          "offline_similarity": 0.7981715915801957
+        },
+        {
+          "position": 8008,
+          "query_id": 603,
+          "origin_query_id": 14481,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8004637201204088
+          },
+          "offline_similarity": 0.7986698182887144
+        },
+        {
+          "position": 8364,
+          "query_id": 41323,
+          "origin_query_id": 17657,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8027746779223358
+          },
+          "offline_similarity": 0.7997187265082266
+        },
+        {
+          "position": 8467,
+          "query_id": 14882,
+          "origin_query_id": 18392,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7994829257766545
+          },
+          "offline_similarity": 0.8053604946255468
+        },
+        {
+          "position": 9193,
+          "query_id": 14766,
+          "origin_query_id": 15234,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7946219933694842
+          },
+          "offline_similarity": 0.8016049363805013
+        },
+        {
+          "position": 9772,
+          "query_id": 14706,
+          "origin_query_id": 35064,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.795571893519742
+          },
+          "offline_similarity": 0.8057037055121867
+        },
+        {
+          "position": 9996,
+          "query_id": 24822,
+          "origin_query_id": 2146,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7989518595592244
+          },
+          "offline_similarity": 0.8038575588860133
+        },
+        {
+          "position": 10087,
+          "query_id": 36377,
+          "origin_query_id": 3630,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7987746174768262
+          },
+          "offline_similarity": 0.8000937623464326
+        },
+        {
+          "position": 11014,
+          "query_id": 30317,
+          "origin_query_id": 31717,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8005809012097949
+          },
+          "offline_similarity": 0.7946743914332384
+        },
+        {
+          "position": 12112,
+          "query_id": 40115,
+          "origin_query_id": 21961,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7987300814624083
+          },
+          "offline_similarity": 0.8007827978541264
+        },
+        {
+          "position": 14246,
+          "query_id": 8003,
+          "origin_query_id": 32283,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8016179321611181
+          },
+          "offline_similarity": 0.7987063035196693
+        },
+        {
+          "position": 14366,
+          "query_id": 16648,
+          "origin_query_id": 6782,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7930490567054151
+          },
+          "offline_similarity": 0.80064451885782
+        },
+        {
+          "position": 14901,
+          "query_id": 9427,
+          "origin_query_id": 31642,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7985205797083126
+          },
+          "offline_similarity": 0.80129479788142
+        },
+        {
+          "position": 15771,
+          "query_id": 32471,
+          "origin_query_id": 19182,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7982182468612358
+          },
+          "offline_similarity": 0.8017899448912529
+        },
+        {
+          "position": 15777,
+          "query_id": 16891,
+          "origin_query_id": 16178,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.796064025134958
+          },
+          "offline_similarity": 0.8004332098202742
+        },
+        {
+          "position": 15901,
+          "query_id": 5663,
+          "origin_query_id": 36969,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7980484313845506
+          },
+          "offline_similarity": 0.800165224983189
+        },
+        {
+          "position": 17641,
+          "query_id": 28987,
+          "origin_query_id": 36789,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.794819360113165
+          },
+          "offline_similarity": 0.8006285080620577
+        },
+        {
+          "position": 17929,
+          "query_id": 34083,
+          "origin_query_id": 34103,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7994824294348812
+          },
+          "offline_similarity": 0.8018241114765006
+        },
+        {
+          "position": 18754,
+          "query_id": 20069,
+          "origin_query_id": 30346,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7982070926225506
+          },
+          "offline_similarity": 0.8028895616883227
+        },
+        {
+          "position": 19199,
+          "query_id": 34661,
+          "origin_query_id": 16500,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8025738650398586
+          },
+          "offline_similarity": 0.7996508146237569
+        },
+        {
+          "position": 20572,
+          "query_id": 13175,
+          "origin_query_id": 3220,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.80328614770791
+          },
+          "offline_similarity": 0.7978912014573809
+        },
+        {
+          "position": 21257,
+          "query_id": 27554,
+          "origin_query_id": 18158,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8041053808156151
+          },
+          "offline_similarity": 0.7992649284806786
+        },
+        {
+          "position": 21317,
+          "query_id": 28160,
+          "origin_query_id": 37187,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8022761963474847
+          },
+          "offline_similarity": 0.7986328912327657
+        },
+        {
+          "position": 21484,
+          "query_id": 5818,
+          "origin_query_id": 135,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8007657336116276
+          },
+          "offline_similarity": 0.7968613670273635
+        },
+        {
+          "position": 21984,
+          "query_id": 41301,
+          "origin_query_id": 27117,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7990777159904694
+          },
+          "offline_similarity": 0.8026742667781084
+        },
+        {
+          "position": 22730,
+          "query_id": 24797,
+          "origin_query_id": 26451,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7984614520302554
+          },
+          "offline_similarity": 0.8008752000740678
+        },
+        {
+          "position": 22835,
+          "query_id": 13677,
+          "origin_query_id": 34085,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8018696496666528
+          },
+          "offline_similarity": 0.7998225920675556
+        },
+        {
+          "position": 23832,
+          "query_id": 30024,
+          "origin_query_id": 13703,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7918254297653748
+          },
+          "offline_similarity": 0.8005064515788467
+        },
+        {
+          "position": 23976,
+          "query_id": 175,
+          "origin_query_id": 31067,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7988532278603812
+          },
+          "offline_similarity": 0.8000980279909579
+        },
+        {
+          "position": 24571,
+          "query_id": 12270,
+          "origin_query_id": 36347,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7988561414772265
+          },
+          "offline_similarity": 0.8019660021911779
+        },
+        {
+          "position": 24943,
+          "query_id": 29886,
+          "origin_query_id": 20299,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7997499029427274
+          },
+          "offline_similarity": 0.8003683122037406
+        },
+        {
+          "position": 25283,
+          "query_id": 38118,
+          "origin_query_id": 5041,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7993500237018092
+          },
+          "offline_similarity": 0.8020725403918447
+        },
+        {
+          "position": 25647,
+          "query_id": 21367,
+          "origin_query_id": 1647,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7981751834959212
+          },
+          "offline_similarity": 0.8031741848436842
+        },
+        {
+          "position": 25653,
+          "query_id": 33624,
+          "origin_query_id": 33007,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7990629036980827
+          },
+          "offline_similarity": 0.8016160695456348
+        },
+        {
+          "position": 25707,
+          "query_id": 34057,
+          "origin_query_id": 20299,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8067034939183972
+          },
+          "offline_similarity": 0.7966575542334886
+        },
+        {
+          "position": 27307,
+          "query_id": 39670,
+          "origin_query_id": 6517,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7989437148833143
+          },
+          "offline_similarity": 0.8027275610586211
+        },
+        {
+          "position": 27827,
+          "query_id": 21864,
+          "origin_query_id": 30687,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.794854895266607
+          },
+          "offline_similarity": 0.8019424073901125
+        },
+        {
+          "position": 29025,
+          "query_id": 15583,
+          "origin_query_id": 11585,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8005576982916114
+          },
+          "offline_similarity": 0.7981348312469176
+        },
+        {
+          "position": 29055,
+          "query_id": 693,
+          "origin_query_id": 39682,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.793381988308539
+          },
+          "offline_similarity": 0.8039189451384279
+        },
+        {
+          "position": 29221,
+          "query_id": 11326,
+          "origin_query_id": 34991,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7969823605492933
+          },
+          "offline_similarity": 0.8008161037141202
+        },
+        {
+          "position": 29876,
+          "query_id": 2274,
+          "origin_query_id": 16954,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7964721630310821
+          },
+          "offline_similarity": 0.8012743718035311
+        },
+        {
+          "position": 30250,
+          "query_id": 3386,
+          "origin_query_id": 28492,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7985165321070302
+          },
+          "offline_similarity": 0.8014815212566436
+        },
+        {
+          "position": 30261,
+          "query_id": 221,
+          "origin_query_id": 10740,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7932675161688063
+          },
+          "offline_similarity": 0.8001117921904276
+        },
+        {
+          "position": 30500,
+          "query_id": 8802,
+          "origin_query_id": 12402,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7917554284261432
+          },
+          "offline_similarity": 0.8017225392821505
+        },
+        {
+          "position": 31013,
+          "query_id": 39196,
+          "origin_query_id": 19293,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7988248135976093
+          },
+          "offline_similarity": 0.801767883161215
+        },
+        {
+          "position": 31208,
+          "query_id": 20667,
+          "origin_query_id": 40840,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7998856342607191
+          },
+          "offline_similarity": 0.8019688954755511
+        },
+        {
+          "position": 31409,
+          "query_id": 37763,
+          "origin_query_id": 23254,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8022028324015618
+          },
+          "offline_similarity": 0.7922260656494761
+        },
+        {
+          "position": 31688,
+          "query_id": 11432,
+          "origin_query_id": 18158,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8030953717472342
+          },
+          "offline_similarity": 0.7963032815972095
+        },
+        {
+          "position": 32089,
+          "query_id": 2869,
+          "origin_query_id": 22731,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.794039894130255
+          },
+          "offline_similarity": 0.801156955366396
+        },
+        {
+          "position": 32269,
+          "query_id": 10853,
+          "origin_query_id": 34455,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8018568932563604
+          },
+          "offline_similarity": 0.7985584820457932
+        },
+        {
+          "position": 32990,
+          "query_id": 41495,
+          "origin_query_id": 2224,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8048433151539399
+          },
+          "offline_similarity": 0.7997283475233052
+        },
+        {
+          "position": 33346,
+          "query_id": 35279,
+          "origin_query_id": 34668,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.80083891811487
+          },
+          "offline_similarity": 0.788996027790967
+        },
+        {
+          "position": 34092,
+          "query_id": 23050,
+          "origin_query_id": 9153,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7996494956550766
+          },
+          "offline_similarity": 0.8035758141176846
+        },
+        {
+          "position": 34228,
+          "query_id": 7554,
+          "origin_query_id": 9963,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8021021206985214
+          },
+          "offline_similarity": 0.7978916644720568
+        },
+        {
+          "position": 34482,
+          "query_id": 26985,
+          "origin_query_id": 18158,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8023886296089425
+          },
+          "offline_similarity": 0.7952459703904535
+        },
+        {
+          "position": 34852,
+          "query_id": 32806,
+          "origin_query_id": 35023,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8021303374001537
+          },
+          "offline_similarity": 0.7982722826199313
+        },
+        {
+          "position": 34925,
+          "query_id": 37863,
+          "origin_query_id": 11407,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7976091741071315
+          },
+          "offline_similarity": 0.8008547758015728
+        },
+        {
+          "position": 35884,
+          "query_id": 6435,
+          "origin_query_id": 1214,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7965807393586575
+          },
+          "offline_similarity": 0.8014134775679871
+        },
+        {
+          "position": 35926,
+          "query_id": 33409,
+          "origin_query_id": 27332,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8007273928101097
+          },
+          "offline_similarity": 0.7982564642203717
+        },
+        {
+          "position": 35966,
+          "query_id": 31434,
+          "origin_query_id": 25851,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8038947353291788
+          },
+          "offline_similarity": 0.7978702883138853
+        },
+        {
+          "position": 36747,
+          "query_id": 35324,
+          "origin_query_id": 13498,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8012497366842565
+          },
+          "offline_similarity": 0.799848917407546
+        },
+        {
+          "position": 36780,
+          "query_id": 28778,
+          "origin_query_id": 2358,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7985515828129217
+          },
+          "offline_similarity": 0.8064799506535478
+        },
+        {
+          "position": 36948,
+          "query_id": 25584,
+          "origin_query_id": 25144,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7922319513791578
+          },
+          "offline_similarity": 0.8017506379533886
+        },
+        {
+          "position": 37231,
+          "query_id": 19592,
+          "origin_query_id": 15998,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8018483243310928
+          },
+          "offline_similarity": 0.7987474556747256
+        },
+        {
+          "position": 37302,
+          "query_id": 38083,
+          "origin_query_id": 1860,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7960823431289805
+          },
+          "offline_similarity": 0.8044528250183249
+        },
+        {
+          "position": 37353,
+          "query_id": 15571,
+          "origin_query_id": 14407,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7994074013283557
+          },
+          "offline_similarity": 0.8002476054505343
+        },
+        {
+          "position": 37455,
+          "query_id": 12245,
+          "origin_query_id": 2341,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7983410580014836
+          },
+          "offline_similarity": 0.8013789192807736
+        },
+        {
+          "position": 37659,
+          "query_id": 35829,
+          "origin_query_id": 10823,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8086909724841412
+          },
+          "offline_similarity": 0.7992640159480229
+        },
+        {
+          "position": 38285,
+          "query_id": 13721,
+          "origin_query_id": 18554,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8050979415823525
+          },
+          "offline_similarity": 0.7946675539328144
+        },
+        {
+          "position": 38316,
+          "query_id": 6817,
+          "origin_query_id": 22864,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8036579901510773
+          },
+          "offline_similarity": 0.7987938503248369
+        },
+        {
+          "position": 39424,
+          "query_id": 25991,
+          "origin_query_id": 6950,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8018355077285232
+          },
+          "offline_similarity": 0.7994531250111683
+        },
+        {
+          "position": 40036,
+          "query_id": 16487,
+          "origin_query_id": 28243,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7984452674452951
+          },
+          "offline_similarity": 0.8013019479724626
+        },
+        {
+          "position": 40421,
+          "query_id": 16097,
+          "origin_query_id": 19346,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7982898264462274
+          },
+          "offline_similarity": 0.8023179611187226
+        },
+        {
+          "position": 40642,
+          "query_id": 26181,
+          "origin_query_id": 12057,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7999287710082679
+          },
+          "offline_similarity": 0.8039511033059574
+        },
+        {
+          "position": 41405,
+          "query_id": 40974,
+          "origin_query_id": 14084,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7978685406092159
+          },
+          "offline_similarity": 0.8053099042409299
+        },
+        {
+          "position": 41480,
+          "query_id": 30431,
+          "origin_query_id": 3031,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8023891332461103
+          },
+          "offline_similarity": 0.7959932036658481
+        },
+        {
+          "position": 42125,
+          "query_id": 33783,
+          "origin_query_id": 6554,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8043904442518119
+          },
+          "offline_similarity": 0.7971297317577908
+        },
+        {
+          "position": 42284,
+          "query_id": 36810,
+          "origin_query_id": 7853,
+          "original": {
+            "equivalent": true,
+            "similarity": 0.8067375767617745
+          },
+          "offline_similarity": 0.7971968060963701
+        },
+        {
+          "position": 42322,
+          "query_id": 2297,
+          "origin_query_id": 11407,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7987839728136878
+          },
+          "offline_similarity": 0.8023988407387335
+        },
+        {
+          "position": 42355,
+          "query_id": 2648,
+          "origin_query_id": 8742,
+          "original": {
+            "equivalent": false,
+            "similarity": 0.7969910683096172
+          },
+          "offline_similarity": 0.8029340320020371
+        }
+      ]
+    }
+  },
+  "fallback_query_ids": [],
+  "note": "Historical frozen vectors are not asserted bitwise equal to live service vectors. Original HIT labels are retained."
+}

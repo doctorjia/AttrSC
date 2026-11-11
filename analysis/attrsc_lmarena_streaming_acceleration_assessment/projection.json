@@ -1,0 +1,102 @@
+{
+  "scope": "Six non-MVR methods, 42580 queries/trial; performance assessment only, no trial mutation",
+  "conditions": [
+    "Only this six-method workload on the same host/single V100; MVR contention excluded from target deployment.",
+    "Compatible exact-text embedding service; old vectors are not blindly substituted. Missing/incompatible vectors rebuilt under current runtime.",
+    "Exact exhaustive matrix scan, same candidate set, thresholds, tie order, metadata updates and paid calls.",
+    "Float-boundary cases recomputed by original implementation; full decision/feedback trace replay still required before deployment.",
+    "No cross-trial reuse of learned cache state, programs, labels, RNG or LLM responses.",
+    "One-time shared preprocessing costs, method-specific logical embedding demand and new runtime latencies remain auditable.",
+    "The full grid has twelve different configurations per method; multiplying the default cost is only a scenario."
+  ],
+  "optimized_hours_per_trial_current_prefix_scenario": {
+    "attrsc": [
+      3,
+      8
+    ],
+    "gptcache": [
+      0.5,
+      2
+    ],
+    "cortex": [
+      6,
+      12
+    ],
+    "krites": [
+      1,
+      3
+    ],
+    "vcache": [
+      0.5,
+      2
+    ],
+    "gencache": [
+      28,
+      40
+    ]
+  },
+  "shared_vector_preparation_days_if_rebuild_needed": [
+    0.5,
+    1
+  ],
+  "default_18_trial_evaluation_days_current_prefix_scenario": [
+    4,
+    6
+  ],
+  "default_18_trial_total_days_including_preparation": [
+    5,
+    7
+  ],
+  "grid_216_trial_evaluation_weeks_if_default_cost_representative": [
+    6,
+    10
+  ],
+  "historical_gencache_construction": [
+    {
+      "seed": 42,
+      "queries": 30983,
+      "total_hours": 185.84549851105004,
+      "construction_hours": 68.11513537136554,
+      "construction_calls": 10845,
+      "construction_hours_scaled_to_42580": 93.61076926420117
+    },
+    {
+      "seed": 43,
+      "queries": 30983,
+      "total_hours": 191.39351408882132,
+      "construction_hours": 72.64343041797893,
+      "construction_calls": 11599,
+      "construction_hours_scaled_to_42580": 99.83401436909088
+    },
+    {
+      "seed": 44,
+      "queries": 30983,
+      "total_hours": 189.94996912487187,
+      "construction_hours": 72.59067741270655,
+      "construction_calls": 11221,
+      "construction_hours_scaled_to_42580": 99.76151580650824
+    }
+  ],
+  "historical_stress_case": {
+    "gencache_construction_hours_per_42580_query_trial": [
+      93.6,
+      99.8
+    ],
+    "default_18_trial_total_days": [
+      12,
+      15
+    ],
+    "grid_216_trial_months_if_same_cost": [
+      4,
+      6
+    ],
+    "note": "Historical workload/protocol/runtime differ. This is a sensitivity scenario, not a forecast or guaranteed upper bound."
+  },
+  "current_prefix_basis": "Last 2000 completed events; removing policy embedding seconds and private scoring/feedback embedding, then replacing scan work by measured matrix timings. GenCache construction window implies 26.7 hours per full trial before residual work.",
+  "limits": [
+    "No compatible full-corpus vector cache has yet been constructed or certified.",
+    "No accelerated full-stream replay or twelve-setting pilots have been performed.",
+    "GenCache construction frequency and output lengths may grow later in stream.",
+    "Checkpoint overhead, memory bandwidth contention, fallback scoring and newly generated outputs add uncertainty."
+  ]
+}

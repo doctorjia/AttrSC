@@ -1,0 +1,166 @@
+{
+  "artifact_reference_files": 2583,
+  "artifact_root": "/root/AttrSC/results/attrsc_lmarena_paper_v1",
+  "artifacts": {
+    "current-model-services.json": {
+      "bytes": 14196,
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/current-model-services.json",
+      "sha256": "7078c6c5fb8ce2b3e26f54a9f9903b1d59992e5044542abd879438eaedb49c13"
+    },
+    "data-builder-source-verification.json": {
+      "bytes": 198,
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/data-builder-source-verification.json",
+      "sha256": "ce2276707e3631bcc444c302815aa48e2c4b8a3bb8db990063c7e9a54f90a729"
+    },
+    "data-builder-source.tar.gz": {
+      "bytes": 11649,
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/data-builder-source.tar.gz",
+      "sha256": "01ee9877a0fde90ccabeadc2f2ef786f4c94703726cf78d06ac7da35b34a2d1f"
+    },
+    "environment-supplement.json": {
+      "bytes": 9396,
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/environment-supplement.json",
+      "sha256": "78f9affe8dcfd12ac0786fca5a557beb964e5d678c7f545b3ff202d11872e51e"
+    },
+    "legacy-run-registry.json": {
+      "bytes": 2878,
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/legacy-run-registry.json",
+      "sha256": "d833203e55742fb816f21bfc017d3c36d1e934479f8b000c044a12331a358488"
+    },
+    "model-storage-identity.json": {
+      "bytes": 3054,
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/model-storage-identity.json",
+      "sha256": "2cef4713dafc7b59f7c207bd8cfed471aac9ecea047b949cbf8c487b62b38757"
+    },
+    "mvr-upstream-source-files.json": {
+      "bytes": 142409,
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/mvr-upstream-source-files.json",
+      "sha256": "3f3a5cc941c56dd0d52a97587b07b362bb3be82e0dfd36aa3f773b94ccb3ab71"
+    },
+    "mvr-upstream-source.tar.gz": {
+      "bytes": 1578385,
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/mvr-upstream-source.tar.gz",
+      "sha256": "22d560794e642af0cebee23dddf21f79381195ef20b57f7a35e91130e5edc416"
+    },
+    "mvr-upstream.bundle": {
+      "bytes": 1812072,
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/mvr-upstream.bundle",
+      "sha256": "15ba620b7d9b59394107daae797ffb2cf904b8455f75b1761683a6155fcfd6e0"
+    },
+    "p0-implementation-files.json": {
+      "bytes": 1569,
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/p0-implementation-files.json",
+      "sha256": "abc8dff04948cbf4e5411cd81c5f0fbd627ee52ef5ecef6d7b8d382436fa85a1"
+    },
+    "p0-implementation.tar.gz": {
+      "bytes": 22758,
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/p0-implementation.tar.gz",
+      "sha256": "7a491ad4624fefaf5c18484f792be1ad9b814cb3a56ac767691a953912472a4d"
+    },
+    "semcache-input-identity.json": {
+      "bytes": 838,
+      "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/semcache-input-identity.json",
+      "sha256": "27a504975ea6f84dc18c0ec64f9c896c7da29e92ceb166bba9d16d4d8bf25a14"
+    }
+  },
+  "baseline_head": "e0101bd8bce9e28459c3175acf45a1b8f5a337d4",
+  "checks": {
+    "git_bundle": "PASS",
+    "git_diff_check": "PASS",
+    "old_pause_files_unchanged": true,
+    "preexisting_tracked_diff_unchanged": true,
+    "python_parse": "PASS",
+    "source_archive": "PASS",
+    "targeted_pytest_passed": 12,
+    "test_command": "python -m pytest tests/test_lmarena_paper_p0.py tests/test_no_legacy_imports.py -q"
+  },
+  "completed_at_hkt": "2026-11-05T16:31:06.555757+08:00",
+  "data": {
+    "all_eligible_baseline_tokens": 46777767,
+    "baseline_tokens_by_split": {
+      "calibration": 9490544,
+      "test": 37287223
+    },
+    "eligible": 42572,
+    "eligible_both_bad": 14252,
+    "eligible_query_chars_quantiles": {
+      "max": 84390.0,
+      "min": 1.0,
+      "p50": 54.0,
+      "p95": 1122.449999999997
+    },
+    "eligible_zero_neighbor": 11595,
+    "exclusions": {
+      "unavailable_context": 8
+    },
+    "grouping_limit": "No inferred semantic families; exact normalized duplicates and observed source lineage only",
+    "groups": 36735,
+    "largest_group": 13,
+    "other_excluded": 0,
+    "prefix_needed": 5063,
+    "prefix_recovered": 5055,
+    "qa_rows": 151346,
+    "raw_battles": 135634,
+    "reference_invalid": null,
+    "reference_not_scored": 42572,
+    "reference_quality_status": "NOT_SCORED",
+    "reference_unresolved": null,
+    "reference_valid": null,
+    "selected": 42580,
+    "selected_both_bad": 14255,
+    "selected_normalized_query_excess": 1510,
+    "selected_sessions": 38217,
+    "split_requests": {
+      "calibration": 8542,
+      "test": 34030
+    },
+    "unavailable_context_excluded": 8
+  },
+  "data_manifest": {
+    "bytes": 7853,
+    "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/data/dataset_manifest.json",
+    "sha256": "0006e10f381768dcaa49e81470b477a5a8a80bfddeb11d1a567e1938d7930d1d"
+  },
+  "data_verification": {
+    "cross_split_group_session_battle_and_normalized_duplicates": 0,
+    "dataset_manifest_sha256": "0006e10f381768dcaa49e81470b477a5a8a80bfddeb11d1a567e1938d7930d1d",
+    "eligible": 42572,
+    "order_files": 6,
+    "protocol_id": "attrsc_lmarena_paper_v1",
+    "reference_quality_status": "NOT_SCORED",
+    "requests_by_split": {
+      "calibration": 8542,
+      "test": 34030
+    },
+    "selected": 42580,
+    "verified": true
+  },
+  "freeze_manifest": {
+    "bytes": 4088,
+    "path": "/root/AttrSC/results/attrsc_lmarena_paper_v1/freeze_20261105/freeze_manifest.json",
+    "sha256": "f23218268cb6a7976b3ac9eb6fa8713ba39d020bf9cb03162c5422e92c7aea5c"
+  },
+  "limitations": {
+    "base_torch_cuda": "unavailable; preserved",
+    "historical_crag": "MISSING in inspected archive; no synthetic events",
+    "mvr_worker_cuda": "available; training/reindex/resume acceptance belongs to next P0",
+    "original_embedding_weight_digest": "UNRECORDED; exact numeric vector snapshot is frozen instead",
+    "reference_judgments": "NOT_SCORED; no GPU inference or human audit launched",
+    "source_families": "observed lineage and normalized exact queries, no inferred semantic families"
+  },
+  "next_tasks": [
+    "eight-method runner adaptation and information-boundary acceptance",
+    "pooled metrics, independent evaluation, calibration-only selector",
+    "calibration pilot and probability human-audit budget"
+  ],
+  "plan": {
+    "bytes": 61813,
+    "path": "/root/AttrSC/docs/experiments/experiment-plan-linux.md",
+    "sha256": "e8beb00403b516e3338a0e31df9be130dd6c085cdd6f380b8c71a1a66379704d"
+  },
+  "protocol_id": "attrsc_lmarena_paper_v1",
+  "schema_version": 1,
+  "source_freeze_files": 298,
+  "source_thread": "codex://threads/01a1aa80-3cd7-75b2-9bec-d4c84e710c68?hostId=remote-ssh-codex-managed%3Ae92480c7-61d2-4686-a708-c4d8d38ad178",
+  "status": "P0_FIRST_TWO_TASKS_COMPLETE"
+}

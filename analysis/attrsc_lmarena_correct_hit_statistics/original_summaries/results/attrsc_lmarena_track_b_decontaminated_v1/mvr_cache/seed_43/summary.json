@@ -1,0 +1,35 @@
+{
+  "tp": 149,
+  "fp": 157,
+  "tn": 21841,
+  "fn": 8138,
+  "seed": 43,
+  "events": 30285,
+  "feedback_calls": 29978,
+  "complete": true,
+  "system": "mvr_cache",
+  "delta": 0.02,
+  "actual_candidate_confusion": {
+    "tp": 149,
+    "fp": 157,
+    "tn": 23920,
+    "fn": 6059
+  },
+  "high_level_metrics": {
+    "generation_avoided_tokens": 186092,
+    "judge_tokens": 0,
+    "cache_construction_tokens": 0,
+    "net_saved_tokens": 186092,
+    "evaluated_query_events": 30285,
+    "net_tokens_saved_per_evaluated_query": 6.144692091794618
+  },
+  "wall_seconds": 2289.915981464088,
+  "hit_rate": 0.010104011887072809,
+  "precision": 0.4869281045751634,
+  "recall_tpr": 0.017979968625558104,
+  "fpr": 0.007137012455677789,
+  "native_encoder": "BAAI/bge-base-en-v1.5",
+  "feedback": "pairwise Qwen answer cosine >= 0.8",
+  "fresh_cache": true,
+  "debug_max_events": null
+}

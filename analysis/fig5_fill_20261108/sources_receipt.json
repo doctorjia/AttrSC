@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "fig5-coverage",
+      "title": "Fig. 5 的历史数据覆盖",
+      "queries": [
+        {
+          "id": "historical-exposure",
+          "source": {
+            "label": "SemCacheLMArena 历史运行与回填核查",
+            "files": [
+              {
+                "label": "Fig5_data_audit.xlsx"
+              },
+              {
+                "label": "fig5_cell_audit.csv"
+              },
+              {
+                "label": "historical_runs.csv"
+              },
+              {
+                "label": "validation.json"
+              }
+            ],
+            "metricDefinitions": [
+              {
+                "label": "历史跨类同文命中占比",
+                "definition": "原始请求文本完全相同、源类别不同的命中数，除以对应历史运行全部命中数。"
+              }
+            ],
+            "caveats": [
+              "这些零值仅适用于已核验的历史切片，不能替代 Fig. 5 计划概率样本的正式结果。",
+              "vCache使用数据集类别反馈；AttrSC旧实验仅返回类别编号。各历史运行不是同协议横向比较。",
+              "角色反转、数量变化、置信区间及独立人工答案判定仍缺失。"
+            ],
+            "evidenceFlow": [
+              {
+                "kind": "validation",
+                "title": "实际核验",
+                "detail": "检查了固定缓存250×2000全部候选，跨类同文候选为0；重算GPTCache1778命中并对齐12个类别不一致ID；核对vCache完整2000事件中的616次命中。"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "field": "policy",
+              "label": "缓存策略"
+            },
+            {
+              "field": "hits",
+              "label": "历史HIT数"
+            },
+            {
+              "field": "exact_hits",
+              "label": "跨类同文HIT数"
+            },
+            {
+              "field": "exposure_pct",
+              "label": "历史占比（%）"
+            }
+          ],
+          "rows": [
+            {
+              "policy": "GPTCache",
+              "hits": 1778,
+              "exact_hits": 0,
+              "exposure_pct": 0.0
+            },
+            {
+              "policy": "Cortex",
+              "hits": 1423,
+              "exact_hits": 0,
+              "exposure_pct": 0.0
+            },
+            {
+              "policy": "Krites",
+              "hits": 1778,
+              "exact_hits": 0,
+              "exposure_pct": 0.0
+            },
+            {
+              "policy": "vCache",
+              "hits": 616,
+              "exact_hits": 0,
+              "exposure_pct": 0.0
+            },
+            {
+              "policy": "AttrSC",
+              "hits": 1694,
+              "exact_hits": 0,
+              "exposure_pct": 0.0
+            }
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "5个有可核验历史点值的策略；其他统计项见工作簿逐项核查。",
+            "totalRows": 5
+          },
+          "methods": [
+            {
+              "language": "calculation",
+              "code": "Historical exposure (%) = 100 × exact cross-class HIT count / historical HIT count.\nFormal cells filled: 0 / 144; historical-only exposure cells filled: 5."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

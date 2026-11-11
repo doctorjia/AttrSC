@@ -1,0 +1,98 @@
+{
+  "/root/AttrSC/analysis/observation_gate_stage_b_20261026/run_replay.py": {
+    "sha256": "fceadb180e425ea44cc3a9e3747a3609d1340e6c90bccf4e5848b2bc5b5b24bb",
+    "bytes": 28100
+  },
+  "/root/AttrSC/analysis/observation_gate_stage_a_20261026/artifact_hashes.json": {
+    "sha256": "23f5727bd58d15b969b30a03deec02bbbb2597b2723c23309858b115f293a568",
+    "bytes": 2042
+  },
+  "/root/AttrSC/analysis/observation_gate_stage_a_20261026/events.parquet": {
+    "sha256": "fa07c9a7ba3d723f7b8b9f8d916527f45236696c20fd48d0f9686d4a44b890d9",
+    "bytes": 5698771
+  },
+  "/root/AttrSC/analysis/observation_gate_stage_a_20261026/summary.json": {
+    "sha256": "2446e3323f09508ffff7b7cff2f82a6e04adf1a5cd9167d7e46f966f12e9367c",
+    "bytes": 13915
+  },
+  "/root/AttrSC/analysis/observation_gate_stage_a_20261026/source_manifest.json": {
+    "sha256": "ede70397e6eb7a9ca83c6e8921f441bc88ba1b6ed2f1dea05237cd5883df7bb7",
+    "bytes": 11621
+  },
+  "/root/AttrSC/results/attrsc_lmarena_track_b_global/vcache/seed_42/summary.json": {
+    "sha256": "1c818d01ed33626f5ef28c18975e08fd68c46a6ad756cd3bbaa4daa532e2d55f",
+    "bytes": 11378
+  },
+  "/root/AttrSC/results/attrsc_lmarena_track_b_global/vcache/seed_42/trace.jsonl": {
+    "sha256": "23ab76f9329640cdf9d8b5ed6f4ae03f86b61f61aa328596d2bd29c7f1fdb931",
+    "bytes": 22375040
+  },
+  "/root/AttrSC/results/attrsc_lmarena_track_b_decontaminated_v1/mvr_cache/seed_42/summary.json": {
+    "sha256": "baa2f4f1c32c6562a90392095bb47a783ee9cade0c7862b7aace840f9ebbdbd2",
+    "bytes": 1362
+  },
+  "/root/AttrSC/results/attrsc_lmarena_track_b_decontaminated_v1/mvr_cache/seed_42/trace.jsonl": {
+    "sha256": "d549003e7f79ee2af562ee0ee58e9cb5b6fefd09d1838c2f2f75d1a42d2350bd",
+    "bytes": 10202345
+  },
+  "/root/AttrSC/results/attrsc_lmarena_track_b_global/vcache/seed_43/summary.json": {
+    "sha256": "6a61475bf78e1ba0c4ed2bd9bf4effd96506407bcfd2ae1304b97672bc2c430b",
+    "bytes": 11361
+  },
+  "/root/AttrSC/results/attrsc_lmarena_track_b_global/vcache/seed_43/trace.jsonl": {
+    "sha256": "a7a004e6c2f8bc247279121fcc652ab837cca29ae2a03f5c630fc27653d21f9f",
+    "bytes": 22374049
+  },
+  "/root/AttrSC/results/attrsc_lmarena_track_b_decontaminated_v1/mvr_cache/seed_43/summary.json": {
+    "sha256": "c59c11162202326e65e63835d2b2d2aa4ad2a14ad0d232e95ba7e7d9ca3b9f5c",
+    "bytes": 1362
+  },
+  "/root/AttrSC/results/attrsc_lmarena_track_b_decontaminated_v1/mvr_cache/seed_43/trace.jsonl": {
+    "sha256": "2e9e82e1aed504f66a1c393f880d3e9addde0cea59a96fa06610a351bc0487be",
+    "bytes": 10202422
+  },
+  "/root/AttrSC/results/attrsc_lmarena_track_b_global/vcache/seed_44/summary.json": {
+    "sha256": "8756c07b16da5e3b82ead5a47fa289ce910d799f133eb35ee2bdf4caa66c2ca0",
+    "bytes": 11425
+  },
+  "/root/AttrSC/results/attrsc_lmarena_track_b_global/vcache/seed_44/trace.jsonl": {
+    "sha256": "ec746dcbe615b4ca51621bfb1335d8ba52d4379c1000216022cf9fa71f76d2b5",
+    "bytes": 22375236
+  },
+  "/root/AttrSC/results/attrsc_lmarena_track_b_decontaminated_v1/mvr_cache/seed_44/summary.json": {
+    "sha256": "9be32964c0ae7e7a50730b3928e552bc82717ebb804dcecbbe520a40f57cbaf5",
+    "bytes": 1363
+  },
+  "/root/AttrSC/results/attrsc_lmarena_track_b_decontaminated_v1/mvr_cache/seed_44/trace.jsonl": {
+    "sha256": "0fc541505193c3c425ceb8758a62c69f179110f4e77085018748cb0b1bdd39ec",
+    "bytes": 10202526
+  },
+  "/tmp/vCache/vcache/vcache_policy/strategies/verified.py": {
+    "sha256": "91faf26612a4e9e1a8884ee8402a628f0d37e8f7c08ba9214de3134cfed11590",
+    "bytes": 25836
+  },
+  "/root/AttrSC/baseline/MVR-Cache/mvr-cache/vcache/vcache_policy/strategies/verified.py": {
+    "sha256": "5846014bdd6567bc960acb7092e2b6792292530639051b9271883dadb57e9d76",
+    "bytes": 26884
+  },
+  "/root/AttrSC/baseline/vcache/vcache_wrapper.py": {
+    "sha256": "d7baae28e85c59be9640315266b26e63e53c225f14deffd841b3a1b54819d7d0",
+    "bytes": 26203
+  },
+  "/root/AttrSC/scripts/eval_attrsc_lmarena_track_b_native.py": {
+    "sha256": "eebc8a3dd2738c05030bac69c441c31ed625bfb460f410bf6ac02a1158d7ea80",
+    "bytes": 50083
+  },
+  "/root/AttrSC/scripts/eval_mvr_cache_attrsc_lmarena.py": {
+    "sha256": "ad7790b57433fb8002aad93b26693ec0185ad355675685392ebefa99b55f8b46",
+    "bytes": 12817
+  },
+  "/root/AttrSC/benchmarks/lmarena_stream/adapters/vcache.py": {
+    "sha256": "f55df9f2aad362d1b94d6f4ef4f051a0af597ba729474322d6e2d16656e283b4",
+    "bytes": 8990
+  },
+  "/root/AttrSC/results/mvr_cache/diagnosis-20261020/native-decision-replay.parquet": {
+    "sha256": "73e125bf74377af35ca93a0cf25f8ac58387db217b1029509942d6b9ee5c0625",
+    "bytes": 455640
+  }
+}

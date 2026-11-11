@@ -1,0 +1,237 @@
+{
+  "schemaVersion": 1,
+  "theme": "codex-classic",
+  "generatedAt": "2026-10-27T16:59:11.373494+00:00",
+  "height": 470,
+  "id": "lmarena-answer-composition",
+  "title": "各 N 组的 answer similarity 比例",
+  "description": "每组按 query—邻居关系统计 · N=0 无相似邻居，比例不适用",
+  "rows": [
+    {
+      "N_group": "1",
+      "answer_class": "answer_sim ≥ 0.8",
+      "neighbor_count": 4898,
+      "query_count": 12332,
+      "neighbor_total": 12332
+    },
+    {
+      "N_group": "1",
+      "answer_class": "answer_sim < 0.8",
+      "neighbor_count": 7434,
+      "query_count": 12332,
+      "neighbor_total": 12332
+    },
+    {
+      "N_group": "2",
+      "answer_class": "answer_sim ≥ 0.8",
+      "neighbor_count": 2779,
+      "query_count": 4059,
+      "neighbor_total": 8118
+    },
+    {
+      "N_group": "2",
+      "answer_class": "answer_sim < 0.8",
+      "neighbor_count": 5339,
+      "query_count": 4059,
+      "neighbor_total": 8118
+    },
+    {
+      "N_group": "3",
+      "answer_class": "answer_sim ≥ 0.8",
+      "neighbor_count": 1722,
+      "query_count": 2065,
+      "neighbor_total": 6195
+    },
+    {
+      "N_group": "3",
+      "answer_class": "answer_sim < 0.8",
+      "neighbor_count": 4473,
+      "query_count": 2065,
+      "neighbor_total": 6195
+    },
+    {
+      "N_group": "4",
+      "answer_class": "answer_sim ≥ 0.8",
+      "neighbor_count": 1272,
+      "query_count": 1427,
+      "neighbor_total": 5708
+    },
+    {
+      "N_group": "4",
+      "answer_class": "answer_sim < 0.8",
+      "neighbor_count": 4436,
+      "query_count": 1427,
+      "neighbor_total": 5708
+    },
+    {
+      "N_group": "5",
+      "answer_class": "answer_sim ≥ 0.8",
+      "neighbor_count": 1082,
+      "query_count": 986,
+      "neighbor_total": 4930
+    },
+    {
+      "N_group": "5",
+      "answer_class": "answer_sim < 0.8",
+      "neighbor_count": 3848,
+      "query_count": 986,
+      "neighbor_total": 4930
+    },
+    {
+      "N_group": "6–10",
+      "answer_class": "answer_sim ≥ 0.8",
+      "neighbor_count": 3350,
+      "query_count": 2544,
+      "neighbor_total": 19525
+    },
+    {
+      "N_group": "6–10",
+      "answer_class": "answer_sim < 0.8",
+      "neighbor_count": 16175,
+      "query_count": 2544,
+      "neighbor_total": 19525
+    },
+    {
+      "N_group": "11–20",
+      "answer_class": "answer_sim ≥ 0.8",
+      "neighbor_count": 6015,
+      "query_count": 2382,
+      "neighbor_total": 35454
+    },
+    {
+      "N_group": "11–20",
+      "answer_class": "answer_sim < 0.8",
+      "neighbor_count": 29439,
+      "query_count": 2382,
+      "neighbor_total": 35454
+    },
+    {
+      "N_group": "21–50",
+      "answer_class": "answer_sim ≥ 0.8",
+      "neighbor_count": 11000,
+      "query_count": 2463,
+      "neighbor_total": 80141
+    },
+    {
+      "N_group": "21–50",
+      "answer_class": "answer_sim < 0.8",
+      "neighbor_count": 69141,
+      "query_count": 2463,
+      "neighbor_total": 80141
+    },
+    {
+      "N_group": "51–100",
+      "answer_class": "answer_sim ≥ 0.8",
+      "neighbor_count": 21761,
+      "query_count": 1353,
+      "neighbor_total": 97381
+    },
+    {
+      "N_group": "51–100",
+      "answer_class": "answer_sim < 0.8",
+      "neighbor_count": 75620,
+      "query_count": 1353,
+      "neighbor_total": 97381
+    },
+    {
+      "N_group": "101–200",
+      "answer_class": "answer_sim ≥ 0.8",
+      "neighbor_count": 36577,
+      "query_count": 907,
+      "neighbor_total": 127490
+    },
+    {
+      "N_group": "101–200",
+      "answer_class": "answer_sim < 0.8",
+      "neighbor_count": 90913,
+      "query_count": 907,
+      "neighbor_total": 127490
+    },
+    {
+      "N_group": "201–481",
+      "answer_class": "answer_sim ≥ 0.8",
+      "neighbor_count": 32378,
+      "query_count": 465,
+      "neighbor_total": 116712
+    },
+    {
+      "N_group": "201–481",
+      "answer_class": "answer_sim < 0.8",
+      "neighbor_count": 84334,
+      "query_count": 465,
+      "neighbor_total": 116712
+    }
+  ],
+  "source": {
+    "label": "AttrSC_LMArena",
+    "files": [
+      {
+        "label": "train.parquet"
+      },
+      {
+        "label": "semantic_pairs.parquet"
+      },
+      {
+        "label": "dataset_manifest.json"
+      },
+      {
+        "label": "README.md"
+      }
+    ],
+    "executedAt": "2026-10-27T16:59:10.833693+00:00",
+    "filters": [
+      "完整数据集，42,580 条去重 query",
+      "语义相似条件：query_sim > 0.8"
+    ],
+    "caveats": [
+      "N=0 的 query 仅曾与原始数据中的重复文本配对；去重后没有其他相似 query。",
+      "未列入相似配对表的 query 对不作为低 answer similarity 样本。",
+      "相似度来自 qwen3-embedding:8b 的余弦分数，不是人工判断的答案可复用率。",
+      "本数据没有 answer_sim 恰等于 0.8 的 pair；≥0.8 与 >0.8 的统计相同。"
+    ],
+    "evidenceFlow": [
+      {
+        "kind": "validation",
+        "title": "一致性检查",
+        "detail": "两份 Parquet 的 SHA-256 与 manifest 一致；配对无重复、自环或缺失分数；逐 query 重算的三个邻居计数均与 train.parquet 一致。"
+      }
+    ],
+    "metricDefinitions": [
+      {
+        "label": "组内答案相似度比例",
+        "definition": "每个 N 组内，满足 answer_sim ≥ 0.8 或 < 0.8 的 query—邻居关系数除以该组全部 query—邻居关系数。",
+        "calculationSummary": "无向 pair 对两个端点各计一次；区间组内按邻居数加权。N=0 没有分母，比例不适用。"
+      }
+    ]
+  },
+  "chart": {
+    "type": "horizontalStackedBar100",
+    "x": "N_group",
+    "y": "neighbor_count",
+    "series": "answer_class",
+    "seriesOrder": [
+      "answer_sim ≥ 0.8",
+      "answer_sim < 0.8"
+    ],
+    "xLabel": "相似邻居数 N",
+    "yLabel": "组内 query—邻居关系占比",
+    "showValues": true,
+    "showLegend": true,
+    "sortOrder": "original",
+    "categoryOrder": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6–10",
+      "11–20",
+      "21–50",
+      "51–100",
+      "101–200",
+      "201–481"
+    ],
+    "axisPercentDigits": 0,
+    "valueDecimals": 1
+  }
+}

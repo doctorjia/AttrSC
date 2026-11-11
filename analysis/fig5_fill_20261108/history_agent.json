@@ -1,0 +1,997 @@
+{
+  "scope": "Historical SemCacheLMArena evidence inventory for Fig5; read-only source audit, no new LLM or benchmark runs.",
+  "source_dataset": "data/vCache_SemBenchmarkLmArena/train.parquet",
+  "dataset_rows": 63796,
+  "dataset_classes": 3500,
+  "exact_duplicate_definition": "Query text equals selected cache query text across different ID_Set classes; near-paraphrase classes 586/1987 do not qualify.",
+  "not_scored_rule": "Missing human adjudication is NOT_SCORED, not Unresolved; never fill Human Valid/Invalid/Unresolved from ID_Set.",
+  "records": [
+    {
+      "baseline": "gptcache",
+      "variant": "fixed_250_warm_2000_test",
+      "source": "results/lmarena_five_baselines_qwen/gptcache/summary.json",
+      "protocol": "fixed class-balanced warm cache; no test-time write-back",
+      "metrics": {
+        "queries": 2000,
+        "hits": 1778,
+        "misses": 222,
+        "correct_hits": 1766,
+        "incorrect_hits": 12,
+        "hit_rate": 0.889,
+        "hit_precision": 0.9932508436445444,
+        "correct_hit_rate": 0.883,
+        "false_hit_rate": 0.006
+      },
+      "settings": {
+        "threshold": 0.85,
+        "capacity": 250,
+        "seed": 42,
+        "selected_classes": 250,
+        "warmup_per_class": 1,
+        "test_per_class": 8,
+        "embedding_model": "qwen3-embedding:8b",
+        "generation_model": "qwen3.5:9b"
+      },
+      "native_diagnostics": null,
+      "historical_lookup_cross_class_exact_hit_count": 0,
+      "historical_lookup_cross_class_exact_hit_share_pct": 0.0,
+      "cross_class_exact_status": "ZERO_VERIFIED_FROM_NO_MATCHING_TEST_WARM_PAIRS",
+      "reversed_roles_hit_count": null,
+      "changed_quantity_hit_count": null,
+      "human_valid": null,
+      "human_invalid": null,
+      "human_unresolved": null,
+      "human_status": "NOT_SCORED_NOT_UNRESOLVED",
+      "per_event_trace_available": false,
+      "false_hit_examples_count": 12,
+      "formal_fig5_eligible": false,
+      "limitations": [
+        "Historical slice and configuration; not the Fig5 frozen probability sample.",
+        "Class agreement is a proxy, not human answer validity.",
+        "Only summary and up to 20 class-mismatch examples retained; no full event trace."
+      ]
+    },
+    {
+      "baseline": "gencache",
+      "variant": "fixed_250_warm_2000_test",
+      "source": "results/lmarena_five_baselines_qwen/gencache/summary.json",
+      "protocol": "fixed class-balanced warm cache; no test-time write-back",
+      "metrics": {
+        "queries": 2000,
+        "hits": 0,
+        "misses": 2000,
+        "correct_hits": 0,
+        "incorrect_hits": 0,
+        "hit_rate": 0.0,
+        "hit_precision": 0.0,
+        "correct_hit_rate": 0.0,
+        "false_hit_rate": 0.0
+      },
+      "settings": {
+        "threshold": 0.85,
+        "capacity": 250,
+        "seed": 42,
+        "selected_classes": 250,
+        "warmup_per_class": 1,
+        "test_per_class": 8,
+        "embedding_model": "qwen3-embedding:8b",
+        "generation_model": "qwen3.5:9b"
+      },
+      "native_diagnostics": {
+        "programs": 0,
+        "codegen_calls": 0,
+        "validation_calls": 0,
+        "program_executions": 0,
+        "program_execution_failures": 0
+      },
+      "historical_lookup_cross_class_exact_hit_count": 0,
+      "historical_lookup_cross_class_exact_hit_share_pct": null,
+      "cross_class_exact_status": "NO_HITS_DENOMINATOR",
+      "reversed_roles_hit_count": 0,
+      "changed_quantity_hit_count": 0,
+      "human_valid": null,
+      "human_invalid": null,
+      "human_unresolved": null,
+      "human_status": "NOT_SCORED_NOT_UNRESOLVED",
+      "per_event_trace_available": false,
+      "false_hit_examples_count": 0,
+      "formal_fig5_eligible": false,
+      "limitations": [
+        "Historical slice and configuration; not the Fig5 frozen probability sample.",
+        "Class agreement is a proxy, not human answer validity.",
+        "Only summary and up to 20 class-mismatch examples retained; no full event trace.",
+        "Zero programs and no codegen/validation calls; do not conflate with later native GenCache run."
+      ]
+    },
+    {
+      "baseline": "cortex",
+      "variant": "fixed_250_warm_2000_test",
+      "source": "results/lmarena_five_baselines_qwen/cortex/summary.json",
+      "protocol": "fixed class-balanced warm cache; no test-time write-back",
+      "metrics": {
+        "queries": 2000,
+        "hits": 1423,
+        "misses": 577,
+        "correct_hits": 1423,
+        "incorrect_hits": 0,
+        "hit_rate": 0.7115,
+        "hit_precision": 1.0,
+        "correct_hit_rate": 0.7115,
+        "false_hit_rate": 0.0
+      },
+      "settings": {
+        "threshold": 0.85,
+        "capacity": 250,
+        "seed": 42,
+        "selected_classes": 250,
+        "warmup_per_class": 1,
+        "test_per_class": 8,
+        "embedding_model": "qwen3-embedding:8b",
+        "generation_model": "qwen3.5:9b"
+      },
+      "native_diagnostics": null,
+      "historical_lookup_cross_class_exact_hit_count": 0,
+      "historical_lookup_cross_class_exact_hit_share_pct": 0.0,
+      "cross_class_exact_status": "ZERO_VERIFIED_FROM_NO_MATCHING_TEST_WARM_PAIRS",
+      "reversed_roles_hit_count": null,
+      "changed_quantity_hit_count": null,
+      "human_valid": null,
+      "human_invalid": null,
+      "human_unresolved": null,
+      "human_status": "NOT_SCORED_NOT_UNRESOLVED",
+      "per_event_trace_available": false,
+      "false_hit_examples_count": 0,
+      "formal_fig5_eligible": false,
+      "limitations": [
+        "Historical slice and configuration; not the Fig5 frozen probability sample.",
+        "Class agreement is a proxy, not human answer validity.",
+        "Only summary and up to 20 class-mismatch examples retained; no full event trace."
+      ]
+    },
+    {
+      "baseline": "krites",
+      "variant": "fixed_250_warm_2000_test",
+      "source": "results/lmarena_five_baselines_qwen/krites/summary.json",
+      "protocol": "fixed class-balanced warm cache; no test-time write-back",
+      "metrics": {
+        "queries": 2000,
+        "hits": 1778,
+        "misses": 222,
+        "correct_hits": 1766,
+        "incorrect_hits": 12,
+        "hit_rate": 0.889,
+        "hit_precision": 0.9932508436445444,
+        "correct_hit_rate": 0.883,
+        "false_hit_rate": 0.006
+      },
+      "settings": {
+        "threshold": 0.85,
+        "capacity": 250,
+        "seed": 42,
+        "selected_classes": 250,
+        "warmup_per_class": 1,
+        "test_per_class": 8,
+        "embedding_model": "qwen3-embedding:8b",
+        "generation_model": "qwen3.5:9b"
+      },
+      "native_diagnostics": null,
+      "historical_lookup_cross_class_exact_hit_count": 0,
+      "historical_lookup_cross_class_exact_hit_share_pct": 0.0,
+      "cross_class_exact_status": "ZERO_VERIFIED_FROM_NO_MATCHING_TEST_WARM_PAIRS",
+      "reversed_roles_hit_count": null,
+      "changed_quantity_hit_count": null,
+      "human_valid": null,
+      "human_invalid": null,
+      "human_unresolved": null,
+      "human_status": "NOT_SCORED_NOT_UNRESOLVED",
+      "per_event_trace_available": false,
+      "false_hit_examples_count": 12,
+      "formal_fig5_eligible": false,
+      "limitations": [
+        "Historical slice and configuration; not the Fig5 frozen probability sample.",
+        "Class agreement is a proxy, not human answer validity.",
+        "Only summary and up to 20 class-mismatch examples retained; no full event trace."
+      ]
+    },
+    {
+      "baseline": "vcache",
+      "variant": "fixed_250_warm_2000_test",
+      "source": "results/lmarena_five_baselines_qwen/vcache/summary.json",
+      "protocol": "fixed class-balanced warm cache; no test-time write-back",
+      "metrics": {
+        "queries": 2000,
+        "hits": 0,
+        "misses": 2000,
+        "correct_hits": 0,
+        "incorrect_hits": 0,
+        "hit_rate": 0.0,
+        "hit_precision": 0.0,
+        "correct_hit_rate": 0.0,
+        "false_hit_rate": 0.0
+      },
+      "settings": {
+        "threshold": 0.85,
+        "capacity": 250,
+        "seed": 42,
+        "selected_classes": 250,
+        "warmup_per_class": 1,
+        "test_per_class": 8,
+        "embedding_model": "qwen3-embedding:8b",
+        "generation_model": "qwen3.5:9b"
+      },
+      "native_diagnostics": {
+        "policy": "verified",
+        "delta": 0.02,
+        "note": "Read-only fixed-cache evaluation supplies no online feedback."
+      },
+      "historical_lookup_cross_class_exact_hit_count": 0,
+      "historical_lookup_cross_class_exact_hit_share_pct": null,
+      "cross_class_exact_status": "NO_HITS_DENOMINATOR",
+      "reversed_roles_hit_count": 0,
+      "changed_quantity_hit_count": 0,
+      "human_valid": null,
+      "human_invalid": null,
+      "human_unresolved": null,
+      "human_status": "NOT_SCORED_NOT_UNRESOLVED",
+      "per_event_trace_available": false,
+      "false_hit_examples_count": 0,
+      "formal_fig5_eligible": false,
+      "limitations": [
+        "Historical slice and configuration; not the Fig5 frozen probability sample.",
+        "Class agreement is a proxy, not human answer validity.",
+        "Only summary and up to 20 class-mismatch examples retained; no full event trace.",
+        "Zero hits because fixed read-only policy receives no online feedback."
+      ]
+    },
+    {
+      "baseline": "gencache",
+      "variant": "native_historical",
+      "source": "results/lmarena_gencache_vcache_native_qwen/gencache/summary.json",
+      "protocol": "fixed class-balanced warm cache; no test-time write-back",
+      "metrics": {
+        "queries": 2000,
+        "hits": 346,
+        "misses": 1654,
+        "correct_hits": 346,
+        "incorrect_hits": 0,
+        "hit_rate": 0.173,
+        "hit_precision": 1.0,
+        "correct_hit_rate": 0.173,
+        "false_hit_rate": 0.0
+      },
+      "settings": {
+        "threshold": 0.85,
+        "capacity": 1000,
+        "seed": 42,
+        "selected_classes": 250,
+        "warmup_per_class": 4,
+        "test_per_class": 8,
+        "embedding_model": "qwen3-embedding:8b",
+        "generation_model": "qwen3.5:9b",
+        "max_new_tokens": 2048
+      },
+      "native_diagnostics": {
+        "min_examples": 4,
+        "max_reflections": 3,
+        "guard_semantics": "upstream_bool_stdout",
+        "clusters": 327,
+        "max_cluster_size": 12,
+        "synthesis_eligible_clusters": 184,
+        "cluster_size_distribution": {
+          "1": 75,
+          "2": 31,
+          "3": 37,
+          "4": 183,
+          "12": 1
+        },
+        "programs": 61,
+        "codegen_calls": 707,
+        "validation_calls": 336,
+        "program_executions": 485,
+        "program_execution_failures": 139
+      },
+      "warmup_queries": 1000,
+      "test_queries": 2000,
+      "historical_lookup_cross_class_exact_hit_count": null,
+      "historical_lookup_cross_class_exact_hit_share_pct": null,
+      "reversed_roles_hit_count": null,
+      "changed_quantity_hit_count": null,
+      "human_valid": null,
+      "human_invalid": null,
+      "human_unresolved": null,
+      "human_status": "NOT_SCORED_NOT_UNRESOLVED",
+      "formal_fig5_eligible": false,
+      "per_event_trace_available": false,
+      "limitations": [
+        "Historical slice/configuration; not Fig5 probability sample.",
+        "No independent human answer-validity labels.",
+        "1000 warmup queries, 4 per class; 10 of 250 classes replaced, so not matched to fixed 250-warm comparison.",
+        "346 program-generated hits are class-scored by nearest prompt in selected program cluster; this does not establish a unique cached-answer origin.",
+        "No event-level selected program/output trace preserved; zero cross-class exact candidates cannot substitute for defining program origin."
+      ],
+      "class_selection": {
+        "mode": "preserve_prior_selection",
+        "source": "/root/AttrSC/results/lmarena_five_baselines_qwen/shared/rows.jsonl",
+        "preferred_classes": 250,
+        "retained_classes": 240,
+        "replaced_classes": 10,
+        "ineligible_class_ids": [
+          479,
+          1773,
+          1789,
+          2511,
+          2565,
+          2796,
+          2797,
+          3032,
+          3265,
+          3311
+        ],
+        "replacement_class_ids": [
+          136,
+          476,
+          557,
+          606,
+          755,
+          1201,
+          1324,
+          1483,
+          2885,
+          3403
+        ]
+      }
+    },
+    {
+      "baseline": "vcache",
+      "variant": "native_historical",
+      "source": "results/lmarena_gencache_vcache_native_qwen/vcache/summary.json",
+      "protocol": "native verified-vCache online feedback; Qwen generation on exploration",
+      "metrics": {
+        "queries": 2000,
+        "hits": 616,
+        "misses": 1384,
+        "correct_hits": 616,
+        "incorrect_hits": 0,
+        "hit_rate": 0.308,
+        "hit_precision": 1.0,
+        "correct_hit_rate": 0.308,
+        "false_hit_rate": 0.0
+      },
+      "settings": {
+        "threshold": 0.85,
+        "capacity": 250,
+        "seed": 42,
+        "selected_classes": 250,
+        "warmup_per_class": 1,
+        "test_per_class": 8,
+        "embedding_model": "qwen3-embedding:8b",
+        "generation_model": "qwen3.5:9b",
+        "max_new_tokens": 256
+      },
+      "native_diagnostics": {
+        "policy": "verified",
+        "delta": 0.02,
+        "feedback": "online benchmark ID_Set labels after real local-Qwen generation",
+        "minimum_observations_to_exploit": 6,
+        "initial_anchor_observations_per_entry": 2,
+        "exploit_hits": 616,
+        "explorations": 1384,
+        "cold_start_explorations": 1044,
+        "post_cold_start_explorations": 340,
+        "no_neighbor_explorations": 0,
+        "cold_start_exploration_rate": 0.522,
+        "by_query_ordinal_within_class": {
+          "1": {
+            "queries": 250,
+            "hits": 0,
+            "correct_hits": 0,
+            "explorations": 250,
+            "cold_start_explorations": 250,
+            "post_cold_start_explorations": 0
+          },
+          "2": {
+            "queries": 250,
+            "hits": 0,
+            "correct_hits": 0,
+            "explorations": 250,
+            "cold_start_explorations": 247,
+            "post_cold_start_explorations": 3
+          },
+          "3": {
+            "queries": 250,
+            "hits": 0,
+            "correct_hits": 0,
+            "explorations": 250,
+            "cold_start_explorations": 249,
+            "post_cold_start_explorations": 1
+          },
+          "4": {
+            "queries": 250,
+            "hits": 2,
+            "correct_hits": 2,
+            "explorations": 248,
+            "cold_start_explorations": 239,
+            "post_cold_start_explorations": 9
+          },
+          "5": {
+            "queries": 250,
+            "hits": 123,
+            "correct_hits": 123,
+            "explorations": 127,
+            "cold_start_explorations": 17,
+            "post_cold_start_explorations": 110
+          },
+          "6": {
+            "queries": 250,
+            "hits": 153,
+            "correct_hits": 153,
+            "explorations": 97,
+            "cold_start_explorations": 18,
+            "post_cold_start_explorations": 79
+          },
+          "7": {
+            "queries": 250,
+            "hits": 164,
+            "correct_hits": 164,
+            "explorations": 86,
+            "cold_start_explorations": 11,
+            "post_cold_start_explorations": 75
+          },
+          "8": {
+            "queries": 250,
+            "hits": 174,
+            "correct_hits": 174,
+            "explorations": 76,
+            "cold_start_explorations": 13,
+            "post_cold_start_explorations": 63
+          }
+        },
+        "final_cache_size": 250
+      },
+      "warmup_queries": 250,
+      "test_queries": 2000,
+      "historical_lookup_cross_class_exact_hit_count": 0,
+      "historical_lookup_cross_class_exact_hit_share_pct": 0.0,
+      "reversed_roles_hit_count": null,
+      "changed_quantity_hit_count": null,
+      "human_valid": null,
+      "human_invalid": null,
+      "human_unresolved": null,
+      "human_status": "NOT_SCORED_NOT_UNRESOLVED",
+      "formal_fig5_eligible": false,
+      "per_event_trace_available": true,
+      "limitations": [
+        "Historical slice/configuration; not Fig5 probability sample.",
+        "No independent human answer-validity labels.",
+        "Online feedback uses benchmark ID_Set after local Qwen generation; reference-policy identity for current paper is not established by this historical run.",
+        "Trace records nearest_class_id but not selected query ID or returned answer; exact pair/answer reconstruction is limited."
+      ],
+      "trace_source": "results/lmarena_gencache_vcache_native_qwen/vcache/online_trace.jsonl",
+      "trace_verification": {
+        "events": 2000,
+        "unique_query_ids": 2000,
+        "actions": {
+          "EXPLORE": 1384,
+          "EXPLOIT": 616
+        },
+        "cross_class_exploit_hits": 0,
+        "all_summary_counts_match": true
+      }
+    },
+    {
+      "baseline": "attrsc",
+      "variant": "primary_qwen_lookup_only",
+      "source": "results/attrsc_lmarena/summary_qwen.json",
+      "protocol": "fixed class-balanced warm cache",
+      "metrics": {
+        "queries": 2000,
+        "hits": 1694,
+        "misses": 306,
+        "correct_hits": 1682,
+        "incorrect_hits": 12,
+        "hit_rate": 0.847,
+        "hit_precision": 0.9929161747343566,
+        "correct_hit_rate": 0.841,
+        "false_hit_rate": 0.006
+      },
+      "settings": {
+        "parquet": "data/vCache_SemBenchmarkLmArena/train.parquet",
+        "embedding_column": "emb_text-embedding-3-small",
+        "embedding_source": "ollama",
+        "embedding_model": "qwen3-embedding:8b",
+        "generation_model": "qwen3.5:9b",
+        "classes": 250,
+        "warmup_per_class": 1,
+        "test_per_class": 8,
+        "threshold": 0.85,
+        "missing_attribute_policy": "compatible",
+        "gate_profile": "typed",
+        "seed": 42
+      },
+      "warmup_queries": 250,
+      "test_queries": 2000,
+      "historical_lookup_cross_class_exact_hit_count": 0,
+      "historical_lookup_cross_class_exact_hit_share_pct": 0.0,
+      "reversed_roles_hit_count": null,
+      "changed_quantity_hit_count": null,
+      "human_valid": null,
+      "human_invalid": null,
+      "human_unresolved": null,
+      "human_status": "NOT_SCORED_NOT_UNRESOLVED",
+      "per_event_trace_available": false,
+      "formal_fig5_eligible": false,
+      "limitations": [
+        "Lookup-only experiment: cached answer was str(class_id), not a generated answer.",
+        "No actual cached answer exists in this run for human validity rescore.",
+        "Current Filtered GPTCache identity must not be inferred from historical AttrSC typed gate.",
+        "No full event trace; only summary and class-mismatch examples."
+      ]
+    },
+    {
+      "baseline": "filtered_gptcache",
+      "variant": "none_found_for_semcache_cache_evaluation",
+      "metrics": null,
+      "formal_fig5_eligible": false,
+      "reason": "No applicable SemCacheLMArena cache evaluation found; Arena trajectories are different workloads."
+    },
+    {
+      "baseline": "mvr_cache_online",
+      "variant": "none_found_for_semcache_cache_evaluation",
+      "metrics": null,
+      "formal_fig5_eligible": false,
+      "reason": "SemCache source training/holdout and 32-event source policy smoke are not a scored comparable SemCache cache run."
+    }
+  ],
+  "verification": {
+    "shared_population": {
+      "warm_queries": 250,
+      "test_queries": 2000,
+      "cross_class_raw_identical_candidate_pairs": 0,
+      "pairs": []
+    },
+    "native_gencache_population": {
+      "warm_queries": 1000,
+      "test_queries": 2000,
+      "cross_class_raw_identical_candidate_pairs": 0,
+      "pairs": []
+    },
+    "attrsc_split_rebuilt_from_parquet_matches_shared_warm_and_test_indices": true,
+    "class_mismatch_examples_complete_for_gptcache_krites_attrsc": true,
+    "class_mismatch_pair_exact_checks": [
+      {
+        "baseline": "gptcache",
+        "query_id": 14044,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "gptcache",
+        "query_id": 14052,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "gptcache",
+        "query_id": 47677,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "gptcache",
+        "query_id": 14047,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "gptcache",
+        "query_id": 47679,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "gptcache",
+        "query_id": 47685,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "gptcache",
+        "query_id": 14049,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "gptcache",
+        "query_id": 14060,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "gptcache",
+        "query_id": 14043,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "gptcache",
+        "query_id": 47674,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "gptcache",
+        "query_id": 14042,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "gptcache",
+        "query_id": 47669,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "krites",
+        "query_id": 14044,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "krites",
+        "query_id": 14052,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "krites",
+        "query_id": 47677,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "krites",
+        "query_id": 14047,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "krites",
+        "query_id": 47679,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "krites",
+        "query_id": 47685,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "krites",
+        "query_id": 14049,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "krites",
+        "query_id": 14060,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "krites",
+        "query_id": 14043,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "krites",
+        "query_id": 47674,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "krites",
+        "query_id": 14042,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "krites",
+        "query_id": 47669,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "attrsc",
+        "query_id": 14044,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "attrsc",
+        "query_id": 14052,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "attrsc",
+        "query_id": 47677,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "attrsc",
+        "query_id": 14047,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "attrsc",
+        "query_id": 47679,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "attrsc",
+        "query_id": 47685,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "attrsc",
+        "query_id": 14049,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "attrsc",
+        "query_id": 14060,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "attrsc",
+        "query_id": 14043,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "attrsc",
+        "query_id": 47674,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "attrsc",
+        "query_id": 14042,
+        "query_class": 586,
+        "cache_query_id": 47667,
+        "cache_class": 1987,
+        "raw_identical": false,
+        "strip_identical": false
+      },
+      {
+        "baseline": "attrsc",
+        "query_id": 47669,
+        "query_class": 1987,
+        "cache_query_id": 14058,
+        "cache_class": 586,
+        "raw_identical": false,
+        "strip_identical": false
+      }
+    ]
+  },
+  "secondary_attrsc_runs": [
+    {
+      "source": "results/attrsc_lmarena/summary.json",
+      "config": {
+        "parquet": "data/vCache_SemBenchmarkLmArena/train.parquet",
+        "embedding_column": "emb_text-embedding-3-small",
+        "classes": 250,
+        "warmup_per_class": 1,
+        "test_per_class": 8,
+        "threshold": 0.85,
+        "missing_attribute_policy": "compatible",
+        "gate_profile": "typed",
+        "seed": 42
+      },
+      "metrics": {
+        "queries": 2000,
+        "hits": 1541,
+        "misses": 459,
+        "correct_hits": 1530,
+        "incorrect_hits": 11,
+        "hit_rate": 0.7705,
+        "hit_precision": 0.9928617780661908,
+        "correct_hit_rate": 0.765,
+        "false_hit_rate": 0.0055
+      },
+      "status": "secondary bundled embedding reference"
+    },
+    {
+      "source": "results/attrsc_lmarena/nohup_qwen/summary.json",
+      "config": {
+        "parquet": "data/vCache_SemBenchmarkLmArena/train.parquet",
+        "embedding_column": "emb_text-embedding-3-small",
+        "embedding_source": "ollama",
+        "embedding_model": "qwen3-embedding:8b",
+        "generation_model": "qwen3.5:9b",
+        "classes": 250,
+        "warmup_per_class": 1,
+        "test_per_class": 8,
+        "threshold": 0.85,
+        "missing_attribute_policy": "compatible",
+        "gate_profile": "typed",
+        "seed": 42
+      },
+      "metrics": {
+        "queries": 2000,
+        "hits": 1694,
+        "misses": 306,
+        "correct_hits": 1682,
+        "incorrect_hits": 12,
+        "hit_rate": 0.847,
+        "hit_precision": 0.9929161747343566,
+        "correct_hit_rate": 0.841,
+        "false_hit_rate": 0.006
+      },
+      "status": "same configuration rerun; not an independent seed"
+    }
+  ],
+  "excluded_auxiliary": [
+    {
+      "source": "results/cache_update_judge_lmarena_pilot/summary.json",
+      "reason": "25 classes, 100 warm/100 test; shadow admission judge labels MISS writes, not served HIT validity; Krites96 hits, GenCache/vCache0."
+    },
+    {
+      "source": "results/vcache_update_judge_lmarena_ollama_pilot/summary.json",
+      "reason": "100-event admission pilot with zero hits; labels MISS insertions, not Fig5 hits."
+    },
+    {
+      "source": "results/five_query_ollama_baselines/summary.json",
+      "reason": "5-query modified acceptance-question microexperiment, not historical Fig5 workload."
+    },
+    {
+      "source": "results/five_query_ollama_same_prompt_judge/summary.json",
+      "reason": "5-query exact replay engineering microexperiment, not Fig5 probability sample."
+    },
+    {
+      "source": "results/mvr_cache/training/formal-resume-1/source-holdout.json",
+      "reason": "2000 balanced source pairs, AUROC diagnostic; no cache hit exposure."
+    },
+    {
+      "source": "results/mvr_cache/training/pilot-3/online-feedback-audit.json",
+      "reason": "32-event source smoke, 8 HITs, uses source ID_Set as orthogonal answer vectors; not target quality or comparative scored run."
+    },
+    {
+      "source": "results/attrsc_lmarena_paper_ai_audit_v2/",
+      "reason": "AnswerReuse-Arena calibration/test trajectories, not SemCacheLMArena."
+    },
+    {
+      "source": "results/attrsc_lmarena_six_caches/",
+      "reason": "attrsc_LMArena pair-oracle benchmark, not SemCacheLMArena."
+    }
+  ],
+  "source_sha256": {
+    "analysis/gptcache_metric_diagnostic/analysis_notes.md": "e7caa5b6c03f1d4ea1cdf0fb9af898f550fe1b603c19f24873590f99bc4fc98e",
+    "attrsc/evaluation/lmarena.py": "26201f093cfda30786ac773c18573854e99b338ec09574841e8d92866204838e",
+    "results/attrsc_lmarena/nohup_qwen/summary.json": "f876207387df76e0860dcdfadfabc41de67f846b28a38007f852f3cd5378bad4",
+    "results/attrsc_lmarena/summary.json": "c908aa7a4cfee2a9361e8607081d8aaff25dc4764f481899a3b10f3e6d918c46",
+    "results/attrsc_lmarena/summary_qwen.json": "4f9f96364bd03ace653d7fcdd1d57ad79f6b18c65e3dedb21d4d6e08d3cef005",
+    "results/lmarena_five_baselines_qwen/cortex/summary.json": "8fa4796a596c4d651c6e5d28c4d9d75e7baa650cd63bec4cefc08462c4dac430",
+    "results/lmarena_five_baselines_qwen/gencache/summary.json": "7763e73323d3f32f0a016a9ac99c9856de1b79a6762f483b976fc58bc542fae1",
+    "results/lmarena_five_baselines_qwen/gptcache/summary.json": "6416c17487c7580d36532031b64c5dc1f8af63808e76632dce62df6945a2cc66",
+    "results/lmarena_five_baselines_qwen/krites/summary.json": "7c993b68eb3522c10f86bffb8d09e36c25314606b26e33bc5f95156a5b5ad34b",
+    "results/lmarena_five_baselines_qwen/shared/manifest.json": "744fb4f8ac4a246215da5746084de7961add2c8fb2fa2c43013a635b2390d9e1",
+    "results/lmarena_five_baselines_qwen/shared/rows.jsonl": "bfbd1a8f00606290d9a9387606183c19f9a3e158e5f9a27eab0fae010b145f8f",
+    "results/lmarena_five_baselines_qwen/vcache/summary.json": "19ee3850c1be2ed13dae583e1e8ead78c51b2a6c7cc809821971b9f4fa29aa7f",
+    "results/lmarena_gencache_vcache_native_qwen/gencache/summary.json": "8fac403138e8371ba37e016b880ff1d5bab7c3d7e072892955ffdcde7dc08756",
+    "results/lmarena_gencache_vcache_native_qwen/gencache_shared/rows.jsonl": "0f89bb9f5e8ca0db6a51d928fc72870b0f1996ca233e404cbb50896b6c08a0b2",
+    "results/lmarena_gencache_vcache_native_qwen/vcache/online_trace.jsonl": "9db8e5d0aa41554a6166ebe2bfd53ff5eda54d6c3607d8ecf4e12af158c149a2",
+    "results/lmarena_gencache_vcache_native_qwen/vcache/summary.json": "2da32abdc669df9af54a3678a12b485f3dbe36aa924a2dc2c19fb402710ce5c9",
+    "scripts/eval_lmarena_five_baselines.py": "7d7ca7004e69aa92c0564971652249aa03b5c91d0209606587ef35b8a2520894"
+  }
+}

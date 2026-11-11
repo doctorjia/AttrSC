@@ -1,0 +1,181 @@
+{
+  "time": 1792670380.772689,
+  "hong_kong": "2026-10-22T19:59:40.772697+08:00",
+  "supervisor_pid": 2112145,
+  "workers": {
+    "attrsc/6bd991da3939/seed_42": {
+      "status": "running",
+      "attempts": 4,
+      "pid": 2112162,
+      "started_at": 1792630452.3074968,
+      "finished_at": 1792629515.0475023,
+      "exit_code": 0,
+      "retry_limit": 5
+    },
+    "cortex/6bd991da3939/seed_42": {
+      "status": "running",
+      "attempts": 4,
+      "pid": 2112164,
+      "started_at": 1792630452.3084705,
+      "finished_at": 1792629545.4719934,
+      "exit_code": 0,
+      "retry_limit": 5
+    },
+    "gencache/8d6402cb6067/seed_42": {
+      "status": "running",
+      "attempts": 4,
+      "pid": 2112166,
+      "started_at": 1792630452.3093562,
+      "finished_at": 1792629672.1725216,
+      "exit_code": 0,
+      "retry_limit": 5
+    },
+    "gptcache/6bd991da3939/seed_42": {
+      "status": "running",
+      "attempts": 4,
+      "pid": 2112168,
+      "started_at": 1792630452.318071,
+      "finished_at": 1792629515.0642693,
+      "exit_code": 0,
+      "retry_limit": 5
+    },
+    "krites/aadf681251dd/seed_42": {
+      "status": "running",
+      "attempts": 4,
+      "pid": 2112170,
+      "started_at": 1792630452.3188515,
+      "finished_at": 1792629555.6094472,
+      "exit_code": 0,
+      "retry_limit": 5
+    },
+    "mvr_cache_online/c322f34cd09e/seed_42": {
+      "status": "running",
+      "attempts": 4,
+      "pid": 2112172,
+      "started_at": 1792630452.3255143,
+      "finished_at": 1792630396.3184707,
+      "exit_code": 0,
+      "retry_limit": 5
+    },
+    "vcache/7c71ce334690/seed_42": {
+      "status": "running",
+      "attempts": 4,
+      "pid": 2112174,
+      "started_at": 1792630452.3497996,
+      "finished_at": 1792629783.6483574,
+      "exit_code": 0,
+      "retry_limit": 5
+    }
+  },
+  "statuses": {
+    "attrsc/6bd991da3939/seed_42": {
+      "status": "running",
+      "id": "attrsc/6bd991da3939/seed_42",
+      "phase": "request",
+      "phase_details": {
+        "position": 11363
+      },
+      "requests": 11363,
+      "last_event_at": 1792670369.1906953,
+      "phase_updated_at": 1792670369.1908147,
+      "expected_requests": 42580,
+      "checkpoint_cursor": 11250,
+      "updated_at": 1792670378.055056,
+      "free_bytes": 132703313920
+    },
+    "cortex/6bd991da3939/seed_42": {
+      "status": "running",
+      "id": "cortex/6bd991da3939/seed_42",
+      "phase": "request",
+      "phase_details": {
+        "position": 7246
+      },
+      "requests": 7246,
+      "last_event_at": 1792670366.4998934,
+      "phase_updated_at": 1792670366.5000193,
+      "expected_requests": 42580,
+      "checkpoint_cursor": 7000,
+      "updated_at": 1792670380.422276,
+      "free_bytes": 132703313920
+    },
+    "gencache/8d6402cb6067/seed_42": {
+      "status": "running",
+      "id": "gencache/8d6402cb6067/seed_42",
+      "phase": "request",
+      "phase_details": {
+        "position": 3785
+      },
+      "requests": 3785,
+      "last_event_at": 1792670374.0581188,
+      "phase_updated_at": 1792670374.0620952,
+      "expected_requests": 42580,
+      "checkpoint_cursor": 3750,
+      "updated_at": 1792670376.1746638,
+      "free_bytes": 132703322112
+    },
+    "gptcache/6bd991da3939/seed_42": {
+      "status": "running",
+      "id": "gptcache/6bd991da3939/seed_42",
+      "phase": "request",
+      "phase_details": {
+        "position": 11807
+      },
+      "requests": 11807,
+      "last_event_at": 1792670375.2355602,
+      "phase_updated_at": 1792670375.239589,
+      "expected_requests": 42580,
+      "checkpoint_cursor": 11750,
+      "updated_at": 1792670377.2600753,
+      "free_bytes": 132703313920
+    },
+    "krites/aadf681251dd/seed_42": {
+      "status": "running",
+      "id": "krites/aadf681251dd/seed_42",
+      "phase": "request",
+      "phase_details": {
+        "position": 7604
+      },
+      "requests": 7604,
+      "last_event_at": 1792670372.2076466,
+      "phase_updated_at": 1792670372.2077792,
+      "expected_requests": 42580,
+      "checkpoint_cursor": 7500,
+      "updated_at": 1792670377.505175,
+      "free_bytes": 132703313920
+    },
+    "mvr_cache_online/c322f34cd09e/seed_42": {
+      "status": "running",
+      "id": "mvr_cache_online/c322f34cd09e/seed_42",
+      "phase": "training",
+      "phase_details": {
+        "train_pairs": 4372,
+        "monitor_pairs": 1068,
+        "epoch": 6,
+        "optimizer_steps": 1568,
+        "token_memo_bytes": 1178060624
+      },
+      "requests": 5473,
+      "last_event_at": 1792669016.5391161,
+      "phase_updated_at": 1792670376.576927,
+      "expected_requests": 42580,
+      "checkpoint_cursor": 5250,
+      "updated_at": 1792670377.2600956,
+      "free_bytes": 132703313920
+    },
+    "vcache/7c71ce334690/seed_42": {
+      "status": "running",
+      "id": "vcache/7c71ce334690/seed_42",
+      "phase": "request",
+      "phase_details": {
+        "position": 7277
+      },
+      "requests": 7277,
+      "last_event_at": 1792670376.4723597,
+      "phase_updated_at": 1792670376.4724789,
+      "expected_requests": 42580,
+      "checkpoint_cursor": 7250,
+      "updated_at": 1792670378.9558213,
+      "free_bytes": 132703313920
+    }
+  }
+}

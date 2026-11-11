@@ -1,0 +1,646 @@
+{
+  "definition": "Historical stored answer cosine >= 0.8; not independent answer validity.",
+  "notes": [
+    "All differences compare independently evolved calibration caches, not fixed snapshots.",
+    "Exact reference-text equality is also not independent correctness.",
+    "This analysis verifies existing historical-vector provenance and recomputes actual-hit dot products."
+  ],
+  "source_files": {
+    "/root/AttrSC/analysis/table_iv_fill_20261108/calibration/summary.json": "ed9094aac722430aefb4ce779e9ea0e7ea2a4a14b61ea05a8c6ab5a66d1c548a",
+    "/root/AttrSC/results/attrsc_lmarena_paper_v1/data/reference_answers.parquet": "320c34eccb21a8d02b8d7742a56a31e392a7989ba909be00ff0265de9e683312",
+    "/root/AttrSC/results/attrsc_lmarena_paper_v1/data/eligible_requests.parquet": "9949a7b21a7ac49885e3e8c1153d0703eff9cbcdd8239fddf618288533f96ecb",
+    "/root/AttrSC/results/attrsc_lmarena_paper_v1/data/baseline_tokens.parquet": "df4a3432733042ff5c186ecf7a99a48d3afeec51426752ed9ac618026465f5d9",
+    "/root/AttrSC/results/attrsc_lmarena_paper_v1/data/orders/calibration_seed_142.json": "2bfd3869629d37ab88471158fa2caa0682934891131fe6da536c7ce9b2143895",
+    "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/m3/cost-snapshots/20261108T115702.json": "862c95e7b7494946b7eb3e987ab3d6ae7cf64569018da7756509204d39278737",
+    "/root/AttrSC/scripts/backfill_attrsc_lmarena_confusion.py": "1c0b7983e186fee8b329cc1661504f627e5b08cc6c978846ff03b878ec225c25"
+  },
+  "metrics": [
+    {
+      "method": "gptcache",
+      "N": 8542,
+      "H": 1938,
+      "proxy_positive": 744,
+      "proxy_negative": 1194,
+      "proxy_negative_pct": 61.60990712074303,
+      "proxy_positive_hit_pct": 8.709904003746196,
+      "proxy_wrong_reuse_pct": 13.977991102786232,
+      "proxy_credit_tokens": 889324,
+      "proxy_credit_tokens_per_request": 104.11191758370406,
+      "proxy_credit_pct_B": 9.370632494828536,
+      "proxy_credit_minus_online_llm_pct_B": 9.370632494828536,
+      "exact_reference_text_hits": 4,
+      "positive_mean_b": 1195.3279569892472,
+      "negative_mean_b": 826.0217755443886,
+      "answer_cosine_p50": 0.7462643981720833,
+      "answer_cosine_p05": 0.2857671638027112,
+      "answer_cosine_p95": 0.9322829008141897
+    },
+    {
+      "method": "filtered_gptcache",
+      "N": 8542,
+      "H": 1767,
+      "proxy_positive": 671,
+      "proxy_negative": 1096,
+      "proxy_negative_pct": 62.02603282399547,
+      "proxy_positive_hit_pct": 7.855303207679701,
+      "proxy_wrong_reuse_pct": 12.830718801217515,
+      "proxy_credit_tokens": 740487,
+      "proxy_credit_tokens_per_request": 86.68777803793023,
+      "proxy_credit_pct_B": 7.8023662289537885,
+      "proxy_credit_minus_online_llm_pct_B": 7.8023662289537885,
+      "exact_reference_text_hits": 4,
+      "positive_mean_b": 1103.5573770491803,
+      "negative_mean_b": 781.1925182481751,
+      "answer_cosine_p50": 0.7452788756395015,
+      "answer_cosine_p05": 0.28657149751353117,
+      "answer_cosine_p95": 0.9323425136363356
+    },
+    {
+      "method": "cortex",
+      "N": 8542,
+      "H": 942,
+      "proxy_positive": 521,
+      "proxy_negative": 421,
+      "proxy_negative_pct": 44.69214437367304,
+      "proxy_positive_hit_pct": 6.099274174666355,
+      "proxy_wrong_reuse_pct": 4.928588152657457,
+      "proxy_credit_tokens": 501887,
+      "proxy_credit_tokens_per_request": 58.755209552797936,
+      "proxy_credit_pct_B": 5.288284844367194,
+      "proxy_credit_minus_online_llm_pct_B": -22.847815678426862,
+      "exact_reference_text_hits": 2,
+      "positive_mean_b": 963.3147792706334,
+      "negative_mean_b": 615.5154394299287,
+      "answer_cosine_p50": 0.8187232215637126,
+      "answer_cosine_p05": 0.43884193424288787,
+      "answer_cosine_p95": 0.944360103934444
+    },
+    {
+      "method": "krites",
+      "N": 8542,
+      "H": 2287,
+      "proxy_positive": 767,
+      "proxy_negative": 1520,
+      "proxy_negative_pct": 66.46261477918671,
+      "proxy_positive_hit_pct": 8.979161788808241,
+      "proxy_wrong_reuse_pct": 17.794427534535238,
+      "proxy_credit_tokens": 898326,
+      "proxy_credit_tokens_per_request": 105.16576914071646,
+      "proxy_credit_pct_B": 9.465484802557157,
+      "proxy_credit_minus_online_llm_pct_B": 9.465484802557157,
+      "exact_reference_text_hits": 5,
+      "positive_mean_b": 1171.2203389830509,
+      "negative_mean_b": 830.7986842105263,
+      "answer_cosine_p50": 0.7229794119268192,
+      "answer_cosine_p05": 0.26523242618307735,
+      "answer_cosine_p95": 0.926725301615325
+    },
+    {
+      "method": "vcache",
+      "N": 8542,
+      "H": 15,
+      "proxy_positive": 14,
+      "proxy_negative": 1,
+      "proxy_negative_pct": 6.666666666666667,
+      "proxy_positive_hit_pct": 0.1638960430812456,
+      "proxy_wrong_reuse_pct": 0.011706860220088973,
+      "proxy_credit_tokens": 1503,
+      "proxy_credit_tokens_per_request": 0.17595410910793724,
+      "proxy_credit_pct_B": 0.015836816098213125,
+      "proxy_credit_minus_online_llm_pct_B": 0.015836816098213125,
+      "exact_reference_text_hits": 0,
+      "positive_mean_b": 107.35714285714286,
+      "negative_mean_b": 203.0,
+      "answer_cosine_p50": 0.886939527406843,
+      "answer_cosine_p05": 0.5745076170587661,
+      "answer_cosine_p95": 0.9619216219155399
+    }
+  ],
+  "sensitivity": [
+    {
+      "method": "gptcache",
+      "answer_cosine_threshold": 0.75,
+      "proxy_positive": 960,
+      "proxy_negative": 978,
+      "proxy_negative_pct": 50.464396284829725,
+      "proxy_credit_tokens": 1069742,
+      "proxy_credit_tokens_per_request": 125.23320065558417
+    },
+    {
+      "method": "gptcache",
+      "answer_cosine_threshold": 0.8,
+      "proxy_positive": 744,
+      "proxy_negative": 1194,
+      "proxy_negative_pct": 61.60990712074303,
+      "proxy_credit_tokens": 889324,
+      "proxy_credit_tokens_per_request": 104.11191758370406
+    },
+    {
+      "method": "gptcache",
+      "answer_cosine_threshold": 0.85,
+      "proxy_positive": 512,
+      "proxy_negative": 1426,
+      "proxy_negative_pct": 73.58101135190918,
+      "proxy_credit_tokens": 686123,
+      "proxy_credit_tokens_per_request": 80.32346054788106
+    },
+    {
+      "method": "gptcache",
+      "answer_cosine_threshold": 0.9,
+      "proxy_positive": 239,
+      "proxy_negative": 1699,
+      "proxy_negative_pct": 87.66769865841073,
+      "proxy_credit_tokens": 323919,
+      "proxy_credit_tokens_per_request": 37.92074455631
+    },
+    {
+      "method": "filtered_gptcache",
+      "answer_cosine_threshold": 0.75,
+      "proxy_positive": 871,
+      "proxy_negative": 896,
+      "proxy_negative_pct": 50.70741369552915,
+      "proxy_credit_tokens": 885912,
+      "proxy_credit_tokens_per_request": 103.71247951299462
+    },
+    {
+      "method": "filtered_gptcache",
+      "answer_cosine_threshold": 0.8,
+      "proxy_positive": 671,
+      "proxy_negative": 1096,
+      "proxy_negative_pct": 62.02603282399547,
+      "proxy_credit_tokens": 740487,
+      "proxy_credit_tokens_per_request": 86.68777803793023
+    },
+    {
+      "method": "filtered_gptcache",
+      "answer_cosine_threshold": 0.85,
+      "proxy_positive": 460,
+      "proxy_negative": 1307,
+      "proxy_negative_pct": 73.96717600452745,
+      "proxy_credit_tokens": 555758,
+      "proxy_credit_tokens_per_request": 65.06181222196207
+    },
+    {
+      "method": "filtered_gptcache",
+      "answer_cosine_threshold": 0.9,
+      "proxy_positive": 217,
+      "proxy_negative": 1550,
+      "proxy_negative_pct": 87.71929824561403,
+      "proxy_credit_tokens": 283514,
+      "proxy_credit_tokens_per_request": 33.19058768438305
+    },
+    {
+      "method": "cortex",
+      "answer_cosine_threshold": 0.75,
+      "proxy_positive": 636,
+      "proxy_negative": 306,
+      "proxy_negative_pct": 32.48407643312102,
+      "proxy_credit_tokens": 574592,
+      "proxy_credit_tokens_per_request": 67.26668227581362
+    },
+    {
+      "method": "cortex",
+      "answer_cosine_threshold": 0.8,
+      "proxy_positive": 521,
+      "proxy_negative": 421,
+      "proxy_negative_pct": 44.69214437367304,
+      "proxy_credit_tokens": 501887,
+      "proxy_credit_tokens_per_request": 58.755209552797936
+    },
+    {
+      "method": "cortex",
+      "answer_cosine_threshold": 0.85,
+      "proxy_positive": 375,
+      "proxy_negative": 567,
+      "proxy_negative_pct": 60.19108280254777,
+      "proxy_credit_tokens": 391271,
+      "proxy_credit_tokens_per_request": 45.80554905174432
+    },
+    {
+      "method": "cortex",
+      "answer_cosine_threshold": 0.9,
+      "proxy_positive": 179,
+      "proxy_negative": 763,
+      "proxy_negative_pct": 80.99787685774947,
+      "proxy_credit_tokens": 178012,
+      "proxy_credit_tokens_per_request": 20.83961601498478
+    },
+    {
+      "method": "krites",
+      "answer_cosine_threshold": 0.75,
+      "proxy_positive": 1020,
+      "proxy_negative": 1267,
+      "proxy_negative_pct": 55.40008745080892,
+      "proxy_credit_tokens": 1127766,
+      "proxy_credit_tokens_per_request": 132.0259892296886
+    },
+    {
+      "method": "krites",
+      "answer_cosine_threshold": 0.8,
+      "proxy_positive": 767,
+      "proxy_negative": 1520,
+      "proxy_negative_pct": 66.46261477918671,
+      "proxy_credit_tokens": 898326,
+      "proxy_credit_tokens_per_request": 105.16576914071646
+    },
+    {
+      "method": "krites",
+      "answer_cosine_threshold": 0.85,
+      "proxy_positive": 509,
+      "proxy_negative": 1778,
+      "proxy_negative_pct": 77.74376912986445,
+      "proxy_credit_tokens": 682570,
+      "proxy_credit_tokens_per_request": 79.9075158042613
+    },
+    {
+      "method": "krites",
+      "answer_cosine_threshold": 0.9,
+      "proxy_positive": 230,
+      "proxy_negative": 2057,
+      "proxy_negative_pct": 89.94315697420201,
+      "proxy_credit_tokens": 325975,
+      "proxy_credit_tokens_per_request": 38.16143760243503
+    },
+    {
+      "method": "vcache",
+      "answer_cosine_threshold": 0.75,
+      "proxy_positive": 14,
+      "proxy_negative": 1,
+      "proxy_negative_pct": 6.666666666666667,
+      "proxy_credit_tokens": 1503,
+      "proxy_credit_tokens_per_request": 0.17595410910793724
+    },
+    {
+      "method": "vcache",
+      "answer_cosine_threshold": 0.8,
+      "proxy_positive": 14,
+      "proxy_negative": 1,
+      "proxy_negative_pct": 6.666666666666667,
+      "proxy_credit_tokens": 1503,
+      "proxy_credit_tokens_per_request": 0.17595410910793724
+    },
+    {
+      "method": "vcache",
+      "answer_cosine_threshold": 0.85,
+      "proxy_positive": 12,
+      "proxy_negative": 3,
+      "proxy_negative_pct": 20.0,
+      "proxy_credit_tokens": 1426,
+      "proxy_credit_tokens_per_request": 0.16693982673846874
+    },
+    {
+      "method": "vcache",
+      "answer_cosine_threshold": 0.9,
+      "proxy_positive": 7,
+      "proxy_negative": 8,
+      "proxy_negative_pct": 53.333333333333336,
+      "proxy_credit_tokens": 1215,
+      "proxy_credit_tokens_per_request": 0.142238351674081
+    }
+  ],
+  "transitions": [
+    {
+      "method_a": "gptcache",
+      "method_b": "filtered_gptcache",
+      "state_a": "miss",
+      "state_b": "miss",
+      "events": 6590,
+      "tokens": 7613035,
+      "same_served_answer": 6590
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "filtered_gptcache",
+      "state_a": "proxy_positive",
+      "state_b": "miss",
+      "events": 80,
+      "tokens": 156800,
+      "same_served_answer": 1
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "filtered_gptcache",
+      "state_a": "proxy_negative",
+      "state_b": "proxy_negative",
+      "events": 1078,
+      "tokens": 852716,
+      "same_served_answer": 1051
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "filtered_gptcache",
+      "state_a": "proxy_positive",
+      "state_b": "proxy_positive",
+      "events": 657,
+      "tokens": 730485,
+      "same_served_answer": 643
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "filtered_gptcache",
+      "state_a": "proxy_negative",
+      "state_b": "miss",
+      "events": 105,
+      "tokens": 124035,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "filtered_gptcache",
+      "state_a": "proxy_negative",
+      "state_b": "proxy_positive",
+      "events": 11,
+      "tokens": 9519,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "filtered_gptcache",
+      "state_a": "miss",
+      "state_b": "proxy_negative",
+      "events": 11,
+      "tokens": 1432,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "filtered_gptcache",
+      "state_a": "proxy_positive",
+      "state_b": "proxy_negative",
+      "events": 7,
+      "tokens": 2039,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "filtered_gptcache",
+      "state_a": "miss",
+      "state_b": "proxy_positive",
+      "events": 3,
+      "tokens": 483,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "cortex",
+      "state_a": "miss",
+      "state_b": "miss",
+      "events": 6552,
+      "tokens": 7581971,
+      "same_served_answer": 6552
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "cortex",
+      "state_a": "proxy_positive",
+      "state_b": "miss",
+      "events": 262,
+      "tokens": 399136,
+      "same_served_answer": 1
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "cortex",
+      "state_a": "proxy_negative",
+      "state_b": "miss",
+      "events": 786,
+      "tokens": 748418,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "cortex",
+      "state_a": "proxy_positive",
+      "state_b": "proxy_positive",
+      "events": 469,
+      "tokens": 484774,
+      "same_served_answer": 416
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "cortex",
+      "state_a": "proxy_negative",
+      "state_b": "proxy_negative",
+      "events": 368,
+      "tokens": 226135,
+      "same_served_answer": 286
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "cortex",
+      "state_a": "proxy_negative",
+      "state_b": "proxy_positive",
+      "events": 40,
+      "tokens": 11717,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "cortex",
+      "state_a": "miss",
+      "state_b": "proxy_negative",
+      "events": 40,
+      "tokens": 27583,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "cortex",
+      "state_a": "miss",
+      "state_b": "proxy_positive",
+      "events": 12,
+      "tokens": 5396,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "cortex",
+      "state_a": "proxy_positive",
+      "state_b": "proxy_negative",
+      "events": 13,
+      "tokens": 5414,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "krites",
+      "state_a": "miss",
+      "state_b": "miss",
+      "events": 6183,
+      "tokens": 7244722,
+      "same_served_answer": 6183
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "krites",
+      "state_a": "proxy_positive",
+      "state_b": "proxy_positive",
+      "events": 690,
+      "tokens": 841557,
+      "same_served_answer": 654
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "krites",
+      "state_a": "miss",
+      "state_b": "proxy_negative",
+      "events": 380,
+      "tokens": 330368,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "krites",
+      "state_a": "proxy_negative",
+      "state_b": "proxy_negative",
+      "events": 1100,
+      "tokens": 903993,
+      "same_served_answer": 920
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "krites",
+      "state_a": "miss",
+      "state_b": "proxy_positive",
+      "events": 41,
+      "tokens": 39860,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "krites",
+      "state_a": "proxy_negative",
+      "state_b": "miss",
+      "events": 58,
+      "tokens": 65368,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "krites",
+      "state_a": "proxy_negative",
+      "state_b": "proxy_positive",
+      "events": 36,
+      "tokens": 16909,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "krites",
+      "state_a": "proxy_positive",
+      "state_b": "proxy_negative",
+      "events": 40,
+      "tokens": 28453,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "krites",
+      "state_a": "proxy_positive",
+      "state_b": "miss",
+      "events": 14,
+      "tokens": 19314,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "vcache",
+      "state_a": "miss",
+      "state_b": "miss",
+      "events": 6603,
+      "tokens": 7614747,
+      "same_served_answer": 6603
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "vcache",
+      "state_a": "proxy_positive",
+      "state_b": "miss",
+      "events": 731,
+      "tokens": 887858,
+      "same_served_answer": 4
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "vcache",
+      "state_a": "proxy_negative",
+      "state_b": "miss",
+      "events": 1193,
+      "tokens": 986233,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "vcache",
+      "state_a": "proxy_positive",
+      "state_b": "proxy_positive",
+      "events": 13,
+      "tokens": 1466,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "vcache",
+      "state_a": "proxy_negative",
+      "state_b": "proxy_positive",
+      "events": 1,
+      "tokens": 37,
+      "same_served_answer": 0
+    },
+    {
+      "method_a": "gptcache",
+      "method_b": "vcache",
+      "state_a": "miss",
+      "state_b": "proxy_negative",
+      "events": 1,
+      "tokens": 203,
+      "same_served_answer": 0
+    }
+  ],
+  "displaced_proxy": [
+    {
+      "comparison": "gptcache -> filtered_gptcache",
+      "displaced_proxy_negative_count": 143,
+      "displaced_proxy_negative_tokens": 148340,
+      "displaced_proxy_positive_count": 101,
+      "displaced_proxy_positive_tokens": 187906,
+      "delta_proxy_credit_tokens": -148837,
+      "delta_proxy_credit_pct_B": -1.5682662658747488,
+      "fixed_cache_state": false,
+      "independent_validity_labels": false
+    },
+    {
+      "comparison": "gptcache -> cortex",
+      "displaced_proxy_negative_count": 908,
+      "displaced_proxy_negative_tokens": 784132,
+      "displaced_proxy_positive_count": 328,
+      "displaced_proxy_positive_tokens": 420409,
+      "delta_proxy_credit_tokens": -387437,
+      "delta_proxy_credit_pct_B": -4.082347650461343,
+      "fixed_cache_state": false,
+      "independent_validity_labels": false
+    },
+    {
+      "comparison": "gptcache -> krites",
+      "displaced_proxy_negative_count": 274,
+      "displaced_proxy_negative_tokens": 168130,
+      "displaced_proxy_positive_count": 90,
+      "displaced_proxy_positive_tokens": 65205,
+      "delta_proxy_credit_tokens": 9002,
+      "delta_proxy_credit_pct_B": 0.09485230772861913,
+      "fixed_cache_state": false,
+      "independent_validity_labels": false
+    },
+    {
+      "comparison": "gptcache -> vcache",
+      "displaced_proxy_negative_count": 1194,
+      "displaced_proxy_negative_tokens": 986270,
+      "displaced_proxy_positive_count": 744,
+      "displaced_proxy_positive_tokens": 889324,
+      "delta_proxy_credit_tokens": -887821,
+      "delta_proxy_credit_pct_B": -9.354795678730325,
+      "fixed_cache_state": false,
+      "independent_validity_labels": false
+    }
+  ]
+}

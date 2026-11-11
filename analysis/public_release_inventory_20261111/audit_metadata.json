@@ -1,0 +1,18 @@
+{
+  "created_at_hkt": "2026-11-11T23:00:23.471279+08:00",
+  "remote": "https://github.com/doctorjia/AttrHC.git",
+  "verified_remote_branch": "public-release",
+  "verified_remote_sha": "de27b8f980c9ad3c84470400044f1734e2290029",
+  "remote_files": 789,
+  "remote_logical_bytes": 224265163,
+  "source_branch": "vldb-revision",
+  "source_commit": "e0101bd8bce9e28459c3175acf45a1b8f5a337d4",
+  "source_has_uncommitted_and_untracked_changes": true,
+  "scope": "Local inventory and review proposal only; no upload, delete, gitignore edit, commit or push.",
+  "size_unit": "decimal MB/GB, logical file bytes, uncompressed",
+  "limitations": [
+    "Final ICDE manuscript not present; mapping is based on current experiment plans.",
+    "No execution or benchmark tests; path, size and inventory checks only.",
+    "Directory totals for live experiment areas are point-in-time observations."
+  ]
+}

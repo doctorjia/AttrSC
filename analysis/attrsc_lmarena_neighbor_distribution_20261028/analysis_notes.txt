@@ -1,0 +1,28 @@
+AttrSC_LMArena neighbor distribution and answer similarity analysis
+
+Scope: Full local train.parquet and semantic_pairs.parquet; no sampling.
+N: Number of distinct other queries with query_sim > 0.8. Self-pairs and exact prompt duplicates are excluded from neighbors.
+Answer groups: answer_sim >= 0.8 and answer_sim < 0.8. No pair has score exactly 0.8.
+Denominator: All query-neighbor incidences attached to queries in each N category. An undirected pair contributes once per endpoint. At an exact N the pooled incidence ratio equals the average per-query ratio. Binned ranges are weighted by N. query_mean_answer_ge_08_rate provides the alternate equal-query weighting.
+N=0: Query count is retained; similarity ratios are undefined, represented by blank CSV values.
+Unobserved N: Included in by_exact_N.csv with query_count=0 and undefined ratios; omitted from the exact-N scatter plot.
+Zero-neighbor queries were originally paired only with exact duplicates before prompt deduplication.
+Embedding similarity is a proxy, not an independently judged answer-reuse correctness label.
+
+Files:
+- by_exact_N.csv: Every integer N from 0 through 481, including the 348 observed categories.
+- by_N_group.csv: Readable overview bins.
+- per_query.csv: All 42,580 query IDs with degree and answer-class counts; no prompt or answer text.
+- summary.json: Counts, quantiles, source SHA-256 hashes, and validation results.
+- neighbor_answer_overview.{png,pdf,svg}: Aligned overview panels.
+- neighbor_answer_exact_N.{png,pdf,svg}: Exact-N distribution and answer-class proportions.
+- analyze.py: Recompute aggregates and optional inline-renderer payloads. Requires numpy and pandas with a Parquet engine.
+- plot.py: Rebuild static figures from CSVs. Requires matplotlib, numpy, and pandas; uses Noto CJK when installed.
+
+Run from this directory:
+python analyze.py
+python plot.py
+
+Both Parquet hashes match the source dataset_manifest.json. Recomputed per-query total, equivalent, and non-equivalent neighbor counts match all corresponding dataset columns. Group totals reconcile, all scores are finite, and pairs contain no duplicates or self edges.
+
+Visualization QA: Static PNGs were opened and visually inspected; PNG/PDF/SVG outputs were generated successfully. The optional inline chart renderer generated fragments, but local Chromium crashed even on its bundled example (bad_optional_access / Target crashed), so static figures are the verified delivery.

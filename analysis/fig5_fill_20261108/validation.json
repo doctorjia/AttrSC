@@ -1,0 +1,62 @@
+{
+  "created_at_hkt": "2026-11-08T14:46:38.715699+08:00",
+  "source_thread": "01a1b9df-0279-7742-8987-a210cd164220",
+  "formal_numeric_cells_filled": 0,
+  "historical_numeric_cells_filled": 5,
+  "numeric_cells_audited": 144,
+  "rows": 24,
+  "new_model_calls": 0,
+  "dataset_rows": 63796,
+  "dataset_classes": 3500,
+  "cross_class_exact_groups": 339,
+  "cross_class_exact_rows": 1236,
+  "cross_class_exact_unordered_pairs": 2525,
+  "fixed_slice_cross_class_exact_candidate_pairs": 0,
+  "historical_exact_hit_denominators": {
+    "GPTCache": 1778,
+    "Cortex": 1423,
+    "Krites": 1778,
+    "vCache": 616,
+    "AttrSC": 1694
+  },
+  "gptcache_reconstruction": {
+    "H": 1778,
+    "class_positive": 1766,
+    "class_negative": 12
+  },
+  "candidate_flags": [
+    {
+      "Prompt_flag": "D_方向反转",
+      "Dataset_flagged_rows": 4,
+      "Dataset_flagged_classes": 1,
+      "Test_flagged_requests": 0,
+      "GPTCache_flagged_HIT_requests": 0,
+      "GPTCache_flagged_share_pct": 0.0,
+      "vCache_native_flagged_HIT_requests": 0,
+      "vCache_native_flagged_share_pct": 0.0,
+      "Caveat": "Candidate prompt flag only; neither a complete slice nor actual-answer V/I/U"
+    },
+    {
+      "Prompt_flag": "I_数字/列表漂移",
+      "Dataset_flagged_rows": 666,
+      "Dataset_flagged_classes": 36,
+      "Test_flagged_requests": 43,
+      "GPTCache_flagged_HIT_requests": 35,
+      "GPTCache_flagged_share_pct": 1.968503937007874,
+      "vCache_native_flagged_HIT_requests": 7,
+      "vCache_native_flagged_share_pct": 1.1363636363636365,
+      "Caveat": "Candidate prompt flag only; neither a complete slice nor actual-answer V/I/U"
+    }
+  ],
+  "checks_passed": [
+    "template_24_rows_144_blank_cells",
+    "dataset_identity_and_unique_ids",
+    "raw_exact_groups_recomputed",
+    "warm_test_ids_and_text_match",
+    "all_raw_cross_class_candidates_checked",
+    "gptcache_metrics_reproduced",
+    "all_12_false_hit_ids_match",
+    "vcache_complete_trace_reconciled",
+    "export_reopened_and_144_cell_audit_checked"
+  ]
+}

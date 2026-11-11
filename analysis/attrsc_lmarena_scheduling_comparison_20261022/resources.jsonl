@@ -1,0 +1,644 @@
+{"at": 1792670695.0152915, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 172.28"}
+{"at": 1792670700.039122, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "11, 18936, 49.09"}
+{"at": 1792670705.0654182, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "88, 18936, 159.85"}
+{"at": 1792670710.0925977, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "87, 18936, 187.59"}
+{"at": 1792670715.1145363, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "13, 18936, 165.64"}
+{"at": 1792670720.1352568, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "95, 18936, 181.80"}
+{"at": 1792670725.154744, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "95, 18936, 186.39"}
+{"at": 1792670730.1737099, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 184.21"}
+{"at": 1792670735.193058, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 185.78"}
+{"at": 1792670740.212985, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 90.11"}
+{"at": 1792670745.2322426, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 186.75"}
+{"at": 1792670750.2516348, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "72, 18936, 53.41"}
+{"at": 1792670755.2778964, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 187.59"}
+{"at": 1792670760.300666, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "34, 18936, 57.29"}
+{"at": 1792670765.3278043, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "45, 18936, 52.44"}
+{"at": 1792670770.3473787, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 197.71"}
+{"at": 1792670775.3748906, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 195.30"}
+{"at": 1792670780.4025314, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 193.98"}
+{"at": 1792670785.4257739, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "72, 18936, 171.43"}
+{"at": 1792670790.4466712, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "43, 18936, 167.46"}
+{"at": 1792670795.4722621, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "95, 18936, 174.58"}
+{"at": 1792670800.4997013, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "20, 18936, 183.98"}
+{"at": 1792670805.5197914, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "100, 18936, 58.26"}
+{"at": 1792670810.5470872, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 191.44"}
+{"at": 1792670815.570051, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 53.41"}
+{"at": 1792670820.5896418, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "6, 18936, 119.47"}
+{"at": 1792670825.609226, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 170.95"}
+{"at": 1792670830.6293936, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 185.55"}
+{"at": 1792670835.656806, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 47.63"}
+{"at": 1792670840.6764197, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792670845.703673, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 49.09"}
+{"at": 1792670850.731341, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "66, 18936, 169.87"}
+{"at": 1792670855.751689, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "71, 18936, 154.44"}
+{"at": 1792670860.7747705, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "73, 18936, 145.47"}
+{"at": 1792670865.794381, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "71, 18936, 169.50"}
+{"at": 1792670870.8150535, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "71, 18936, 160.81"}
+{"at": 1792670875.8351345, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "73, 18936, 165.64"}
+{"at": 1792670880.8553734, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "71, 18936, 170.09"}
+{"at": 1792670885.8751326, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "68, 18936, 120.44"}
+{"at": 1792670890.894981, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "73, 18936, 191.44"}
+{"at": 1792670895.914896, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 51.96"}
+{"at": 1792670900.934282, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 180.48"}
+{"at": 1792670905.9535394, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 53.41"}
+{"at": 1792670910.9737206, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "73, 18936, 158.40"}
+{"at": 1792670915.9941468, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 50.99"}
+{"at": 1792670921.0139577, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 50.99"}
+{"at": 1792670926.033073, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792670931.0527742, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792670936.0726194, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "92, 18936, 167.94"}
+{"at": 1792670941.0920424, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 49.05"}
+{"at": 1792670946.1117437, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 178.07"}
+{"at": 1792670951.1324697, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792670956.1518157, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792670961.1710312, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792670966.190929, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792670971.2179494, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792670976.2371805, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792670981.257182, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 180.48"}
+{"at": 1792670986.2765706, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792670991.2956636, "phase": "running_round", "round": "01_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792670996.3187509, "phase": "preparing_round", "round": "02_serial", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792671001.3408723, "phase": "preparing_round", "round": "02_serial", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792671006.359597, "phase": "preparing_round", "round": "02_serial", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671011.3787546, "phase": "preparing_round", "round": "02_serial", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792671016.3984172, "phase": "preparing_round", "round": "02_serial", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671021.418324, "phase": "preparing_round", "round": "02_serial", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671026.4386983, "phase": "preparing_round", "round": "02_serial", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671031.4582312, "phase": "preparing_round", "round": "02_serial", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671036.478212, "phase": "preparing_round", "round": "02_serial", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671041.498264, "phase": "preparing_round", "round": "02_serial", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671046.5181644, "phase": "preparing_round", "round": "02_serial", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671051.5371919, "phase": "running_round", "round": "02_serial", "group": ["attrsc"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671056.5560699, "phase": "running_round", "round": "02_serial", "group": ["attrsc"], "gpu": "94, 18936, 182.41"}
+{"at": 1792671061.5760593, "phase": "running_round", "round": "02_serial", "group": ["attrsc"], "gpu": "42, 18936, 59.23"}
+{"at": 1792671066.5957897, "phase": "running_round", "round": "02_serial", "group": ["attrsc"], "gpu": "0, 18936, 77.10"}
+{"at": 1792671071.6148498, "phase": "running_round", "round": "02_serial", "group": ["attrsc"], "gpu": "8, 18936, 49.05"}
+{"at": 1792671076.637147, "phase": "running_round", "round": "02_serial", "group": ["attrsc"], "gpu": "92, 18936, 181.80"}
+{"at": 1792671081.6562982, "phase": "running_round", "round": "02_serial", "group": ["attrsc"], "gpu": "92, 18936, 167.83"}
+{"at": 1792671086.6752658, "phase": "running_round", "round": "02_serial", "group": ["attrsc"], "gpu": "0, 18936, 48.57"}
+{"at": 1792671091.6950665, "phase": "running_round", "round": "02_serial", "group": ["attrsc"], "gpu": "32, 18936, 50.02"}
+{"at": 1792671096.7149699, "phase": "running_round", "round": "02_serial", "group": ["attrsc"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671101.733624, "phase": "running_round", "round": "02_serial", "group": ["attrsc"], "gpu": "0, 18936, 48.08"}
+{"at": 1792671106.7524183, "phase": "running_round", "round": "02_serial", "group": ["attrsc"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671111.7739987, "phase": "running_round", "round": "02_serial", "group": ["gptcache"], "gpu": "34, 18936, 50.99"}
+{"at": 1792671116.7939353, "phase": "running_round", "round": "02_serial", "group": ["gptcache"], "gpu": "33, 18936, 180.35"}
+{"at": 1792671121.8159244, "phase": "running_round", "round": "02_serial", "group": ["gptcache"], "gpu": "92, 18936, 159.47"}
+{"at": 1792671126.8352938, "phase": "running_round", "round": "02_serial", "group": ["gptcache"], "gpu": "27, 18936, 123.82"}
+{"at": 1792671131.8540184, "phase": "running_round", "round": "02_serial", "group": ["gptcache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792671136.8736527, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 48.08"}
+{"at": 1792671141.8928862, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 48.08"}
+{"at": 1792671146.912097, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671151.931285, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671156.9504428, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 191.44"}
+{"at": 1792671161.9696372, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 49.05"}
+{"at": 1792671166.9885721, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 49.05"}
+{"at": 1792671172.0076766, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 36.97"}
+{"at": 1792671177.0296695, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "29, 18936, 159.64"}
+{"at": 1792671182.0490632, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671187.0686965, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 162.15"}
+{"at": 1792671192.0883098, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 47.60"}
+{"at": 1792671197.107324, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 52.93"}
+{"at": 1792671202.1279004, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 47.60"}
+{"at": 1792671207.1471317, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 47.63"}
+{"at": 1792671212.1664624, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 48.57"}
+{"at": 1792671217.1864371, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671222.212921, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 36.48"}
+{"at": 1792671227.2324982, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671232.2520943, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 170.35"}
+{"at": 1792671237.2719147, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 47.60"}
+{"at": 1792671242.2912695, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 48.57"}
+{"at": 1792671247.3108742, "phase": "running_round", "round": "02_serial", "group": ["cortex"], "gpu": "0, 18936, 48.08"}
+{"at": 1792671252.33164, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 48.60"}
+{"at": 1792671257.3512135, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 48.57"}
+{"at": 1792671262.3780515, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 48.60"}
+{"at": 1792671267.3985841, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 48.08"}
+{"at": 1792671272.4182932, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 36.48"}
+{"at": 1792671277.4381561, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 39.39"}
+{"at": 1792671282.4588494, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "94, 18936, 161.78"}
+{"at": 1792671287.4782336, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 48.08"}
+{"at": 1792671292.4980824, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 47.63"}
+{"at": 1792671297.5175579, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 47.60"}
+{"at": 1792671302.536989, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "94, 18936, 180.00"}
+{"at": 1792671307.5570786, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 48.57"}
+{"at": 1792671312.577179, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671317.5971546, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "15, 18936, 36.48"}
+{"at": 1792671322.6166756, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 36.48"}
+{"at": 1792671327.6361954, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 36.48"}
+{"at": 1792671332.6561728, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 41.81"}
+{"at": 1792671337.6829116, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "46, 18936, 49.54"}
+{"at": 1792671342.702222, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671347.7216172, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 48.08"}
+{"at": 1792671352.7412508, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 48.08"}
+{"at": 1792671357.7608507, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671362.7813141, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 38.42"}
+{"at": 1792671367.8004375, "phase": "running_round", "round": "02_serial", "group": ["krites"], "gpu": "0, 18936, 47.60"}
+{"at": 1792671372.8200576, "phase": "running_round", "round": "02_serial", "group": ["vcache"], "gpu": "94, 18936, 181.08"}
+{"at": 1792671377.842697, "phase": "running_round", "round": "02_serial", "group": ["vcache"], "gpu": "51, 18936, 161.78"}
+{"at": 1792671382.862061, "phase": "running_round", "round": "02_serial", "group": ["vcache"], "gpu": "26, 18936, 174.32"}
+{"at": 1792671387.8815231, "phase": "running_round", "round": "02_serial", "group": ["vcache"], "gpu": "94, 18936, 181.93"}
+{"at": 1792671392.904078, "phase": "running_round", "round": "02_serial", "group": ["vcache"], "gpu": "93, 18936, 177.82"}
+{"at": 1792671397.923884, "phase": "running_round", "round": "02_serial", "group": ["vcache"], "gpu": "23, 18936, 50.99"}
+{"at": 1792671402.9437695, "phase": "running_round", "round": "02_serial", "group": ["vcache"], "gpu": "93, 18936, 179.51"}
+{"at": 1792671407.9632227, "phase": "running_round", "round": "02_serial", "group": ["vcache"], "gpu": "15, 18936, 165.05"}
+{"at": 1792671412.983245, "phase": "running_round", "round": "02_serial", "group": ["vcache"], "gpu": "95, 18936, 171.20"}
+{"at": 1792671418.0039647, "phase": "running_round", "round": "02_serial", "group": ["vcache"], "gpu": "25, 18936, 84.31"}
+{"at": 1792671423.0261004, "phase": "running_round", "round": "02_serial", "group": ["vcache"], "gpu": "15, 18936, 128.25"}
+{"at": 1792671428.0462482, "phase": "running_round", "round": "02_serial", "group": ["vcache"], "gpu": "94, 18936, 185.18"}
+{"at": 1792671433.0651379, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 44.72"}
+{"at": 1792671438.0845034, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 49.05"}
+{"at": 1792671443.1038287, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792671448.123748, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792671453.1439807, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "93, 18936, 172.17"}
+{"at": 1792671458.1636791, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 143.24"}
+{"at": 1792671463.1831906, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "94, 18936, 49.54"}
+{"at": 1792671468.202953, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792671473.2232487, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671478.2433093, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792671483.2629807, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671488.2827291, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "34, 18936, 47.63"}
+{"at": 1792671493.3026576, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "83, 18936, 160.71"}
+{"at": 1792671498.3231258, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671503.3426685, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671508.3628027, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671513.382209, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792671518.4016876, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "93, 18936, 174.32"}
+{"at": 1792671523.421185, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 47.15"}
+{"at": 1792671528.440469, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671533.460571, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792671538.480095, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792671543.4997144, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "72, 18936, 160.33"}
+{"at": 1792671548.519695, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "73, 18936, 175.17"}
+{"at": 1792671553.5393374, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "72, 18936, 174.21"}
+{"at": 1792671558.5594149, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "74, 18936, 176.74"}
+{"at": 1792671563.5799353, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "73, 18936, 152.71"}
+{"at": 1792671568.600023, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "73, 18936, 185.66"}
+{"at": 1792671573.6198313, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "73, 18936, 166.12"}
+{"at": 1792671578.639371, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "73, 18936, 177.59"}
+{"at": 1792671583.6584556, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 51.48"}
+{"at": 1792671588.677837, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 37.45"}
+{"at": 1792671593.6970842, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671598.7165267, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671603.736844, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "72, 18936, 147.78"}
+{"at": 1792671608.7567708, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "71, 18936, 185.30"}
+{"at": 1792671613.7768216, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "94, 18936, 185.18"}
+{"at": 1792671618.8044314, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 50.51"}
+{"at": 1792671623.8243563, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 50.51"}
+{"at": 1792671628.84395, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "93, 18936, 172.28"}
+{"at": 1792671633.8707943, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 50.51"}
+{"at": 1792671638.8902218, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 50.51"}
+{"at": 1792671643.9093378, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 49.05"}
+{"at": 1792671648.928591, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "63, 18936, 50.02"}
+{"at": 1792671653.9480064, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 159.37"}
+{"at": 1792671658.9675713, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671663.987219, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671669.0068464, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792671674.0269508, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792671679.0456834, "phase": "running_round", "round": "02_serial", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671684.0659678, "phase": "preparing_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792671689.0960827, "phase": "preparing_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792671694.1183293, "phase": "preparing_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792671699.141237, "phase": "preparing_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671704.160815, "phase": "preparing_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671709.180818, "phase": "preparing_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671714.2004764, "phase": "preparing_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671719.221742, "phase": "preparing_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671724.2414384, "phase": "preparing_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671729.2608953, "phase": "preparing_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671734.281667, "phase": "preparing_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671739.3010473, "phase": "preparing_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671744.3231606, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "21, 18936, 150.20"}
+{"at": 1792671749.3422966, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "92, 18936, 176.26"}
+{"at": 1792671754.3658068, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "13, 18936, 49.05"}
+{"at": 1792671759.385494, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "33, 18936, 179.40"}
+{"at": 1792671764.4147284, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "13, 18936, 53.41"}
+{"at": 1792671769.4351363, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "23, 18936, 169.61"}
+{"at": 1792671774.4541657, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "23, 18936, 59.23"}
+{"at": 1792671779.4735627, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 50.99"}
+{"at": 1792671784.4935136, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 178.91"}
+{"at": 1792671789.512834, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 188.07"}
+{"at": 1792671794.5327878, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 184.82"}
+{"at": 1792671799.5537324, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "93, 18936, 180.96"}
+{"at": 1792671804.572929, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "93, 18936, 161.40"}
+{"at": 1792671809.594862, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "91, 18936, 169.87"}
+{"at": 1792671814.6140738, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "92, 18936, 182.41"}
+{"at": 1792671819.6337113, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "93, 18936, 165.05"}
+{"at": 1792671824.6548395, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 165.90"}
+{"at": 1792671829.6745944, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "35, 18936, 53.90"}
+{"at": 1792671834.6942856, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "81, 18936, 172.17"}
+{"at": 1792671839.7140734, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "93, 18936, 183.85"}
+{"at": 1792671844.7364666, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 180.84"}
+{"at": 1792671849.755804, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "35, 18936, 170.72"}
+{"at": 1792671854.7770383, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "23, 18936, 50.02"}
+{"at": 1792671859.7963953, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "90, 18936, 163.82"}
+{"at": 1792671864.8152254, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "95, 18936, 181.32"}
+{"at": 1792671869.8344157, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 49.57"}
+{"at": 1792671874.853793, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 49.05"}
+{"at": 1792671879.873324, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792671884.8926628, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792671889.911856, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792671894.9315646, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792671899.9505749, "phase": "running_round", "round": "03_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671904.970211, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671909.9894667, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 48.12"}
+{"at": 1792671915.0098035, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671920.0298102, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 36.48"}
+{"at": 1792671925.0486233, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 46.66"}
+{"at": 1792671930.0677176, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "92, 18936, 165.75"}
+{"at": 1792671935.0868275, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "70, 18936, 180.96"}
+{"at": 1792671940.1058383, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 47.63"}
+{"at": 1792671945.1246314, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 48.57"}
+{"at": 1792671950.1436317, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 48.57"}
+{"at": 1792671955.162383, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 46.63"}
+{"at": 1792671960.181206, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 36.48"}
+{"at": 1792671965.200468, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 36.48"}
+{"at": 1792671970.220244, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 36.00"}
+{"at": 1792671975.2391174, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "30, 18936, 150.78"}
+{"at": 1792671980.25782, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 47.60"}
+{"at": 1792671985.2843525, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "13, 18936, 48.57"}
+{"at": 1792671990.3037775, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 50.02"}
+{"at": 1792671995.3239114, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 49.54"}
+{"at": 1792672000.3429725, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 49.54"}
+{"at": 1792672005.3618562, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 36.48"}
+{"at": 1792672010.38146, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 41.81"}
+{"at": 1792672015.4003718, "phase": "running_round", "round": "03_grouped", "group": ["cortex"], "gpu": "0, 18936, 47.12"}
+{"at": 1792672020.4198477, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672025.4401026, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 47.63"}
+{"at": 1792672030.4594133, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "16, 18936, 165.53"}
+{"at": 1792672035.4791234, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672040.4990716, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672045.5182998, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672050.5463986, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672055.566251, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 47.63"}
+{"at": 1792672060.586013, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672065.6056159, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672070.6249418, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "72, 18936, 49.05"}
+{"at": 1792672075.644439, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "91, 18936, 163.82"}
+{"at": 1792672080.664101, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672085.6842287, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 46.66"}
+{"at": 1792672090.7035825, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672095.722779, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672100.7423768, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672105.7619092, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "94, 18936, 179.88"}
+{"at": 1792672110.7810724, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672115.8007565, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 46.66"}
+{"at": 1792672120.820457, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "72, 18936, 159.85"}
+{"at": 1792672125.8404975, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "73, 18936, 177.59"}
+{"at": 1792672130.8603587, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "71, 18936, 157.92"}
+{"at": 1792672135.8805125, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "73, 18936, 160.81"}
+{"at": 1792672140.900388, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "73, 18936, 167.46"}
+{"at": 1792672145.9214866, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "72, 18936, 158.51"}
+{"at": 1792672150.9412901, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "71, 18936, 170.72"}
+{"at": 1792672155.9619584, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "73, 18936, 159.37"}
+{"at": 1792672160.9851637, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "70, 18936, 152.23"}
+{"at": 1792672166.004751, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "94, 18936, 188.68"}
+{"at": 1792672171.0244834, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.97"}
+{"at": 1792672176.0443416, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672181.064607, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "73, 18936, 157.92"}
+{"at": 1792672186.0843804, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "73, 18936, 174.09"}
+{"at": 1792672191.1043463, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "72, 18936, 174.69"}
+{"at": 1792672196.1238425, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 51.48"}
+{"at": 1792672201.1433396, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "52, 18936, 50.99"}
+{"at": 1792672206.1638281, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "94, 18936, 169.76"}
+{"at": 1792672211.1831992, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "92, 18936, 189.16"}
+{"at": 1792672216.2025926, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 42.78"}
+{"at": 1792672221.2221544, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 49.05"}
+{"at": 1792672226.2418387, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 49.05"}
+{"at": 1792672231.261207, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 49.05"}
+{"at": 1792672236.2808886, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672241.3001535, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672246.3203084, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "94, 18936, 179.88"}
+{"at": 1792672251.3407729, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672256.3603673, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672261.3803682, "phase": "running_round", "round": "03_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792672266.401384, "phase": "preparing_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792672271.437829, "phase": "preparing_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792672276.4599059, "phase": "preparing_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672281.4807124, "phase": "preparing_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672286.501114, "phase": "preparing_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672291.521121, "phase": "preparing_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672296.5411057, "phase": "preparing_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672301.5612555, "phase": "preparing_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672306.581025, "phase": "preparing_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672311.601194, "phase": "preparing_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672316.621268, "phase": "preparing_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672321.6429691, "phase": "preparing_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672326.6630852, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 170.09"}
+{"at": 1792672331.682842, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 176.14"}
+{"at": 1792672336.7031274, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "71, 18936, 81.46"}
+{"at": 1792672341.7223866, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "93, 18936, 176.62"}
+{"at": 1792672346.7419035, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 50.99"}
+{"at": 1792672351.761329, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 177.83"}
+{"at": 1792672356.7807531, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "93, 18936, 163.12"}
+{"at": 1792672361.8008177, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 163.82"}
+{"at": 1792672366.8234737, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 174.07"}
+{"at": 1792672371.8428588, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 180.48"}
+{"at": 1792672376.8634124, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "13, 18936, 50.51"}
+{"at": 1792672381.8831518, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 181.80"}
+{"at": 1792672386.9027305, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 178.79"}
+{"at": 1792672391.923087, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 163.71"}
+{"at": 1792672396.9437294, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "13, 18936, 177.10"}
+{"at": 1792672401.9633276, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 166.49"}
+{"at": 1792672406.988073, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "93, 18936, 179.88"}
+{"at": 1792672412.0171573, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 50.99"}
+{"at": 1792672417.0367208, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "74, 18936, 173.13"}
+{"at": 1792672422.0562654, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 170.95"}
+{"at": 1792672427.075827, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "64, 18936, 184.94"}
+{"at": 1792672432.095381, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "72, 18936, 178.43"}
+{"at": 1792672437.1154273, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "94, 18936, 50.99"}
+{"at": 1792672442.1347585, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 37.45"}
+{"at": 1792672447.154864, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 42.78"}
+{"at": 1792672452.1816573, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "18, 18936, 50.06"}
+{"at": 1792672457.2009614, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792672462.220479, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792672467.2400632, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672472.25917, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672477.2800522, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672482.2999415, "phase": "running_round", "round": "04_grouped", "group": ["attrsc", "gptcache", "krites", "vcache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672487.3271189, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672492.3476455, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 46.63"}
+{"at": 1792672497.369729, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 46.66"}
+{"at": 1792672502.3886726, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 47.15"}
+{"at": 1792672507.4076743, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672512.428382, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 48.60"}
+{"at": 1792672517.4476302, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "2, 18936, 206.73"}
+{"at": 1792672522.4668508, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 47.63"}
+{"at": 1792672527.492999, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672532.5122678, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672537.5318582, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 36.48"}
+{"at": 1792672542.5581148, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672547.5777361, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672552.5968182, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "12, 18936, 36.48"}
+{"at": 1792672557.6233132, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672562.6423554, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 47.63"}
+{"at": 1792672567.661406, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 47.60"}
+{"at": 1792672572.6885033, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 47.63"}
+{"at": 1792672577.7073236, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 163.93"}
+{"at": 1792672582.733755, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 41.81"}
+{"at": 1792672587.7530198, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 47.15"}
+{"at": 1792672592.7719796, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "0, 18936, 47.60"}
+{"at": 1792672597.7909875, "phase": "running_round", "round": "04_grouped", "group": ["cortex"], "gpu": "49, 18936, 48.08"}
+{"at": 1792672602.8103542, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "22, 18936, 159.85"}
+{"at": 1792672607.8297672, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672612.8495808, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 47.60"}
+{"at": 1792672617.8687634, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672622.8880804, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672627.908389, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672632.9308825, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 41.81"}
+{"at": 1792672637.9507446, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672642.9706619, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672647.9904177, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672653.0107305, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 47.63"}
+{"at": 1792672658.0301821, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 47.12"}
+{"at": 1792672663.049948, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "94, 18936, 180.00"}
+{"at": 1792672668.0697024, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 155.12"}
+{"at": 1792672673.0894055, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 46.63"}
+{"at": 1792672678.1089582, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792672683.1283336, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672688.1475582, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 47.15"}
+{"at": 1792672693.1669457, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672698.1867113, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672703.2143016, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672708.240229, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "72, 18936, 158.29"}
+{"at": 1792672713.2601001, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "72, 18936, 168.90"}
+{"at": 1792672718.2800643, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "73, 18936, 165.64"}
+{"at": 1792672723.3015985, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "73, 18936, 184.82"}
+{"at": 1792672728.321689, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "71, 18936, 177.22"}
+{"at": 1792672733.3427744, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "73, 18936, 145.37"}
+{"at": 1792672738.3630395, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "72, 18936, 156.95"}
+{"at": 1792672743.384376, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "72, 18936, 172.88"}
+{"at": 1792672748.407207, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "73, 18936, 158.51"}
+{"at": 1792672753.4265342, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 51.48"}
+{"at": 1792672758.4459844, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "94, 18936, 169.39"}
+{"at": 1792672763.4657075, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672768.485888, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "71, 18936, 150.30"}
+{"at": 1792672773.5059235, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "72, 18936, 165.16"}
+{"at": 1792672778.5260928, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 51.48"}
+{"at": 1792672783.5481918, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 50.99"}
+{"at": 1792672788.5677185, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 50.51"}
+{"at": 1792672793.587706, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "94, 18936, 190.60"}
+{"at": 1792672798.6068022, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 50.99"}
+{"at": 1792672803.6267433, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "93, 18936, 176.62"}
+{"at": 1792672808.6535375, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672813.6733809, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672818.692766, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792672823.7121005, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672828.7316802, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672833.751335, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "93, 18936, 168.05"}
+{"at": 1792672838.7718997, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672843.7912118, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672848.8110745, "phase": "running_round", "round": "04_grouped", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792672853.8358781, "phase": "preparing_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792672858.859106, "phase": "preparing_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792672863.8819911, "phase": "preparing_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672868.9018552, "phase": "preparing_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672873.9236922, "phase": "preparing_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672878.9436724, "phase": "preparing_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672883.9636168, "phase": "preparing_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672888.9834843, "phase": "preparing_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672894.0036743, "phase": "preparing_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672899.0239136, "phase": "preparing_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672904.0434735, "phase": "preparing_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672909.0639162, "phase": "running_round", "round": "05_serial", "group": ["attrsc"], "gpu": "0, 18936, 36.00"}
+{"at": 1792672914.086303, "phase": "running_round", "round": "05_serial", "group": ["attrsc"], "gpu": "93, 18936, 154.06"}
+{"at": 1792672919.1059456, "phase": "running_round", "round": "05_serial", "group": ["attrsc"], "gpu": "22, 18936, 181.56"}
+{"at": 1792672924.1268873, "phase": "running_round", "round": "05_serial", "group": ["attrsc"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672929.1471303, "phase": "running_round", "round": "05_serial", "group": ["attrsc"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672934.1661005, "phase": "running_round", "round": "05_serial", "group": ["attrsc"], "gpu": "92, 18936, 180.00"}
+{"at": 1792672939.185889, "phase": "running_round", "round": "05_serial", "group": ["attrsc"], "gpu": "92, 18936, 182.89"}
+{"at": 1792672944.2057285, "phase": "running_round", "round": "05_serial", "group": ["attrsc"], "gpu": "0, 18936, 48.57"}
+{"at": 1792672949.2259853, "phase": "running_round", "round": "05_serial", "group": ["attrsc"], "gpu": "34, 18936, 48.57"}
+{"at": 1792672954.2445517, "phase": "running_round", "round": "05_serial", "group": ["attrsc"], "gpu": "0, 18936, 48.08"}
+{"at": 1792672959.2640107, "phase": "running_round", "round": "05_serial", "group": ["attrsc"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672964.2831852, "phase": "running_round", "round": "05_serial", "group": ["attrsc"], "gpu": "0, 18936, 46.66"}
+{"at": 1792672969.3040626, "phase": "running_round", "round": "05_serial", "group": ["gptcache"], "gpu": "13, 18936, 46.66"}
+{"at": 1792672974.3244483, "phase": "running_round", "round": "05_serial", "group": ["gptcache"], "gpu": "13, 18936, 48.57"}
+{"at": 1792672979.3443418, "phase": "running_round", "round": "05_serial", "group": ["gptcache"], "gpu": "95, 18936, 168.05"}
+{"at": 1792672984.364563, "phase": "running_round", "round": "05_serial", "group": ["gptcache"], "gpu": "94, 18936, 161.67"}
+{"at": 1792672989.391211, "phase": "running_round", "round": "05_serial", "group": ["gptcache"], "gpu": "13, 18936, 49.05"}
+{"at": 1792672994.413822, "phase": "running_round", "round": "05_serial", "group": ["gptcache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792672999.440559, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 47.15"}
+{"at": 1792673004.4602432, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 47.63"}
+{"at": 1792673009.4795008, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 47.15"}
+{"at": 1792673014.4986749, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 47.63"}
+{"at": 1792673019.5182476, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 49.05"}
+{"at": 1792673024.538198, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "94, 18936, 163.23"}
+{"at": 1792673029.5579278, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "23, 18936, 50.51"}
+{"at": 1792673034.584964, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 49.54"}
+{"at": 1792673039.6040623, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 53.41"}
+{"at": 1792673044.6239963, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 49.54"}
+{"at": 1792673049.6441326, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "12, 18936, 49.54"}
+{"at": 1792673054.6636665, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 49.54"}
+{"at": 1792673059.683275, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 49.54"}
+{"at": 1792673064.7034595, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 49.54"}
+{"at": 1792673069.7227237, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "18, 18936, 48.12"}
+{"at": 1792673074.7420151, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 48.12"}
+{"at": 1792673079.7611134, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 48.08"}
+{"at": 1792673084.7884395, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 49.54"}
+{"at": 1792673089.8081841, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 49.54"}
+{"at": 1792673094.82772, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 49.54"}
+{"at": 1792673099.847717, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 49.54"}
+{"at": 1792673104.8670394, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 49.54"}
+{"at": 1792673109.8860157, "phase": "running_round", "round": "05_serial", "group": ["cortex"], "gpu": "0, 18936, 49.54"}
+{"at": 1792673114.9055543, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 47.63"}
+{"at": 1792673119.9252803, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 87.70"}
+{"at": 1792673124.9449475, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 47.12"}
+{"at": 1792673129.9648032, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 47.12"}
+{"at": 1792673134.984638, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 47.15"}
+{"at": 1792673140.0042088, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "94, 18936, 182.77"}
+{"at": 1792673145.0249608, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 47.15"}
+{"at": 1792673150.0446746, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 47.60"}
+{"at": 1792673155.064032, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 47.15"}
+{"at": 1792673160.0839381, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "94, 18936, 156.57"}
+{"at": 1792673165.1121228, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 49.05"}
+{"at": 1792673170.131894, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 47.63"}
+{"at": 1792673175.1513157, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 47.15"}
+{"at": 1792673180.1709366, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 47.15"}
+{"at": 1792673185.1907358, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 114.64"}
+{"at": 1792673190.2101414, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 48.12"}
+{"at": 1792673195.2297869, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "94, 18936, 181.93"}
+{"at": 1792673200.2490613, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 48.12"}
+{"at": 1792673205.268538, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 47.63"}
+{"at": 1792673210.2959535, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 47.63"}
+{"at": 1792673215.3154848, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 36.97"}
+{"at": 1792673220.335262, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "94, 18936, 180.24"}
+{"at": 1792673225.3570435, "phase": "running_round", "round": "05_serial", "group": ["krites"], "gpu": "0, 18936, 47.15"}
+{"at": 1792673230.3764653, "phase": "running_round", "round": "05_serial", "group": ["vcache"], "gpu": "94, 18936, 175.77"}
+{"at": 1792673235.3973944, "phase": "running_round", "round": "05_serial", "group": ["vcache"], "gpu": "42, 18936, 54.38"}
+{"at": 1792673240.417723, "phase": "running_round", "round": "05_serial", "group": ["vcache"], "gpu": "93, 18936, 50.02"}
+{"at": 1792673245.4380887, "phase": "running_round", "round": "05_serial", "group": ["vcache"], "gpu": "94, 18936, 181.32"}
+{"at": 1792673250.4576318, "phase": "running_round", "round": "05_serial", "group": ["vcache"], "gpu": "85, 18936, 173.13"}
+{"at": 1792673255.477281, "phase": "running_round", "round": "05_serial", "group": ["vcache"], "gpu": "93, 18936, 50.99"}
+{"at": 1792673260.497062, "phase": "running_round", "round": "05_serial", "group": ["vcache"], "gpu": "93, 18936, 176.87"}
+{"at": 1792673265.5176294, "phase": "running_round", "round": "05_serial", "group": ["vcache"], "gpu": "15, 18936, 72.26"}
+{"at": 1792673270.5402212, "phase": "running_round", "round": "05_serial", "group": ["vcache"], "gpu": "94, 18936, 163.71"}
+{"at": 1792673275.5602949, "phase": "running_round", "round": "05_serial", "group": ["vcache"], "gpu": "94, 18936, 50.99"}
+{"at": 1792673280.5805533, "phase": "running_round", "round": "05_serial", "group": ["vcache"], "gpu": "15, 18936, 50.02"}
+{"at": 1792673285.602844, "phase": "running_round", "round": "05_serial", "group": ["vcache"], "gpu": "88, 18936, 175.29"}
+{"at": 1792673290.6245866, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 37.45"}
+{"at": 1792673295.6439006, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 49.09"}
+{"at": 1792673300.6631787, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792673305.6825116, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "25, 18936, 185.30"}
+{"at": 1792673310.702076, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "94, 18936, 181.80"}
+{"at": 1792673315.7215269, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "33, 18936, 164.19"}
+{"at": 1792673320.7408886, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792673325.7603683, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 147.98"}
+{"at": 1792673330.7799745, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792673335.7994156, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 46.66"}
+{"at": 1792673340.8190854, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792673345.8384051, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792673350.858503, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "94, 18936, 176.37"}
+{"at": 1792673355.8780067, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 47.15"}
+{"at": 1792673360.897588, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 46.66"}
+{"at": 1792673365.9195557, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "15, 18936, 48.12"}
+{"at": 1792673370.9390507, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792673375.9588947, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792673380.9786375, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792673386.005762, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 47.63"}
+{"at": 1792673391.026549, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "8, 18936, 47.60"}
+{"at": 1792673396.046496, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "71, 18936, 161.78"}
+{"at": 1792673401.0666728, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "73, 18936, 164.94"}
+{"at": 1792673406.0867245, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "74, 18936, 164.56"}
+{"at": 1792673411.107373, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "73, 18936, 116.17"}
+{"at": 1792673416.1282287, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "74, 18936, 159.85"}
+{"at": 1792673421.14924, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "73, 18936, 146.43"}
+{"at": 1792673426.1696265, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "73, 18936, 158.99"}
+{"at": 1792673431.189294, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "72, 18936, 161.30"}
+{"at": 1792673436.209107, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "68, 18936, 161.67"}
+{"at": 1792673441.228824, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "19, 18936, 51.96"}
+{"at": 1792673446.248338, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "88, 18936, 144.41"}
+{"at": 1792673451.2679324, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792673456.287747, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "72, 18936, 175.17"}
+{"at": 1792673461.3099258, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "71, 18936, 150.20"}
+{"at": 1792673466.3296342, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "53, 18936, 51.96"}
+{"at": 1792673471.3494322, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 50.99"}
+{"at": 1792673476.3693974, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 50.51"}
+{"at": 1792673481.3888652, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "93, 18936, 179.15"}
+{"at": 1792673486.4087043, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "35, 18936, 51.96"}
+{"at": 1792673491.428567, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "55, 18936, 126.72"}
+{"at": 1792673496.44849, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792673501.467937, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792673506.4881892, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.60"}
+{"at": 1792673511.507753, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792673516.5274765, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792673521.5474749, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "17, 18936, 49.05"}
+{"at": 1792673526.5669615, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "93, 18936, 183.98"}
+{"at": 1792673531.586092, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792673536.605755, "phase": "running_round", "round": "05_serial", "group": ["gencache"], "gpu": "0, 18936, 36.97"}
+{"at": 1792673541.628699, "phase": "preparing_round", "round": "06_concurrent", "group": ["gencache"], "gpu": "0, 18936, 36.97"}
+{"at": 1792673546.652097, "phase": "preparing_round", "round": "06_concurrent", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792673551.671611, "phase": "preparing_round", "round": "06_concurrent", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792673556.6900492, "phase": "preparing_round", "round": "06_concurrent", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792673561.7100224, "phase": "preparing_round", "round": "06_concurrent", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792673566.730444, "phase": "preparing_round", "round": "06_concurrent", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792673571.7504542, "phase": "preparing_round", "round": "06_concurrent", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792673576.770868, "phase": "preparing_round", "round": "06_concurrent", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792673581.7912397, "phase": "preparing_round", "round": "06_concurrent", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792673586.811602, "phase": "preparing_round", "round": "06_concurrent", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792673591.8321104, "phase": "preparing_round", "round": "06_concurrent", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792673596.8513596, "phase": "preparing_round", "round": "06_concurrent", "group": ["gencache"], "gpu": "0, 18936, 36.48"}
+{"at": 1792673601.8710067, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "72, 18936, 176.14"}
+{"at": 1792673606.8916197, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 167.09"}
+{"at": 1792673611.9198158, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "13, 18936, 50.02"}
+{"at": 1792673616.939622, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "35, 18936, 49.54"}
+{"at": 1792673621.9587994, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "35, 18936, 187.96"}
+{"at": 1792673626.9800909, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 154.54"}
+{"at": 1792673632.008112, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 181.68"}
+{"at": 1792673637.0285823, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 185.66"}
+{"at": 1792673642.0504458, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 187.46"}
+{"at": 1792673647.0779557, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 186.75"}
+{"at": 1792673652.1003017, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 184.34"}
+{"at": 1792673657.1205933, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 190.96"}
+{"at": 1792673662.1412556, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 182.89"}
+{"at": 1792673667.1778665, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "52, 18936, 54.38"}
+{"at": 1792673672.1988142, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 191.93"}
+{"at": 1792673677.218811, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "8, 18936, 52.44"}
+{"at": 1792673682.2384539, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 187.10"}
+{"at": 1792673687.2650967, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "91, 18936, 172.40"}
+{"at": 1792673692.2845097, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "92, 18936, 185.66"}
+{"at": 1792673697.3063688, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 187.71"}
+{"at": 1792673702.326654, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 160.81"}
+{"at": 1792673707.353536, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 50.54"}
+{"at": 1792673712.375843, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "15, 18936, 48.57"}
+{"at": 1792673717.4021966, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "89, 18936, 54.87"}
+{"at": 1792673722.422002, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "92, 18936, 168.05"}
+{"at": 1792673727.4432015, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 181.32"}
+{"at": 1792673732.4629908, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 175.29"}
+{"at": 1792673737.4835227, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "40, 18936, 219.06"}
+{"at": 1792673742.5035489, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "93, 18936, 183.25"}
+{"at": 1792673747.5224962, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 194.33"}
+{"at": 1792673752.5429718, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 51.48"}
+{"at": 1792673757.5702333, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "37, 18936, 157.06"}
+{"at": 1792673762.5902953, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 49.05"}
+{"at": 1792673767.610673, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 50.06"}
+{"at": 1792673772.6308746, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 50.02"}
+{"at": 1792673777.65771, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 50.02"}
+{"at": 1792673782.6808019, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "66, 18936, 157.43"}
+{"at": 1792673787.7012603, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "72, 18936, 164.67"}
+{"at": 1792673792.721143, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "73, 18936, 167.94"}
+{"at": 1792673797.7410035, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "72, 18936, 168.42"}
+{"at": 1792673802.7609785, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "74, 18936, 162.85"}
+{"at": 1792673807.780804, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "72, 18936, 175.77"}
+{"at": 1792673812.8010032, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "68, 18936, 175.54"}
+{"at": 1792673817.8323472, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "72, 18936, 151.64"}
+{"at": 1792673822.852158, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "72, 18936, 174.09"}
+{"at": 1792673827.8716571, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 51.48"}
+{"at": 1792673832.8912385, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "90, 18936, 143.92"}
+{"at": 1792673837.9106002, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 49.09"}
+{"at": 1792673842.9333694, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "73, 18936, 165.27"}
+{"at": 1792673847.9559479, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "71, 18936, 151.06"}
+{"at": 1792673852.9759338, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "73, 18936, 183.98"}
+{"at": 1792673857.995162, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 51.48"}
+{"at": 1792673863.0147667, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 50.51"}
+{"at": 1792673868.0347226, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "95, 18936, 172.40"}
+{"at": 1792673873.0618546, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 51.48"}
+{"at": 1792673878.0813286, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "94, 18936, 176.14"}
+{"at": 1792673883.1010044, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792673888.1216764, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792673893.142048, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792673898.161425, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.57"}
+{"at": 1792673903.180935, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.12"}
+{"at": 1792673908.2007291, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "69, 18936, 49.09"}
+{"at": 1792673913.2203615, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 178.67"}
+{"at": 1792673918.2403083, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 48.08"}
+{"at": 1792673923.260169, "phase": "running_round", "round": "06_concurrent", "group": ["attrsc", "gptcache", "cortex", "krites", "vcache", "gencache"], "gpu": "0, 18936, 36.48"}

@@ -1,0 +1,88 @@
+{
+  "executed_at": "2026-10-21T14:56:48.495862+00:00",
+  "definitions": {
+    "population": "All cleaned QA rows; tie chooses A and both_bad emits A/B; no quality filter.",
+    "semantic": "qwen3-embedding:8b query cosine > 0.8; self row excluded.",
+    "equivalent": "Among semantic neighbors, answer cosine >= 0.8; embedding proxy, not human validation.",
+    "inherited": "Existing canonical query label copied to every QA row with identical prompt text.",
+    "actual": "Recomputed answer cosine for each row's actual selected answer over the reconstructed source semantic graph.",
+    "unique": "Exact question text deduplication; canonical answer is the first source row.",
+    "scope": "No search for equivalent answers outside the query-similarity graph."
+  },
+  "source_raw_rows": 135634,
+  "qa_rows": {
+    "denominator": 151346,
+    "metrics": {
+      "inherited_equivalent_label": {
+        "count": 19150,
+        "percent": 12.653125949810368
+      },
+      "semantic_distinct_query": {
+        "count": 39719,
+        "percent": 26.24383862143697
+      },
+      "semantic_including_exact_duplicates": {
+        "count": 65176,
+        "percent": 43.06423691409089
+      },
+      "actual_equivalent_distinct_query": {
+        "count": 19988,
+        "percent": 13.20682409842348
+      },
+      "actual_equivalent_exact_duplicate": {
+        "count": 30464,
+        "percent": 20.128711693734886
+      },
+      "actual_equivalent_including_exact_duplicates": {
+        "count": 43183,
+        "percent": 28.532633832410504
+      }
+    }
+  },
+  "unique_queries_canonical_answer": {
+    "denominator": 128750,
+    "metrics": {
+      "inherited_equivalent_label": {
+        "count": 14314,
+        "percent": 11.117669902912622
+      },
+      "semantic_distinct_query": {
+        "count": 30983,
+        "percent": 24.064466019417477
+      },
+      "semantic_including_exact_duplicates": {
+        "count": 42580,
+        "percent": 33.07184466019418
+      }
+    }
+  },
+  "source_pair_counts": {
+    "all": 495809,
+    "distinct_query": 461948,
+    "exact_duplicate": 33861,
+    "equivalent_all": 142808,
+    "equivalent_distinct_query": 119033,
+    "equivalent_exact_duplicate": 23775
+  },
+  "label_transfer": {
+    "inherited_positive_changed_answer": 4787,
+    "inherited_positive_same_answer": 14363,
+    "both_positive": 18598,
+    "inherited_only": 552,
+    "actual_only": 1390
+  },
+  "validation": {
+    "canonical_pair_labels_match": true,
+    "canonical_max_answer_score_error": 0.0,
+    "source_pair_counts_match": true,
+    "source_hashes_match_manifest": true,
+    "all_row_flags_match_original_mining": true,
+    "original_negative_pairs": 353001,
+    "positive_pairs_from_degree_subtraction": 142808
+  },
+  "sha256": {
+    "data/lmarena_arena_human_preference_140k_qa/train.parquet": "15cf9263badea06bbb8d8405c8806fce61998db507688b4e2e4b418b5ff62d86",
+    "data/attrsc_LMArena/train.parquet": "8d629621f87532715824541a03c63d1f211e3aecc1810f325ea7882520d216b1",
+    "data/attrsc_LMArena/semantic_pairs.parquet": "c7aacac6a428f79680b5ccede2d2c04b52489419a5f1d323d172b9936709ecc7"
+  }
+}

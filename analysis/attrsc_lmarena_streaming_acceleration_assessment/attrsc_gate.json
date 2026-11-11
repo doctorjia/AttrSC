@@ -1,0 +1,52 @@
+[
+  {
+    "text_sha256": "171d535082f90a8b6b5da028d718df623799cc089b74bb9152ea374119c553db",
+    "entries": 9334,
+    "candidates": 7228,
+    "decomposition_seconds": 3.1693883575499058,
+    "gate_seconds": 0.0622570076957345,
+    "scalar_cosine_seconds": 0.08911189716309309,
+    "matrix_cosine_seconds_excluding_matrix_creation": 0.010446419008076191,
+    "max_cosine_delta": 2.980232238769531e-07
+  },
+  {
+    "text_sha256": "8ed2486d5f35709a4428d4192e7de29ab4c5389b33e3017e224dcb85ff29a8a5",
+    "entries": 9334,
+    "candidates": 4653,
+    "decomposition_seconds": 0.031176969408988953,
+    "gate_seconds": 0.11636611167341471,
+    "scalar_cosine_seconds": 0.05138939153403044,
+    "matrix_cosine_seconds_excluding_matrix_creation": 0.006406147964298725,
+    "max_cosine_delta": 1.7881393432617188e-07
+  },
+  {
+    "text_sha256": "bf91f416984e372e98750d6fd890f82d4b927c3423c4bd242790c33c8e02077f",
+    "entries": 9334,
+    "candidates": 9334,
+    "decomposition_seconds": 0.010832741856575012,
+    "gate_seconds": 0.022493465803563595,
+    "scalar_cosine_seconds": 0.10331762209534645,
+    "matrix_cosine_seconds_excluding_matrix_creation": 0.012935454025864601,
+    "max_cosine_delta": 2.086162567138672e-07
+  },
+  {
+    "text_sha256": "4fff44ed5d4136b77e5a5455e4a1154f0d69eaff5db37b061018a2360c64413b",
+    "entries": 9334,
+    "candidates": 9334,
+    "decomposition_seconds": 0.015112348832190037,
+    "gate_seconds": 0.025229953229427338,
+    "scalar_cosine_seconds": 0.11111727636307478,
+    "matrix_cosine_seconds_excluding_matrix_creation": 0.013347167521715164,
+    "max_cosine_delta": 6.556510925292969e-07
+  },
+  {
+    "text_sha256": "3543bb3fb6f89cf8899466e384428622b661ce79828a06a2cfef9fd4e368ccff",
+    "entries": 9334,
+    "candidates": 9334,
+    "decomposition_seconds": 0.009963314980268478,
+    "gate_seconds": 0.04003993421792984,
+    "scalar_cosine_seconds": 0.10905984975397587,
+    "matrix_cosine_seconds_excluding_matrix_creation": 0.013926016166806221,
+    "max_cosine_delta": 3.5762786865234375e-07
+  }
+]

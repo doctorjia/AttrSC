@@ -6,7 +6,7 @@ REPO_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 PREPARE="${REPO_DIR}/scripts/prepare_attrsc_lmarena_cache_evaluation.py"
 DRIVER="${REPO_DIR}/scripts/eval_lmarena_hard_negative_caches.py"
 
-SOURCE_DIR="${SOURCE_DIR:-${REPO_DIR}/data/attrsc_LMArena}"
+SOURCE_DIR="${SOURCE_DIR:-${REPO_DIR}/data/AnswerReuse-Arena}"
 DATA_DIR="${DATA_DIR:-${SOURCE_DIR}/evaluation}"
 OUT_DIR="${OUT_DIR:-${REPO_DIR}/results/attrsc_lmarena_six_caches}"
 SHARED_DIR="${SHARED_DIR:-${OUT_DIR}/shared}"

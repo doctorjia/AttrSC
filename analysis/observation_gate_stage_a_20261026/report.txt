@@ -1,0 +1,47 @@
+步骤 A：完整日志诊断
+完成时间：2026-10-26T23:07:22.156811+08:00
+完整运行 7 次；请求记录 226,384 条；诊断耗时 24.30 秒。
+门槛为 4 次真实反馈 + 2 个合成观测；限制复用，不限制初始写入。
+
+vCache historical / 30,983 queries x 3 seeds
+  观测不足请求：75,524/92,949 = 81.25%
+  正确候选受阻：17,362/21,189 = 81.94%
+  最终未成熟条目：65,094/71,329 = 91.26%
+  前20%插入条目的最终未成熟比例：73.27%
+  平均/中位真实反馈：1.290/1.0
+  正确 HIT / 全部请求：493/92,949 = 0.530%
+  命中内错误率：46.65%；错误 HIT / 请求：0.464%
+
+MVR frozen / 30,285 queries x 3 seeds
+  观测不足请求：75,817/90,855 = 83.45%
+  正确候选受阻：15,345/18,665 = 82.21%
+  最终未成熟条目：65,250/71,712 = 90.99%
+  前20%插入条目的最终未成熟比例：71.04%
+  平均/中位真实反馈：1.254/1.0
+  正确 HIT / 全部请求：435/90,855 = 0.479%
+  命中内错误率：52.35%；错误 HIT / 请求：0.526%
+
+vCache streaming-v2 / 42,580 queries x 1 seed
+  观测不足请求：33,909/42,580 = 79.64%
+  正确候选受阻：5,666/7,108 = 79.71%
+  最终未成熟条目：32,124/35,239 = 91.16%
+  前20%插入条目的最终未成熟比例：73.55%
+  平均/中位真实反馈：1.196/0.0
+  正确 HIT / 全部请求：186/42,580 = 0.437%
+  命中内错误率：55.61%；错误 HIT / 请求：0.547%
+
+解释边界：
+这些是不同数据范围/协议的描述性诊断，不是方法排名。
+观测不足且候选正确不等于降低门槛后一定命中；尚未执行 B/C。
+新版 vCache MISS 的 score 是生成答案的评分，不能作为候选标签；本诊断由原生条件插入重建候选反馈。
+新版 MVR 在线训练及其他未完成/非默认运行仅列入 run_inventory.csv，不混入完整流统计。
+成熟时间对未成熟条目右删失；同时给出早期插入队列和固定1000/5000请求随访。
+答案等价性是向量阈值代理；delta 不是命中内错误率的直接上界。
+
+复现（使用新目录）：
+/root/miniforge3/envs/mvr-cache/bin/python /root/AttrSC/analysis/observation_gate_stage_a_20261026/run_analysis.py --out /tmp/observation-gate-stage-a-rerun
+
+文件：summary.json（含口径、校验和限制）；per_run.csv；pooled_summary.csv；
+events.parquet（逐请求）；entries.parquet（逐条目）；stream_deciles.csv；entry_cohorts.csv；
+observation_bins.csv；entry_feedback_histogram.csv；request_partition.csv；population_context.csv；
+source_manifest.json（输入哈希）；source_preview.csv；两张图的PNG/PDF版本。

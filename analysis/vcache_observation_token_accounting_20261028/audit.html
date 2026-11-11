@@ -1,0 +1,225 @@
+<!doctype html><html><head><meta charset="utf-8"><title>vCache accounting audit</title><style>body{font:16px system-ui;max-width:1040px;margin:24px auto;line-height:1.6}pre{white-space:pre-wrap;font-size:12px}table{border-collapse:collapse;font-size:12px;width:auto;max-width:100%}th,td{padding:6px;border-bottom:1px solid #ccc;overflow-wrap:anywhere}section{margin-bottom:20px}</style></head><body><section><h1>vCache 实际 token 账目核验</h1><p>仅使用 AttrSC_LMArena streaming v2 已记录结果，不估算替换成 LLM-as-judge 的成本。门槛 4 的 seed 42 完整，其正确命中节省为 118,321 token，实际额外生成式 LLM token 为 0。</p></section><section><h2>口径与来源</h2><p>本笔记是逐事件账目的可复核伴随材料。节省沿用实验中的 `counterfactual_canonical_replay` token 估算，并非真实调用账单；实际 judge 调用为零。门槛前按每个条目的事前观测数定义。门槛 2、8、16 缺少有效运行，不能补零。源文件 SHA256、字段定义及所有断言结果保存在 summary.json。</p></section><section><details><summary>Code</summary><pre>from pathlib import Path
+import contextlib, io, runpy, pandas as pd
+folder = Path(&#x27;/root/AttrSC/analysis/vcache_observation_token_accounting_20261028&#x27;)
+with contextlib.redirect_stdout(io.StringIO()):
+    result = runpy.run_path(str(folder / &#x27;analyze.py&#x27;))[&#x27;main&#x27;]()
+assert all(x[&#x27;events_reconcile_with_result&#x27;] for x in result[&#x27;validation&#x27;])
+print(f&quot;Validated {len(result[&#x27;validation&#x27;])} positive-length actual runs.&quot;)</pre></details><pre>Validated 4 positive-length actual runs.
+</pre></section><section><h2>实际运行账目</h2><p>不同长度的前缀分别保留，不计算跨门槛优劣。</p></section><section><details><summary>Code</summary><pre>accounts = pd.read_csv(folder / &#x27;actual_token_accounts.csv&#x27;)
+accounts[[&#x27;gate&#x27;,&#x27;seed&#x27;,&#x27;status&#x27;,&#x27;requests&#x27;,&#x27;pre_gate_feedback_observations&#x27;,&#x27;pre_gate_actual_judge_tokens&#x27;,&#x27;pre_gate_avoided_tokens&#x27;,&#x27;gross_avoided_tokens&#x27;,&#x27;correct_hit_avoided_tokens&#x27;]].rename(columns={&#x27;gate&#x27;:&#x27;门槛&#x27;,&#x27;seed&#x27;:&#x27;种子&#x27;,&#x27;status&#x27;:&#x27;状态&#x27;,&#x27;requests&#x27;:&#x27;查询数&#x27;,&#x27;pre_gate_feedback_observations&#x27;:&#x27;门槛前反馈&#x27;,&#x27;pre_gate_actual_judge_tokens&#x27;:&#x27;门槛前judge&#x27;,&#x27;pre_gate_avoided_tokens&#x27;:&#x27;门槛前节省&#x27;,&#x27;gross_avoided_tokens&#x27;:&#x27;全部HIT绕过&#x27;,&#x27;correct_hit_avoided_tokens&#x27;:&#x27;正确HIT节省&#x27;})</pre></details><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>门槛</th>
+      <th>种子</th>
+      <th>状态</th>
+      <th>查询数</th>
+      <th>门槛前反馈</th>
+      <th>门槛前judge</th>
+      <th>门槛前节省</th>
+      <th>全部HIT绕过</th>
+      <th>正确HIT节省</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>4</td>
+      <td>42</td>
+      <td>complete</td>
+      <td>42580</td>
+      <td>33909</td>
+      <td>0</td>
+      <td>0</td>
+      <td>342752</td>
+      <td>118321</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>4</td>
+      <td>43</td>
+      <td>interrupted</td>
+      <td>32325</td>
+      <td>25529</td>
+      <td>0</td>
+      <td>0</td>
+      <td>234049</td>
+      <td>76339</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>4</td>
+      <td>44</td>
+      <td>failed</td>
+      <td>16</td>
+      <td>15</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>1</td>
+      <td>42</td>
+      <td>interrupted</td>
+      <td>212</td>
+      <td>82</td>
+      <td>0</td>
+      <td>0</td>
+      <td>2014</td>
+      <td>0</td>
+    </tr>
+  </tbody>
+</table>
+</div></section><section><h2>可用性检查</h2></section><section><details><summary>Code</summary><pre>inventory = pd.read_csv(folder / &#x27;run_inventory.csv&#x27;)
+inventory.groupby(&#x27;gate&#x27;).agg(jobs=(&#x27;gate&#x27;,&#x27;size&#x27;), recorded_requests=(&#x27;recorded_requests&#x27;,&#x27;sum&#x27;))</pre></details><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>jobs</th>
+      <th>recorded_requests</th>
+    </tr>
+    <tr>
+      <th>gate</th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>1</th>
+      <td>6</td>
+      <td>212</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>6</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>6</td>
+      <td>74921</td>
+    </tr>
+    <tr>
+      <th>8</th>
+      <td>6</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>16</th>
+      <td>6</td>
+      <td>0</td>
+    </tr>
+  </tbody>
+</table>
+</div></section><section><h2>原始事件投影</h2><p>只展示前五条安全字段；不包含提示词或答案文本。</p></section><section><details><summary>Code</summary><pre>pd.read_csv(folder / &#x27;source_preview.csv&#x27;)</pre></details><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>position</th>
+      <th>candidate_entry_id</th>
+      <th>prior_real_observations</th>
+      <th>kind</th>
+      <th>baseline_input_tokens</th>
+      <th>baseline_output_tokens</th>
+      <th>recorded_extra_llm_tokens</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>0</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>miss</td>
+      <td>632</td>
+      <td>748</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>1</td>
+      <td>vcache:0</td>
+      <td>0.0</td>
+      <td>miss</td>
+      <td>60</td>
+      <td>1911</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>2</td>
+      <td>vcache:1</td>
+      <td>0.0</td>
+      <td>miss</td>
+      <td>36</td>
+      <td>386</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>3</td>
+      <td>vcache:2</td>
+      <td>0.0</td>
+      <td>miss</td>
+      <td>26</td>
+      <td>83</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>4</td>
+      <td>vcache:3</td>
+      <td>0.0</td>
+      <td>miss</td>
+      <td>16</td>
+      <td>1496</td>
+      <td>0</td>
+    </tr>
+  </tbody>
+</table>
+</div></section><section><h2>结论边界</h2><p>非零真实观测门槛并不指定标签生成方法。本实验通过答案向量余弦相似度阈值 0.8 产生标签。未达该运行真实门槛的条目不能 HIT，因此这部分的已记录缓存节省为 0。完整 seed 42 的 33,909 次门槛前反馈没有 judge token；全程正确 HIT 的 118,321 token 节省来自达到门槛以后的请求。Embedding 和拟合成本不等于零，但不计入生成式 judge token。</p></section></body></html>

@@ -57,18 +57,18 @@ def _write_source(path: Path) -> None:
 def test_prepare_evaluation_is_lossless_and_accepted_by_six_cache_driver(
     tmp_path: Path,
 ) -> None:
-    source = tmp_path / "attrsc_LMArena"
+    source = tmp_path / "AnswerReuse-Arena"
     evaluation = source / "evaluation"
     _write_source(source)
 
     manifest = prepare_evaluation(source, evaluation)
 
-    assert manifest["benchmark"] == "attrsc_LMArena-unique-semantic-pairs"
+    assert manifest["benchmark"] == "AnswerReuse-Arena-unique-semantic-pairs"
     assert manifest["counts"]["unique_queries"] == 3
     assert manifest["counts"]["primary_evaluable_query_pairs"] == 2
     assert manifest["counts"]["primary_equivalent_pairs"] == 1
     assert manifest["counts"]["primary_non_equivalent_pairs"] == 1
-    assert prepared_benchmark(evaluation) == "attrsc_LMArena-unique-semantic-pairs"
+    assert prepared_benchmark(evaluation) == "AnswerReuse-Arena-unique-semantic-pairs"
 
     validated = validate_prepared_data(evaluation)
     assert validated == manifest

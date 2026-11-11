@@ -1,0 +1,7 @@
+series,seed,requests,observation_counts_match_stage_a,original_miss_only_updates,nested_gate_probability_monotonicity,native_scalar_parity_cases,mvr_saved_default_tau_checks,historical_action_replay,mvr_action_mismatches
+vcache_historical,42,30983,True,True,True,42,0,unavailable: original vCache RNG state/seed was not recorded,
+vcache_historical,43,30983,True,True,True,42,0,unavailable: original vCache RNG state/seed was not recorded,
+vcache_historical,44,30983,True,True,True,42,0,unavailable: original vCache RNG state/seed was not recorded,
+mvr_frozen,42,30285,True,True,True,42,5129,exact seeded RNG match,0.0
+mvr_frozen,43,30285,True,True,True,42,4880,exact seeded RNG match,0.0
+mvr_frozen,44,30285,True,True,True,42,5026,exact seeded RNG match,0.0

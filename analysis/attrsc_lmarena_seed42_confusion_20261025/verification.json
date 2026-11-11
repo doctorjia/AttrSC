@@ -1,0 +1,72 @@
+{
+  "passed": true,
+  "at": 1792893930.8121681,
+  "checks": {
+    "attrsc": {
+      "all_fn_witnesses_checked": 3304,
+      "independent_exhaustive_tn_spot_checks": 16,
+      "all_rows_and_counts_checked": 42580
+    },
+    "gptcache": {
+      "all_fn_witnesses_checked": 2766,
+      "independent_exhaustive_tn_spot_checks": 16,
+      "all_rows_and_counts_checked": 42580
+    }
+  },
+  "protected_files_unchanged": {
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/campaign.json": true,
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/control.json": true,
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/attrsc/6bd991da3939/seed_42/result.json": true,
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/attrsc/6bd991da3939/seed_42/events.jsonl": true,
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/attrsc/6bd991da3939/seed_42/billing.jsonl": true,
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/gptcache/6bd991da3939/seed_42/result.json": true,
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/gptcache/6bd991da3939/seed_42/events.jsonl": true,
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/gptcache/6bd991da3939/seed_42/billing.jsonl": true,
+    "/root/AttrSC/analysis/attrsc_lmarena_seed42_confusion_20261025/answer_vectors.npy": true
+  },
+  "live_campaign_progress": {
+    "cortex/6bd991da3939/seed_42": {
+      "requests_before": 23106,
+      "requests_after": 23162,
+      "status_after": "running",
+      "same_pid": true
+    },
+    "gencache/8d6402cb6067/seed_42": {
+      "requests_before": 12621,
+      "requests_after": 12653,
+      "status_after": "running",
+      "same_pid": true
+    },
+    "krites/aadf681251dd/seed_42": {
+      "requests_before": 25274,
+      "requests_after": 25326,
+      "status_after": "running",
+      "same_pid": true
+    },
+    "mvr_cache_online/c322f34cd09e/seed_42": {
+      "requests_before": 18352,
+      "requests_after": 18382,
+      "status_after": "running",
+      "same_pid": true
+    },
+    "vcache/7c71ce334690/seed_42": {
+      "requests_before": 38989,
+      "requests_after": 39126,
+      "status_after": "running",
+      "same_pid": true
+    },
+    "attrsc/6bd991da3939/seed_43": {
+      "requests_before": 11875,
+      "requests_after": 12104,
+      "status_after": "running",
+      "same_pid": true
+    },
+    "gptcache/6bd991da3939/seed_43": {
+      "requests_before": 15761,
+      "requests_after": 15995,
+      "status_after": "running",
+      "same_pid": true
+    }
+  },
+  "tests": "12 focused unit tests passed; independent scalar oracle agrees across three block layouts"
+}

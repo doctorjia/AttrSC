@@ -1,0 +1,34 @@
+diff --git a/mvr-cache/vcache/inference_engine/strategies/vllm.py b/mvr-cache/vcache/inference_engine/strategies/vllm.py
+--- a/mvr-cache/vcache/inference_engine/strategies/vllm.py
++++ b/mvr-cache/vcache/inference_engine/strategies/vllm.py
+@@ -1,9 +1,10 @@
+ import logging
+ import os
+-from typing import Any, Dict, List, Optional
++from typing import TYPE_CHECKING, Any, Dict, List, Optional
+ 
+ import torch
+-from vllm import LLM, RequestOutput, SamplingParams
++if TYPE_CHECKING:
++    from vllm import LLM, RequestOutput, SamplingParams
+ 
+ from vcache.inference_engine.inference_engine import InferenceEngine
+ 
+@@ -109,6 +110,8 @@ class VLLMInferenceEngine(InferenceEngine):
+     def _initialize_engine(self) -> None:
+         """Initialize the vLLM LLM engine with configured parameters."""
++        from vllm import LLM, SamplingParams
++
+         logger.info(f"Initializing vLLM engine with model: {self.model_name}")
+ 
+         llm_kwargs: Dict[str, Any] = {
+             "model": self.model_name,
+@@ -271,6 +274,8 @@ class VLLMInferenceEngine(InferenceEngine):
+         Args:
+             **kwargs: Sampling parameters to update (temperature, top_p, max_tokens, etc.)
+         """
++        from vllm import SamplingParams
++
+ 
+         for key, value in kwargs.items():
+             if hasattr(self, key):

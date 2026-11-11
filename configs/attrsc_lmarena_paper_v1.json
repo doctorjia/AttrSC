@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "protocol_id": "attrsc_lmarena_paper_v1",
+  "scope": "P0 freeze and data/evaluation contract; runtime and selector not implemented here",
+  "methods": [
+    "gptcache",
+    "filtered_gptcache",
+    "gencache",
+    "cortex",
+    "krites",
+    "vcache",
+    "mvr_cache_online",
+    "attrsc"
+  ],
+  "representations": {
+    "shared_query_encoder": "qwen3-embedding:8b",
+    "dimensions": 4096,
+    "digest": "64b933495768fbd3b87c20583d379728a07471e0c66733a9df87cd1901b3c44b",
+    "input": "query only; context remains available to backend and judges",
+    "normalization": "L2, float32, 4096 dimensions",
+    "exception": "mvr_cache_online retains native frozen BGE token representation; environment acceptance remains M2"
+  },
+  "data": {
+    "selected_count": 42580,
+    "canonical_answer": "retain original lowest source_row_id and selected_side, including both_bad",
+    "eligibility_priority": [
+      "source_mapping_error",
+      "unsupported_target_content",
+      "unsupported_reference_content",
+      "unavailable_context",
+      "malformed_conversation"
+    ],
+    "unknown_reference_quality": "not an exclusion; NOT_SCORED until independent judgment",
+    "groups": "transitive source battle ID + evaluation_session_id + NFKC/casefold/whitespace normalized exact final query across ALL QA rows, including unselected rows",
+    "no_semantic_graph_grouping": true,
+    "split_seed": 20261105,
+    "calibration_group_fraction": 0.2,
+    "group_assignment": "sorted group IDs, PCG64 permutation, first floor(0.2 * groups) calibration",
+    "calibration_order_seeds": [
+      142,
+      143,
+      144
+    ],
+    "test_order_seeds": [
+      42,
+      43,
+      44
+    ],
+    "order": "PCG64(seed).permutation(sorted original eligible query IDs in split)",
+    "retain_zero_neighbor_queries": true,
+    "temporal_reference": "retain source timestamp without inventing timezone or factual evidence",
+    "application_scope": "general conversational assistant; explicit target/context instructions govern"
+  },
+  "baseline": {
+    "model": "qwen3.5:9b",
+    "model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+    "tokenizer_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+    "input": "tokenizer.apply_chat_template(context + user(query), add_generation_prompt=True, enable_thinking=False)",
+    "output": "tokenizer.encode(full canonical replay answer, add_special_tokens=False); no cap; no added EOS",
+    "b_i": "input_tokens + output_tokens",
+    "kind": "counterfactual token workload estimate, not a measured generation receipt"
+  },
+  "evaluation": {
+    "rubric_id": "answer_validity_v1",
+    "verdicts": [
+      "valid",
+      "invalid",
+      "unresolved"
+    ],
+    "primary_judge": {
+      "model": "qwen3.5:9b",
+      "digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7"
+    },
+    "secondary_judge": {
+      "model": "llama3.1:8b",
+      "digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e"
+    },
+    "decode": {
+      "temperature": 0,
+      "seed": 20261105,
+      "num_ctx": 32768,
+      "num_predict": 1024,
+      "thinking": false
+    },
+    "max_retries": 2,
+    "context_overflow": "unresolved; never silently truncate",
+    "missing_or_malformed_verdict": "unresolved after finite retries; retain all attempts and usage",
+    "reference_status_before_scoring": "NOT_SCORED (distinct from adjudicated unresolved)",
+    "online_feedback_access": "policy-specific paid verification or post-MISS only; offline labels never visible to policy",
+    "human_audit": "two independent blinded reviewers, third adjudicator; train rubric on calibration only",
+    "audit_design": "probability sample across 8 methods + no-cache; pi_i > 0; event-to-deduplicated-task mapping retained",
+    "audit_budget": "determine from calibration residual variance and paired precision before test scoring",
+    "uncertainty": "2000 source-group paired bootstrap replicates; honor strata and inclusion probabilities",
+    "unresolved": "conservative/optimistic bounds; identical served/reference task contributes exactly zero to paired quality difference"
+  },
+  "downstream_requirements": {
+    "epsilon": [
+      0.01,
+      0.02,
+      0.05
+    ],
+    "quality_delta_min": -0.01,
+    "selection": "calibration only; H > 0; conservative point estimates; maximize S_valid; pooled numerators/denominators",
+    "fresh_state_per_order": true,
+    "capacity": 1000,
+    "eviction": true,
+    "test_launch": "requires verified data bundle plus M2 runtime, independent judging, audit and selector acceptance",
+    "eviction_policy": "native_default_or_lru"
+  }
+}

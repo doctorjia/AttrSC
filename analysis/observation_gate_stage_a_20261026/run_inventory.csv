@@ -1,0 +1,19 @@
+run_id,method,status,requests,min_real_observations,delta,selected,reason
+vcache/064d6c97cdcc/seed_42,vcache,failed,0,16,0.01,False,incomplete and/or nondefault; excluded from Stage A totals
+vcache/28fa04a093c7/seed_42,vcache,failed,0,0,0.01,False,incomplete and/or nondefault; excluded from Stage A totals
+vcache/4357e1be20c2/seed_42,vcache,failed,0,1,0.01,False,incomplete and/or nondefault; excluded from Stage A totals
+vcache/4c9d31d2b045/seed_42,vcache,interrupted,212,1,0.02,False,incomplete and/or nondefault; excluded from Stage A totals
+vcache/7c71ce334690/seed_42,vcache,complete,42580,4,0.02,True,completed default
+vcache/7c71ce334690/seed_43,vcache,interrupted,20001,4,0.02,False,incomplete and/or nondefault; excluded from Stage A totals
+vcache/7c71ce334690/seed_44,vcache,failed,16,4,0.02,False,incomplete and/or nondefault; excluded from Stage A totals
+vcache/91d5c21cc08f/seed_42,vcache,failed,0,4,0.01,False,incomplete and/or nondefault; excluded from Stage A totals
+vcache/d01972d61786/seed_42,vcache,failed,0,2,0.01,False,incomplete and/or nondefault; excluded from Stage A totals
+vcache/d972ebbe1b2f/seed_42,vcache,failed,503,0,0.02,False,incomplete and/or nondefault; excluded from Stage A totals
+vcache/ea5a4a845054/seed_42,vcache,failed,0,8,0.01,False,incomplete and/or nondefault; excluded from Stage A totals
+mvr_cache_online/c322f34cd09e/seed_42,mvr_cache_online,interrupted,23631,4,0.02,False,incomplete and/or nondefault; excluded from Stage A totals
+vcache_historical/seed_42,vcache_historical,complete,30983,4,0.02,True,completed default
+mvr_frozen/seed_42,mvr_frozen,complete,30285,4,0.02,True,completed default
+vcache_historical/seed_43,vcache_historical,complete,30983,4,0.02,True,completed default
+mvr_frozen/seed_43,mvr_frozen,complete,30285,4,0.02,True,completed default
+vcache_historical/seed_44,vcache_historical,complete,30983,4,0.02,True,completed default
+mvr_frozen/seed_44,mvr_frozen,complete,30285,4,0.02,True,completed default

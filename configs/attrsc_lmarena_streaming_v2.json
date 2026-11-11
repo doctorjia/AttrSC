@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "protocol_id": "attrsc_lmarena_streaming_v2",
+  "implementation_scope": "P1_protocol_and_data; runtime_engine_and_adapters_pending",
+  "dataset": {
+    "name": "AnswerReuse-Arena",
+    "source_directory": "data/AnswerReuse-Arena",
+    "expected": {
+      "queries": 42580,
+      "pairs": 256993,
+      "positive_pairs": 61417,
+      "negative_pairs": 195576,
+      "isolated_queries": 11597
+    },
+    "canonical_answer_column": "response_gpt-4.1-nano",
+    "canonical_answer_provenance": "Original Arena canonical response; column name is not generating-model provenance",
+    "query_pair_threshold_exclusive": 0.8,
+    "answer_equivalence_threshold_inclusive": 0.8,
+    "equivalence_embedding_model": "qwen3-embedding:8b",
+    "equivalence_embedding_dimensions": 4096,
+    "missing_pair_label": "unknown; evaluate answer cosine on demand, never assume negative",
+    "pair_graph_access": "evaluator_audit_only; never training data or admission features"
+  },
+  "stream": {
+    "seeds": [42, 43, 44],
+    "permutation": "numpy.Generator(PCG64(seed)).permutation(sorted_query_ids)",
+    "passes_per_run": 1,
+    "score_from_position": 0,
+    "fresh_state_per_method_config_seed": true,
+    "extra_historical_qa": false,
+    "task_trained_checkpoint": false,
+    "frozen_generic_pretrained_models_allowed": true,
+    "event_order": ["decide", "score", "authorized_feedback", "update"],
+    "feedback": "miss_or_explicitly_paid_verification_only",
+    "unverified_hit_feedback": "none; evaluator score remains private",
+    "future_query_access": false,
+    "iteration_over_observed_replay": "allowed; all training work charged, stream itself is not replayed",
+    "miss_response": "canonical_answer_replay",
+    "inline_verification": "paid verification before returning a decision is allowed; commit learning only after scoring",
+    "update_visibility": "state for request t+1; never relabel or retroactively change request t"
+  },
+  "cache": {
+    "capacity_entries": null,
+    "eviction": "none",
+    "adapter_capacity_mapping": "explicit unlimited mapping required; never forward numeric zero blindly",
+    "memory_accounting": ["entries", "answer_bytes", "embedding_bytes", "index_bytes", "replay_bytes", "model_bytes", "peak_rss", "peak_vram"],
+    "finite_budget_sensitivity": "separate future protocol; not part of this main experiment"
+  },
+  "reporting": {
+    "reference_label": "reference_defaults_under_streaming_protocol",
+    "reference_note": "Defaults are pinned below; online adaptations are not unmodified upstream methods",
+    "include_every_request": true,
+    "metrics": ["correct_hits", "wrong_hits", "misses", "wrong_answers", "backend_calls", "verification_calls", "entry_admissions", "real_observations", "synthetic_anchors", "training_steps", "update_count", "training_stop_reason", "training_seconds", "reindex_seconds", "gpu_seconds", "latency_p50", "latency_p95", "memory", "net_correct_hit_token_savings"],
+    "wrong_hit_definition": "returned cache answer fails canonical-answer equivalence",
+    "wrong_answer_definition": "any returned answer fails canonical-answer equivalence; not factual correctness",
+    "cold_start": "included from request zero; additionally report cumulative and windowed curves",
+    "costs": {
+      "canonical_generation": "estimated counterfactual input/output token cost; replay has no live generator call",
+      "construction_and_verification": "measure actual requests, input/output tokens and time",
+      "training_and_reindex": "measure actual time, steps, device and memory; do not convert GPU work to fictitious tokens",
+      "net_correct_hit_token_savings": "sum estimated baseline tokens avoided by correct hits minus all actual extra construction/verification LLM tokens",
+      "shared_preprocessing": "report separately; charge method-specific embedding and model initialization",
+      "hyperparameter_search": "report all trial costs separately from selected-run costs"
+    }
+  },
+  "selection": {
+    "label": "best_in_hindsight_not_unbiased_test",
+    "max_configs_per_method": 12,
+    "same_seed_set_for_every_config": true,
+    "selection_unit": "one configuration per method across all three seeds",
+    "feasibility": "mean of per-seed wrong_hits / hits <= 0.02",
+    "zero_hit_error_rate_for_selection": 0.0,
+    "zero_hit_error_rate_for_reporting": "undefined; also show hits=0",
+    "objective": "maximize mean net_correct_hit_token_savings among feasible configurations",
+    "tie_break": "smaller mean GPU seconds, then lexicographic canonical JSON of parameters",
+    "no_feasible_configuration": "report infeasible; do not relax threshold",
+    "publish": "reference results, all trial settings, selected configuration, three-seed mean/std and cost-quality Pareto"
+  },
+  "methods": {
+    "attrsc": {
+      "variant": "existing typed hard gate with fixed cosine; not closed-form tau",
+      "parameters": {"cosine_threshold": 0.85},
+      "search_grid": {"cosine_threshold": [0.7, 0.75, 0.8, 0.82, 0.84, 0.85, 0.86, 0.88, 0.9, 0.92, 0.95, 0.98]},
+      "admission": "miss then insert"
+    },
+    "gptcache": {
+      "variant": "existing local SemanticCache baseline",
+      "parameters": {"cosine_threshold": 0.85},
+      "search_grid": {"cosine_threshold": [0.7, 0.75, 0.8, 0.82, 0.84, 0.85, 0.86, 0.88, 0.9, 0.92, 0.95, 0.98]},
+      "admission": "miss then insert"
+    },
+    "cortex": {
+      "variant": "existing Cortex wrapper",
+      "parameters": {"cosine_threshold": 0.85},
+      "search_grid": {"cosine_threshold": [0.7, 0.75, 0.8, 0.82, 0.84, 0.85, 0.86, 0.88, 0.9, 0.92, 0.95, 0.98]},
+      "admission": "miss then insert"
+    },
+    "krites": {
+      "variant": "streaming static-prefix and dynamic-cache adaptation",
+      "parameters": {"cosine_threshold": 0.85, "grey_zone_width": 0.03, "static_prefix_requests": 512},
+      "search_grid": {"cosine_threshold": [0.8, 0.85, 0.9, 0.95], "grey_zone_width": [0.0, 0.03, 0.06]},
+      "admission": "static cache from realized MISS answers at positions 0..511; freeze before position 512; later dynamic admissions use paid feedback",
+      "sigma_min": "cosine_threshold minus grey_zone_width",
+      "promotion": "visible only to subsequent requests; never retroactively count a hit"
+    },
+    "gencache": {
+      "variant": "native exemplar/program construction under sequential feedback",
+      "parameters": {"prompt_sim": 0.8, "output_sim": 0.75, "min_examples": 4, "validation_threshold": 0.5, "max_reflections": 3, "codegen_model": "qwen3.5:9b", "codegen_max_new_tokens": 2048},
+      "search_grid": {"prompt_sim": [0.75, 0.8, 0.85], "min_examples": [1, 2, 4, 8]},
+      "admission": "native conditional exemplar/program updates using authorized feedback only"
+    },
+    "vcache": {
+      "variant": "native verified Bayesian gate with configurable real-observation prerequisite",
+      "parameters": {"delta": 0.02, "min_real_observations": 4, "synthetic_anchor_count": 2, "fixed_cosine_fallback": false},
+      "search_grid": {"min_real_observations": [0, 1, 2, 4, 8, 16], "delta": [0.01, 0.02]},
+      "admission": "native conditional insertion after miss/paid verification; observations are per candidate entry, not exact-query repeats",
+      "fitting": "synchronous native Bayesian fitting; min_total_observations = 2 + min_real_observations; preserve remaining native statistical checks"
+    },
+    "mvr_cache_online": {
+      "variant": "MVR-Cache online task-model training from scratch; not the source-trained upstream setting",
+      "parameters": {"delta": 0.02, "min_real_observations": 4, "synthetic_anchor_count": 2, "fixed_cosine_fallback": false, "encoder": "BAAI/bge-base-en-v1.5", "encoder_dimensions": 768, "max_segments": 8, "candidate_k": 10, "mix_fullcos": true},
+      "search_grid": {"min_real_observations": [0, 1, 2, 4, 8, 16], "delta": [0.01, 0.02]},
+      "admission": "native conditional insertion with feedback-only labels; no source-trained actor or calibrator",
+      "training": {
+        "initialization": "random actor and calibrator; frozen generic pretrained encoder",
+        "training_seed": "stream seed",
+        "loss": "native REINFORCE actor plus BCE calibrator",
+        "first_update_real_pairs": 64,
+        "subsequent_update_new_pairs": 256,
+        "replay_capacity_pairs": 10000,
+        "replay_sampling": "seeded reservoir over distinct acquired pair labels; never synthesize negatives from unequal query IDs",
+        "stopping_monitor": "stable SHA256 split of observed unordered pair IDs: first 8 digest bytes big-endian mod 5 = 0 is monitor; remaining 80% train",
+        "external_validation": false,
+        "batch_size": 8,
+        "gradient_accumulation": 2,
+        "learning_rate": 0.0001,
+        "precision": "fp32",
+        "plateau_patience_epochs": 3,
+        "minimum_monitor_loss_improvement": 0.0001,
+        "max_epochs_per_update": 20,
+        "max_optimizer_steps_per_update": 2000,
+        "stop_reasons": ["plateau", "epoch_cap", "step_cap", "insufficient_data", "numerical_failure"],
+        "epoch_cap_is_convergence": false,
+        "update_visibility": "after current request is scored; synchronize before next request",
+        "after_model_update": "rebuild cache segments and index; rescore acquired observations without adding labels/counts; invalidate fitted gates; atomically publish matching model/index versions"
+      }
+    }
+  },
+  "storage": {
+    "minimum_free_bytes": 5368709120,
+    "max_bundle_bytes": 16777216,
+    "copy_source_parquet": false,
+    "export_embeddings": false,
+    "overwrite_existing_bundle": false
+  }
+}

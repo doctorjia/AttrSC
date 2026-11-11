@@ -1,0 +1,16 @@
+method,online_verdict,verdict_events,calls,input_tokens,output_tokens,total_tokens,receipt_seconds,no_call_events
+gptcache,valid,0,0,0,0,0,0,0
+gptcache,invalid,0,0,0,0,0,0,0
+gptcache,unresolved,0,0,0,0,0,0,0
+filtered_gptcache,valid,0,0,0,0,0,0,0
+filtered_gptcache,invalid,0,0,0,0,0,0,0
+filtered_gptcache,unresolved,0,0,0,0,0,0,0
+cortex,valid,942,942,1108533,1884,1110417,932.0581268640235,0
+cortex,invalid,1170,1170,1557512,2340,1559852,1265.9930189130828,0
+cortex,unresolved,3,0,0,0,0,0,3
+krites,valid,0,0,0,0,0,0,0
+krites,invalid,0,0,0,0,0,0,0
+krites,unresolved,0,0,0,0,0,0,0
+vcache,valid,0,0,0,0,0,0,0
+vcache,invalid,0,0,0,0,0,0,0
+vcache,unresolved,0,0,0,0,0,0,0

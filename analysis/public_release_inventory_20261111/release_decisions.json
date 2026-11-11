@@ -1,0 +1,59 @@
+{
+  "updated_at_hkt": "2026-11-11T23:29:40.684382+08:00",
+  "user_confirmed": {
+    "data_host": "Hugging Face",
+    "layout": "main package + pinned source downloads + necessary supplements",
+    "exclude": [
+      "historical Track-B",
+      "old ablation results"
+    ],
+    "remote_cleanup": "public-release current tree only; preserve Git history and every other remote branch",
+    "include": [
+      "SemCacheCombo (upstream dataset: vCache/SemBenchmarkCombo), its paper-cited analysis and relevant reproduction code"
+    ],
+    "semcache_combo_delivery": "GitHub: source, tests, protocol documentation and small audit summaries; data: pinned Hugging Face upstream downloads, not large parquet files in GitHub"
+  },
+  "manuscript": {
+    "path": "/root/.codex/attachments/b26c1630-7c4f-461c-9027-1d2930cc73c6/ICDE27_zhifeng_1111_v1.0.pdf",
+    "sha256": "8fd86277642f17e05483648a8dfef08140e790e941a0b4f7ccfb40c297da19b4",
+    "pages": 14
+  },
+  "recommended_construction_release": {
+    "format": "existing normalized float32 NumPy arrays + canonical row mapping + Figure 1 pair files + manifests",
+    "matrix_bytes": 4959305984,
+    "six_hashed_files_bytes": 4984085401,
+    "default_download": false,
+    "importance": "publish for construction and Figure 1 reproducibility; benchmark-only evaluation need not download it"
+  },
+  "raw_qdrant_archive": {
+    "bytes": 12110927723,
+    "status": "optional archive, excluded from recommended upload list; portable vector files recommended"
+  },
+  "paper_scope_updates": [
+    "Old evaluation/ pair replay 154.02 MB is not referenced by current manuscript or paper runner; exclude from default release, retain core semantic_pairs.parquet.",
+    "Current Table VI attribute-gate and Table VII vCache-feedback ablations remain in scope; old ablation exclusion does not remove current ablation evidence.",
+    "Full vectors support Figure 1 across all source rows; 42580-query evaluation embeddings are insufficient to reproduce it.",
+    "Latest user instruction restores SemCacheCombo. Retain PDF page 3 III-A supporting analysis; the previous recommendation to remove the Combo paragraph is superseded. Full cross-source analysis also needs pinned SemBenchmarkClassification and SemBenchmarkLmArena inputs."
+  ],
+  "huggingface_research": {
+    "checked_date_hkt": "2026-11-11",
+    "recommended_max_file_gb": 200,
+    "hard_max_file_gb": 500,
+    "free_public_storage": "best-effort, not guaranteed unlimited; account remaining quota not checked",
+    "sources": [
+      "https://huggingface.co/docs/hub/storage-limits",
+      "https://huggingface.co/docs/huggingface_hub/guides/upload",
+      "https://huggingface.co/docs/hub/datasets-upload-guide-llm"
+    ]
+  },
+  "actions_this_turn": "Updated local release scope to restore SemCacheCombo and its pinned-source dependencies; checked existing source, schema, frozen source metadata and paper-statistic mapping; no upload, commit, push, branch deletion or production-source modification.",
+  "validation_limits": "Matrix headers verified; six SQLite-vector rows match normalized NumPy rows; file hashes stable during read. No full all-pair rescan or end-to-end reconstruction performed.",
+  "decision_history": [
+    {
+      "recorded_at_hkt": "2026-11-11T23:29:40.684382+08:00",
+      "user_instruction": "把SemCacheCombo的部分加回本github项目中。",
+      "supersedes": "Prior SemBenchmarkCombo exclusion and the recommendation to remove/replace the PDF page 3 Combo paragraph.",
+      "unchanged": "Exclude historical Track-B and old ablation results; preserve current Table VI/VII; remote cleanup remains public-release current tree only."
+    }
+  ]
+}

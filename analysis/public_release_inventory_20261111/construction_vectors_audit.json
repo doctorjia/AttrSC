@@ -1,0 +1,84 @@
+{
+  "audit_mode": "read-only SQLite URI mode=ro&immutable=1, schema/count, six row pickle-opcode inspections (no unpickle execution), six normalized row-to-npy comparisons; no full-vector scan or hash computation",
+  "source_db": {
+    "directory": "data/lmarena_arena_human_preference_140k_qa/qdrant_qwen3_embedding_8b",
+    "total_bytes": 12110927723,
+    "query_sqlite_bytes": 5773156352,
+    "answer_sqlite_bytes": 6337769472,
+    "collections": 2,
+    "rows_per_collection": 151346,
+    "vector_dim": 4096,
+    "schema": "points (id TEXT PRIMARY KEY, point BLOB); sqlite_autoindex_points_1",
+    "point_storage": "pickled qdrant PointStruct; vector python floats originate from float32; includes original text payload and metadata",
+    "observed_hnsw_index_files": false,
+    "sampled_float32_roundtrip_exact": true,
+    "normalized_samples_equal_existing_npy": true
+  },
+  "preferred_release": {
+    "queries": "analysis/lmarena_query_answer_similarity_20261111/_vectors/queries.npy",
+    "answers": "analysis/lmarena_query_answer_similarity_20261111/_vectors/answers.npy",
+    "bytes_each": 2479652992,
+    "total_bytes": 4959305984,
+    "shape_each": [
+      151346,
+      4096
+    ],
+    "dtype": "float32",
+    "allow_pickle": false,
+    "matrix_order": "zero-based source train.parquet row id",
+    "mapping": "analysis/lmarena_query_answer_similarity_20261111/canonical_source_row_ids.npy",
+    "mapping_rows": 128750,
+    "mapping_dtype": "int64",
+    "mapping_bytes": 1030128,
+    "source_parquet": "data/lmarena_arena_human_preference_140k_qa/train.parquet",
+    "source_bytes": 247972148,
+    "source_sha256": "15cf9263badea06bbb8d8405c8806fce61998db507688b4e2e4b418b5ff62d86",
+    "export_operation": "float32 row L2-normalization by existing exporter; these are computation inputs, not byte-preserving copies of raw DB vectors"
+  },
+  "importance": {
+    "frozen_benchmark_evaluation": "Not required to use finalized benchmark queries/pairs and existing runtime frozen embeddings.",
+    "benchmark_construction_and_paper_figure_1": "Important; complete query universe determines selection boundary, answer vectors determine proxy equivalence labels; latest Figure 1 scans all 128750 exact-prompt canonical queries using these matrices.",
+    "raw_12GB_db": "Optional archival source after releasing standard normalized matrices, original source parquet, mappings, provenance and fallback metadata."
+  },
+  "existing_provenance": [
+    "source parquet SHA256 and size",
+    "model tag qwen3-embedding:8b",
+    "4096 dimensionality",
+    "query/answer role separation",
+    "row-index identity and exact-prompt dedup rule",
+    "chunk_mean_256_chars NaN fallback rule",
+    "import/mining/dataset/scan manifests",
+    "output query and pair SHA256",
+    "scan source/import-manifest SHA256",
+    "scan computation and threshold rules"
+  ],
+  "release_metadata_to_add_or_recover": [
+    "SHA256 of each matrix and row-map; full shape/dtype/endian/normalization metadata",
+    "Per-row text hashes or source row ID/sample ID/role mapping bound to immutable source parquet",
+    "Per-row NaN-fallback strategy flags currently in DB payload; retain if claiming embedding provenance/reconstruction",
+    "Exact original embedding model weight digest/revision, quantization, tokenizer, Ollama version/backend and truncation/context options (not recorded in import manifest)",
+    "Build/export/scan code commit/hash and original Python/NumPy/BLAS/PyArrow/Qdrant-client versions (current lock is not proof of historical execution)",
+    "Boundary policy and expected outputs: original benchmark strict float32 block matmul >0.8 and original answer >=0.8; extended Figure 1 canonical float32 einsum with float64 comparison"
+  ],
+  "boundary_note": {
+    "benchmark_pairs": 256993,
+    "figure_1_canonical_rescan_pairs_above_0p8": 256994,
+    "legacy_pair_set_fully_reproduced": true,
+    "extra_pairs": 1,
+    "extra_source_row_ids": [
+      111766,
+      135569
+    ],
+    "extra_canonical_einsum_query_sim": 0.8000003099441528,
+    "extra_original_block_matmul": 0.800000011920929,
+    "extra_float64_cosine": 0.7999999364980531,
+    "action": "Preserve and document separate datasets/score policies; do not overwrite frozen benchmark with extended scan."
+  },
+  "code_refs": {
+    "export": "scripts/mine_lmarena_hard_negatives.py:142",
+    "build_npy_inputs": "scripts/build_attrsc_lmarena_dataset.py:490",
+    "full_scan_npy_inputs": "analysis/lmarena_query_answer_similarity_20261111/compute_lower_band.py:74",
+    "scan_manifest": "analysis/lmarena_query_answer_similarity_20261111/scan_manifest.json",
+    "import_manifest": "data/lmarena_arena_human_preference_140k_qa/qdrant_qwen3_embedding_8b/import_manifest.json"
+  }
+}

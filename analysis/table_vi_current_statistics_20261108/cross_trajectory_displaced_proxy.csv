@@ -1,0 +1,5 @@
+comparison,displaced_proxy_negative_count,displaced_proxy_negative_tokens,displaced_proxy_positive_count,displaced_proxy_positive_tokens,delta_proxy_credit_tokens,delta_proxy_credit_pct_B,fixed_cache_state,independent_validity_labels
+gptcache -> filtered_gptcache,143,148340,101,187906,-148837,-1.5682662658747488,False,False
+gptcache -> cortex,908,784132,328,420409,-387437,-4.082347650461343,False,False
+gptcache -> krites,274,168130,90,65205,9002,0.09485230772861913,False,False
+gptcache -> vcache,1194,986270,744,889324,-887821,-9.354795678730325,False,False

@@ -1,0 +1,488 @@
+{
+  "as_of_hkt": "2026-11-08T21:48:42.214271+08:00",
+  "scope": "active seven methods, GenCache excluded",
+  "hardware_observed": {
+    "gpu": "1 x Tesla V100-SXM2-32GB",
+    "vcpus": 8,
+    "ram_gib": 38
+  },
+  "n_calibration": 8542,
+  "n_test": 34030,
+  "calibration_trajectories": 252,
+  "test_distinct_trajectories_scenarios": [
+    21,
+    63
+  ],
+  "raw_calibration_remaining_days_central": 55.290213810225026,
+  "raw_calibration_planning_range_days": [
+    45,
+    70
+  ],
+  "raw_test_days_if_one_selected_config_per_method": 46.179899892051765,
+  "raw_test_days_if_three_distinct_selected_configs_per_method": 138.5396996761553,
+  "raw_E1_E2_days_scenarios": [
+    101.47011370227679,
+    193.82991348638032
+  ],
+  "clone_current_single_worker_server_24h_work_volume_only": {
+    "E1_servers": 56,
+    "E1_E2_servers": [
+      102,
+      194
+    ],
+    "warning": "Each cloned server has one V100, but these are NOT minimum GPU counts or feasible 24h schedules. Sequential critical paths exceed 24h. GPU active utilization is not measured by this model."
+  },
+  "audit_rates": {
+    "Terra_pilot_unique_tasks": 139,
+    "Terra_pilot_concurrency": 2,
+    "Terra_pilot_wall_minutes": 42.714161833333335,
+    "Terra_unique_tasks_per_day_at_measured_rate": 4686.033657432063,
+    "Terra_total_tokens_per_unique_task": 64797.424460431655,
+    "Qwen_seconds_per_unique_task": 4.0942401937577575,
+    "Llama_seconds_per_sampled_task": 5.055365068878201,
+    "local_judge_hours_formula": "(4.0942 * Qwen_unique_tasks + 5.0554 * audit_sample_tasks) / 3600"
+  },
+  "assumptions_and_limits": [
+    "Assume all seven methods have eligible operating points. Infeasible points can reduce test work.",
+    "One observed config/order per completed method; thresholds and other orders can differ substantially.",
+    "AttrSC full-flow timing is proxied by Filtered GPTCache; short live probes are comparable, but no full formal AttrSC run is complete.",
+    "Test timing extrapolates separate hash and online per-event trends from the last four complete 1000-event calibration bins; adds 3 percent setup/checkpoint/export allowance. No formal test timing is measured.",
+    "Future cache growth, training caps, feedback volume, memory and configuration effects can invalidate extrapolation. Ranges are planning scenarios, not confidence intervals.",
+    "E3/E4/E5/E6/E7/E8/E9, formal offline judgments, Terra sampling, statistical acceptance, reports, failures and engineering are excluded from E1/E2 totals.",
+    "E9 workload sizes and formal audit quotas are unfrozen. Complete campaign ETA and minimum one-day hardware cannot be established.",
+    "Current controller runs exactly one trajectory at a time. Cross-run distributed scheduling would require engineering and equivalence checks.",
+    "Per-trajectory request ordering and calibration-to-selection-to-test dependencies must be preserved.",
+    "Terra is hosted; adding local GPUs does not increase its account concurrency or quota. Pilot scaling does not guarantee sustained service throughput."
+  ],
+  "methods": [
+    {
+      "method": "gptcache",
+      "committed_events": 8542,
+      "calibration_hours": 1.8093140363488864,
+      "calibration_basis": "measured_complete",
+      "test_hours_growth_scenario": 23.12180550854646,
+      "completed_trace_hash_hours": 1.5597504828911688
+    },
+    {
+      "method": "filtered_gptcache",
+      "committed_events": 8542,
+      "calibration_hours": 3.4249877618310145,
+      "calibration_basis": "measured_complete",
+      "test_hours_growth_scenario": 42.83461134751958,
+      "completed_trace_hash_hours": 2.7961876338120137
+    },
+    {
+      "method": "cortex",
+      "committed_events": 8542,
+      "calibration_hours": 2.51355109719068,
+      "calibration_basis": "measured_complete",
+      "test_hours_growth_scenario": 31.182190201157198,
+      "completed_trace_hash_hours": 1.7131268378494617
+    },
+    {
+      "method": "krites",
+      "committed_events": 8542,
+      "calibration_hours": 5.652325324963571,
+      "calibration_basis": "measured_complete",
+      "test_hours_growth_scenario": 83.65962934438915,
+      "completed_trace_hash_hours": 1.5463802974081289
+    },
+    {
+      "method": "vcache",
+      "committed_events": 8542,
+      "calibration_hours": 6.6437759659516935,
+      "calibration_basis": "measured_complete",
+      "test_hours_growth_scenario": 46.603627263771024,
+      "completed_trace_hash_hours": 1.8511676469248617
+    },
+    {
+      "method": "mvr_cache_online",
+      "committed_events": 6700,
+      "calibration_hours": 14.216836718965741,
+      "calibration_basis": "partial_trace_growth_fit",
+      "test_hours_growth_scenario": 99.20272412351116,
+      "completed_trace_hash_hours": 2.649042818602433
+    },
+    {
+      "method": "attrsc",
+      "committed_events": 0,
+      "calibration_hours": 3.4249877618310145,
+      "calibration_basis": "filtered_gptcache_proxy_not_measured_full_AttrSC",
+      "test_hours_growth_scenario": 42.83461134751958,
+      "completed_trace_hash_hours": null
+    }
+  ],
+  "trace_timing_details": {
+    "gptcache": {
+      "run": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/calibration/gptcache/0bf4fa632ca2/seed-142",
+      "receipt": {
+        "wall_seconds": 6513.530530855991,
+        "path": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/m3/controller_v1/diagnostics/5934729ee74e24fd83505d7917f1e9d267c8ce4e2c24e6cf20cd0f572c5be8be-receipt.json"
+      },
+      "fits": {
+        "audit_hash_seconds": {
+          "seconds_per_event_intercept": 0.2856903429996179,
+          "seconds_per_event_position_slope": 0.00010238744354676448
+        },
+        "online_seconds": {
+          "seconds_per_event_intercept": 0.0038626704925736745,
+          "seconds_per_event_position_slope": 2.0165375540126124e-05
+        }
+      },
+      "bins": {
+        "0": {
+          "n": 1000,
+          "audit_hash_seconds": 93.23739531356841,
+          "online_seconds": 6.925914332270622
+        },
+        "1": {
+          "n": 1000,
+          "audit_hash_seconds": 269.9676541239023,
+          "online_seconds": 21.21042068488896
+        },
+        "2": {
+          "n": 1000,
+          "audit_hash_seconds": 438.6083416454494,
+          "online_seconds": 38.07865544594824
+        },
+        "3": {
+          "n": 1000,
+          "audit_hash_seconds": 606.0323787042871,
+          "online_seconds": 59.34492373559624
+        },
+        "4": {
+          "n": 1000,
+          "audit_hash_seconds": 745.6191783463582,
+          "online_seconds": 93.01644918229431
+        },
+        "5": {
+          "n": 1000,
+          "audit_hash_seconds": 849.508446758613,
+          "online_seconds": 116.86154078226537
+        },
+        "6": {
+          "n": 1000,
+          "audit_hash_seconds": 951.9712170604616,
+          "online_seconds": 135.46973946131766
+        },
+        "7": {
+          "n": 1000,
+          "audit_hash_seconds": 1052.7564000682905,
+          "online_seconds": 154.03163475636393
+        },
+        "8": {
+          "n": 542,
+          "audit_hash_seconds": 607.4007263872772,
+          "online_seconds": 90.4384029218927
+        }
+      }
+    },
+    "filtered_gptcache": {
+      "run": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/calibration/filtered_gptcache/0bf4fa632ca2/seed-142",
+      "receipt": {
+        "wall_seconds": 12329.955942591652,
+        "path": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/m3/controller_v1/diagnostics/2b411e7fd61c03f82060d333b626c45a94693113a33309810ce2ca114ff5e24b-receipt.json"
+      },
+      "fits": {
+        "audit_hash_seconds": {
+          "seconds_per_event_intercept": 0.38651991540787445,
+          "seconds_per_event_position_slope": 0.00020543007846195256
+        },
+        "online_seconds": {
+          "seconds_per_event_intercept": 0.11505076696815363,
+          "seconds_per_event_position_slope": 2.365467042475936e-05
+        }
+      },
+      "bins": {
+        "0": {
+          "n": 1000,
+          "audit_hash_seconds": 159.17457000818104,
+          "online_seconds": 99.67037100531161
+        },
+        "1": {
+          "n": 1000,
+          "audit_hash_seconds": 483.35792283527553,
+          "online_seconds": 135.08341548778117
+        },
+        "2": {
+          "n": 1000,
+          "audit_hash_seconds": 773.6622490864247,
+          "online_seconds": 170.34155073575675
+        },
+        "3": {
+          "n": 1000,
+          "audit_hash_seconds": 1055.2606982430443,
+          "online_seconds": 176.18953508790582
+        },
+        "4": {
+          "n": 1000,
+          "audit_hash_seconds": 1306.868364754133,
+          "online_seconds": 239.5397714842111
+        },
+        "5": {
+          "n": 1000,
+          "audit_hash_seconds": 1523.152083949186,
+          "online_seconds": 211.38151636812836
+        },
+        "6": {
+          "n": 1000,
+          "audit_hash_seconds": 1719.926372371614,
+          "online_seconds": 282.14607377629727
+        },
+        "7": {
+          "n": 1000,
+          "audit_hash_seconds": 1926.0438634864986,
+          "online_seconds": 294.80048709735274
+        },
+        "8": {
+          "n": 542,
+          "audit_hash_seconds": 1118.829356988892,
+          "online_seconds": 169.80644560139626
+        }
+      }
+    },
+    "cortex": {
+      "run": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/calibration/cortex/0bf4fa632ca2/seed-142",
+      "receipt": {
+        "wall_seconds": 9048.783949886449,
+        "path": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/m3/controller_active7_v1/diagnostics/aae8ce3126128440e85c0c568f1965ddec3f3e97ebc197b2650e196f68050cf4-receipt.json"
+      },
+      "fits": {
+        "audit_hash_seconds": {
+          "seconds_per_event_intercept": 0.2569673598165605,
+          "seconds_per_event_position_slope": 0.00012317091356385496
+        },
+        "online_seconds": {
+          "seconds_per_event_intercept": 0.13735853606748918,
+          "seconds_per_event_position_slope": 4.187919064536691e-05
+        }
+      },
+      "bins": {
+        "0": {
+          "n": 1000,
+          "audit_hash_seconds": 95.88208623602986,
+          "online_seconds": 70.49063154589385
+        },
+        "1": {
+          "n": 1000,
+          "audit_hash_seconds": 284.7211507335305,
+          "online_seconds": 169.29495025984943
+        },
+        "2": {
+          "n": 1000,
+          "audit_hash_seconds": 466.56132510118186,
+          "online_seconds": 225.6018408574164
+        },
+        "3": {
+          "n": 1000,
+          "audit_hash_seconds": 646.5410389471799,
+          "online_seconds": 300.092841565609
+        },
+        "4": {
+          "n": 1000,
+          "audit_hash_seconds": 810.0232095066458,
+          "online_seconds": 323.7314344327897
+        },
+        "5": {
+          "n": 1000,
+          "audit_hash_seconds": 935.9325267672539,
+          "online_seconds": 354.8662123940885
+        },
+        "6": {
+          "n": 1000,
+          "audit_hash_seconds": 1057.798284583725,
+          "online_seconds": 441.35376075282693
+        },
+        "7": {
+          "n": 1000,
+          "audit_hash_seconds": 1179.9710021140054,
+          "online_seconds": 434.49955379776657
+        },
+        "8": {
+          "n": 542,
+          "audit_hash_seconds": 689.8259922685102,
+          "online_seconds": 303.5436737379059
+        }
+      }
+    },
+    "krites": {
+      "run": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/calibration/krites/03c8ee0eb762/seed-142",
+      "receipt": {
+        "wall_seconds": 20348.371169868857,
+        "path": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/m3/controller_active7_v1/diagnostics/e3cbebb865e98c779c5314452bd55c93ae5aa69eb1597ef53cd98e1ec007008e-receipt.json"
+      },
+      "fits": {
+        "audit_hash_seconds": {
+          "seconds_per_event_intercept": 0.3025519541270405,
+          "seconds_per_event_position_slope": 9.798437623661001e-05
+        },
+        "online_seconds": {
+          "seconds_per_event_intercept": 0.07305549634530109,
+          "seconds_per_event_position_slope": 0.0003849358150281941
+        }
+      },
+      "bins": {
+        "0": {
+          "n": 1000,
+          "audit_hash_seconds": 94.40808096062392,
+          "online_seconds": 219.4156753467396
+        },
+        "1": {
+          "n": 1000,
+          "audit_hash_seconds": 271.0651188669726,
+          "online_seconds": 613.0522298663855
+        },
+        "2": {
+          "n": 1000,
+          "audit_hash_seconds": 439.99789519328624,
+          "online_seconds": 1006.2514592930675
+        },
+        "3": {
+          "n": 1000,
+          "audit_hash_seconds": 603.3092244556174,
+          "online_seconds": 1394.2068204469979
+        },
+        "4": {
+          "n": 1000,
+          "audit_hash_seconds": 740.9809108218178,
+          "online_seconds": 1826.928808260709
+        },
+        "5": {
+          "n": 1000,
+          "audit_hash_seconds": 844.3816458005458,
+          "online_seconds": 2168.7086737854406
+        },
+        "6": {
+          "n": 1000,
+          "audit_hash_seconds": 940.8274109018967,
+          "online_seconds": 2551.9846641477197
+        },
+        "7": {
+          "n": 1000,
+          "audit_hash_seconds": 1035.446909910068,
+          "online_seconds": 2982.2895282339305
+        },
+        "8": {
+          "n": 542,
+          "audit_hash_seconds": 596.5518737584352,
+          "online_seconds": 1822.5822012452409
+        }
+      }
+    },
+    "vcache": {
+      "run": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/calibration/vcache/064d6c97cdcc/seed-142",
+      "receipt": {
+        "wall_seconds": 23917.593477426097,
+        "path": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/m3/controller_active7_v1/diagnostics/bd278821227263458d0ca169a6ed7f0edba16a8da9cfd4bb6bc92a04a4ec3683-receipt.json"
+      },
+      "fits": {
+        "audit_hash_seconds": {
+          "seconds_per_event_intercept": 0.2657372723952429,
+          "seconds_per_event_position_slope": 0.0001351246329068206
+        },
+        "online_seconds": {
+          "seconds_per_event_intercept": 2.2216720273725192,
+          "seconds_per_event_position_slope": 0.0
+        }
+      },
+      "bins": {
+        "0": {
+          "n": 1000,
+          "audit_hash_seconds": 103.78350547049195,
+          "online_seconds": 1876.4680272871628
+        },
+        "1": {
+          "n": 1000,
+          "audit_hash_seconds": 304.8063607737422,
+          "online_seconds": 1908.4385474435985
+        },
+        "2": {
+          "n": 1000,
+          "audit_hash_seconds": 501.72542872000486,
+          "online_seconds": 1858.6018657647073
+        },
+        "3": {
+          "n": 1000,
+          "audit_hash_seconds": 698.8788791894913,
+          "online_seconds": 1951.5736726773903
+        },
+        "4": {
+          "n": 1000,
+          "audit_hash_seconds": 875.2727266298607,
+          "online_seconds": 2099.161029533483
+        },
+        "5": {
+          "n": 1000,
+          "audit_hash_seconds": 1005.4647848932073,
+          "online_seconds": 2057.7905793748796
+        },
+        "6": {
+          "n": 1000,
+          "audit_hash_seconds": 1146.1341309081763,
+          "online_seconds": 2120.5436032619327
+        },
+        "7": {
+          "n": 1000,
+          "audit_hash_seconds": 1278.7983876476064,
+          "online_seconds": 1992.5980436783284
+        },
+        "8": {
+          "n": 542,
+          "audit_hash_seconds": 749.3393246969208,
+          "online_seconds": 1115.1882522087544
+        }
+      }
+    },
+    "mvr_cache_online": {
+      "run": "/root/AttrSC/results/attrsc_lmarena_paper_ai_audit_v2/calibration/mvr_cache_online/04d484f16640/seed-142",
+      "receipt": null,
+      "fits": {
+        "audit_hash_seconds": {
+          "seconds_per_event_intercept": 0.7087654313337592,
+          "seconds_per_event_position_slope": 0.0002142262981407345
+        },
+        "online_seconds": {
+          "seconds_per_event_intercept": 3.6432192870150266,
+          "seconds_per_event_position_slope": 0.0001288184558829292
+        }
+      },
+      "bins": {
+        "0": {
+          "n": 1000,
+          "audit_hash_seconds": 783.6789021762088,
+          "online_seconds": 2503.002145166509
+        },
+        "1": {
+          "n": 1000,
+          "audit_hash_seconds": 1018.1456054719165,
+          "online_seconds": 3520.0606977883726
+        },
+        "2": {
+          "n": 1000,
+          "audit_hash_seconds": 1260.5639865649864,
+          "online_seconds": 3982.3138915887102
+        },
+        "3": {
+          "n": 1000,
+          "audit_hash_seconds": 1436.6132978806272,
+          "online_seconds": 4034.452455847524
+        },
+        "4": {
+          "n": 1000,
+          "audit_hash_seconds": 1667.3310183258727,
+          "online_seconds": 4290.633342036977
+        },
+        "5": {
+          "n": 1000,
+          "audit_hash_seconds": 1897.7457402190194,
+          "online_seconds": 4326.31511580199
+        },
+        "6": {
+          "n": 700,
+          "audit_hash_seconds": 1472.4755963301286,
+          "online_seconds": 2650.8751846347004
+        }
+      }
+    }
+  }
+}

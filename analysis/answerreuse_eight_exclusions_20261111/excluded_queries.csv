@@ -1,0 +1,11 @@
+query_id,query,source_shard,source_shard_row_zero_based,selected_side,target_user_index_zero_based,empty_assistant_indices_zero_based,empty_assistant_count,nontext_prefix_count,same_query_seen_before,recomputed_exclusion_reason
+8710,Kto wykonał te stronę internetowa https://w8shipping-pl.com ?,train-00001-of-00007.parquet,5529,a,2,[1],1,0,True,unavailable_context
+16268,улучши текст,train-00002-of-00007.parquet,9025,a,4,[3],1,0,True,unavailable_context
+21170,can you do better? like what you think is best do it,train-00003-of-00007.parquet,5267,a,2,[1],1,0,False,unavailable_context
+27249,Got the 1 adress that freezes ammo for current weapon,train-00004-of-00007.parquet,5449,a,6,[5],1,0,True,unavailable_context
+28407,"請修正文法：
+My mother usually takes out the trash, but sometimes I help her. ln addition, my sister sometimes helps to take out the trash, too.",train-00004-of-00007.parquet,9298,b,2,[1],1,0,True,unavailable_context
+30355,how the sample frequency calculated for 500 tons and whats the incremental sample quantity,train-00004-of-00007.parquet,15621,a,6,"[3, 5]",2,0,True,unavailable_context
+35978,Ile dni zostało do końca września 2025?,train-00005-of-00007.parquet,15514,a,2,[1],1,0,True,unavailable_context
+41257,"Я соскучилась
+Напиши красивую трогательную песню для suno и riffusion со складной рифмой ",train-00006-of-00007.parquet,14801,b,2,[1],1,0,True,unavailable_context

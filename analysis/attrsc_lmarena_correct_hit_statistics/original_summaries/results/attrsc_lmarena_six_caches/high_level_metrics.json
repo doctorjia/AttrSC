@@ -1,0 +1,81 @@
+{
+  "benchmark": "attrsc_LMArena-unique-semantic-pairs",
+  "strictly_comparable_trial_sets": true,
+  "token_accounting": {
+    "definition": {
+      "net_saved_tokens": "generation_avoided_tokens - judge_tokens - cache_construction_tokens",
+      "net_tokens_saved_per_evaluated_query": "net_saved_tokens / evaluated_query_events",
+      "fpr": "fp / (fp + tn)"
+    },
+    "data_dir": "/root/AttrSC/data/attrsc_LMArena/evaluation",
+    "tokenizer_dir": "/root/AttrSC/cache/qwen3_5_tokenizer/models--Qwen--Qwen3.5-9B/snapshots/c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+    "tokenizer_json_sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+    "prompt_accounting": "Qwen3.5 chat template with add_generation_prompt=true and enable_thinking=false",
+    "completion_accounting": "canonical answer token count capped by max_new_tokens",
+    "max_new_tokens": 1024,
+    "prepared_unique_queries": 42580,
+    "notes": [
+      "Generation-avoided totals count chat-template input tokens plus canonical-answer output tokens for every predicted cache hit (TP + FP).",
+      "Judge tokens are summed from trace llm_usage into each system's internal_llm.total_tokens.",
+      "Cache-construction tokens are zero in this six-method protocol; no method makes an LLM cache-construction call.",
+      "Local embedding computation is excluded because it is not an LLM-token cost.",
+      "The denominator is directional evaluated query events, not prepared unique queries."
+    ]
+  },
+  "systems": {
+    "gencache": {
+      "generation_avoided_tokens": 65929825,
+      "judge_tokens": 0,
+      "cache_construction_tokens": 0,
+      "net_saved_tokens": 65929825,
+      "evaluated_query_events": 513986,
+      "net_tokens_saved_per_evaluated_query": 128.2716358033098,
+      "fpr": 0.30229936188489387
+    },
+    "vcache": {
+      "generation_avoided_tokens": 65929853,
+      "judge_tokens": 0,
+      "cache_construction_tokens": 0,
+      "net_saved_tokens": 65929853,
+      "evaluated_query_events": 513986,
+      "net_tokens_saved_per_evaluated_query": 128.27169027950177,
+      "fpr": 0.3023019184357999
+    },
+    "gptcache": {
+      "generation_avoided_tokens": 65929853,
+      "judge_tokens": 0,
+      "cache_construction_tokens": 0,
+      "net_saved_tokens": 65929853,
+      "evaluated_query_events": 513986,
+      "net_tokens_saved_per_evaluated_query": 128.27169027950177,
+      "fpr": 0.3023019184357999
+    },
+    "attrsc": {
+      "generation_avoided_tokens": 58418445,
+      "judge_tokens": 0,
+      "cache_construction_tokens": 0,
+      "net_saved_tokens": 58418445,
+      "evaluated_query_events": 513986,
+      "net_tokens_saved_per_evaluated_query": 113.65765799068457,
+      "fpr": 0.2781731909845789
+    },
+    "cortex": {
+      "generation_avoided_tokens": 32855792,
+      "judge_tokens": 98917079,
+      "cache_construction_tokens": 0,
+      "net_saved_tokens": -66061287,
+      "evaluated_query_events": 513986,
+      "net_tokens_saved_per_evaluated_query": -128.5274054157117,
+      "fpr": 0.13407319916554178
+    },
+    "krites": {
+      "generation_avoided_tokens": 85704959,
+      "judge_tokens": 77194508,
+      "cache_construction_tokens": 0,
+      "net_saved_tokens": 8510451,
+      "evaluated_query_events": 513986,
+      "net_tokens_saved_per_evaluated_query": 16.557748654632615,
+      "fpr": 0.41815202274307683
+    }
+  }
+}

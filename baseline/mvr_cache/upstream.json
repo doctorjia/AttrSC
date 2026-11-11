@@ -1,0 +1,7 @@
+{
+  "name": "MVR-Cache",
+  "repository": "https://github.com/PKU-SDS-lab/MVR-Cache.git",
+  "revision": "8cfaa0b86c4cb6a650cb207caa053fc1932bda7b",
+  "checkout": "baseline/MVR-Cache",
+  "evaluation_module": "benchmarks.eval_sembenchmark_verified_splitter"
+}

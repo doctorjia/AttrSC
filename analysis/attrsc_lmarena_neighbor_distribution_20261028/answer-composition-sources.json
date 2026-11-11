@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "lmarena-answer-composition",
+      "title": "各 N 组的 answer similarity 比例",
+      "queries": [
+        {
+          "id": "answer-composition",
+          "source": {
+            "label": "AttrSC_LMArena",
+            "files": [
+              {
+                "label": "train.parquet"
+              },
+              {
+                "label": "semantic_pairs.parquet"
+              },
+              {
+                "label": "dataset_manifest.json"
+              },
+              {
+                "label": "README.md"
+              }
+            ],
+            "executedAt": "2026-10-27T16:59:10.833693+00:00",
+            "filters": [
+              "完整数据集，42,580 条去重 query",
+              "语义相似条件：query_sim > 0.8"
+            ],
+            "caveats": [
+              "N=0 的 query 仅曾与原始数据中的重复文本配对；去重后没有其他相似 query。",
+              "未列入相似配对表的 query 对不作为低 answer similarity 样本。",
+              "相似度来自 qwen3-embedding:8b 的余弦分数，不是人工判断的答案可复用率。",
+              "本数据没有 answer_sim 恰等于 0.8 的 pair；≥0.8 与 >0.8 的统计相同。"
+            ],
+            "evidenceFlow": [
+              {
+                "kind": "validation",
+                "title": "一致性检查",
+                "detail": "两份 Parquet 的 SHA-256 与 manifest 一致；配对无重复、自环或缺失分数；逐 query 重算的三个邻居计数均与 train.parquet 一致。"
+              }
+            ],
+            "metricDefinitions": [
+              {
+                "label": "组内答案相似度比例",
+                "definition": "每个 N 组内，满足 answer_sim ≥ 0.8 或 < 0.8 的 query—邻居关系数除以该组全部 query—邻居关系数。",
+                "calculationSummary": "无向 pair 对两个端点各计一次；区间组内按邻居数加权。N=0 没有分母，比例不适用。"
+              }
+            ]
+          },
+          "columns": [
+            "N_group",
+            "query_count",
+            "neighbor_incidences",
+            "answer_ge_08_count",
+            "answer_lt_08_count",
+            "answer_ge_08_rate",
+            "answer_lt_08_rate"
+          ],
+          "rows": [
+            {
+              "N_group": "0",
+              "query_count": 11597,
+              "neighbor_incidences": 0,
+              "answer_ge_08_count": 0,
+              "answer_lt_08_count": 0,
+              "answer_ge_08_rate": null,
+              "answer_lt_08_rate": null
+            },
+            {
+              "N_group": "1",
+              "query_count": 12332,
+              "neighbor_incidences": 12332,
+              "answer_ge_08_count": 4898,
+              "answer_lt_08_count": 7434,
+              "answer_ge_08_rate": 0.3971780733,
+              "answer_lt_08_rate": 0.6028219267
+            },
+            {
+              "N_group": "2",
+              "query_count": 4059,
+              "neighbor_incidences": 8118,
+              "answer_ge_08_count": 2779,
+              "answer_lt_08_count": 5339,
+              "answer_ge_08_rate": 0.342325696,
+              "answer_lt_08_rate": 0.657674304
+            },
+            {
+              "N_group": "3",
+              "query_count": 2065,
+              "neighbor_incidences": 6195,
+              "answer_ge_08_count": 1722,
+              "answer_lt_08_count": 4473,
+              "answer_ge_08_rate": 0.2779661017,
+              "answer_lt_08_rate": 0.7220338983
+            },
+            {
+              "N_group": "4",
+              "query_count": 1427,
+              "neighbor_incidences": 5708,
+              "answer_ge_08_count": 1272,
+              "answer_lt_08_count": 4436,
+              "answer_ge_08_rate": 0.2228451296,
+              "answer_lt_08_rate": 0.7771548704
+            },
+            {
+              "N_group": "5",
+              "query_count": 986,
+              "neighbor_incidences": 4930,
+              "answer_ge_08_count": 1082,
+              "answer_lt_08_count": 3848,
+              "answer_ge_08_rate": 0.2194726166,
+              "answer_lt_08_rate": 0.7805273834
+            },
+            {
+              "N_group": "6–10",
+              "query_count": 2544,
+              "neighbor_incidences": 19525,
+              "answer_ge_08_count": 3350,
+              "answer_lt_08_count": 16175,
+              "answer_ge_08_rate": 0.171574904,
+              "answer_lt_08_rate": 0.828425096
+            },
+            {
+              "N_group": "11–20",
+              "query_count": 2382,
+              "neighbor_incidences": 35454,
+              "answer_ge_08_count": 6015,
+              "answer_lt_08_count": 29439,
+              "answer_ge_08_rate": 0.1696564563,
+              "answer_lt_08_rate": 0.8303435437
+            },
+            {
+              "N_group": "21–50",
+              "query_count": 2463,
+              "neighbor_incidences": 80141,
+              "answer_ge_08_count": 11000,
+              "answer_lt_08_count": 69141,
+              "answer_ge_08_rate": 0.1372580826,
+              "answer_lt_08_rate": 0.8627419174
+            },
+            {
+              "N_group": "51–100",
+              "query_count": 1353,
+              "neighbor_incidences": 97381,
+              "answer_ge_08_count": 21761,
+              "answer_lt_08_count": 75620,
+              "answer_ge_08_rate": 0.2234624824,
+              "answer_lt_08_rate": 0.7765375176
+            },
+            {
+              "N_group": "101–200",
+              "query_count": 907,
+              "neighbor_incidences": 127490,
+              "answer_ge_08_count": 36577,
+              "answer_lt_08_count": 90913,
+              "answer_ge_08_rate": 0.2869009334,
+              "answer_lt_08_rate": 0.7130990666
+            },
+            {
+              "N_group": "201–481",
+              "query_count": 465,
+              "neighbor_incidences": 116712,
+              "answer_ge_08_count": 32378,
+              "answer_lt_08_count": 84334,
+              "answer_ge_08_rate": 0.2774179176,
+              "answer_lt_08_rate": 0.7225820824
+            }
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "完整数据按 N 分组后的汇总；逐个 N 的完整结果见 by_exact_N.csv。",
+            "totalRows": 12
+          }
+        }
+      ]
+    }
+  ]
+}

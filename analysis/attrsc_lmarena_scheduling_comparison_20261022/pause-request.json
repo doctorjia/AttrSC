@@ -1,0 +1,6 @@
+{
+  "signal": "SIGTERM",
+  "pid": 2112145,
+  "at": 1792670380.7735329,
+  "reason": "User-authorized isolated paired scheduling comparison; preserve completed boundary checkpoints."
+}

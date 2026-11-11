@@ -1,0 +1,5 @@
+job_id,gate,delta,seed,status,requests,pre_gate_feedback_observations,entries_reached_gate,pre_gate_actual_judge_tokens,pre_gate_avoided_tokens,all_actual_extra_llm_tokens,semantic_judge_calls,hits,correct_hits,wrong_hits,gross_avoided_tokens,correct_hit_avoided_tokens,correct_input_tokens,correct_output_tokens,pre_gate_estimated_miss_generation_input_tokens,pre_gate_estimated_miss_generation_output_tokens
+vcache/7c71ce334690/seed_42,4,0.02,42,complete,42580,33909,3115,0,0,0,0,419,186,233,342752,118321,22638,95683,4450718,27560472
+vcache/7c71ce334690/seed_43,4,0.02,43,interrupted,32325,25529,2334,0,0,0,0,278,113,165,234049,76339,8370,67969,3278606,20681926
+vcache/7c71ce334690/seed_44,4,0.02,44,failed,16,15,2,0,0,0,0,0,0,0,0,0,0,0,926,14858
+vcache/4c9d31d2b045/seed_42,1,0.02,42,interrupted,212,82,82,0,0,0,0,3,0,3,2014,0,0,0,13956,71555

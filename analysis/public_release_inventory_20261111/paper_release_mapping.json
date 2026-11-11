@@ -1,0 +1,350 @@
+{
+  "pdf": "/root/.codex/attachments/b26c1630-7c4f-461c-9027-1d2930cc73c6/ICDE27_zhifeng_1111_v1.0.pdf",
+  "physical_pages": 14,
+  "recommendation": "Publish full-source query+answer frozen vectors as a construction supplement; the essential object is vector values and row mapping, not the 12.1 GB Qdrant SQLite container. Keep optional download separate from 42,580-query evaluation package.",
+  "paper_evidence": [
+    {
+      "page": 1,
+      "section": "Abstract/contribution",
+      "quote": "an open benchmark of 42,580 distinct user queries",
+      "implication": "Benchmark is explicitly presented as open."
+    },
+    {
+      "page": 3,
+      "section": "III-B",
+      "quote": "embedded queries and answers with Qwen3-Embedding-8B",
+      "implication": "Construction uses both query and answer vectors."
+    },
+    {
+      "page": 3,
+      "section": "III-B",
+      "quote": "selected rows with a query neighbour above 0.8",
+      "implication": "Selection must be reproduced on source population, before exact-text canonicalization."
+    },
+    {
+      "page": 3,
+      "section": "Fig. 1",
+      "quote": "Across 128,750 distinct LM Arena prompts, 2,129,516 pairs had query cosine ≥ 0.70.",
+      "implication": "42,580-query evaluation embeddings cannot reconstruct this source-wide motivating result."
+    },
+    {
+      "page": 3,
+      "section": "III-B",
+      "quote": "its source answers have cosine similarity ≥ 0.8",
+      "implication": "Calibration proxy labels depend on answer vectors, absent from query-only eval package."
+    },
+    {
+      "page": 4,
+      "section": "III-B",
+      "counts": {
+        "benchmark_queries": 42580,
+        "empty_assistant_history_exclusions": 8,
+        "calibration_queries": 8542,
+        "test_queries": 34030,
+        "orders": 3,
+        "pooled_events_per_cache": 102090
+      }
+    },
+    {
+      "page": 7,
+      "section": "V-A",
+      "quote": "They share the query embeddings (qwen3-embedding:8b)",
+      "implication": "Public evaluation needs frozen selected query embeddings separately from construction vectors."
+    },
+    {
+      "page": 7,
+      "section": "V-A",
+      "quote": "Run settings record the dataset, order, model versions, prompts, tokenizer, cache capacity, admission rules and parameter choices.",
+      "implication": "Release should preserve per-request provenance, candidates/ties/answers/calls and separate offline/human scores as stated in the following sentences."
+    }
+  ],
+  "local_source_identity": {
+    "qa_rows": 151346,
+    "unique_canonical_prompts": 128750,
+    "dim": 4096,
+    "model": "qwen3-embedding:8b",
+    "source_sha256": "15cf9263badea06bbb8d8405c8806fce61998db507688b4e2e4b418b5ff62d86"
+  },
+  "existing_compact_exports": [
+    {
+      "path": "analysis/lmarena_query_answer_similarity_20261111/_vectors/queries.npy",
+      "bytes": 2479652992
+    },
+    {
+      "path": "analysis/lmarena_query_answer_similarity_20261111/_vectors/answers.npy",
+      "bytes": 2479652992
+    }
+  ],
+  "figure_1_supplements": [
+    "analysis/lmarena_query_answer_similarity_20261111/compute_lower_band.py",
+    "analysis/lmarena_query_answer_similarity_20261111/summarize.py",
+    "analysis/lmarena_query_answer_similarity_20261111/semantic_pairs_qsim_0p70_0p80.parquet",
+    "analysis/lmarena_query_answer_similarity_20261111/semantic_pairs_qsim_gt_0p80_recomputed.parquet",
+    "analysis/lmarena_query_answer_similarity_20261111/canonical_source_row_ids.npy",
+    "analysis/lmarena_query_answer_similarity_20261111/scan_manifest.json",
+    "analysis/lmarena_query_answer_similarity_20261111/summary_0p7_to_1.json"
+  ],
+  "boundary_note": {
+    "frozen_benchmark_pairs": 256993,
+    "figure_1_recomputed_upper_pairs": 256994,
+    "difference": 1,
+    "reason": "source-row pair 111766/135569 crosses strict 0.8 candidate cutoff due to matmul versus canonical normalized float32 einsum rounding; documented in scan_manifest.json; all 256993 legacy pairs and scores reproduced exactly. Do not silently replace frozen benchmark."
+  },
+  "scope_conflicts": [
+    {
+      "page": 3,
+      "issue": "Earlier user exclusion conflicted with PDF III-A SemCacheCombo statistics; the user has now restored Combo.",
+      "resolution": "Retain the Combo paragraph and its source/analysis evidence. The earlier manuscript-removal recommendation is superseded.",
+      "status": "resolved_by_latest_user_instruction"
+    },
+    {
+      "pages": [
+        7,
+        12
+      ],
+      "issue": "Table VI attribute gate controls and Table VII vCache feedback/observation threshold are current-paper ablations.",
+      "resolution": "Exclude only old ablations; retain current gate/feedback experiment code and outputs."
+    },
+    {
+      "page": 2,
+      "issue": "Related-work argument contains measured vCache observation counts on SemCacheLMArena and raw Arena stream.",
+      "resolution": "May require support traces/code from older experiment directories even if not main experiment outputs. Keep relevant observation_gate analysis."
+    },
+    {
+      "page": 5,
+      "issue": "Public MISS prompt described as query plus extracted subgoals, while current AGENTS states raw query only.",
+      "resolution": "Publication-documentation mapping check; not necessary to resolve vector-hosting question."
+    }
+  ],
+  "reproduction_limits": "No exact replication or full paper result audit performed. Existing compact export dtype/normalization claimed by compute_lower_band.py; independent export identity validation is left to vector inspection agent.",
+  "current_pdf_scope": {
+    "e4_pair_replay_154mb": {
+      "status": "exclude_from_default_release",
+      "paths": [
+        "data/AnswerReuse-Arena/evaluation/",
+        "scripts/prepare_attrsc_lmarena_cache_evaluation.py"
+      ],
+      "reason": "No E4, 513986/513,986 directed pairs, pair replay or Track-B in this PDF. Table IV instead uses actual hits in 8542-request calibration stream scored under answer cosine and human validity. Current benchmarks/lmarena_paper does not reference this old evaluation directory. Keep root semantic_pairs.parquet for construction evidence."
+    },
+    "track_b": {
+      "status": "exclude",
+      "reason": "Explicit user scope; absent from PDF; freeze.py only lists old track_b outputs in legacy-run registry."
+    },
+    "combo": {
+      "status": "include",
+      "reason": "Latest explicit user instruction restores SemCacheCombo, consistent with PDF page 3 III-A. Include paper statistics code and evidence, relevant replay code and pinned upstream source identity.",
+      "manifest": "semcache_combo_release_manifest.json"
+    },
+    "old_ablations": {
+      "status": "exclude",
+      "reason": "Old VLDB/RAG/tau sweep ablations not the current paper; do not confuse them with current Table VI/VII."
+    }
+  },
+  "paper_artifact_mapping": [
+    {
+      "paper_item": "Figure 1; III-B query selection rationale",
+      "pages": [
+        3
+      ],
+      "mapping_status": "matched_exact_counts",
+      "source_code": [
+        "analysis/lmarena_query_answer_similarity_20261111/compute_lower_band.py",
+        "analysis/lmarena_query_answer_similarity_20261111/summarize.py",
+        "analysis/lmarena_threshold_rationale_20261111/plot_threshold_rationale.py",
+        "scripts/mine_lmarena_hard_negatives.py",
+        "scripts/build_attrsc_lmarena_dataset.py",
+        "scripts/clean_lmarena_qa.py"
+      ],
+      "inputs": [
+        "data/lmarena_arena_human_preference_140k_qa/train.parquet",
+        "analysis/lmarena_query_answer_similarity_20261111/_vectors/queries.npy",
+        "analysis/lmarena_query_answer_similarity_20261111/_vectors/answers.npy",
+        "data/lmarena_arena_human_preference_140k_qa/qdrant_qwen3_embedding_8b/import_manifest.json",
+        "data/AnswerReuse-Arena/semantic_pairs.parquet"
+      ],
+      "release": "Keep scripts, source row mapping, source identity, scan manifest, both pair parquet files, small CSVs, and construction vector supplement; 12.1GB Qdrant container can be replaced by verified compact export."
+    },
+    {
+      "paper_item": "Benchmark split and common streams",
+      "pages": [
+        4,
+        6,
+        7
+      ],
+      "mapping_status": "matched_counts_8542_34030",
+      "source_code": [
+        "benchmarks/lmarena_paper/data.py",
+        "scripts/prepare_attrsc_lmarena_paper.py"
+      ],
+      "inputs": [
+        "data/AnswerReuse-Arena/train.parquet",
+        "results/attrsc_lmarena_paper_v1/data/",
+        "results/attrsc_lmarena_six_caches/shared/",
+        "data/lmarena_arena_human_preference_140k_qa/train.parquet"
+      ],
+      "release": "Core benchmark package plus common query embeddings; preserve 8 exclusion IDs and source-family grouping. E4 154MB package is not this input."
+    },
+    {
+      "paper_item": "Figures 2-5; core algorithm and evaluation contracts",
+      "pages": [
+        5,
+        6
+      ],
+      "mapping_status": "semantic_code_map_not_full_equivalence_audit",
+      "source_code": [
+        "attrsc/pipeline.py",
+        "attrsc/answer.py",
+        "attrsc/cache/attrsc.py",
+        "attrsc/cache/eviction.py",
+        "attrsc/decompose/",
+        "benchmarks/lmarena_paper/contracts.py",
+        "benchmarks/lmarena_paper/evaluation.py",
+        "benchmarks/lmarena_paper/metrics.py"
+      ],
+      "release": "Keep implementation and relevant tests; PDF miss-prompt sentence needs reconciliation with current raw-query contract."
+    },
+    {
+      "paper_item": "Table I; calibration portion of Table V",
+      "pages": [
+        4,
+        11
+      ],
+      "mapping_status": "matched_Cortex_calibration_tokens_2670269_and_near_timings",
+      "source_code": [
+        "analysis/table_vi_current_statistics_20261108/cost_latency.py",
+        "analysis/table_iv_fill_20261108/calibration/analyze_calibration.py",
+        "benchmarks/lmarena_paper/runtime.py"
+      ],
+      "inputs": [
+        "results/attrsc_lmarena_paper_ai_audit_v2/",
+        "results/attrsc_lmarena_paper_v1/data/baseline_tokens.parquet"
+      ],
+      "release": "Keep exact calibration traces, usage, config, cost ledger and small summaries needed to reproduce 4 rows; do not bundle unrelated historical runner outputs."
+    },
+    {
+      "paper_item": "Table IV AnswerReuse-Arena calibration dataset-label comparison",
+      "pages": [
+        6,
+        7,
+        9
+      ],
+      "mapping_status": "source_and_proxy_pipeline_found_final_human_results_unverified",
+      "source_code": [
+        "analysis/table_iv_fill_20261108/calibration/analyze_calibration.py",
+        "analysis/table_iv_fill_20261108/build_workbook.py",
+        "scripts/backfill_attrsc_lmarena_confusion.py",
+        "benchmarks/lmarena_paper/evaluation.py"
+      ],
+      "inputs": [
+        "results/attrsc_lmarena_paper_ai_audit_v2/",
+        "results/attrsc_lmarena_paper_v1/data/",
+        "analysis/attrsc_lmarena_seed42_confusion_20261025/answer_vectors.npy"
+      ],
+      "release": "Keep current calibration traces and actual labels when identified. Existing workbook says formal labels 0; it is not verified support for PDF human-scored final table. No old 513986-directed-pair E4 dependency."
+    },
+    {
+      "paper_item": "Figure 6 and Table IV SemCacheLMArena; class overlap counts",
+      "pages": [
+        3,
+        9
+      ],
+      "mapping_status": "source_audit_found_not_final_human_result_verification",
+      "source_code": [
+        "analysis/fig5_fill_20261108/build_audit.py",
+        "analysis/fig5_fill_20261108/history_audit.py"
+      ],
+      "inputs": [
+        "data/vCache_SemBenchmarkLmArena/train.parquet",
+        "analysis/fig5_fill_20261108/"
+      ],
+      "release": "SemCacheLMArena is still required. Retain class/source overlap evidence and current challenge annotations; old figure5 directory name now corresponds conceptually to figure6."
+    },
+    {
+      "paper_item": "Table II, Table III, Figure 7, held-out Table V",
+      "pages": [
+        7,
+        8,
+        11
+      ],
+      "mapping_status": "runner_and_contracts_found_complete_final_evidence_not_verified",
+      "source_code": [
+        "scripts/run_attrsc_lmarena_paper.py",
+        "benchmarks/lmarena_paper/",
+        "baseline/"
+      ],
+      "inputs": [
+        "results/attrsc_lmarena_paper_v1/data/",
+        "results/attrsc_lmarena_six_caches/shared/"
+      ],
+      "release": "Need actual final configs, per-request traces, cost receipts, offline judgments, human sampling/annotation/adjudication evidence, aggregation and plotting scripts; do not designate prior pilot/NOT_SCORED as completed paper evidence."
+    },
+    {
+      "paper_item": "Table VI current attribute-gate ablation",
+      "pages": [
+        7,
+        12
+      ],
+      "mapping_status": "current_scope_confirmed_formal_replay_inputs_unverified",
+      "source_code": [
+        "analysis/table_vi_current_statistics_20261108/gate_diagnostics.py",
+        "analysis/table_vi_current_statistics_20261108/proxy_diagnostics.py",
+        "attrsc/cache/attrsc.py"
+      ],
+      "inputs": [
+        "analysis/table_vi_current_statistics_20261108/"
+      ],
+      "release": "Retain current same-snapshot no-gate/compatible/strict/threshold-only experiment code and final evidence once found. Existing reviewed_sources.json says current files lack same-snapshot test replay; not a completed numerical match."
+    },
+    {
+      "paper_item": "Table VII current vCache feedback comparison",
+      "pages": [
+        7,
+        12
+      ],
+      "mapping_status": "current_scope_confirmed_exact_table_pipeline_not_located",
+      "source_code": [
+        "benchmarks/lmarena_paper/",
+        "baseline/"
+      ],
+      "release": "Retain current cosine vs LLM feedback, m=0/4 controls and costs; exact final execution and output artifacts need identification. This is not deprecated old ablation."
+    },
+    {
+      "paper_item": "Section II vCache feedback sparsity numbers",
+      "pages": [
+        2
+      ],
+      "mapping_status": "analysis_found",
+      "source_code": [
+        "analysis/observation_gate_stage_a_20261026/run_analysis.py"
+      ],
+      "inputs": [
+        "analysis/observation_gate_stage_a_20261026/source_manifest.json",
+        "analysis/observation_gate_stage_a_20261026/pooled_summary.csv"
+      ],
+      "release": "Keep relevant historical stream source/summary evidence for 56438/23742/14236 and 135634/52344/1298 claims even if unused by current main runner."
+    },
+    {
+      "paper_item": "Section III-A SemCacheCombo cross-source similarity",
+      "pages": [
+        3
+      ],
+      "mapping_status": "matched_existing_84000000_pairs_and_max_0_776880145; not_rerun_this_update",
+      "source_code": [
+        "analysis/semcache_combo_cross_source_similarity_20261107/analyze.py",
+        "analysis/semcache_combo_cross_source_similarity_20261107/present.py"
+      ],
+      "inputs": [
+        "data/vCache_SemBenchmarkCombo/train.parquet",
+        "data/vCache_SemBenchmarkClassification/train.parquet",
+        "data/vCache_SemBenchmarkLmArena/train.parquet"
+      ],
+      "evidence": [
+        "analysis/semcache_combo_cross_source_similarity_20261107/outputs/statistics.json",
+        "analysis/semcache_combo_cross_source_similarity_20261107/outputs/validation.json",
+        "analysis/semcache_combo_cross_source_similarity_20261107/outputs/top20_cross_source_pairs.csv"
+      ],
+      "release": "Retain paper-cited source and small audit summaries in GitHub; obtain the three upstream parquet snapshots at pinned Hugging Face revisions. Separate fixed-threshold replay is supplemental, not the main AnswerReuse-Arena protocol."
+    }
+  ],
+  "updated_at_hkt": "2026-11-11T23:29:40.684382+08:00"
+}

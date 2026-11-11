@@ -1,0 +1,71 @@
+{
+  "status": "VERIFIED",
+  "method_count": 5,
+  "hit_labels_checked": 6949,
+  "all_hit_cosines_independently_recomputed": true,
+  "source_baseline_token_mapping_checked": true,
+  "segment_additivity_checked": true,
+  "checks": [
+    {
+      "method": "gptcache",
+      "H": 1938,
+      "proxy_positive": 744,
+      "proxy_negative": 1194,
+      "proxy_risk": 0.6160990712074303,
+      "proxy_credit_tokens": 889324,
+      "proxy_credit_per_event": 104.11191758370406,
+      "max_cosine_difference": 0,
+      "formal_validity_cells": "blank"
+    },
+    {
+      "method": "filtered_gptcache",
+      "H": 1767,
+      "proxy_positive": 671,
+      "proxy_negative": 1096,
+      "proxy_risk": 0.6202603282399547,
+      "proxy_credit_tokens": 740487,
+      "proxy_credit_per_event": 86.68777803793023,
+      "max_cosine_difference": 0,
+      "formal_validity_cells": "blank"
+    },
+    {
+      "method": "cortex",
+      "H": 942,
+      "proxy_positive": 521,
+      "proxy_negative": 421,
+      "proxy_risk": 0.4469214437367304,
+      "proxy_credit_tokens": 501887,
+      "proxy_credit_per_event": 58.755209552797936,
+      "max_cosine_difference": 0,
+      "formal_validity_cells": "blank"
+    },
+    {
+      "method": "krites",
+      "H": 2287,
+      "proxy_positive": 767,
+      "proxy_negative": 1520,
+      "proxy_risk": 0.6646261477918671,
+      "proxy_credit_tokens": 898326,
+      "proxy_credit_per_event": 105.16576914071646,
+      "max_cosine_difference": 0,
+      "formal_validity_cells": "blank"
+    },
+    {
+      "method": "vcache",
+      "H": 15,
+      "proxy_positive": 14,
+      "proxy_negative": 1,
+      "proxy_risk": 0.06666666666666667,
+      "proxy_credit_tokens": 1503,
+      "proxy_credit_per_event": 0.17595410910793724,
+      "max_cosine_difference": 0,
+      "formal_validity_cells": "blank"
+    }
+  ],
+  "notes": [
+    "Fractions, not percentages, apply to manuscript Table IV four-cell and U columns.",
+    "Proxy estimates are descriptive calibration seed142 values using historical vectors, not formal Terra validity.",
+    "Gross proxy credit/event is the appropriate proxy-side metric for Table IV; after-online-LLM balance is a separate supplement.",
+    "Read-only vector and baseline artifacts; no models, experiments or external calls."
+  ]
+}

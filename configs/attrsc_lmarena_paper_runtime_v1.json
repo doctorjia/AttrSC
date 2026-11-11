@@ -1,0 +1,327 @@
+{
+  "schema_version": 1,
+  "protocol_id": "attrsc_lmarena_paper_v1",
+  "runtime_version": 1,
+  "methods": {
+    "gptcache": {
+      "variant": "existing local SemanticCache baseline",
+      "parameters": {
+        "cosine_threshold": 0.85,
+        "capacity": 1000
+      },
+      "search_grid": {
+        "cosine_threshold": [
+          0.7,
+          0.75,
+          0.8,
+          0.82,
+          0.84,
+          0.85,
+          0.86,
+          0.88,
+          0.9,
+          0.92,
+          0.95,
+          0.98
+        ]
+      },
+      "admission": "miss then insert",
+      "representation": "shared_qwen",
+      "context": "public request available; embedding/extraction/program argument remains query only",
+      "eviction_policy": "fifo"
+    },
+    "filtered_gptcache": {
+      "variant": "basic-compatible filtered GPTCache; same pure selector and insertion order as AttrSC",
+      "parameters": {
+        "cosine_threshold": 0.85,
+        "capacity": 1000
+      },
+      "search_grid": {
+        "cosine_threshold": [
+          0.7,
+          0.75,
+          0.8,
+          0.82,
+          0.84,
+          0.85,
+          0.86,
+          0.88,
+          0.9,
+          0.92,
+          0.95,
+          0.98
+        ]
+      },
+      "admission": "miss then insert",
+      "representation": "shared_qwen",
+      "context": "public request available; embedding/extraction/program argument remains query only",
+      "eviction_policy": "lookup_aligned"
+    },
+    "gencache": {
+      "variant": "native exemplar/program construction under sequential feedback",
+      "parameters": {
+        "prompt_sim": 0.8,
+        "output_sim": 0.75,
+        "min_examples": 4,
+        "validation_threshold": 0.5,
+        "max_reflections": 3,
+        "codegen_model": "qwen3.5:9b",
+        "codegen_max_new_tokens": 2048,
+        "capacity": 1000
+      },
+      "search_grid": {
+        "prompt_sim": [
+          0.75,
+          0.8,
+          0.85
+        ],
+        "min_examples": [
+          1,
+          2,
+          4,
+          8
+        ]
+      },
+      "admission": "native conditional exemplar/program updates using authorized feedback only",
+      "representation": "shared_qwen",
+      "context": "public request available; embedding/extraction/program argument remains query only",
+      "eviction_policy": "fifo"
+    },
+    "cortex": {
+      "variant": "existing Cortex wrapper",
+      "parameters": {
+        "cosine_threshold": 0.85,
+        "capacity": 1000
+      },
+      "search_grid": {
+        "cosine_threshold": [
+          0.7,
+          0.75,
+          0.8,
+          0.82,
+          0.84,
+          0.85,
+          0.86,
+          0.88,
+          0.9,
+          0.92,
+          0.95,
+          0.98
+        ]
+      },
+      "admission": "miss then insert",
+      "representation": "shared_qwen",
+      "online_verdict": "exact YES/NO; max 2 retries; unresolved => MISS / skip promotion, no negative label",
+      "context": "public request available; embedding/extraction/program argument remains query only",
+      "eviction_policy": "fifo"
+    },
+    "krites": {
+      "variant": "streaming static-prefix and dynamic-cache adaptation",
+      "parameters": {
+        "cosine_threshold": 0.85,
+        "grey_zone_width": 0.03,
+        "static_prefix_requests": 512,
+        "capacity": 1000
+      },
+      "search_grid": {
+        "cosine_threshold": [
+          0.8,
+          0.85,
+          0.9,
+          0.95
+        ],
+        "grey_zone_width": [
+          0.0,
+          0.03,
+          0.06
+        ]
+      },
+      "admission": "static cache from realized MISS answers at positions 0..511; freeze before position 512; later dynamic admissions use paid feedback",
+      "sigma_min": "cosine_threshold minus grey_zone_width",
+      "promotion": "visible only to subsequent requests; never retroactively count a hit",
+      "representation": "shared_qwen",
+      "online_verdict": "exact YES/NO; max 2 retries; unresolved => MISS / skip promotion, no negative label",
+      "context": "public request available; embedding/extraction/program argument remains query only",
+      "eviction_policy": "fifo"
+    },
+    "vcache": {
+      "variant": "native verified Bayesian gate with configurable real-observation prerequisite",
+      "parameters": {
+        "delta": 0.02,
+        "min_real_observations": 4,
+        "synthetic_anchor_count": 2,
+        "fixed_cosine_fallback": false,
+        "capacity": 1000
+      },
+      "search_grid": {
+        "min_real_observations": [
+          0,
+          1,
+          2,
+          4,
+          8,
+          16
+        ],
+        "delta": [
+          0.01,
+          0.02
+        ]
+      },
+      "admission": "native conditional insertion after miss/paid verification; observations are per candidate entry, not exact-query repeats",
+      "fitting": "synchronous native Bayesian fitting; min_total_observations = 2 + min_real_observations; preserve remaining native statistical checks",
+      "representation": "shared_qwen",
+      "context": "public request available; embedding/extraction/program argument remains query only",
+      "eviction_policy": "lru"
+    },
+    "mvr_cache_online": {
+      "variant": "MVR-Cache online task-model training from scratch; not the source-trained upstream setting",
+      "parameters": {
+        "delta": 0.02,
+        "min_real_observations": 4,
+        "synthetic_anchor_count": 2,
+        "fixed_cosine_fallback": false,
+        "encoder": "BAAI/bge-base-en-v1.5",
+        "encoder_dimensions": 768,
+        "max_segments": 8,
+        "candidate_k": 10,
+        "mix_fullcos": true,
+        "capacity": 1000
+      },
+      "search_grid": {
+        "min_real_observations": [
+          0,
+          1,
+          2,
+          4,
+          8,
+          16
+        ],
+        "delta": [
+          0.01,
+          0.02
+        ]
+      },
+      "admission": "native conditional insertion with feedback-only labels; no source-trained actor or calibrator",
+      "training": {
+        "initialization": "random actor and calibrator; frozen generic pretrained encoder",
+        "training_seed": "stream seed",
+        "loss": "native REINFORCE actor plus BCE calibrator",
+        "first_update_real_pairs": 64,
+        "subsequent_update_new_pairs": 256,
+        "replay_capacity_pairs": 10000,
+        "replay_sampling": "seeded reservoir over distinct acquired pair labels; never synthesize negatives from unequal query IDs",
+        "stopping_monitor": "stable SHA256 split of observed unordered pair IDs: first 8 digest bytes big-endian mod 5 = 0 is monitor; remaining 80% train",
+        "external_validation": false,
+        "batch_size": 8,
+        "gradient_accumulation": 2,
+        "learning_rate": 0.0001,
+        "precision": "fp32",
+        "plateau_patience_epochs": 3,
+        "minimum_monitor_loss_improvement": 0.0001,
+        "max_epochs_per_update": 20,
+        "max_optimizer_steps_per_update": 2000,
+        "stop_reasons": [
+          "plateau",
+          "epoch_cap",
+          "step_cap",
+          "insufficient_data",
+          "numerical_failure"
+        ],
+        "epoch_cap_is_convergence": false,
+        "update_visibility": "after current request is scored; synchronize before next request",
+        "after_model_update": "rebuild cache segments and index; rescore acquired observations without adding labels/counts; invalidate fitted gates; atomically publish matching model/index versions"
+      },
+      "representation": "native_bge_multivector",
+      "context": "public request available; embedding/extraction/program argument remains query only",
+      "eviction_policy": "lru"
+    },
+    "attrsc": {
+      "variant": "existing typed hard gate with fixed cosine; not closed-form tau",
+      "parameters": {
+        "cosine_threshold": 0.85,
+        "capacity": 1000
+      },
+      "search_grid": {
+        "cosine_threshold": [
+          0.7,
+          0.75,
+          0.8,
+          0.82,
+          0.84,
+          0.85,
+          0.86,
+          0.88,
+          0.9,
+          0.92,
+          0.95,
+          0.98
+        ]
+      },
+      "admission": "miss then insert",
+      "representation": "shared_qwen",
+      "context": "public request available; embedding/extraction/program argument remains query only",
+      "eviction_policy": "lookup_aligned"
+    }
+  },
+  "selection": {
+    "epsilon": [
+      0.01,
+      0.02,
+      0.05
+    ],
+    "quality_delta_min": -0.01,
+    "max_configs_per_method": 20,
+    "objective": "maximize pooled conservative S_valid",
+    "tie_break": [
+      "lower pooled conservative R_hit",
+      "lexicographic config_id"
+    ],
+    "calibration_seeds": [
+      142,
+      143,
+      144
+    ],
+    "test_seeds": [
+      42,
+      43,
+      44
+    ],
+    "audit_required": true,
+    "bootstrap_replicates": 2000,
+    "bootstrap_seed": 20261105
+  },
+  "online_model": {
+    "model": "qwen3.5:9b",
+    "digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+    "decode": {
+      "temperature": 0,
+      "thinking": false,
+      "num_ctx": 32768,
+      "max_tokens": 2048
+    },
+    "max_retries": 2
+  },
+  "feedback": {
+    "kind": "answer_cosine",
+    "threshold": 0.8,
+    "model": "qwen3-embedding:8b",
+    "dimensions": 4096,
+    "timing": "candidate MISS only"
+  },
+  "preparation_amortization": "one full deployment flow per order; repeat preparation per order, not across 3 repetitions",
+  "checkpoint_every": 100,
+  "storage_reserve_bytes": 5368709120,
+  "formal_launch_requires": [
+    "verified_frozen_data",
+    "method_M2_acceptance",
+    "registered_grid",
+    "frozen_operating_point_for_test"
+  ],
+  "cache": {
+    "capacity_entries": 1000,
+    "eviction": "native_default_or_lru",
+    "capacity_scope": "total resident entries, including all Krites tiers",
+    "fallback": "lru",
+    "checkpoint_reuse": "fresh bounded runs; never reuse unlimited-capacity state"
+  }
+}

@@ -1,0 +1,7 @@
+﻿Statistic,Value,Scope
+Dataset rows,63796,"Rows, not HIT events"
+Source classes,3500,ID_Set
+Cross-class raw-identical groups,339,All source rows; not per-policy exposure
+Rows in cross-class raw-identical groups,1236,All source rows; not per-policy exposure
+Cross-class raw-identical unordered pairs,2525,Potential pairs; not realized HITs
+Cross-class raw-identical warm-test pairs in fixed-250,0,Full 250 x 2000 candidate grid

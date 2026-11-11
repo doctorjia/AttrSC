@@ -1,0 +1,2 @@
+series,seed,event,query_id,candidate_entry_id,has_candidate,real_observations,observation_bin,candidate_correct,original_hit,original_admitted,candidate_score,fit_valid,t_hat,gamma,var_t,raw_tau_if_gate_open,p_if_gate_open,p_m0,p_m1,p_m2,p_m4,p_m8
+mvr_frozen,42,19678,17140,21962,True,3,3,False,False,True,0.998931884765625,False,-1.0,-1.0,-1.0,,0.0,0.0,0.0,0.0,0.0,0.0

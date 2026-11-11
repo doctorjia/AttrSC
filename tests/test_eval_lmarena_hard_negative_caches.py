@@ -126,11 +126,13 @@ def test_high_level_metrics_use_event_denominator_and_fp_over_negatives() -> Non
     )
     assert metrics == {
         "generation_avoided_tokens": 40,
+        "correct_hit_avoided_tokens": 10,
+        "incorrect_hit_avoided_tokens": 30,
         "judge_tokens": 6,
         "cache_construction_tokens": 4,
-        "net_saved_tokens": 30,
+        "net_saved_tokens": 0,
         "evaluated_query_events": 4,
-        "net_tokens_saved_per_evaluated_query": 7.5,
+        "net_tokens_saved_per_evaluated_query": 0.0,
         "fpr": 0.5,
     }
 

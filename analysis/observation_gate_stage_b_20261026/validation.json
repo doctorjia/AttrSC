@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "events": 183804,
+  "method_seed_runs": 6,
+  "method_seed_gate_cells": 30,
+  "native_scalar_parity_cases": 253,
+  "saved_MVR_default_tau_matches": 15035,
+  "MVR_original_action_mismatches": 0,
+  "vcache_historical_rng_replay": "unavailable; not claimed",
+  "probability_and_count_reconciliation": "passed",
+  "gate_changes_only_affect_eligible_observation_strata": "passed",
+  "failed_fit_event_count": 1,
+  "failed_fits_preserve_explore": true,
+  "source_hashes_unchanged": true,
+  "figures_visually_inspected": [
+    "gate_sensitivity.png",
+    "benefit_risk.png"
+  ]
+}

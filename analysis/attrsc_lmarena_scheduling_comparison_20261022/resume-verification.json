@@ -1,0 +1,103 @@
+{
+  "at": 1792674046.8177772,
+  "all_seven_jobs_running_and_advanced": true,
+  "all_original_event_and_billing_prefixes_unchanged": true,
+  "campaign_and_control_byte_identical_to_before": true,
+  "prefixes": {
+    "attrsc/6bd991da3939/seed_42": {
+      "events.jsonl": true,
+      "billing.jsonl": true
+    },
+    "cortex/6bd991da3939/seed_42": {
+      "events.jsonl": true,
+      "billing.jsonl": true
+    },
+    "gencache/8d6402cb6067/seed_42": {
+      "events.jsonl": true,
+      "billing.jsonl": true
+    },
+    "gptcache/6bd991da3939/seed_42": {
+      "events.jsonl": true,
+      "billing.jsonl": true
+    },
+    "krites/aadf681251dd/seed_42": {
+      "events.jsonl": true,
+      "billing.jsonl": true
+    },
+    "mvr_cache_online/c322f34cd09e/seed_42": {
+      "events.jsonl": true,
+      "billing.jsonl": true
+    },
+    "vcache/7c71ce334690/seed_42": {
+      "events.jsonl": true,
+      "billing.jsonl": true
+    }
+  },
+  "retry_allowance": {
+    "attrsc/6bd991da3939/seed_42": {
+      "before": 1,
+      "after": 1
+    },
+    "cortex/6bd991da3939/seed_42": {
+      "before": 1,
+      "after": 1
+    },
+    "gencache/8d6402cb6067/seed_42": {
+      "before": 1,
+      "after": 1
+    },
+    "gptcache/6bd991da3939/seed_42": {
+      "before": 1,
+      "after": 1
+    },
+    "krites/aadf681251dd/seed_42": {
+      "before": 1,
+      "after": 1
+    },
+    "mvr_cache_online/c322f34cd09e/seed_42": {
+      "before": 1,
+      "after": 1
+    },
+    "vcache/7c71ce334690/seed_42": {
+      "before": 1,
+      "after": 1
+    }
+  },
+  "progress": {
+    "attrsc/6bd991da3939/seed_42": {
+      "preserved_cursor": 11364,
+      "current_requests": 11379,
+      "pid": 2163045
+    },
+    "cortex/6bd991da3939/seed_42": {
+      "preserved_cursor": 7247,
+      "current_requests": 7257,
+      "pid": 2163047
+    },
+    "gencache/8d6402cb6067/seed_42": {
+      "preserved_cursor": 3786,
+      "current_requests": 3794,
+      "pid": 2163049
+    },
+    "gptcache/6bd991da3939/seed_42": {
+      "preserved_cursor": 11809,
+      "current_requests": 11846,
+      "pid": 2163051
+    },
+    "krites/aadf681251dd/seed_42": {
+      "preserved_cursor": 7606,
+      "current_requests": 7620,
+      "pid": 2163053
+    },
+    "mvr_cache_online/c322f34cd09e/seed_42": {
+      "preserved_cursor": 5474,
+      "current_requests": 5483,
+      "pid": 2163055
+    },
+    "vcache/7c71ce334690/seed_42": {
+      "preserved_cursor": 7278,
+      "current_requests": 7283,
+      "pid": 2163057
+    }
+  }
+}

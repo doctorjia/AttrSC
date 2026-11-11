@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "lmarena-neighbor-distribution",
+      "title": "每条 query 有多少个相似邻居？",
+      "queries": [
+        {
+          "id": "distribution",
+          "source": {
+            "label": "AttrSC_LMArena",
+            "files": [
+              {
+                "label": "train.parquet"
+              },
+              {
+                "label": "semantic_pairs.parquet"
+              },
+              {
+                "label": "dataset_manifest.json"
+              },
+              {
+                "label": "README.md"
+              }
+            ],
+            "executedAt": "2026-10-27T16:59:10.833693+00:00",
+            "filters": [
+              "完整数据集，42,580 条去重 query",
+              "语义相似条件：query_sim > 0.8"
+            ],
+            "caveats": [
+              "N=0 的 query 仅曾与原始数据中的重复文本配对；去重后没有其他相似 query。",
+              "未列入相似配对表的 query 对不作为低 answer similarity 样本。",
+              "相似度来自 qwen3-embedding:8b 的余弦分数，不是人工判断的答案可复用率。"
+            ],
+            "evidenceFlow": [
+              {
+                "kind": "validation",
+                "title": "一致性检查",
+                "detail": "两份 Parquet 的 SHA-256 与 manifest 一致；配对无重复、自环或缺失分数；逐 query 重算的三个邻居计数均与 train.parquet 一致。"
+              }
+            ],
+            "metricDefinitions": [
+              {
+                "label": "相似邻居数 N",
+                "definition": "N 是与当前 query 的 query_sim > 0.8 的其他去重 query 数量；自身不计入。分布以全部 42,580 条 query 为分母。"
+              }
+            ]
+          },
+          "columns": [
+            "N_group",
+            "query_count",
+            "query_share"
+          ],
+          "rows": [
+            {
+              "N_group": "0",
+              "query_count": 11597,
+              "query_share": 0.2723579145
+            },
+            {
+              "N_group": "1",
+              "query_count": 12332,
+              "query_share": 0.2896195397
+            },
+            {
+              "N_group": "2",
+              "query_count": 4059,
+              "query_share": 0.0953264443
+            },
+            {
+              "N_group": "3",
+              "query_count": 2065,
+              "query_share": 0.0484969469
+            },
+            {
+              "N_group": "4",
+              "query_count": 1427,
+              "query_share": 0.0335133866
+            },
+            {
+              "N_group": "5",
+              "query_count": 986,
+              "query_share": 0.0231564115
+            },
+            {
+              "N_group": "6–10",
+              "query_count": 2544,
+              "query_share": 0.0597463598
+            },
+            {
+              "N_group": "11–20",
+              "query_count": 2382,
+              "query_share": 0.0559417567
+            },
+            {
+              "N_group": "21–50",
+              "query_count": 2463,
+              "query_share": 0.0578440582
+            },
+            {
+              "N_group": "51–100",
+              "query_count": 1353,
+              "query_share": 0.0317754814
+            },
+            {
+              "N_group": "101–200",
+              "query_count": 907,
+              "query_share": 0.0213010803
+            },
+            {
+              "N_group": "201–481",
+              "query_count": 465,
+              "query_share": 0.01092062
+            }
+          ],
+          "preview": {
+            "kind": "aggregate",
+            "note": "完整数据按 N 分组后的汇总；逐个 N 的完整结果见 by_exact_N.csv。",
+            "totalRows": 12
+          }
+        }
+      ]
+    }
+  ]
+}

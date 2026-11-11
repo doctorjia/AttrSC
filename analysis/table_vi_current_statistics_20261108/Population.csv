@@ -1,0 +1,3 @@
+﻿Split,N,Source_groups,Baseline_input_tokens,Baseline_output_tokens,Baseline_total_tokens,Context_prefix_needed,Zero_original_neighbors
+calibration,8542,7347,2675464,6815080,9490544,1045,2215
+test,34030,29388,10275537,27011686,37287223,4010,9380

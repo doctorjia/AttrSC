@@ -1,0 +1,46 @@
+{
+  "status": "local_candidate_hashed_not_uploaded",
+  "normalization": "full source-row aligned normalized float32 matrices used by compute_lower_band.py",
+  "rows_per_matrix": 151346,
+  "dimensions": 4096,
+  "matrix_bytes": 4959305984,
+  "files": [
+    {
+      "local_path": "analysis/lmarena_query_answer_similarity_20261111/_vectors/queries.npy",
+      "proposed_hf_path": "construction/embeddings/queries.npy",
+      "bytes": 2479652992,
+      "sha256": "f3d1e39bd9abfdccc058851a4f43264dd840d11e6f617e4d522e4768afff21d1"
+    },
+    {
+      "local_path": "analysis/lmarena_query_answer_similarity_20261111/_vectors/answers.npy",
+      "proposed_hf_path": "construction/embeddings/answers.npy",
+      "bytes": 2479652992,
+      "sha256": "192087c1767d71cd25b8dee3f43fb52704c315647e45bdc9aeac10cb6e9b6a86"
+    },
+    {
+      "local_path": "analysis/lmarena_query_answer_similarity_20261111/canonical_source_row_ids.npy",
+      "proposed_hf_path": "construction/canonical_source_row_ids.npy",
+      "bytes": 1030128,
+      "sha256": "f0cbeea509afc3b013d71984df93e260334bc5822e54f94dcb59fdc79b90d2b6"
+    },
+    {
+      "local_path": "analysis/lmarena_query_answer_similarity_20261111/scan_manifest.json",
+      "proposed_hf_path": "construction/scan_manifest.json",
+      "bytes": 1959,
+      "sha256": "c5a13093c1fcb451ca3e1f3d97bd61e488c9e355e2c88c401d5070b46fb4fcd1"
+    },
+    {
+      "local_path": "analysis/lmarena_query_answer_similarity_20261111/semantic_pairs_qsim_0p70_0p80.parquet",
+      "proposed_hf_path": "construction/figure1/semantic_pairs_qsim_0p70_0p80.parquet",
+      "bytes": 20045676,
+      "sha256": "f656c6009e5617d4483504453364194edf3c8ccf6b3d8b47f9748e6769a5958b"
+    },
+    {
+      "local_path": "analysis/lmarena_query_answer_similarity_20261111/semantic_pairs_qsim_gt_0p80_recomputed.parquet",
+      "proposed_hf_path": "construction/figure1/semantic_pairs_qsim_gt_0p80_recomputed.parquet",
+      "bytes": 3701654,
+      "sha256": "8dc502daa949c087aa3ce1b8babfe5925033e9264c105544a444ed8389cc58f2"
+    }
+  ],
+  "note": "Preserve original benchmark pair manifest separately; expanded Figure 1 scan has one documented float32 boundary pair difference."
+}

@@ -1,0 +1,27 @@
+{
+  "created_at": "2026-10-27T00:12:34.166793+08:00",
+  "input_sha256": {
+    "/root/AttrSC/analysis/observation_gate_stage_b_20261026/event_probabilities.parquet": "3f533d2d89c431ab248907f6f7719f4d6c2573113e5c1d943ac2138e6b7cfa72",
+    "/root/AttrSC/analysis/observation_gate_stage_b_20261026/pooled_metrics.csv": "1699aa7fe218855841c368ed216dd0fab8722f9973a81ca643b55817084013f1",
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/gptcache/6bd991da3939/seed_42/events.jsonl": "1eab8f856f747012dad4fd55bf12a64faa1878dbd944a4a2f57824d6cc92de5c",
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/gptcache/6bd991da3939/seed_42/result.json": "8e016b881461442e9379381323b66537c8e74ce1c7b0713b889bd8344deb1fe1"
+  },
+  "script_sha256": "2932937479e00992140afa5cc27b565935bb23102ba63e88f5111f4b7afa9a96",
+  "gptcache_counts_recomputed_from_all_events": {
+    "requests": 42580,
+    "misses": 29907,
+    "hits": 12673,
+    "wrong_hits": 7000,
+    "correct_hits": 5673
+  },
+  "validations_passed": true,
+  "sources_unchanged": true,
+  "limitations": [
+    "Different populations and policies: descriptive comparison only.",
+    "Stage B fixes original candidates, scores, admissions and prior MISS feedback.",
+    "m=0 removes only count prerequisite; native logistic/probability rule remains.",
+    "Low-count variance extension uses v(6); no original statistical guarantee.",
+    "GPTCache uses original live HIT labels, not later offline rescoring.",
+    "All correctness metrics use answer-equivalence proxies, not human assessment."
+  ]
+}

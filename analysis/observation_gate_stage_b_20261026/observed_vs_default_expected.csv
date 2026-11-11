@@ -1,0 +1,3 @@
+series,requests,observed_hits,observed_correct_hits,observed_wrong_hits,expected_default_hits,expected_default_correct_hits,expected_default_wrong_hits
+vcache_historical,92949,924,493,431,968.99624,522.50429,446.49195000000003
+mvr_frozen,90855,913,435,478,908.0995000000001,432.54312000000004,475.55638

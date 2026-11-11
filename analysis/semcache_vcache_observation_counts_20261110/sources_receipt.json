@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "semcache-vcache-counts",
+      "title": "SemCacheLMArena vCache 历史 observation 统计",
+      "queries": [
+        {
+          "id": "native-trace",
+          "source": {
+            "label": "vCache native 历史实验（seed 42）",
+            "files": [
+              {
+                "label": "native vCache summary.json"
+              },
+              {
+                "label": "native vCache online_trace.jsonl"
+              },
+              {
+                "label": "historical source ea0b63e"
+              },
+              {
+                "label": "gate_counts.csv"
+              }
+            ],
+            "executedAt": "2026-11-10T19:07:09.699178+08:00",
+            "metricDefinitions": [
+              {
+                "label": "处理请求",
+                "definition": "测试请求数不含预热；包含预热的输入总数单独列示。"
+              },
+              {
+                "label": "累计插入",
+                "definition": "累计插入包含预热、测试期新增及后来被淘汰的条目。"
+              },
+              {
+                "label": "四次实际反馈",
+                "definition": "累计插入条目中曾收到至少四次 ID_Set 正负反馈的条目数，排除两个初始化锚点。"
+              }
+            ],
+            "filters": [
+              "数据集：SemCacheLMArena",
+              "子集：250 类，seed 42",
+              "门槛：2 个锚点 + 4 次实际反馈",
+              "delta：0.02"
+            ],
+            "caveats": [
+              "仅找到 2+4 的对应在线实验；其余门槛未找到匹配的本地运行结果。",
+              "该实验使用 250 类子集，不能视为完整 63,796 行数据集的结果。",
+              "日志没有条目 ID 和最终 observation 快照；这里统计曾达标的条目，不是最终留存的达标条目。",
+              "实际反馈来自 ID_Set 比较，不是 LLM judge 调用。"
+            ],
+            "evidenceFlow": [
+              {
+                "kind": "validation",
+                "title": "日志与摘要核对",
+                "detail": "2,000 条唯一测试请求 = 1,384 EXPLORE + 616 EXPLOIT；冷启动探索 1,044 条，与摘要一致。日志未出现反馈更新失败。"
+              },
+              {
+                "kind": "calculation",
+                "title": "累计条目统计",
+                "detail": "28 次 EXPLORE 的 query class 与 nearest class 不同，按历史插入规则触发新增。另有 252 次 EXPLORE 前总 observation 为 5，追加一次反馈后首次达到 6，即 2 个锚点 + 4 次实际反馈。"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "field": "setting",
+              "label": "门槛"
+            },
+            {
+              "field": "test_query_inputs",
+              "label": "测试请求数"
+            },
+            {
+              "field": "all_query_inputs_including_warmup",
+              "label": "含预热请求数"
+            },
+            {
+              "field": "cumulative_cache_inserts_including_warmup",
+              "label": "累计插入数"
+            },
+            {
+              "field": "entries_ever_received_at_least_four_real_feedbacks",
+              "label": "曾达四次反馈条目数"
+            },
+            {
+              "field": "final_cache_size",
+              "label": "最终缓存大小"
+            }
+          ],
+          "rows": [
+            {
+              "setting": "2+4",
+              "seed": 42,
+              "delta": 0.02,
+              "test_query_inputs": 2000,
+              "warmup_query_inputs": 250,
+              "all_query_inputs_including_warmup": 2250,
+              "test_cache_inserts": 28,
+              "warmup_cache_inserts": 250,
+              "cumulative_cache_inserts_including_warmup": 278,
+              "entries_ever_received_at_least_four_real_feedbacks": 252,
+              "final_cache_size": 250,
+              "actual_feedback_updates": 1384
+            }
+          ],
+          "methods": [
+            {
+              "language": "python",
+              "code": "test_query_inputs = len(trace)\ntest_inserts = sum(r['action'] == 'EXPLORE' and r['class_id'] != r['nearest_class_id'] for r in trace)\ncumulative_inserts = 250 + test_inserts\nmature_entries = sum(r['action'] == 'EXPLORE' and r['nearest_observations_before'] == 5 for r in trace)"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

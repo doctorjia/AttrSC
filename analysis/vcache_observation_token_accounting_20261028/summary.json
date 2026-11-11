@@ -1,0 +1,194 @@
+{
+  "generated_at": "2026-10-28T13:20:38.422501+00:00",
+  "definitions": {
+    "source_scope": "Only this streaming-v2 campaign; no historical-vCache substitute, model calls, or hypothetical judge-token estimates.",
+    "pre_gate": "Candidate entry prior real-observation count < the actual configured minimum; includes the observation that reaches the minimum.",
+    "extra_llm_tokens": "Recorded generative construction/verification/judge input+output tokens; excludes embedding token counts and CPU/GPU work.",
+    "savings": "Recorded canonical-replay counterfactual input+output tokens, not measured invoice differences. Correct savings exclude wrong hits.",
+    "cutoff_table": "Descriptive cuts of each original run; count cutoffs are not alternate-policy outcomes.",
+    "missing": "No positive-length trajectory exists for gates 2, 8, or 16. Missing metrics are unavailable, not zero.",
+    "incomplete": "Seed 43 is a stopped prefix, seed 44 a failed prefix, and gate 1 a stopped 212-query tuning prefix. Never treat these as complete comparable runs."
+  },
+  "runs": [
+    {
+      "job_id": "vcache/7c71ce334690/seed_42",
+      "gate": 4,
+      "delta": 0.02,
+      "seed": 42,
+      "status": "complete",
+      "requests": 42580,
+      "pre_gate_feedback_observations": 33909,
+      "entries_reached_gate": 3115,
+      "pre_gate_actual_judge_tokens": 0,
+      "pre_gate_avoided_tokens": 0,
+      "all_actual_extra_llm_tokens": 0,
+      "semantic_judge_calls": 0,
+      "hits": 419,
+      "correct_hits": 186,
+      "wrong_hits": 233,
+      "gross_avoided_tokens": 342752,
+      "correct_hit_avoided_tokens": 118321,
+      "correct_input_tokens": 22638,
+      "correct_output_tokens": 95683,
+      "pre_gate_estimated_miss_generation_input_tokens": 4450718,
+      "pre_gate_estimated_miss_generation_output_tokens": 27560472
+    },
+    {
+      "job_id": "vcache/7c71ce334690/seed_43",
+      "gate": 4,
+      "delta": 0.02,
+      "seed": 43,
+      "status": "interrupted",
+      "requests": 32325,
+      "pre_gate_feedback_observations": 25529,
+      "entries_reached_gate": 2334,
+      "pre_gate_actual_judge_tokens": 0,
+      "pre_gate_avoided_tokens": 0,
+      "all_actual_extra_llm_tokens": 0,
+      "semantic_judge_calls": 0,
+      "hits": 278,
+      "correct_hits": 113,
+      "wrong_hits": 165,
+      "gross_avoided_tokens": 234049,
+      "correct_hit_avoided_tokens": 76339,
+      "correct_input_tokens": 8370,
+      "correct_output_tokens": 67969,
+      "pre_gate_estimated_miss_generation_input_tokens": 3278606,
+      "pre_gate_estimated_miss_generation_output_tokens": 20681926
+    },
+    {
+      "job_id": "vcache/7c71ce334690/seed_44",
+      "gate": 4,
+      "delta": 0.02,
+      "seed": 44,
+      "status": "failed",
+      "requests": 16,
+      "pre_gate_feedback_observations": 15,
+      "entries_reached_gate": 2,
+      "pre_gate_actual_judge_tokens": 0,
+      "pre_gate_avoided_tokens": 0,
+      "all_actual_extra_llm_tokens": 0,
+      "semantic_judge_calls": 0,
+      "hits": 0,
+      "correct_hits": 0,
+      "wrong_hits": 0,
+      "gross_avoided_tokens": 0,
+      "correct_hit_avoided_tokens": 0,
+      "correct_input_tokens": 0,
+      "correct_output_tokens": 0,
+      "pre_gate_estimated_miss_generation_input_tokens": 926,
+      "pre_gate_estimated_miss_generation_output_tokens": 14858
+    },
+    {
+      "job_id": "vcache/4c9d31d2b045/seed_42",
+      "gate": 1,
+      "delta": 0.02,
+      "seed": 42,
+      "status": "interrupted",
+      "requests": 212,
+      "pre_gate_feedback_observations": 82,
+      "entries_reached_gate": 82,
+      "pre_gate_actual_judge_tokens": 0,
+      "pre_gate_avoided_tokens": 0,
+      "all_actual_extra_llm_tokens": 0,
+      "semantic_judge_calls": 0,
+      "hits": 3,
+      "correct_hits": 0,
+      "wrong_hits": 3,
+      "gross_avoided_tokens": 2014,
+      "correct_hit_avoided_tokens": 0,
+      "correct_input_tokens": 0,
+      "correct_output_tokens": 0,
+      "pre_gate_estimated_miss_generation_input_tokens": 13956,
+      "pre_gate_estimated_miss_generation_output_tokens": 71555
+    }
+  ],
+  "validation": [
+    {
+      "job_id": "vcache/7c71ce334690/seed_42",
+      "events_reconcile_with_result": true,
+      "billing_empty_and_physical_llm_tokens_zero": true,
+      "all_hits_at_or_above_actual_gate": true,
+      "feedback_count_matches_sum_min_per_entry": true
+    },
+    {
+      "job_id": "vcache/7c71ce334690/seed_43",
+      "events_reconcile_with_result": true,
+      "billing_empty_and_physical_llm_tokens_zero": true,
+      "all_hits_at_or_above_actual_gate": true,
+      "feedback_count_matches_sum_min_per_entry": true
+    },
+    {
+      "job_id": "vcache/7c71ce334690/seed_44",
+      "events_reconcile_with_result": true,
+      "billing_empty_and_physical_llm_tokens_zero": true,
+      "all_hits_at_or_above_actual_gate": true,
+      "feedback_count_matches_sum_min_per_entry": true
+    },
+    {
+      "job_id": "vcache/4c9d31d2b045/seed_42",
+      "events_reconcile_with_result": true,
+      "billing_empty_and_physical_llm_tokens_zero": true,
+      "all_hits_at_or_above_actual_gate": true,
+      "feedback_count_matches_sum_min_per_entry": true
+    }
+  ],
+  "sources": [
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/campaign.json",
+      "sha256": "829075c57382e1451f97ebda0531301cf16ecfd6e5e93c87b0e18edc802c6d9c"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/queue.json",
+      "sha256": "8c64f18254b90427e9552da24c4951275160c986b44f7bb1bb008b08d94394fa"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/vcache/4c9d31d2b045/seed_42/billing.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/vcache/4c9d31d2b045/seed_42/events.jsonl",
+      "sha256": "587d51971450047bbb6620836463b71bb93aa299851153f0b60923c5949792cd"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/vcache/4c9d31d2b045/seed_42/result.json",
+      "sha256": "2ba0a1e607dc07611500808be2725f075de71f299e6ce4d7ec1916eae1cb8f78"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/vcache/7c71ce334690/seed_42/billing.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/vcache/7c71ce334690/seed_42/events.jsonl",
+      "sha256": "9053b88babe6f5b7d10c2ca5e734f0a59a4a4e9b64ba2dbd7ff9549a17d4dd82"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/vcache/7c71ce334690/seed_42/result.json",
+      "sha256": "b007bb4ed6c04e9a5078f8df06346eb3ab76da3374f4eed60ca10204261a5299"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/vcache/7c71ce334690/seed_43/billing.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/vcache/7c71ce334690/seed_43/events.jsonl",
+      "sha256": "c5fab4672ece295123aef13545b2f6a872c8905f594b10c7cef845c210dac13d"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/vcache/7c71ce334690/seed_43/result.json",
+      "sha256": "e6df4dc0bd51686939158614e8687aebada7b1e2175538c4e08a97634c9058b0"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/vcache/7c71ce334690/seed_44/billing.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/vcache/7c71ce334690/seed_44/events.jsonl",
+      "sha256": "3547540cccc23b4321aba5f59a093d338696239230b0dd82cffc2fbe95c09630"
+    },
+    {
+      "path": "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/vcache/7c71ce334690/seed_44/result.json",
+      "sha256": "ea576d7d2b47fbe357acdcfc3c8236b770068202528c3087b2a0566ff9bb1b01"
+    }
+  ]
+}

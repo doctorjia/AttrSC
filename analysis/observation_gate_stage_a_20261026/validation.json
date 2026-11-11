@@ -1,0 +1,138 @@
+{
+  "summary_and_parquet_reconciliation": "passed",
+  "partition_and_feedback_conservation": "passed",
+  "duplicate_event_and_entry_keys": 0,
+  "figures_visually_inspected": [
+    "feedback_scarcity.png",
+    "correct_candidate_partition.png"
+  ],
+  "visual_checks": [
+    "visible labels and denominators",
+    "population and protocol distinctions",
+    "common scales",
+    "no clipped labels",
+    "CDF gate is four real observations"
+  ],
+  "analysis_source_checks": {
+    "passed": true,
+    "self_check_passed": true,
+    "source_hashes_unchanged": true,
+    "run_checks": [
+      {
+        "series": "vcache_historical",
+        "seed": 42,
+        "requests": 30983,
+        "trace_sha256": "23ab76f9329640cdf9d8b5ed6f4ae03f86b61f61aa328596d2bd29c7f1fdb931",
+        "unique_ids": true,
+        "order_matches": true,
+        "cache_lifecycle_reconstructed": true,
+        "no_cold_hits": true,
+        "no_hit_feedback": true,
+        "counts_reconciled": true,
+        "answer_vector_verification": {
+          "checked_pairs": 30982,
+          "max_abs_cosine_error": 7.152557373046875e-07,
+          "label_mismatches": 0
+        }
+      },
+      {
+        "series": "mvr_frozen",
+        "seed": 42,
+        "requests": 30285,
+        "trace_sha256": "d549003e7f79ee2af562ee0ee58e9cb5b6fefd09d1838c2f2f75d1a42d2350bd",
+        "unique_ids": true,
+        "order_matches": true,
+        "cache_lifecycle_reconstructed": true,
+        "no_cold_hits": true,
+        "no_hit_feedback": true,
+        "counts_reconciled": true,
+        "answer_vector_verification": {
+          "checked_pairs": 30284,
+          "max_abs_cosine_error": 7.748603820800781e-07,
+          "label_mismatches": 0
+        }
+      },
+      {
+        "series": "vcache_historical",
+        "seed": 43,
+        "requests": 30983,
+        "trace_sha256": "a7a004e6c2f8bc247279121fcc652ab837cca29ae2a03f5c630fc27653d21f9f",
+        "unique_ids": true,
+        "order_matches": true,
+        "cache_lifecycle_reconstructed": true,
+        "no_cold_hits": true,
+        "no_hit_feedback": true,
+        "counts_reconciled": true,
+        "answer_vector_verification": {
+          "checked_pairs": 30982,
+          "max_abs_cosine_error": 7.748603820800781e-07,
+          "label_mismatches": 0
+        }
+      },
+      {
+        "series": "mvr_frozen",
+        "seed": 43,
+        "requests": 30285,
+        "trace_sha256": "2e9e82e1aed504f66a1c393f880d3e9addde0cea59a96fa06610a351bc0487be",
+        "unique_ids": true,
+        "order_matches": true,
+        "cache_lifecycle_reconstructed": true,
+        "no_cold_hits": true,
+        "no_hit_feedback": true,
+        "counts_reconciled": true,
+        "answer_vector_verification": {
+          "checked_pairs": 30284,
+          "max_abs_cosine_error": 7.748603820800781e-07,
+          "label_mismatches": 0
+        }
+      },
+      {
+        "series": "vcache_historical",
+        "seed": 44,
+        "requests": 30983,
+        "trace_sha256": "ec746dcbe615b4ca51621bfb1335d8ba52d4379c1000216022cf9fa71f76d2b5",
+        "unique_ids": true,
+        "order_matches": true,
+        "cache_lifecycle_reconstructed": true,
+        "no_cold_hits": true,
+        "no_hit_feedback": true,
+        "counts_reconciled": true,
+        "answer_vector_verification": {
+          "checked_pairs": 30982,
+          "max_abs_cosine_error": 7.748603820800781e-07,
+          "label_mismatches": 0
+        }
+      },
+      {
+        "series": "mvr_frozen",
+        "seed": 44,
+        "requests": 30285,
+        "trace_sha256": "0fc541505193c3c425ceb8758a62c69f179110f4e77085018748cb0b1bdd39ec",
+        "unique_ids": true,
+        "order_matches": true,
+        "cache_lifecycle_reconstructed": true,
+        "no_cold_hits": true,
+        "no_hit_feedback": true,
+        "counts_reconciled": true,
+        "answer_vector_verification": {
+          "checked_pairs": 30284,
+          "max_abs_cosine_error": 7.748603820800781e-07,
+          "label_mismatches": 0
+        }
+      },
+      {
+        "series": "vcache_full",
+        "seed": 42,
+        "requests": 42580,
+        "trace_sha256": "9053b88babe6f5b7d10c2ca5e734f0a59a4a4e9b64ba2dbd7ff9549a17d4dd82",
+        "unique_ids": true,
+        "order_matches": true,
+        "cache_lifecycle_reconstructed": true,
+        "no_cold_hits": true,
+        "no_hit_feedback": true,
+        "counts_reconciled": true,
+        "candidate_label_source": "HIT: live output score; MISS: recovered from native conditional admission; no historical-vector relabeling"
+      }
+    ]
+  }
+}

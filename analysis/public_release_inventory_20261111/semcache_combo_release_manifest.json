@@ -1,0 +1,99 @@
+{
+  "updated_at_hkt": "2026-11-11T23:29:40.684382+08:00",
+  "status": "included by latest explicit user instruction",
+  "source_files_for_github": [
+    "benchmarks/semcache_combo.py",
+    "scripts/summarize_semcache_combo.py",
+    "scripts/plot_semcache_combo.py",
+    "tests/test_semcache_combo.py",
+    "tests/test_krites_wrapper.py",
+    "docs/experiments/semcache-combo.md",
+    "analysis/semcache_combo_cross_source_similarity_20261107/analyze.py",
+    "analysis/semcache_combo_cross_source_similarity_20261107/present.py",
+    "data/vCache_SemBenchmarkCombo/README.md",
+    "data/vCache_SemBenchmarkCombo/dataset.py",
+    "baseline/cortex/cortex_wrapper.py",
+    "baseline/krites/krites_wrapper.py"
+  ],
+  "source_dependencies": [
+    "supported attrsc/ package",
+    "baseline/cortex/ and baseline/krites/ package files"
+  ],
+  "small_paper_evidence_for_github": [
+    "analysis/semcache_combo_cross_source_similarity_20261107/outputs/statistics.json",
+    "analysis/semcache_combo_cross_source_similarity_20261107/outputs/validation.json",
+    "analysis/semcache_combo_cross_source_similarity_20261107/outputs/top20_cross_source_pairs.csv"
+  ],
+  "data_delivery": "pinned upstream Hugging Face downloads; do not upload large upstream parquet files to GitHub",
+  "inputs": [
+    {
+      "repo_id": "vCache/SemBenchmarkCombo",
+      "url": "https://huggingface.co/datasets/vCache/SemBenchmarkCombo",
+      "revision": "bc7e0ac3fe20e5ce0b0da9207d212f4d243bdf2a",
+      "filename": "train.parquet",
+      "local_path": "data/vCache_SemBenchmarkCombo/train.parquet",
+      "bytes": 436404797,
+      "sha256": "7e3238fbd512156bf09fe781cfd32bf0fb0b848c39fb9a663261b1d1b137a58d",
+      "identity_evidence": "Hugging Face local download metadata; matches source_sha256 recorded by the 2026-11-07 completed analysis",
+      "purpose": "27,500-row input for the paper III-A cross-source statistics and the separate replay runner"
+    },
+    {
+      "repo_id": "vCache/SemBenchmarkClassification",
+      "url": "https://huggingface.co/datasets/vCache/SemBenchmarkClassification",
+      "revision": "373719c21898ba0914b1934e88e0486de2420c02",
+      "filename": "train.parquet",
+      "local_path": "data/vCache_SemBenchmarkClassification/train.parquet",
+      "bytes": 3918127293,
+      "sha256": "2dd9eea5aec365ac614e43961e1a6341c88685eb3f1acf362f21c1998985707a",
+      "identity_evidence": "Hugging Face local download metadata; matches source_sha256 recorded by the 2026-11-07 completed analysis",
+      "purpose": "Original source-membership validation used by the full cross-source analysis script"
+    },
+    {
+      "repo_id": "vCache/SemBenchmarkLmArena",
+      "url": "https://huggingface.co/datasets/vCache/SemBenchmarkLmArena",
+      "revision": "c6f36229bef6a5f7936e5b9d982bd5766ef2f862",
+      "filename": "train.parquet",
+      "local_path": "data/vCache_SemBenchmarkLmArena/train.parquet",
+      "bytes": 6595558805,
+      "sha256": "ee562ac2d9395cedad16bfdcdd3caa6b17d04368646daa7c3253deac92746c1b",
+      "identity_evidence": "Hugging Face local download metadata; matches source_sha256 recorded by the 2026-11-07 completed analysis",
+      "purpose": "Original source and full-Arena comparison used by the full cross-source analysis script"
+    }
+  ],
+  "schema": {
+    "ID_Set": "int64; semantic-class label within source",
+    "dataset_name": "string",
+    "emb_gte": "string containing 1024 comma-separated numeric embedding values",
+    "emb_gte_lat": "decimal128(4,4)",
+    "id": "int64; not unique, use parquet row index for stable replay identity",
+    "output_format": "string",
+    "prompt": "string",
+    "response_llama_3_8b": "string",
+    "response_llama_3_8b_lat": "double"
+  },
+  "verified_existing_statistics": {
+    "source_artifact": "analysis/semcache_combo_cross_source_similarity_20261107/outputs/statistics.json",
+    "rows": 27500,
+    "source_counts": {
+      "amazon_instant_video": 19173,
+      "commonsense_qa": 4827,
+      "lm arena": 3500
+    },
+    "cross_source_pairs": 84000000,
+    "maximum_cross_source_gte_cosine": 0.776880145072937,
+    "pair_count_at_cosine_ge_0_8": 0
+  },
+  "reproduction_commands": {
+    "paper_cross_source_analysis": "OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python analysis/semcache_combo_cross_source_similarity_20261107/analyze.py",
+    "separate_fixed_configuration_replay": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -u -m benchmarks.semcache_combo --output results/semcache_combo_20261107/full --seeds 42 43 44",
+    "summary": "python scripts/summarize_semcache_combo.py results/semcache_combo_20261107",
+    "plot": "python scripts/plot_semcache_combo.py results/semcache_combo_20261107"
+  },
+  "interpretation": [
+    "The paper cross-source statistic is an analysis of bundled GTE query embeddings; it does not call an LLM.",
+    "The separate replay runner uses three fixed-threshold methods, no eviction, source-answer MISS replay and an Ollama judge; it is not the eight-method capacity-1000 main experiment.",
+    "Class agreement and replay-answer agreement are proxies, not independent human correctness judgments.",
+    "The frozen Combo file contains Amazon Instant Video, CommonsenseQA and LM Arena, but no e-commerce rows despite the upstream card description."
+  ],
+  "validation_this_update": "Read schema and existing completed statistics; source hashes match download metadata. The full similarity analysis and long replay were not rerun."
+}

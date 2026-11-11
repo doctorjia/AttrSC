@@ -1,0 +1,43 @@
+步骤 B：门槛敏感性回放
+完成时间：2026-10-26T23:53:47.212104+08:00
+范围：6 个完整历史流，共 183,804 个请求。
+运行耗时：262.94 秒。
+固定原历史状态、候选、分数及反馈；只改变真实反馈门槛 m。总观测门槛=m+2。
+下面为概率加权的局部预期比例，不是重新运行缓存得到的命中率。
+
+vCache / 30,983 queries per seed
+m / 总观测数 | 预期 HIT/请求 | 预期正确 HIT/请求 | 预期错误 HIT/请求 | 错误占预期 HIT
+0 / 2 | 12.732% | 5.696% | 7.036% | 55.26%
+1 / 3 | 3.984% | 2.072% | 1.912% | 48.00%
+2 / 4 | 2.097% | 1.071% | 1.026% | 48.93%
+4 / 6 | 1.043% | 0.562% | 0.480% | 46.08%
+8 / 10 | 0.367% | 0.202% | 0.165% | 45.04%
+默认 m=4 改为 m=2：正确 HIT/请求 +0.509 个百分点，错误 HIT/请求 +0.546 个百分点。
+新增预期命中的正确比例：48.26%。
+
+MVR frozen / 30,285 queries per seed
+m / 总观测数 | 预期 HIT/请求 | 预期正确 HIT/请求 | 预期错误 HIT/请求 | 错误占预期 HIT
+0 / 2 | 18.506% | 5.993% | 12.514% | 67.62%
+1 / 3 | 4.235% | 1.811% | 2.424% | 57.24%
+2 / 4 | 2.127% | 0.940% | 1.187% | 55.79%
+4 / 6 | 1.000% | 0.476% | 0.523% | 52.37%
+8 / 10 | 0.273% | 0.136% | 0.138% | 50.33%
+默认 m=4 改为 m=2：正确 HIT/请求 +0.464 个百分点，错误 HIT/请求 +0.663 个百分点。
+新增预期命中的正确比例：41.18%。
+
+验证与解释边界：
+Fixed-state local sensitivity, not an online counterfactual rollout or an unbiased target-policy value estimate.
+At each event, history contains only the original trajectory's earlier acquired MISS labels. No current/future label enters its fit.
+Changing m does not change later recorded candidates, scores, insertions or observations. Policies would diverge online.
+Only the count prerequisite is varied, holding delta=.02, two anchors, native fit and native probability formula fixed.
+For total n=2..5, the perfect-separation variance is extended using v(6)=0.035445. Low-count adaptations have no claimed upstream guarantee.
+Expected counts sum per-event probabilities; wrong_share_of_expected_hits is ratio of expected counts, not expectation of a random ratio.
+vCache historical RNG state was not recorded: no exact historical HIT/MISS replay is claimed. Native math is checked against unmodified scalar functions.
+MVR native default tau/parameters are checked against all eligible saved native-replay rows; seeded actions must match every nonempty request.
+vCache and MVR histories use distinct populations/encoders. This diagnoses each method; it is not a head-to-head ranking.
+Correctness retains the answer-cosine proxy checked in Stage A, not independent human judgment.
+The 42,580-query streaming-v2 vCache run lacks recorded candidate scores and is excluded instead of silently substituting new scores.
+No newly inferred query/answer embeddings, LLM calls, GPU jobs, MVR training or fresh cache runs.
+
+复现（使用新目录）：
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 /root/miniforge3/envs/mvr-cache/bin/python /root/AttrSC/analysis/observation_gate_stage_b_20261026/run_replay.py --out /tmp/observation-gate-stage-b-rerun

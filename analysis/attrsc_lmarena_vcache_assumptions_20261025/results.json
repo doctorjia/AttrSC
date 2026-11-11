@@ -1,0 +1,292 @@
+{
+  "scope": "Full data/attrsc_LMArena; static graph and full streaming-v2 random orders. Historical Track-B traces are separately labeled supplemental diagnostics.",
+  "query_sha256": "8d629621f87532715824541a03c63d1f211e3aecc1810f325ea7882520d216b1",
+  "pairs_sha256": "c7aacac6a428f79680b5ccede2d2c04b52489419a5f1d323d172b9936709ecc7",
+  "counts": {
+    "queries": 42580,
+    "pairs": 256993,
+    "positive_pairs": 61417,
+    "negative_pairs": 195576,
+    "queries_with_neighbors": 30983,
+    "zero_neighbor_queries": 11597,
+    "degree_median_active": 2.0,
+    "degree_max": 481
+  },
+  "source_clusters": {
+    "sessions": 38217,
+    "multi_query_sessions": 3386,
+    "queries_in_multi_query_sessions": 7749,
+    "pairs_within_same_session": 2776,
+    "same_session_fraction_random_query_pairs": 6.5945443261982415e-06,
+    "canonical_answer_quality_bad": 14255
+  },
+  "source_timestamp_range": [
+    "2025-04-17 00:48:45.245607",
+    "2025-07-24 23:56:38.829871"
+  ],
+  "source_monthly_composition": [
+    {
+      "month": "2025-04",
+      "n": 3092,
+      "english_fraction": 0.6452134540750324,
+      "bad_answer_fraction": 0.24838292367399742
+    },
+    {
+      "month": "2025-05",
+      "n": 9174,
+      "english_fraction": 0.5700893830390233,
+      "bad_answer_fraction": 0.3121866143448877
+    },
+    {
+      "month": "2025-06",
+      "n": 16349,
+      "english_fraction": 0.4977062817297694,
+      "bad_answer_fraction": 0.3411217811486941
+    },
+    {
+      "month": "2025-07",
+      "n": 13965,
+      "english_fraction": 0.5111349803079126,
+      "bad_answer_fraction": 0.36133190118152525
+    }
+  ],
+  "cross_validation_protocol": "Three folds of source sessions, seed 20261025. Global test pairs have both endpoints in the held-out fold; training pairs have neither endpoint in it. Crossing edges are omitted for that fold. Per-entry models split peers by source session; entries remain fixed, and each eligible entry is fit separately.",
+  "limitations": [
+    "A random permutation has identical marginal distributions but dependent draws conditional on the frozen finite corpus.",
+    "Shared sessions and pair endpoints are dependence risks; semantic similarity by itself does not establish non-independence.",
+    "The semantic graph is selected at query cosine > .8, and pair-uniform sampling overweights high-degree queries.",
+    "Correctness is the canonical-answer cosine >= .8 proxy, not human or independent LLM judgment.",
+    "Static per-entry graph neighborhoods differ from nearest-neighbor routing in a growing online cache.",
+    "Local Fisher tests assume independent Bernoulli outcomes within an entry; shared source sessions may violate this. Holm controls multiplicity across entries, not within-entry dependence.",
+    "Cross-validation estimates descriptive prediction error under the finite benchmark; no IID confidence interval or theorem verification is claimed.",
+    "Historical traces use 30,983 graph endpoints and are not the current 42,580-query streaming-v2 population."
+  ],
+  "order_diagnostics": [
+    {
+      "seed": 42,
+      "n": 42580,
+      "unique": 42580,
+      "sha256": "188ed036a063f3091b92bce6d2629abc825a85c406175da261eb4ba45d60afe9",
+      "max_standardized_decile_range": 0.03644042755919805,
+      "permutation_p_999": 0.997,
+      "lag1_correlations": [
+        0.0008354576956522318,
+        0.010184614758193973,
+        0.0002311400227060967,
+        0.0028254147344235945
+      ]
+    },
+    {
+      "seed": 43,
+      "n": 42580,
+      "unique": 42580,
+      "sha256": "c383f7c6ac07fc8c6c7b5ea4d480ba72f59110348883821cb30820a5975fd6f0",
+      "max_standardized_decile_range": 0.061834005739797235,
+      "permutation_p_999": 0.414,
+      "lag1_correlations": [
+        -0.002319149111363802,
+        0.00037715355773713455,
+        0.0061938731436707445,
+        0.0035465863388244273
+      ]
+    },
+    {
+      "seed": 44,
+      "n": 42580,
+      "unique": 42580,
+      "sha256": "94648b45f693d923ca3768d8b37d99979d5edffceafee5aa0f6f64053ddf3673",
+      "max_standardized_decile_range": 0.06450829382233789,
+      "permutation_p_999": 0.323,
+      "lag1_correlations": [
+        0.00022552573828423214,
+        0.0011506753591332393,
+        -0.0008495053449231127,
+        0.0018672965062424692
+      ]
+    }
+  ],
+  "global_fit": {
+    "t": 0.9184888473322752,
+    "gamma": 18.923873289723456,
+    "auc": 0.7240388390764084
+  },
+  "per_entry": {
+    "eligible_n_ge_40": 3314,
+    "mixed_label_entries": 2380,
+    "high_quartile_below_low": 179,
+    "holm_reversal_below_005_under_bernoulli_null": 0,
+    "cv_micro": {
+      "constant": {
+        "brier": 0.09917269417401921,
+        "log_loss": 0.3108589920774626
+      },
+      "eq9": {
+        "brier": 0.08900518585916298,
+        "log_loss": 0.28140556015176404
+      },
+      "isotonic": {
+        "brier": 0.09274874296749668,
+        "log_loss": 0.30833647961095967
+      },
+      "unrestricted_logistic": {
+        "brier": 0.08928531539249035,
+        "log_loss": 0.28296364944909785
+      }
+    },
+    "top_reversals": [
+      {
+        "anchor": 27763,
+        "n": 51,
+        "positives": 22,
+        "low_n": 13,
+        "low_positive": 7,
+        "high_n": 12,
+        "high_positive": 1,
+        "low_rate": 0.5384615384615384,
+        "high_rate": 0.08333333333333333,
+        "reversal_p": 0.020228832951945077,
+        "any_label_inversion": true,
+        "holm_p": 1.0
+      },
+      {
+        "anchor": 5150,
+        "n": 136,
+        "positives": 43,
+        "low_n": 34,
+        "low_positive": 17,
+        "high_n": 34,
+        "high_positive": 8,
+        "low_rate": 0.5,
+        "high_rate": 0.23529411764705882,
+        "reversal_p": 0.021597066996228667,
+        "any_label_inversion": true,
+        "holm_p": 1.0
+      },
+      {
+        "anchor": 10717,
+        "n": 91,
+        "positives": 32,
+        "low_n": 23,
+        "low_positive": 11,
+        "high_n": 22,
+        "high_positive": 4,
+        "low_rate": 0.4782608695652174,
+        "high_rate": 0.18181818181818182,
+        "reversal_p": 0.03553654976038012,
+        "any_label_inversion": true,
+        "holm_p": 1.0
+      },
+      {
+        "anchor": 17885,
+        "n": 129,
+        "positives": 42,
+        "low_n": 33,
+        "low_positive": 12,
+        "high_n": 32,
+        "high_positive": 5,
+        "low_rate": 0.36363636363636365,
+        "high_rate": 0.15625,
+        "reversal_p": 0.05175712614800433,
+        "any_label_inversion": true,
+        "holm_p": 1.0
+      },
+      {
+        "anchor": 39477,
+        "n": 133,
+        "positives": 111,
+        "low_n": 34,
+        "low_positive": 30,
+        "high_n": 33,
+        "high_positive": 23,
+        "low_rate": 0.8823529411764706,
+        "high_rate": 0.696969696969697,
+        "reversal_p": 0.057939379890882076,
+        "any_label_inversion": true,
+        "holm_p": 1.0
+      },
+      {
+        "anchor": 25849,
+        "n": 65,
+        "positives": 16,
+        "low_n": 17,
+        "low_positive": 4,
+        "high_n": 16,
+        "high_positive": 0,
+        "low_rate": 0.23529411764705882,
+        "high_rate": 0.0,
+        "reversal_p": 0.0581622678396872,
+        "any_label_inversion": true,
+        "holm_p": 1.0
+      },
+      {
+        "anchor": 23757,
+        "n": 50,
+        "positives": 38,
+        "low_n": 13,
+        "low_positive": 12,
+        "high_n": 12,
+        "high_positive": 7,
+        "low_rate": 0.9230769230769231,
+        "high_rate": 0.5833333333333334,
+        "reversal_p": 0.06335403726708075,
+        "any_label_inversion": true,
+        "holm_p": 1.0
+      },
+      {
+        "anchor": 3145,
+        "n": 107,
+        "positives": 43,
+        "low_n": 27,
+        "low_positive": 17,
+        "high_n": 26,
+        "high_positive": 10,
+        "low_rate": 0.6296296296296297,
+        "high_rate": 0.38461538461538464,
+        "reversal_p": 0.06531458885595522,
+        "any_label_inversion": true,
+        "holm_p": 1.0
+      }
+    ]
+  },
+  "historical_track_b_trace_diagnostics": [
+    {
+      "seed": 42,
+      "requests": 30983,
+      "candidate_entries": 13460,
+      "median_observations": 1.0,
+      "entries_ge_20": 45,
+      "entries_ge_40": 4,
+      "significant_half_reversals": 0,
+      "cold_start_requests": 25172
+    },
+    {
+      "seed": 43,
+      "requests": 30983,
+      "candidate_entries": 13470,
+      "median_observations": 1.0,
+      "entries_ge_20": 52,
+      "entries_ge_40": 5,
+      "significant_half_reversals": 0,
+      "cold_start_requests": 25212
+    },
+    {
+      "seed": 44,
+      "requests": 30983,
+      "candidate_entries": 13411,
+      "median_observations": 1.0,
+      "entries_ge_20": 47,
+      "entries_ge_40": 7,
+      "significant_half_reversals": 0,
+      "cold_start_requests": 25140
+    }
+  ],
+  "current_full_stream_result": {
+    "requests": 42580,
+    "hits": 419,
+    "wrong_hits": 233,
+    "correct_hits": 186,
+    "delta": 0.02,
+    "wrong_per_request": 0.005472052606857679,
+    "caveat": "Aggregate observed error below delta does not verify the per-request theorem or its assumptions."
+  }
+}

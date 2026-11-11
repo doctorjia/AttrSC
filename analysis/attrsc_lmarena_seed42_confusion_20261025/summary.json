@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "created_at": "2026-10-25T02:04:38.230527+00:00",
+  "results": {
+    "attrsc": {
+      "counts": {
+        "tp": 5236,
+        "fp": 6525,
+        "tn": 27515,
+        "fn": 3304
+      },
+      "requests": 42580,
+      "hit_precision": 0.44520023807499365,
+      "operational_fpr": 0.19168625146886017,
+      "net_tokens_saved_per_query": 120.77550493189291,
+      "net_correct_hit_token_savings": 5142621,
+      "original_hit_labels_preserved": true,
+      "oracle_scope": "all prior admitted canonical answers; historical frozen Qwen vectors, cosine >= 0.8 or identical text",
+      "embedding_compatibility": {
+        "checked_hits": 11761,
+        "label_disagreements": 77,
+        "max_absolute_similarity_error": 0.02002579040612662,
+        "median_absolute_similarity_error": 0.0017367535881541718
+      }
+    },
+    "gptcache": {
+      "counts": {
+        "tp": 5673,
+        "fp": 7000,
+        "tn": 27141,
+        "fn": 2766
+      },
+      "requests": 42580,
+      "hit_precision": 0.44764459875325496,
+      "operational_fpr": 0.20503207287425676,
+      "net_tokens_saved_per_query": 136.66009863785814,
+      "net_correct_hit_token_savings": 5818987,
+      "original_hit_labels_preserved": true,
+      "oracle_scope": "all prior admitted canonical answers; historical frozen Qwen vectors, cosine >= 0.8 or identical text",
+      "embedding_compatibility": {
+        "checked_hits": 12673,
+        "label_disagreements": 82,
+        "max_absolute_similarity_error": 0.02002579040612662,
+        "median_absolute_similarity_error": 0.001755449282112631
+      }
+    }
+  },
+  "kind": "supplemental_offline_operational_confusion; original HIT labels and token ledger retained",
+  "definitions": {
+    "tp": "HIT with correct returned answer",
+    "fp": "HIT with incorrect returned answer",
+    "fn": "MISS with at least one equivalent answer admitted before the decision",
+    "tn": "MISS without any equivalent answer admitted before the decision"
+  },
+  "files_sha256": {
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/campaign.json": "829075c57382e1451f97ebda0531301cf16ecfd6e5e93c87b0e18edc802c6d9c",
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/control.json": "0058188e5f7fc0593b741bbf06fad55d3c0ca8b8f15daf08773d1847b3173714",
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/attrsc/6bd991da3939/seed_42/result.json": "3805e16704d28d400d4623afc52f821eee19f7c96d1ea1ef6e6577bbe5642cc9",
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/attrsc/6bd991da3939/seed_42/events.jsonl": "0a3c1c393dbdaa42cade79d892c10e20a9913009cf58592c4cb350733ed04dc8",
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/attrsc/6bd991da3939/seed_42/billing.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/gptcache/6bd991da3939/seed_42/result.json": "8e016b881461442e9379381323b66537c8e74ce1c7b0713b889bd8344deb1fe1",
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/gptcache/6bd991da3939/seed_42/events.jsonl": "1eab8f856f747012dad4fd55bf12a64faa1878dbd944a4a2f57824d6cc92de5c",
+    "/root/AttrSC/results/attrsc_lmarena_streaming_v2/p5_formal/runs/gptcache/6bd991da3939/seed_42/billing.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/root/AttrSC/analysis/attrsc_lmarena_seed42_confusion_20261025/answer_vectors.npy": "f3e41861b06ac61fe1754d138b003eebe4d2e1380ba390264207e4fcc0f7ed2e"
+  },
+  "source_point_blobs_sha256_in_order": "fbfbc6ad40deea797bc24dc866620d57539021a3638b6ccc6b5b91dd7edfe02b",
+  "source_database": "/root/AttrSC/data/lmarena_arena_human_preference_140k_qa/qdrant_qwen3_embedding_8b/collection/lmarena_qa_answers_qwen3_embedding_8b/storage.sqlite",
+  "runtime_seconds": 809.0315198898315,
+  "resources": {
+    "threads": 1,
+    "scheduler": "SCHED_IDLE",
+    "nice": 19,
+    "gpu": false,
+    "network_model_calls": 0,
+    "max_address_space_bytes": 6442450944,
+    "peak_rss_bytes": 2323881984
+  },
+  "protected_files_unchanged": true,
+  "live_campaign_before": {
+    "at": 1792893074.8879378,
+    "active": {
+      "cortex/6bd991da3939/seed_42": {
+        "pid": 2163047,
+        "requests": 23106,
+        "updated_at": 1792893072.5045066
+      },
+      "gencache/8d6402cb6067/seed_42": {
+        "pid": 2163049,
+        "requests": 12621,
+        "updated_at": 1792893074.4407814
+      },
+      "krites/aadf681251dd/seed_42": {
+        "pid": 2163053,
+        "requests": 25274,
+        "updated_at": 1792893070.3861513
+      },
+      "mvr_cache_online/c322f34cd09e/seed_42": {
+        "pid": 2163055,
+        "requests": 18352,
+        "updated_at": 1792893074.5264368
+      },
+      "vcache/7c71ce334690/seed_42": {
+        "pid": 2163057,
+        "requests": 38989,
+        "updated_at": 1792893072.851647
+      },
+      "attrsc/6bd991da3939/seed_43": {
+        "pid": 2404329,
+        "requests": 11875,
+        "updated_at": 1792893072.5950522
+      },
+      "gptcache/6bd991da3939/seed_43": {
+        "pid": 2389315,
+        "requests": 15761,
+        "updated_at": 1792893074.6922166
+      }
+    }
+  },
+  "live_campaign_after": {
+    "at": 1792893877.806241,
+    "active": {
+      "cortex/6bd991da3939/seed_42": {
+        "pid": 2163047,
+        "requests": 23158,
+        "updated_at": 1792893874.494202
+      },
+      "gencache/8d6402cb6067/seed_42": {
+        "pid": 2163049,
+        "requests": 12651,
+        "updated_at": 1792893877.4366806
+      },
+      "krites/aadf681251dd/seed_42": {
+        "pid": 2163053,
+        "requests": 25323,
+        "updated_at": 1792893877.6408055
+      },
+      "mvr_cache_online/c322f34cd09e/seed_42": {
+        "pid": 2163055,
+        "requests": 18382,
+        "updated_at": 1792893876.4859571
+      },
+      "vcache/7c71ce334690/seed_42": {
+        "pid": 2163057,
+        "requests": 39115,
+        "updated_at": 1792893872.8214316
+      },
+      "attrsc/6bd991da3939/seed_43": {
+        "pid": 2404329,
+        "requests": 12086,
+        "updated_at": 1792893877.2821028
+      },
+      "gptcache/6bd991da3939/seed_43": {
+        "pid": 2389315,
+        "requests": 15977,
+        "updated_at": 1792893876.7582076
+      }
+    }
+  }
+}
