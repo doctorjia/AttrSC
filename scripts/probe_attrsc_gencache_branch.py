@@ -56,7 +56,8 @@ def main():
     try:
         result = run(source, args.output, method='gencache', parameters=parameters, split='calibration', seed=142,
             llm=llm, answer_encoder=encoder, checkpoint_every=5, purpose='pilot',
-            registration_id=reg['registration_id'], protocol_id=reg['protocol_id'], evaluation_reference='ai_terra')
+            registration_id=reg['registration_id'], protocol_id=reg['protocol_id'], evaluation_reference='ai_terra',
+            calibration_budget=reg['config'].get('calibration_budget'))
         if result['status'] != 'COMPLETE' or not result['accounting_complete'] \
                 or not (result.get('diagnostics') or {}).get('codegen_calls'):
             raise RuntimeError('construction branch did not complete with measured actual codegen calls')

@@ -26,7 +26,8 @@ class AttrSCLMArena(GeneratorBasedBuilder):
             description=_DESCRIPTION,
             features=Features.from_arrow_schema(pq.ParquetFile(path).schema_arrow),
             supervised_keys=None,
-            license="apache-2.0",
+            # Model responses retain their providers' terms; see README.md.
+            license="cc-by-4.0",
         )
 
     def _split_generators(self, dl_manager):

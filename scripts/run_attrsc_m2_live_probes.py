@@ -63,7 +63,8 @@ def run(args):
     plan = {'registration_id': reg['registration_id'], 'implementation_sha256': reg['implementation_sha256'],
         'methods': list(METHODS), 'stops': [50, 100], 'seed': 142, 'split': 'calibration',
         'purpose': 'engineering_only_never_for_formal_selection', 'gpu_trajectories_concurrent': 1,
-        'concurrent_cpu_fullflow': True, 'latency_limitation': 'shared CPU; not an exclusive deployment latency measurement'}
+        'concurrent_cpu_fullflow': False, 'calibration_budget': reg['config'].get('calibration_budget'),
+        'latency_limitation': 'engineering probe; not an exclusive deployment latency measurement'}
     if (out / 'plan.json').exists() and read(out / 'plan.json') != plan:
         raise ValueError('live-probe plan changed')
     atomic_json(out / 'plan.json', plan)
@@ -72,7 +73,7 @@ def run(args):
         'TOKENIZERS_PARALLELISM': 'false', 'HF_HUB_OFFLINE': '1', 'TRANSFORMERS_OFFLINE': '1', 'PYTHONPATH': str(source)}
     bge = Path('/root/.cache/huggingface/hub/models--BAAI--bge-base-en-v1.5')
     env['BGE_MODEL_PATH'] = str(bge / 'snapshots' / (bge / 'refs/main').read_text().strip())
-    bundle = ROOT / 'results/attrsc_lmarena_paper_v1/data'
+    bundle = Path(read(engineering / 'source-manifest.json')['data_directory'])
     results = {}
     try:
         import httpx

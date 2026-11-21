@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from benchmarks.lmarena_paper.contracts import JudgeTask
+from benchmarks.lmarena_paper.calibration_budget import default_budget
 from benchmarks.lmarena_paper.runtime import run
 from benchmarks.lmarena_stream.adapters.mvr_native import NativeMVR
 from benchmarks.lmarena_stream.adapters.mvr_replay import TrainingOptions
@@ -43,11 +44,13 @@ def test_paper_native_training_reindex_context_and_resume(tmp_path, capacity):
     backend = NativeMVR(device='cuda:0', token_memo_items=8)
     options = TrainingOptions(first_update_real_pairs=5, subsequent_update_new_pairs=3,
                               batch_size=2, gradient_accumulation=2, max_optimizer_steps_per_update=1)
+    budget = default_budget()
+    budget.update(max_optimizer_steps_per_update=1, max_optimizer_steps_per_trajectory=2)
     def execute(path, stop_after=None):
         backend.memo.clear()
         return run(Source(), path, method='mvr_cache_online', parameters={'min_real_observations': 100, 'capacity': capacity},
                    split='calibration', seed=142, backend_factory=lambda: backend, answer_encoder=AnswerEncoder(),
-                   training=asdict(options), checkpoint_every=2, stop_after=stop_after)
+                   training=asdict(options), calibration_budget=budget, checkpoint_every=2, stop_after=stop_after)
     full = execute(tmp_path / 'full')
     assert full['status'] == 'COMPLETE', full
     assert execute(tmp_path / 'resume', 6)['status'] == 'INTERRUPTED'
@@ -55,6 +58,10 @@ def test_paper_native_training_reindex_context_and_resume(tmp_path, capacity):
     assert resumed['status'] == 'COMPLETE', resumed
     assert full['accounting_complete'] and resumed['accounting_complete']
     for result in (full, resumed):
+        assert result['calibration_step_budget']['known_actual_steps'] == 2
+        assert result['calibration_step_budget']['remaining'] == 0
+        assert result['calibration_step_budget']['accounting_complete']
+        assert result['diagnostics']['optimizer_steps_total'] == 2
         assert result['diagnostics']['model_version'] == result['diagnostics']['index_version'] == 2
         assert all(t['published'] and t['actor_changed'] and t['calibrator_changed']
                    for t in result['diagnostics']['training_updates'])

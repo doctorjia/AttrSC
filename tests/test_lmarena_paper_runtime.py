@@ -112,6 +112,16 @@ class NativeFixture:
         return {'model_bytes': 36, 'token_memo_bytes': 0, 'index_bytes': 8 * len(index), 'peak_vram_bytes': 0}
 
 
+class BudgetedNativeFixture(NativeFixture):
+    def train(self, model, train, monitor, options, seed):
+        from dataclasses import replace
+        result = super().train(model, train, monitor, options, seed)
+        steps = min(result.steps, options.max_optimizer_steps_per_update)
+        if result.model is not None:
+            result.model.optimizer['steps'] -= result.steps - steps
+        return replace(result, steps=steps)
+
+
 def execute(tmp_path, method, *, count=8, stop_after=None, llm=None, **kwargs):
     parameters = dict(CONFIG['methods'][method]['parameters'])
     if method in {'vcache', 'mvr_cache_online'}:
@@ -260,3 +270,90 @@ def test_resume_identity_cannot_change_parameters(tmp_path):
     with pytest.raises(ValueError, match='identity changed'):
         run(Source(), tmp_path, method='gptcache', parameters={'cosine_threshold': .9},
             split='calibration', seed=142)
+
+
+def budgeted_mvr(path, *, split='calibration', stop_after=None):
+    from benchmarks.lmarena_paper.calibration_budget import default_budget
+    budget = default_budget()
+    budget.update(max_optimizer_steps_per_update=2, max_optimizer_steps_per_trajectory=5)
+    parameters = {**CONFIG['methods']['mvr_cache_online']['parameters'], 'min_real_observations': 100}
+    return run(Source(20), path, method='mvr_cache_online', parameters=parameters,
+               split=split, seed=142, answer_encoder=Encoder(), backend_factory=BudgetedNativeFixture,
+               training={'first_update_real_pairs': 3, 'subsequent_update_new_pairs': 2},
+               calibration_budget=budget, stop_after=stop_after, checkpoint_every=2)
+
+
+def test_calibration_step_cap_continues_full_stream_and_survives_resume(tmp_path):
+    full, resumed = tmp_path / 'full-budget', tmp_path / 'resumed-budget'
+    result = budgeted_mvr(full)
+    assert result['status'] == 'COMPLETE' and result['cursor'] == 20 and result['accounting_complete']
+    assert result['calibration_step_budget']['known_actual_steps'] == 5
+    assert result['calibration_step_budget']['remaining'] == 0
+    assert result['diagnostics']['optimizer_steps_total'] == 5
+    assert [u['optimizer_steps'] for u in result['diagnostics']['training_updates'] if u['optimizer_steps']] == [2, 2, 1]
+    assert result['diagnostics']['model_version'] == result['diagnostics']['index_version']
+    assert budgeted_mvr(resumed, stop_after=6)['status'] == 'INTERRUPTED'
+    restored = budgeted_mvr(resumed)
+    assert restored['status'] == 'COMPLETE' and restored['accounting_complete']
+    assert restored['calibration_step_budget'] == result['calibration_step_budget']
+    assert [(e['kind'], e['answer'], e['pre_state_sha256']) for e in trace(full)] == [
+        (e['kind'], e['answer'], e['pre_state_sha256']) for e in trace(resumed)]
+
+
+def test_calibration_budget_does_not_change_test_training(tmp_path):
+    result = budgeted_mvr(tmp_path, split='test')
+    assert result['status'] == 'COMPLETE'
+    assert result['diagnostics']['optimizer_steps_total'] > 5
+    assert result['diagnostics']['max_optimizer_steps_per_update'] == 2000
+    assert result['diagnostics']['max_optimizer_steps_per_trajectory'] is None
+    assert 'calibration_step_budget' not in result
+    assert not (tmp_path / 'optimizer-step-budget.json').exists()
+
+
+@pytest.mark.parametrize('method', [m for m in METHODS if m != 'mvr_cache_online'])
+def test_non_neural_methods_process_all_requests_and_use_zero_nn_steps(tmp_path, method):
+    from benchmarks.lmarena_paper.calibration_budget import default_budget
+    result = execute(tmp_path, method, calibration_budget=default_budget())
+    assert result['status'] == 'COMPLETE' and result['cursor'] == 8 and result['accounting_complete']
+    assert result['calibration_step_budget']['known_actual_steps'] == 0
+    assert result['calibration_step_budget']['remaining'] == 4096
+    assert result['calibration_step_budget']['training_applicable'] is False
+
+
+def test_lost_step_ledger_cannot_replenish_checkpoint_budget(tmp_path):
+    budgeted_mvr(tmp_path, stop_after=6)
+    (tmp_path / 'optimizer-step-budget.json').unlink()
+    with pytest.raises(ValueError, match='ledger missing'):
+        budgeted_mvr(tmp_path)
+
+
+def test_unsettled_reservation_stays_charged_after_recovery(tmp_path):
+    from benchmarks.lmarena_paper.step_budget import StepBudget
+    control = tmp_path / 'control'
+    budgeted_mvr(control)
+    partial = budgeted_mvr(tmp_path, stop_after=6)
+    ledger = StepBudget(tmp_path / 'optimizer-step-budget.json', partial['binding'], 5)
+    assert ledger.remaining > 0
+    ledger.reserve(ledger.remaining)  # Simulate a worker crash during its next update.
+    result = budgeted_mvr(tmp_path)
+    assert result['status'] == 'COMPLETE' and result['cursor'] == 20
+    assert not result['accounting_complete']
+    assert result['calibration_step_budget']['remaining'] == 0
+    assert result['calibration_step_budget']['recovered_unknown_reservations'] == 1
+    assert result['calibration_step_budget']['known_actual_steps'] < 5
+    # The same restored model with less physical allowance is a different
+    # auditable state even though the model checkpoint itself is unchanged.
+    assert trace(tmp_path)[6]['pre_calibration_step_budget']['remaining'] == 0
+    assert trace(control)[6]['pre_calibration_step_budget']['remaining'] > 0
+    assert trace(tmp_path)[6]['pre_state_sha256'] != trace(control)[6]['pre_state_sha256']
+
+
+def test_completed_run_does_not_accept_changed_physical_ledger(tmp_path):
+    from benchmarks.lmarena_paper.step_budget import StepBudget
+    from benchmarks.lmarena_paper.calibration_budget import default_budget
+    result = execute(tmp_path, 'gptcache', calibration_budget=default_budget())
+    ledger = StepBudget(tmp_path / 'optimizer-step-budget.json', result['binding'], 4096)
+    token = ledger.reserve(1)
+    ledger.settle(token, 1)
+    with pytest.raises(ValueError, match='ledger changed'):
+        execute(tmp_path, 'gptcache', calibration_budget=default_budget())

@@ -65,9 +65,11 @@ def export_policy(policy):
                      # Bound snapshots while allowing a larger byte-limited online RAM memo.
                      token_memo=type(policy.backend.memo)(list(policy.backend.memo.items())[-128:]),
                      backend_provenance=policy.backend.provenance,
+                     training_step_limits={name: getattr(policy.options, name) for name in (
+                         "max_optimizer_steps_per_update", "max_optimizer_steps_per_trajectory")},
                      replay={"items": policy.replay.items, "seen": policy.replay.seen, "rng": policy.replay.rng.getstate()},
                      counters={name: getattr(policy, name) for name in ("next_training_count", "real_observations",
-                               "reencoded_entries", "rescored_observations", "training_audit")})
+                               "reencoded_entries", "rescored_observations", "training_audit", "optimizer_steps_total")})
     else:
         raise ValueError(f"unsupported checkpoint method {method}")
     return state
@@ -79,6 +81,20 @@ def restore_policy(policy, state):
     expected_eviction = policy.eviction_policy if policy.capacity is not None else "none"
     if state.get("capacity") != policy.capacity or state.get("eviction", "none") != expected_eviction:
         raise ValueError("checkpoint capacity/eviction differs from the registered policy; start a fresh run")
+    if policy.name == "mvr_cache_online":
+        limits = {name: getattr(policy.options, name) for name in (
+            "max_optimizer_steps_per_update", "max_optimizer_steps_per_trajectory")}
+        previous_limits = state.get("training_step_limits")
+        if (previous_limits is not None and previous_limits != limits) or (
+                previous_limits is None and limits["max_optimizer_steps_per_trajectory"] is not None):
+            raise ValueError("checkpoint optimizer step budget differs from the registered policy")
+        # Older unlimited checkpoints have a complete per-update step audit.
+        audited_steps = sum(item["optimizer_steps"] for item in state["counters"]["training_audit"])
+        completed_steps = state["counters"].get("optimizer_steps_total", audited_steps)
+        cap = limits["max_optimizer_steps_per_trajectory"]
+        if type(completed_steps) is not int or completed_steps < max(0, audited_steps) or (
+                cap is not None and completed_steps > cap):
+            raise ValueError("invalid checkpoint optimizer step total")
     policy.evictions = state.get("evictions", 0)
     policy._query_origins = state.get("query_origins", {})
     policy._position = state["position"]
@@ -134,6 +150,7 @@ def restore_policy(policy, state):
         policy.replay.rng.setstate(state["replay"]["rng"])
         for name, value in state["counters"].items():
             setattr(policy, name, value)
+        policy.optimizer_steps_total = completed_steps
     else:
         raise ValueError(f"unsupported checkpoint method {method}")
     random.setstate(state["python_rng"])

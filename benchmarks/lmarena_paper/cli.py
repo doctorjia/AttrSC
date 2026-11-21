@@ -196,6 +196,8 @@ def main(argv=None):
             required_checks = {'semantics', 'billing', 'recovery'}
             if args.method == 'mvr_cache_online':
                 required_checks |= {'cuda', 'training', 'reindex'}
+            if args.split == 'calibration' and registration['config'].get('calibration_budget'):
+                required_checks |= {'calibration_step_budget', 'shared_calibration_resources'}
             if acceptance.get('registration_id') != registration['registration_id'] \
                     or acceptance.get('implementation_sha256') != registration['implementation_sha256'] \
                     or method_acceptance.get('status') != 'ACCEPTED' \
@@ -231,6 +233,7 @@ def main(argv=None):
             result = run(source, args.output, method=args.method, parameters=parameters, split=args.split, seed=args.seed,
                          llm=llm, answer_encoder=encoder, device=args.device,
                          training=config['methods'][args.method].get('training'),
+                         calibration_budget=config.get('calibration_budget'),
                          stop_after=args.stop_after, checkpoint_every=config['checkpoint_every'],
                          reserve=config['storage_reserve_bytes'], purpose=args.purpose,
                          registration_id=registration['registration_id'], frozen_point_id=frozen_id,

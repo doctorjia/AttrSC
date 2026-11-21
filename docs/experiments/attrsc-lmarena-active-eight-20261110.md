@@ -1,5 +1,7 @@
 # AnswerReuse-Arena 核心实验：恢复 GenCache 的八方法计划
 
+2026-11-13 新增 [calibration 统一资源与步数预算](attrsc-calibration-resource-budget-20261113.md)：八方法共用资源配置，每次 NN 更新最多 128 步、每条轨迹累计最多 4,096 步，不新增小时限制。原 288 个候选 job、数据划分及 test 训练设置不变；新配置和实现须重新注册验收，旧注册与冻结源码保留，不启动实验。
+
 2026-11-10 用户指令：“把GenCache添加进这个实验计划中。”本修订将 GenCache 纳入容量 1000 的主比较、校准、审核、选点和结果表。当前为七个 baseline + AttrSC，共 M=8：GPTCache、Filtered GPTCache、GenCache、Cortex、Krites、Reference vCache、MVR-Cache-online、AttrSC。no-cache 为共同参照，不计入 M；正式概率审核覆盖九个顶层答案来源。
 
 本次仅更新计划，状态保持 `CONFIGURED_NOT_STARTED`。用户终止的无限容量实验及旧 GenCache worker 保持停止。八方法全部从空缓存重新校准；不继承旧 checkpoint、程序、阈值选点、正式结果或 M2 acceptance。

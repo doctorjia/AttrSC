@@ -50,6 +50,9 @@ class MVRCacheOnline(AdapterBase):
         self.options = training if isinstance(training, TrainingOptions) else TrainingOptions.from_protocol(training or {})
         self.backend_factory, self.device = backend_factory, device
         self.training_audit = []
+        # A runner may supply a durable, non-rollback ledger. Keep it out of
+        # policy checkpoints: physical work must survive model-state rollback.
+        self.optimizer_step_budget = None
         self._state = None
 
     def initialize(self, seed):
@@ -69,6 +72,7 @@ class MVRCacheOnline(AdapterBase):
         self._state = Snapshot(self.backend.fresh(self.seed), self.backend.new_index(), {}, gate, 0, 0)
         self.replay = PairReservoir(self.options.replay_capacity_pairs, self.seed)
         self.next_training_count = self.options.first_update_real_pairs
+        self.optimizer_steps_total = 0
         self.real_observations = self.reencoded_entries = self.rescored_observations = 0
         self._probe = self._representation = None
         self._lru = OrderedDict()
@@ -133,26 +137,67 @@ class MVRCacheOnline(AdapterBase):
         return SimpleNamespace(embedding_id=key, observations=[(0., False), (1., True)],
                                gamma=None, t_hat=None, var_t=None, t_prime=None)
 
+    @property
+    def optimizer_steps_remaining(self):
+        cap = self.options.max_optimizer_steps_per_trajectory
+        remaining = None if cap is None else max(0, cap - self.optimizer_steps_total)
+        if self.optimizer_step_budget is not None:
+            physical_remaining = self.optimizer_step_budget.remaining
+            if type(physical_remaining) is not int or physical_remaining < 0:
+                raise ValueError("invalid durable optimizer step budget")
+            remaining = physical_remaining if remaining is None else min(remaining, physical_remaining)
+        return remaining
+
+    def _record_optimizer_steps(self, steps, limit):
+        if type(steps) is not int or not 0 <= steps <= limit:
+            raise ValueError("native optimizer steps exceed the issued training budget")
+        self.optimizer_steps_total += steps
+
     def _train_and_rebuild(self):
         state = self._state
+        self.next_training_count = len(self.replay.seen) + self.options.subsequent_update_new_pairs
+        remaining = self.optimizer_steps_remaining
+        if remaining == 0:
+            return ("trajectory_step_cap",)
+        step_limit = self.options.max_optimizer_steps_per_update
+        if remaining is not None:
+            step_limit = min(step_limit, remaining)
+        options = replace(self.options, max_optimizer_steps_per_update=step_limit)
         train, monitor = self.replay.split()
         if any(p.acquired_position > self._query.position for p in (*train, *monitor)):
             raise RuntimeError("replay contains feedback from the future")
-        self.next_training_count = len(self.replay.seen) + self.options.subsequent_update_new_pairs
-        fit, training_cost = self.backend.measure("training", lambda: self.backend.train(
-            state.model, train, monitor, self.options, self.seed + len(self.training_audit)))
+        budget = self.optimizer_step_budget
+        reservation = budget.reserve(step_limit) if budget is not None else None
+        try:
+            fit, training_cost = self.backend.measure("training", lambda: self.backend.train(
+                state.model, train, monitor, options, self.seed + len(self.training_audit)))
+        except Exception as exc:
+            from .mvr_native import MeasuredWorkFailure
+            if isinstance(exc, MeasuredWorkFailure) and exc.cost.category == "training":
+                self._record_optimizer_steps(exc.cost.optimizer_steps, step_limit)
+                if budget is not None:
+                    budget.settle(reservation, exc.cost.optimizer_steps)
+            # Unknown work retains the durable reservation in full.
+            raise
         training_cost = replace(training_cost, optimizer_steps=fit.steps)
         self._update_costs.append(training_cost)
+        self._record_optimizer_steps(fit.steps, step_limit)
+        if budget is not None:
+            budget.settle(reservation, fit.steps)
+        exhausted = self.optimizer_steps_remaining == 0
         audit = {"position": self._query.position, "acquired_distinct_pairs": len(self.replay.seen),
                  "train_pair_ids": [list(p.key) for p in train], "monitor_pair_ids": [list(p.key) for p in monitor],
                  "max_acquired_position": max((p.acquired_position for p in (*train, *monitor)), default=None),
                  "stop_reason": fit.reason, "optimizer_steps": fit.steps, "epochs": fit.epochs,
+                 "optimizer_step_limit": step_limit, "optimizer_steps_total": self.optimizer_steps_total,
+                 "optimizer_steps_remaining": self.optimizer_steps_remaining,
+                 "trajectory_step_budget_exhausted": exhausted,
                  "initial_monitor_bce": fit.initial_monitor_loss, "final_monitor_bce": fit.final_monitor_loss,
                  "actor_changed": fit.actor_changed, "calibrator_changed": fit.calibrator_changed,
                  "published": False, "old_version": state.model_version, "new_version": state.model_version}
         self.training_audit.append(audit)
         if fit.model is None:
-            return (fit.reason,)
+            return (fit.reason, "trajectory_step_cap") if exhausted else (fit.reason,)
         if fit.model.version != state.model_version + 1:
             raise RuntimeError("trainer must propose exactly the next model version")
 
@@ -177,7 +222,7 @@ class MVRCacheOnline(AdapterBase):
         self._update_costs.append(rebuild_cost)
         gate = deepcopy(state.gate)
         gate.fitted_counts.clear()
-        reasons = [fit.reason]
+        reasons = [fit.reason] + (["trajectory_step_cap"] if exhausted else [])
         for entry in entries.values():
             more_costs, more_reasons = gate.fit(entry.metadata)
             self._update_costs.extend(more_costs)
@@ -269,6 +314,11 @@ class MVRCacheOnline(AdapterBase):
         state = self._state
         return {**super().diagnostics(), "model_version": state.model_version, "index_version": state.index_version,
                 "training_updates": self.training_audit, "real_observations": self.real_observations,
+                "optimizer_steps_total": self.optimizer_steps_total,
+                "optimizer_steps_remaining": self.optimizer_steps_remaining,
+                "max_optimizer_steps_per_update": self.options.max_optimizer_steps_per_update,
+                "max_optimizer_steps_per_trajectory": self.options.max_optimizer_steps_per_trajectory,
+                "trajectory_step_budget_exhausted": self.optimizer_steps_remaining == 0,
                 "replay_pairs": len(self.replay.items), "distinct_acquired_pairs": len(self.replay.seen),
                 "replay_capacity_pairs": self.replay.capacity, "reencoded_entries": self.reencoded_entries,
                 "rescored_observations": self.rescored_observations, "min_real_observations": self.minimum,

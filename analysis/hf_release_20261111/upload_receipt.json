@@ -1,0 +1,12 @@
+{
+  "repo_id": "DoctorJia/AnswerReuse-Arena",
+  "revision": "6b5c608e32691152525653576fc1059f3ef2c002",
+  "url": "https://huggingface.co/datasets/DoctorJia/AnswerReuse-Arena/tree/6b5c608e32691152525653576fc1059f3ef2c002",
+  "verified_at_utc": "2026-11-11T17:26:46.692861+00:00",
+  "file_count": 48,
+  "total_bytes": 6165720894,
+  "verification": "Every release file matched Hub size and LFS SHA-256 or Git blob identity; local staged SHA-256 checked before comparison.",
+  "remote_extra_files": [
+    ".gitattributes"
+  ]
+}

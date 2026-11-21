@@ -1,5 +1,7 @@
 # AttrSC 论文 Linux 服务器实验计划：八方法与 Codex Terra AI 审核
 
+> 2026-11-13 预算补充：按用户要求用训练步数代替时间限额。八方法 calibration 共用资源配置，每次 NN 训练更新最多 128 步、每条轨迹累计最多 4,096 步；无此类训练的方法记 0 步。达限仅停止 NN 更新，继续完整回放。实现、恢复与计量见 [统一资源与步数预算](attrsc-calibration-resource-budget-20261113.md)。数据划分、候选配置、MVR-cache-online 名称和 test 训练设置不变；当前不启动实验。
+
 > 当前计划修订（2026-11-10，用户授权）：GenCache 已重新纳入，活动范围为七个 baseline + AttrSC（M=8）。所有方法容量为 1000，采用原生默认淘汰策略，缺省使用 LRU。E1 为 288 条轨迹，E2 最多 72 条，审核覆盖八方法 + no-cache 九个答案来源。当前范围与机器计划见 [八方法恢复修订](attrsc-lmarena-active-eight-20261110.md)，容量语义见 [容量 1000 修订](attrsc-lmarena-capacity-1000-20261110.md)。本次仅更新计划，容量版仍为 CONFIGURED_NOT_STARTED，正式运行需新的容量版 M2 acceptance。
 
 本计划用于在 Linux 服务器上完成论文的实验、独立审计和结果汇总，交付 9 张结果表与 1 张结果图。执行主线是：恢复数据与上下文、实现统一回放和日志接口、仅用校准集选择配置、冻结后运行测试、独立判定实际返回答案，最后生成论文所需结果。
@@ -81,7 +83,7 @@
 
 共享 Qwen 的七方法组成统一 query-encoder 子集。MVR 现有实现依赖 `BAAI/bge-base-en-v1.5` 的 768 维 token 表征、学习分段与多向量检索，构造器不支持直接换成单个 Qwen 向量。因此主表保留 MVR 的原生表示，标记 `representation=native_bge_multivector`；另外七行标记 `representation=shared_qwen`。八方法主排名比较共同工作负载下的系统收益，不能把 MVR 与其他方法的差异全部归因于缓存策略。另导出共享 Qwen 子集视图，不新增轨迹；Figure 3 用不同标记展示 MVR。未来的 MVR-Qwen 迁移属于单独验证的变体，不在本版中悄悄替换原生方法。
 
-MVR 主轨为在线从零训练的流式适配，不是已归档的 source-trained MVR。每个配置、split、order 都重新初始化 actor、calibrator、optimizer、缓存、观察和 replay；冻结的通用 BGE encoder 可复用，任务训练状态不能从 calibration 带入 test。初始训练参数沿用现有在线变体：首批 64 个已获得 pair 后更新，此后每 256 个新 pair 更新；reservoir 上限 10,000；仅在已获得历史内作稳定 80/20 train/monitor 划分；FP32、batch=8、梯度累积=2、lr=1e-4；monitor 改善小于 1e-4 连续 3 epoch、20 epoch 或 2,000 optimizer step 时停止。报告实际停止原因，达到 cap 不等于收敛。每次模型更新后重建 segment/index、重评分既有观察但不新增监督数量，并原子发布匹配的 model/index 版本。
+MVR 主轨为在线从零训练的流式适配，不是已归档的 source-trained MVR。每个配置、split、order 都重新初始化 actor、calibrator、optimizer、缓存、观察和 replay；冻结的通用 BGE encoder 可复用，任务训练状态不能从 calibration 带入 test。初始训练参数沿用现有在线变体：首批 64 个已获得 pair 后更新，此后每 256 个新 pair 更新；reservoir 上限 10,000；仅在已获得历史内作稳定 80/20 train/monitor 划分；FP32、batch=8、梯度累积=2、lr=1e-4；monitor 改善小于 1e-4 连续 3 epoch、20 epoch 或 2,000 optimizer step 时停止。2026-11-13 的 calibration 专用预算覆盖单次上限为 128，并增加每条轨迹累计 4,096 步；test 仍用上述原值，详见统一步数预算修订。报告实际停止原因，达到 cap 不等于收敛。每次模型更新后重建 segment/index、重评分既有观察但不新增监督数量，并原子发布匹配的 model/index 版本。
 
 主轨 answer-cosine 反馈是对称的答案等价代理，允许当前 MVR 的无序 pair 去重。面向 target query/context 的有效性判定具有方向性，不能直接作为无序等价训练标签；将来若增加 MVR LLM-feedback，需另开协议并先改造有向反馈身份与去重规则。
 

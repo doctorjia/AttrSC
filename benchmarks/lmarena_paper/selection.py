@@ -14,6 +14,9 @@ AI_PROTOCOL = 'attrsc_lmarena_paper_ai_audit_v2'
 
 
 def configurations(config):
+    if 'calibration_budget' in config:
+        from .calibration_budget import validate_budget
+        validate_budget(config['calibration_budget'])
     if set(config['methods']) != set(METHODS) or config['protocol_id'] not in {'attrsc_lmarena_paper_v1', AI_PROTOCOL}:
         raise ValueError('paper protocol requires all seven baselines plus AttrSC')
     if config['protocol_id'] == AI_PROTOCOL:

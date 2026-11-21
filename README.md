@@ -8,7 +8,7 @@ This repository is the code release for **Evaluating Semantic Caches by Answer R
 
 **AttrSC** is an attribute-aware semantic answer cache. It checks explicit query constraints before semantic matching, reuses a compatible cached answer on a HIT, and calls the supplied language model on a MISS. The supported library is a self-contained cache without retrieval-augmented generation.
 
-**Release status:** preparation for the ICDE 2027 submission; the target release branch is `public-release`. The AnswerReuse-Arena Hugging Face repository has **not yet been created**. The dataset download URL and the final manuscript-specific run, annotation, and audit bundles are pending publication. The offline example below is runnable without these assets; complete reproduction of the paper's numerical results requires the corresponding frozen artifacts.
+**Release status:** preparation for the ICDE 2027 submission; the target release branch is `public-release`. The [AnswerReuse-Arena benchmark, frozen preparation inputs, and vector supplements](https://huggingface.co/datasets/DoctorJia/AnswerReuse-Arena) are published on Hugging Face. Final manuscript-specific run, annotation, and audit bundles remain pending publication. The offline example below is runnable without these assets; complete reproduction of the paper's numerical results requires the corresponding frozen artifacts.
 
 ## Repository Layout
 
@@ -105,16 +105,18 @@ AnswerReuse-Arena studies whether semantically similar requests can actually reu
 
 Pairs are selected by query cosine similarity **greater than 0.8**, without filtering on answer similarity. Exact prompt duplicates use the lowest source row as the canonical answer. The pair-level `is_equivalent` field is an **answer-embedding proxy** (`answer_sim >= 0.8`), not a human judgment of answer validity. The paper evaluation separately assesses the answer actually served in its conversational context.
 
-**AnswerReuse-Arena on Hugging Face: pending publication.** The planned layout separates the default evaluation assets from the optional construction supplement:
+**[AnswerReuse-Arena on Hugging Face](https://huggingface.co/datasets/DoctorJia/AnswerReuse-Arena) is available:** 48 release files totaling approximately **6.17 GB**. Pin dataset revision [`6b5c608e32691152525653576fc1059f3ef2c002`](https://huggingface.co/datasets/DoctorJia/AnswerReuse-Arena/tree/6b5c608e32691152525653576fc1059f3ef2c002) for this release. The layout separates the default evaluation assets from the optional construction supplement:
 
 | Hugging Face directory | Contents | Expected local location |
 | --- | --- | --- |
 | `benchmark/` | Query table, semantic pairs, schema, provenance, hashes | `data/AnswerReuse-Arena/` |
 | `paper/` | Eligible requests, context, source groups, splits, replay answers, token baseline, orders | `results/attrsc_lmarena_paper_v1/data/` |
 | `evaluation_embeddings/` | Frozen 42,580 × 4,096 query vectors, text mapping, manifest | `results/attrsc_lmarena_six_caches/shared/` |
-| `construction/` | Full query/answer vectors, canonical row mapping, mining and Figure 1 inputs | Paths recorded in the construction manifest |
+| `construction/` | Full query/answer vectors, canonical row mapping, cleaned QA source, mining and Figure 1 inputs, compatibility schema | Paths recorded in `restore_map.json` |
 
-The first three components total approximately **934 MB**. The construction supplement is approximately **4.98 GB**, including two normalized float32 NumPy matrices. It is needed to audit dataset construction and reproduce the full-source similarity analysis; ordinary benchmark replay uses the smaller evaluation vectors. The original approximately 12.1 GB Qdrant database is an optional archive, rather than a required evaluation download. Raw upstream conversations and cleaned QA provenance are additional inputs to the current preparation/verification scripts.
+The first three components total approximately **934 MB**. The construction supplement is approximately **5.23 GB**, including two normalized float32 NumPy matrices totaling **4.96 GB** and approximately **248 MB** of cleaned QA data. It is needed to audit dataset construction and reproduce the full-source similarity analysis; ordinary benchmark replay uses the smaller evaluation vectors. The original approximately 12.1 GB Qdrant working database is not included; the portable NumPy matrices provide the released computation inputs. Raw original Arena conversations, tokenizer files, and the SemCache datasets remain pinned upstream downloads described in the dataset repository's `source_downloads.md` and `upstream_sources.json`.
+
+The [dataset card](https://huggingface.co/datasets/DoctorJia/AnswerReuse-Arena/blob/6b5c608e32691152525653576fc1059f3ef2c002/README.md) provides `datasets.load_dataset` examples for the `queries` and `semantic_pairs` configurations, selective downloads, and hash-checked restoration commands. Use the released `restore.py` and `restore_map.json` to restore selected components into this checkout. The helper preserves different existing files and does not rewrite frozen manifests or registrations.
 
 The prepared evaluation includes **42,572 eligible requests**: 8,542 calibration and 34,030 test requests. Eight requests are excluded because their required conversation context is unavailable. Splits use source groups rather than individual requests; zero-neighbor queries are retained.
 
@@ -219,7 +221,7 @@ PY
 
 ### Prepare and register a paper experiment
 
-The [preparation script](scripts/prepare_attrsc_lmarena_paper.py) requires the benchmark, cleaned QA table, all seven original Arena source shards, frozen evaluation embeddings, and the pinned tokenizer files. Restore the raw source under `data/lmarena_arena_human_preference_140k/data/` and the cleaned table under `data/lmarena_arena_human_preference_140k_qa/`. These assets must be available before the commands below; the pending dataset publication currently prevents a complete download-and-run workflow.
+The [preparation script](scripts/prepare_attrsc_lmarena_paper.py) requires the benchmark, cleaned QA table, all seven original Arena source shards, frozen evaluation embeddings, and the pinned tokenizer files. The benchmark, evaluation vectors, and cleaned QA table (`construction/source_qa/`) are available in the dataset release. Obtain the raw shards and tokenizer using the pinned [upstream download instructions](https://huggingface.co/datasets/DoctorJia/AnswerReuse-Arena/blob/6b5c608e32691152525653576fc1059f3ef2c002/source_downloads.md). Restore the raw source under `data/lmarena_arena_human_preference_140k/data/` and the cleaned table under `data/lmarena_arena_human_preference_140k_qa/` before running the commands below.
 
 Set the tokenizer path to an actual local snapshot and choose a new output directory:
 
@@ -350,6 +352,6 @@ To interpret this release correctly:
 
 The AttrSC code and original repository documentation are released under the [MIT License](LICENSE).
 
-Third-party datasets, conversation content, model outputs, model weights, and upstream baseline implementations retain their respective licenses and usage terms. The code license does not relicense those materials; consult the linked source dataset cards and upstream repositories before redistribution. The AnswerReuse-Arena release will include its source attribution and applicable dataset terms.
+Third-party datasets, conversation content, model outputs, model weights, and upstream baseline implementations retain their respective licenses and usage terms. The code license does not relicense those materials; consult the linked source dataset cards and upstream repositories before redistribution. The AnswerReuse-Arena release includes [source attribution and applicable dataset terms](https://huggingface.co/datasets/DoctorJia/AnswerReuse-Arena/blob/6b5c608e32691152525653576fc1059f3ef2c002/LICENSE.md), with a `cc-by-4.0` repository tag and the stated scope for source prompts, model answers, and original contributions.
 
 The project logo was generated with AI using the built-in image-generation tool. Its prompt and provenance are recorded in [the logo provenance file](docs/assets/attrsc_logo_ai.provenance.json).

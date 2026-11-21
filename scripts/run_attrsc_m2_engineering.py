@@ -28,7 +28,30 @@ def now():
     return datetime.now(ZoneInfo('Asia/Hong_Kong')).isoformat()
 
 
-def prepare(destination, audit):
+def runtime_config(audit, config_path=None):
+    """Preserve an explicitly supplied registration candidate without rewriting identities."""
+    if config_path is not None:
+        from benchmarks.lmarena_paper.selection import configurations
+        config = read(config_path)
+        configurations(config)
+        evaluation = config.get('evaluation', {})
+        receipt = audit / 'audit/receipt.json'
+        if config['protocol_id'] != 'attrsc_lmarena_paper_ai_audit_v2' or \
+                evaluation.get('pilot_receipt_sha256') != sha256(receipt) or \
+                sha256(Path(evaluation['pilot_receipt_path'])) != sha256(receipt):
+            raise ValueError('explicit AI config must retain the verified Terra pilot identity')
+        return config
+    config = read(ROOT / 'configs/attrsc_lmarena_paper_runtime_v1.json')
+    config['protocol_id'] = 'attrsc_lmarena_paper_ai_audit_v2'
+    config['evaluation'] = {'evaluation_reference': 'ai_terra', 'audit_reference_kind': 'ai_terra',
+        'model': 'gpt-6.1-terra', 'reasoning_effort': 'high',
+        'pilot_receipt_path': str(audit / 'audit/receipt.json'),
+        'pilot_receipt_sha256': sha256(audit / 'audit/receipt.json')}
+    return config
+
+
+def prepare(destination, audit, config_path=None):
+    config = runtime_config(audit, config_path)
     source = destination / 'frozen_src'
     if source.exists():
         raise FileExistsError('frozen source already exists; resume with run')
@@ -53,12 +76,6 @@ def prepare(destination, audit):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, target)
         records[rel] = sha256(ROOT / rel)
-    config = read(ROOT / 'configs/attrsc_lmarena_paper_runtime_v1.json')
-    config['protocol_id'] = 'attrsc_lmarena_paper_ai_audit_v2'
-    config['evaluation'] = {'evaluation_reference': 'ai_terra', 'audit_reference_kind': 'ai_terra',
-        'model': 'gpt-6.1-terra', 'reasoning_effort': 'high',
-        'pilot_receipt_path': str(audit / 'audit/receipt.json'),
-        'pilot_receipt_sha256': sha256(audit / 'audit/receipt.json')}
     atomic_json(destination / 'runtime-config.json', config)
     atomic_json(destination / 'source-manifest.json', {'files': records, 'source_id': content_id(records),
         'created_at_hkt': now(), 'purpose': 'M2 engineering only; not formal selection',
@@ -71,7 +88,9 @@ def run(args):
     lock = (destination / 'supervisor.lock').open('a')
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     if not (destination / 'frozen_src').exists():
-        prepare(destination, args.audit.resolve())
+        prepare(destination, args.audit.resolve(), args.config.resolve() if args.config else None)
+    elif args.config is not None and read(destination / 'runtime-config.json') != runtime_config(args.audit.resolve(), args.config):
+        raise ValueError('explicit M2 config changed since preparation')
     source = destination / 'frozen_src'
     manifest = read(destination / 'source-manifest.json')
     for path, expected in manifest['files'].items():
@@ -83,7 +102,7 @@ def run(args):
            'PYTHONPATH': str(source)}
     bge = Path('/root/.cache/huggingface/hub/models--BAAI--bge-base-en-v1.5')
     env['BGE_MODEL_PATH'] = str(bge / 'snapshots' / (bge / 'refs/main').read_text().strip())
-    bundle = ROOT / 'results/attrsc_lmarena_paper_v1/data'
+    bundle = Path(manifest['data_directory'])
     registration = destination / 'registration.json'
     def stage(name, command, custom_env=env):
         atomic_json(destination / 'status.json', {'status': 'RUNNING', 'stage': name, 'at_hkt': now()})
@@ -92,6 +111,11 @@ def run(args):
             raise RuntimeError(name + ' failed; inspect diagnostic log/receipt before resuming')
     try:
         tests = [str(p) for p in sorted((source / 'tests').glob('test_lmarena_paper_*.py'))]
+        tests += [str(source / 'tests' / name) for name in (
+            'test_attrsc_calibration_budget.py', 'test_lmarena_mvr_step_budget.py',
+            'test_lmarena_step_budget.py', 'test_lmarena_stream_mvr.py', 'test_lmarena_day1_correctness.py',
+            'test_attrsc_budgeted_calibration_campaign.py', 'test_attrsc_calibration_resources.py',
+            'test_attrsc_budgeted_launcher.py')]
         # The outer sampler uses the project cwd. Force pytest and every import
         # to the frozen root, so later development cannot change this long run.
         pytest_entry = 'import os,runpy,sys; os.chdir(sys.argv.pop(1)); sys.path.insert(0,os.getcwd()); runpy.run_module("pytest",run_name="__main__")'
@@ -130,6 +154,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--audit', type=Path, required=True)
+    p.add_argument('--config', type=Path, help='exact AI runtime config, including calibration budget and existing model/pilot identities')
     args = p.parse_args()
     run(args)
 

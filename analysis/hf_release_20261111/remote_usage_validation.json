@@ -1,0 +1,50 @@
+{
+  "repo_id": "DoctorJia/AnswerReuse-Arena",
+  "revision": "6b5c608e32691152525653576fc1059f3ef2c002",
+  "status": "passed",
+  "authentication": "Explicit token=False; implicit credentials disabled",
+  "started_at_utc": "2026-11-11T17:26:59.641735+00:00",
+  "cache_dir": "/root/AttrSC/results/hf_release_20261111/remote_usage_cache",
+  "configurations": {
+    "queries": {
+      "split": "train",
+      "rows": 42580,
+      "schema": {
+        "id": "int64",
+        "prompt": "string",
+        "ID_Set": "int64",
+        "dataset_name": "string",
+        "response_gpt-4.1-nano": "string",
+        "source_row_id": "int64",
+        "source_occurrence_count": "int32",
+        "semantic_neighbor_count": "int64",
+        "equivalent_neighbor_count": "int64",
+        "non_equivalent_neighbor_count": "int64",
+        "max_query_sim": "float32"
+      },
+      "passed": true
+    },
+    "semantic_pairs": {
+      "split": "train",
+      "rows": 256993,
+      "schema": {
+        "pair_id": "int64",
+        "query_id_1": "int64",
+        "query_id_2": "int64",
+        "source_row_id_1": "int64",
+        "source_row_id_2": "int64",
+        "query_sim": "float32",
+        "answer_sim": "float32",
+        "is_equivalent": "bool"
+      },
+      "passed": true
+    }
+  },
+  "libraries": {
+    "datasets": "4.6.1",
+    "huggingface_hub": "0.36.2",
+    "pyarrow": "22.0.0"
+  },
+  "public_repository_verified": true,
+  "completed_at_utc": "2026-11-11T17:27:17.228729+00:00"
+}

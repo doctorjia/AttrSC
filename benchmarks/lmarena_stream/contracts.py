@@ -154,7 +154,7 @@ class UpdateReport:
         for value in (self.admissions, self.synthetic_anchors):
             if type(value) is not int or value < 0:
                 raise ValueError("update counts must be nonnegative integers")
-        allowed = {"plateau", "epoch_cap", "step_cap", "insufficient_data", "numerical_failure", "fit_complete"}
+        allowed = {"plateau", "epoch_cap", "step_cap", "trajectory_step_cap", "insufficient_data", "numerical_failure", "fit_complete"}
         if not isinstance(self.training_stop_reasons, tuple) or not set(self.training_stop_reasons) <= allowed:
             raise ValueError("invalid training stop reasons")
         if not isinstance(self.memory, Memory):

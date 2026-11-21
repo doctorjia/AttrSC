@@ -1,6 +1,6 @@
 ﻿group,local_path,bytes,delivery,purpose,sha256
-answerreuse_core,data/AnswerReuse-Arena/README.md,2451,Hugging Face dataset files,"AnswerReuse-Arena 公共 benchmark 基础快照：42,580 条 query、256,993 对 pairs；pair 标签为 answer cosine proxy。",
-answerreuse_core,data/AnswerReuse-Arena/dataset.py,1332,Hugging Face dataset files,"AnswerReuse-Arena 公共 benchmark 基础快照：42,580 条 query、256,993 对 pairs；pair 标签为 answer cosine proxy。",
+answerreuse_core,data/AnswerReuse-Arena/README.md,3157,Hugging Face dataset files,"AnswerReuse-Arena 公共 benchmark 基础快照：42,580 条 query、256,993 对 pairs；pair 标签为 answer cosine proxy。",
+answerreuse_core,data/AnswerReuse-Arena/dataset.py,1407,Hugging Face dataset files,"AnswerReuse-Arena 公共 benchmark 基础快照：42,580 条 query、256,993 对 pairs；pair 标签为 answer cosine proxy。",
 answerreuse_core,data/AnswerReuse-Arena/dataset_manifest.json,2163,Hugging Face dataset files,"AnswerReuse-Arena 公共 benchmark 基础快照：42,580 条 query、256,993 对 pairs；pair 标签为 answer cosine proxy。",
 answerreuse_core,data/AnswerReuse-Arena/train.parquet,71950664,Hugging Face dataset files,"AnswerReuse-Arena 公共 benchmark 基础快照：42,580 条 query、256,993 对 pairs；pair 标签为 answer cosine proxy。",
 answerreuse_core,data/AnswerReuse-Arena/semantic_pairs.parquet,5292782,Hugging Face dataset files,"AnswerReuse-Arena 公共 benchmark 基础快照：42,580 条 query、256,993 对 pairs；pair 标签为 answer cosine proxy。",

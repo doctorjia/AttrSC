@@ -1,5 +1,5 @@
 {
-  "updated_at_hkt": "2026-11-11T23:29:40.684382+08:00",
+  "updated_at_hkt": "2026-11-12T01:28:02.651577+08:00",
   "user_confirmed": {
     "data_host": "Hugging Face",
     "layout": "main package + pinned source downloads + necessary supplements",
@@ -46,14 +46,37 @@
       "https://huggingface.co/docs/hub/datasets-upload-guide-llm"
     ]
   },
-  "actions_this_turn": "Updated local release scope to restore SemCacheCombo and its pinned-source dependencies; checked existing source, schema, frozen source metadata and paper-statistic mapping; no upload, commit, push, branch deletion or production-source modification.",
-  "validation_limits": "Matrix headers verified; six SQLite-vector rows match normalized NumPy rows; file hashes stable during read. No full all-pair rescan or end-to-end reconstruction performed.",
+  "actions_this_turn": "Published 48 approved release files to DoctorJia/AnswerReuse-Arena; verified every remote file identity and anonymous revision-pinned loading of both benchmark configurations; updated the local root README with published status and immutable dataset revision. No GitHub push, remote branch cleanup, or Git history rewrite was performed.",
+  "validation_limits": "All 56 payload checks passed, including frozen file hashes and every released vector row; all remote release file identities and public table schemas/counts were verified. No full all-pair rescan or end-to-end reconstruction was performed. Final manuscript-specific experiment results and independent human-audit bundles are not included.",
   "decision_history": [
     {
       "recorded_at_hkt": "2026-11-11T23:29:40.684382+08:00",
       "user_instruction": "把SemCacheCombo的部分加回本github项目中。",
       "supersedes": "Prior SemBenchmarkCombo exclusion and the recommendation to remove/replace the PDF page 3 Combo paragraph.",
       "unchanged": "Exclude historical Track-B and old ablation results; preserve current Table VI/VII; remote cleanup remains public-release current tree only."
+    },
+    {
+      "recorded_at_hkt": "2026-11-12T01:28:02.651577+08:00",
+      "user_instruction": "Upload the dataset to DoctorJia/AnswerReuse-Arena after Hugging Face login.",
+      "result": "Published benchmark, frozen paper inputs, evaluation embeddings, portable full construction vectors, cleaned QA provenance, manifests and restoration instructions.",
+      "revision": "6b5c608e32691152525653576fc1059f3ef2c002",
+      "external_inputs": "Raw Arena shards, tokenizer files and SemCache datasets remain pinned upstream downloads."
     }
-  ]
+  ],
+  "huggingface_release": {
+    "status": "published and verified",
+    "repo_id": "DoctorJia/AnswerReuse-Arena",
+    "revision": "6b5c608e32691152525653576fc1059f3ef2c002",
+    "url": "https://huggingface.co/datasets/DoctorJia/AnswerReuse-Arena/tree/6b5c608e32691152525653576fc1059f3ef2c002",
+    "file_count": 48,
+    "total_bytes": 6165720894,
+    "receipt": "analysis/hf_release_20261111/upload_receipt.json",
+    "public_loading_validation": "analysis/hf_release_20261111/remote_usage_validation.json",
+    "payload_validation": "analysis/hf_release_20261111/payload_validation.json",
+    "public_configs": {
+      "queries": 42580,
+      "semantic_pairs": 256993
+    }
+  },
+  "prior_validation_limits": "Matrix headers verified; six SQLite-vector rows match normalized NumPy rows; file hashes stable during read. No full all-pair rescan or end-to-end reconstruction performed."
 }

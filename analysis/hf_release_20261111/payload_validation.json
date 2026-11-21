@@ -1,0 +1,1272 @@
+{
+  "schema_version": 1,
+  "validation_started_at_utc": "2026-11-11T15:52:36.199570+00:00",
+  "status": "passed",
+  "libraries": {
+    "numpy": "2.3.5",
+    "pyarrow": "22.0.0"
+  },
+  "checks": [
+    {
+      "name": "All frozen payload hashes and inventory sizes match",
+      "passed": true,
+      "file_count": 34,
+      "hashed_bytes": 6165600639,
+      "recorded_hash_count": 29
+    },
+    {
+      "name": "Core schema names match manifest",
+      "passed": true
+    },
+    {
+      "name": "Core query and pair populations match manifest",
+      "passed": true,
+      "queries": 42580,
+      "pairs": 256993
+    },
+    {
+      "name": "All core values non-null",
+      "passed": true
+    },
+    {
+      "name": "Query IDs, ID_Set and pair IDs unique",
+      "passed": true
+    },
+    {
+      "name": "Exact query prompts unique",
+      "passed": true
+    },
+    {
+      "name": "Pair endpoints refer to distinct known queries",
+      "passed": true
+    },
+    {
+      "name": "Unordered pair endpoints unique",
+      "passed": true
+    },
+    {
+      "name": "Pair source row IDs match core query mapping",
+      "passed": true
+    },
+    {
+      "name": "Stored similarities finite and within cosine tolerance",
+      "passed": true
+    },
+    {
+      "name": "Core pair threshold and proxy labels consistent",
+      "passed": true,
+      "equivalent": 61417,
+      "non_equivalent": 195576,
+      "comparison_dtype": "float32"
+    },
+    {
+      "name": "Equivalent and non-equivalent counts match manifest",
+      "passed": true
+    },
+    {
+      "name": "All per-query neighbor counts equal pair incidences",
+      "passed": true
+    },
+    {
+      "name": "Zero-neighbor query count matches manifest",
+      "passed": true,
+      "zero_neighbor_queries": 11597
+    },
+    {
+      "name": "Per-query max similarity matches stored pair maximum for nonisolated queries",
+      "passed": true
+    },
+    {
+      "name": "Cleaned source count and nonempty QA",
+      "passed": true,
+      "rows": 151346
+    },
+    {
+      "name": "Core prompts and answers align exactly to cleaned source rows",
+      "passed": true
+    },
+    {
+      "name": "Core canonical source row is lowest exact-prompt occurrence",
+      "passed": true
+    },
+    {
+      "name": "Core source occurrence counts valid positive integers",
+      "passed": true
+    },
+    {
+      "name": "Paper eligibility preserves selected population and excludes eight context cases",
+      "passed": true,
+      "eligible": 42572,
+      "excluded": 8
+    },
+    {
+      "name": "Paper rows have identical unique sorted ID populations",
+      "passed": true
+    },
+    {
+      "name": "Paper query/source row mapping agrees with core",
+      "passed": true
+    },
+    {
+      "name": "Paper eligible contexts parse as JSON lists",
+      "passed": true
+    },
+    {
+      "name": "Reference answers are unscored retained core answers with correct SHA256",
+      "passed": true,
+      "hash_serialization": "Canonical JSON with ensure_ascii=False, sort_keys=True and compact separators, matching benchmarks/lmarena_paper/contracts.py content_id."
+    },
+    {
+      "name": "Baseline token arithmetic and task identities match references",
+      "passed": true,
+      "total_baseline_tokens": 46777767
+    },
+    {
+      "name": "Paper split counts match manifest and audit",
+      "passed": true,
+      "counts": {
+        "test": 34030,
+        "calibration": 8542
+      }
+    },
+    {
+      "name": "Baseline total matches input audit: calibration",
+      "passed": true
+    },
+    {
+      "name": "Baseline total matches input audit: test",
+      "passed": true
+    },
+    {
+      "name": "Frozen split exactly matches seeded PCG64 group assignment",
+      "passed": true,
+      "groups": 36735,
+      "seed": 20261105
+    },
+    {
+      "name": "No cross-split identity overlap: source_group_id",
+      "passed": true,
+      "overlap_count": 0
+    },
+    {
+      "name": "No cross-split identity overlap: source_battle_id",
+      "passed": true,
+      "overlap_count": 0
+    },
+    {
+      "name": "No cross-split identity overlap: evaluation_session_id",
+      "passed": true,
+      "overlap_count": 0
+    },
+    {
+      "name": "No cross-split normalized duplicate queries",
+      "passed": true,
+      "overlap_count": 0
+    },
+    {
+      "name": "Frozen order exactly matches PCG64: calibration/142",
+      "passed": true,
+      "rows": 8542
+    },
+    {
+      "name": "Frozen order exactly matches PCG64: calibration/143",
+      "passed": true,
+      "rows": 8542
+    },
+    {
+      "name": "Frozen order exactly matches PCG64: calibration/144",
+      "passed": true,
+      "rows": 8542
+    },
+    {
+      "name": "Frozen order exactly matches PCG64: test/42",
+      "passed": true,
+      "rows": 34030
+    },
+    {
+      "name": "Frozen order exactly matches PCG64: test/43",
+      "passed": true,
+      "rows": 34030
+    },
+    {
+      "name": "Frozen order exactly matches PCG64: test/44",
+      "passed": true,
+      "rows": 34030
+    },
+    {
+      "name": "Full source membership rows are aligned to cleaned source order",
+      "passed": true,
+      "hash_serialization": "Canonical JSON with ensure_ascii=False, sort_keys=True and compact separators, matching benchmarks/lmarena_paper/contracts.py content_id."
+    },
+    {
+      "name": "Full source group closure: source_battle_id",
+      "passed": true,
+      "conflict_count": 0
+    },
+    {
+      "name": "Full source group closure: evaluation_session_id",
+      "passed": true,
+      "conflict_count": 0
+    },
+    {
+      "name": "Full source group closure: normalized_query_sha256",
+      "passed": true,
+      "conflict_count": 0
+    },
+    {
+      "name": "Eligible requests agree with full-source group membership",
+      "passed": true
+    },
+    {
+      "name": "Query embedding texts exactly cover all unique benchmark prompts",
+      "passed": true
+    },
+    {
+      "name": "All eligible embedding row/text/hash mappings exact",
+      "passed": true,
+      "hash_serialization": "Canonical JSON with ensure_ascii=False, sort_keys=True and compact separators, matching benchmarks/lmarena_paper/contracts.py content_id."
+    },
+    {
+      "name": "Array shape, dtype, finiteness and L2 norms: results/attrsc_lmarena_six_caches/shared/vectors.npy",
+      "passed": true
+    },
+    {
+      "name": "Array shape, dtype, finiteness and L2 norms: analysis/lmarena_query_answer_similarity_20261111/_vectors/queries.npy",
+      "passed": true
+    },
+    {
+      "name": "Array shape, dtype, finiteness and L2 norms: analysis/lmarena_query_answer_similarity_20261111/_vectors/answers.npy",
+      "passed": true
+    },
+    {
+      "name": "Full-source canonical row map matches all lowest exact-prompt rows",
+      "passed": true,
+      "rows": 128750,
+      "dtype": "int64"
+    },
+    {
+      "name": "Figure 1 rows, endpoints and unique pairs: semantic_pairs_qsim_0p70_0p80.parquet",
+      "passed": true,
+      "rows": 1872522
+    },
+    {
+      "name": "Figure 1 finite cosine bands and proxy labels: semantic_pairs_qsim_0p70_0p80.parquet",
+      "passed": true,
+      "equivalent": 50625,
+      "non_equivalent": 1821897
+    },
+    {
+      "name": "Figure 1 rows, endpoints and unique pairs: semantic_pairs_qsim_gt_0p80_recomputed.parquet",
+      "passed": true,
+      "rows": 256994
+    },
+    {
+      "name": "Figure 1 finite cosine bands and proxy labels: semantic_pairs_qsim_gt_0p80_recomputed.parquet",
+      "passed": true,
+      "equivalent": 61417,
+      "non_equivalent": 195577
+    },
+    {
+      "name": "Figure 1 lower and upper bands are disjoint",
+      "passed": true
+    },
+    {
+      "name": "Figure 1 upper band preserves benchmark plus exactly documented boundary pair",
+      "passed": true,
+      "missing_count": 0,
+      "extra_count": 1,
+      "extra_source_row_ids": [
+        [
+          111766,
+          135569
+        ]
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "data/AnswerReuse-Arena/dataset_manifest.json",
+      "group": "answerreuse_core",
+      "bytes": 2163,
+      "sha256": "94b8126415fab982235d305db3fa0b409af62a8261c5fa26c63fd33c5d852b72",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true
+    },
+    {
+      "path": "data/AnswerReuse-Arena/train.parquet",
+      "group": "answerreuse_core",
+      "bytes": 71950664,
+      "sha256": "8d629621f87532715824541a03c63d1f211e3aecc1810f325ea7882520d216b1",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "8d629621f87532715824541a03c63d1f211e3aecc1810f325ea7882520d216b1",
+      "matches_recorded_sha256": true,
+      "rows": 42580,
+      "schema": [
+        {
+          "name": "id",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "ID_Set",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "dataset_name",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "response_gpt-4.1-nano",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "source_row_id",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_occurrence_count",
+          "type": "int32",
+          "nullable": true
+        },
+        {
+          "name": "semantic_neighbor_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "equivalent_neighbor_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "non_equivalent_neighbor_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "max_query_sim",
+          "type": "float",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "path": "data/AnswerReuse-Arena/semantic_pairs.parquet",
+      "group": "answerreuse_core",
+      "bytes": 5292782,
+      "sha256": "c7aacac6a428f79680b5ccede2d2c04b52489419a5f1d323d172b9936709ecc7",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "c7aacac6a428f79680b5ccede2d2c04b52489419a5f1d323d172b9936709ecc7",
+      "matches_recorded_sha256": true,
+      "rows": 256993,
+      "schema": [
+        {
+          "name": "pair_id",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "query_id_1",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "query_id_2",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_row_id_1",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_row_id_2",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "query_sim",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "answer_sim",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "is_equivalent",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/baseline_tokens.parquet",
+      "group": "paper_prepared",
+      "bytes": 3295819,
+      "sha256": "df4a3432733042ff5c186ecf7a99a48d3afeec51426752ed9ac618026465f5d9",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "df4a3432733042ff5c186ecf7a99a48d3afeec51426752ed9ac618026465f5d9",
+      "matches_recorded_sha256": true,
+      "rows": 42572,
+      "schema": [
+        {
+          "name": "query_id",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "input_tokens",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "output_tokens",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "baseline_tokens",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "input_messages_sha256",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "reference_task_id",
+          "type": "string",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/dataset_manifest.json",
+      "group": "paper_prepared",
+      "bytes": 7853,
+      "sha256": "0006e10f381768dcaa49e81470b477a5a8a80bfddeb11d1a567e1938d7930d1d",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/eligibility.parquet",
+      "group": "paper_prepared",
+      "bytes": 24582752,
+      "sha256": "260b4712ed0f1919b82bc2f76463f3f27005226be354e5309a8d541f4d7f0496",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "260b4712ed0f1919b82bc2f76463f3f27005226be354e5309a8d541f4d7f0496",
+      "matches_recorded_sha256": true,
+      "rows": 42580,
+      "schema": [
+        {
+          "name": "query_id",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_row_id",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_battle_id",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "evaluation_session_id",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "source_group_id",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "selected_side",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "selected_model",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "source_winner",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "source_quality_label",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "query",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "temporal_reference",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "application_scope",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "original_neighbor_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "context_json",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "prefix_recovered",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "prefix_needed",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "target_user_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "target_answer_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "exclusion_reason",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "source_shard",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "source_shard_row",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "eligible",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "split",
+          "type": "string",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/eligible_requests.parquet",
+      "group": "paper_prepared",
+      "bytes": 24597729,
+      "sha256": "9949a7b21a7ac49885e3e8c1153d0703eff9cbcdd8239fddf618288533f96ecb",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "9949a7b21a7ac49885e3e8c1153d0703eff9cbcdd8239fddf618288533f96ecb",
+      "matches_recorded_sha256": true,
+      "rows": 42572,
+      "schema": [
+        {
+          "name": "query_id",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_row_id",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_battle_id",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "evaluation_session_id",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "source_group_id",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "selected_side",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "selected_model",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "source_winner",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "source_quality_label",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "query",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "temporal_reference",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "application_scope",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "original_neighbor_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "context_json",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "prefix_recovered",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "prefix_needed",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "target_user_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "target_answer_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "exclusion_reason",
+          "type": "null",
+          "nullable": true
+        },
+        {
+          "name": "source_shard",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "source_shard_row",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "eligible",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "split",
+          "type": "string",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/embedding_manifest.json",
+      "group": "paper_prepared",
+      "bytes": 1098,
+      "sha256": "80a7241acbe3c54e8d7b8e9c54e98cb7ae191e949bdec4b2ea068fc672495cdb",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "80a7241acbe3c54e8d7b8e9c54e98cb7ae191e949bdec4b2ea068fc672495cdb",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/embedding_rows.parquet",
+      "group": "paper_prepared",
+      "bytes": 1737597,
+      "sha256": "5bef7f00d2064c517312e647ea03723409333539af368aa4454ebacbeba05ef3",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "5bef7f00d2064c517312e647ea03723409333539af368aa4454ebacbeba05ef3",
+      "matches_recorded_sha256": true,
+      "rows": 42572,
+      "schema": [
+        {
+          "name": "query_id",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "embedding_row",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "query_sha256",
+          "type": "string",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/input_audit.json",
+      "group": "paper_prepared",
+      "bytes": 1072,
+      "sha256": "fde34729c72cb6883cffc6238cc2539a02a2e1b0a70434ad1ff3f50bca34309a",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "fde34729c72cb6883cffc6238cc2539a02a2e1b0a70434ad1ff3f50bca34309a",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/judge-instruction.txt",
+      "group": "paper_prepared",
+      "bytes": 1217,
+      "sha256": "dc2c5e723100fd98c9f6946dc42cc0616ad619b3eaf424fd1722dc6616a63a49",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "dc2c5e723100fd98c9f6946dc42cc0616ad619b3eaf424fd1722dc6616a63a49",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/orders/calibration_seed_142.json",
+      "group": "paper_prepared",
+      "bytes": 91869,
+      "sha256": "2bfd3869629d37ab88471158fa2caa0682934891131fe6da536c7ce9b2143895",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "2bfd3869629d37ab88471158fa2caa0682934891131fe6da536c7ce9b2143895",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/orders/calibration_seed_143.json",
+      "group": "paper_prepared",
+      "bytes": 91869,
+      "sha256": "1cee7e9c3a4e94b57b0df4daa1edbff06911c937813167f88912b6db939befcf",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "1cee7e9c3a4e94b57b0df4daa1edbff06911c937813167f88912b6db939befcf",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/orders/calibration_seed_144.json",
+      "group": "paper_prepared",
+      "bytes": 91869,
+      "sha256": "0da4ca5d1412418a12552d6a671e43c7e713c6717ab904e9991f1f0ca4486c2c",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "0da4ca5d1412418a12552d6a671e43c7e713c6717ab904e9991f1f0ca4486c2c",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/orders/test_seed_42.json",
+      "group": "paper_prepared",
+      "bytes": 365484,
+      "sha256": "6f42da892a60fe6320a9bc9d6da2f54a2b2dc5ae6155617e964ffea24158995e",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "6f42da892a60fe6320a9bc9d6da2f54a2b2dc5ae6155617e964ffea24158995e",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/orders/test_seed_43.json",
+      "group": "paper_prepared",
+      "bytes": 365484,
+      "sha256": "5112b813d6487a78443dfcad8d5306d34babeacb22fe494c9058f7e70e86db63",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "5112b813d6487a78443dfcad8d5306d34babeacb22fe494c9058f7e70e86db63",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/orders/test_seed_44.json",
+      "group": "paper_prepared",
+      "bytes": 365484,
+      "sha256": "20567f53ccb18b869104540911da9177440a12581850ef2ea5335cc51b0df466",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "20567f53ccb18b869104540911da9177440a12581850ef2ea5335cc51b0df466",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/protocol.json",
+      "group": "paper_prepared",
+      "bytes": 4626,
+      "sha256": "f6a2ecded9cf03173f14adf4625e0124e64b617571dd031caf9560befb68d2ca",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "f6a2ecded9cf03173f14adf4625e0124e64b617571dd031caf9560befb68d2ca",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/reference_answers.parquet",
+      "group": "paper_prepared",
+      "bytes": 66719658,
+      "sha256": "320c34eccb21a8d02b8d7742a56a31e392a7989ba909be00ff0265de9e683312",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "320c34eccb21a8d02b8d7742a56a31e392a7989ba909be00ff0265de9e683312",
+      "matches_recorded_sha256": true,
+      "rows": 42572,
+      "schema": [
+        {
+          "name": "query_id",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "answer",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "answer_sha256",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "reference_task_id",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "reference_status",
+          "type": "string",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/source_membership.parquet",
+      "group": "paper_prepared",
+      "bytes": 15012720,
+      "sha256": "78b8355c0ab472eb6217432eb4ff6a89dc77a6c212c10e25f266af1c9b99633e",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "78b8355c0ab472eb6217432eb4ff6a89dc77a6c212c10e25f266af1c9b99633e",
+      "matches_recorded_sha256": true,
+      "rows": 151346,
+      "schema": [
+        {
+          "name": "source_row_id",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_battle_id",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "evaluation_session_id",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "normalized_query_sha256",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "source_group_id",
+          "type": "string",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/split_manifest.json",
+      "group": "paper_prepared",
+      "bytes": 2991469,
+      "sha256": "4e191b94ef2a29d5c599c699e2db78f7f6ddc8aa2150178621b4fabba6d88bf5",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "4e191b94ef2a29d5c599c699e2db78f7f6ddc8aa2150178621b4fabba6d88bf5",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "results/attrsc_lmarena_paper_v1/data/verification.json",
+      "group": "paper_prepared",
+      "bytes": 410,
+      "sha256": "af00b83b1f952c860a0cf5714f6f8ad5a254ea8a437a5a6cf2a73ce53323f052",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true
+    },
+    {
+      "path": "results/attrsc_lmarena_six_caches/shared/manifest.json",
+      "group": "query_embeddings",
+      "bytes": 1694,
+      "sha256": "6bfbafcb476f30ccbc951aacdb0f16fa4b2112e2946952406bd1334b78db29f7",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "6bfbafcb476f30ccbc951aacdb0f16fa4b2112e2946952406bd1334b78db29f7",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "results/attrsc_lmarena_six_caches/shared/texts.json",
+      "group": "query_embeddings",
+      "bytes": 18329931,
+      "sha256": "5efb76b75e65056446368affccfdd7e57b8477e0671a54e75c0bd040624cf596",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "5efb76b75e65056446368affccfdd7e57b8477e0671a54e75c0bd040624cf596",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "results/attrsc_lmarena_six_caches/shared/vectors.npy",
+      "group": "query_embeddings",
+      "bytes": 697630848,
+      "sha256": "4c2cb317c3e38c21745fdb3bd353c7649fa3d62a9d96640d939e2897c2ead648",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "4c2cb317c3e38c21745fdb3bd353c7649fa3d62a9d96640d939e2897c2ead648",
+      "matches_recorded_sha256": true
+    },
+    {
+      "path": "data/lmarena_arena_human_preference_140k_qa/train.parquet",
+      "group": "cleaned_qa",
+      "bytes": 247972148,
+      "sha256": "15cf9263badea06bbb8d8405c8806fce61998db507688b4e2e4b418b5ff62d86",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "15cf9263badea06bbb8d8405c8806fce61998db507688b4e2e4b418b5ff62d86",
+      "matches_recorded_sha256": true,
+      "rows": 151346,
+      "schema": [
+        {
+          "name": "id",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "model_a",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "model_b",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "winner",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "evaluation_session_id",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "evaluation_order",
+          "type": "int32",
+          "nullable": true
+        },
+        {
+          "name": "question",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "answer",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "selected_side",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "selected_model",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "conv_metadata",
+          "type": "struct<sum_assistant_a_tokens: int32, header_count_a: struct<h1: int64, h2: int64, h3: int64, h4: int64, h5: int64, h6: int64>, list_count_a: struct<ordered: int64, unordered: int64>, bold_count_a: struct<**: int64, __: int64>, context_a_tokens: int32, sum_assistant_b_tokens: int32, header_count_b: struct<h1: int64, h2: int64, h3: int64, h4: int64, h5: int64, h6: int64>, list_count_b: struct<ordered: int64, unordered: int64>, bold_count_b: struct<**: int64, __: int64>, context_b_tokens: int32, sum_user_tokens: int32, turns: int32>",
+          "nullable": true
+        },
+        {
+          "name": "category_tag",
+          "type": "struct<creative_writing_v0.1: struct<creative_writing: bool, score: string>, criteria_v0.1: struct<complexity: bool, creativity: bool, domain_knowledge: bool, problem_solving: bool, real_world: bool, specificity: bool, technical_accuracy: bool>, if_v0.1: struct<if: bool, score: int32>, math_v0.1: struct<math: bool>>",
+          "nullable": true
+        },
+        {
+          "name": "language",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "is_code",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "timestamp",
+          "type": "timestamp[ns]",
+          "nullable": true
+        },
+        {
+          "name": "quality",
+          "type": "string",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "path": "data/lmarena_arena_human_preference_140k_qa/cleaning_report.json",
+      "group": "cleaned_qa",
+      "bytes": 7782,
+      "sha256": "f881805b70d3bb292e29c1a508ef4f409afd217d2fc7955b83f1e4fbe25fa9f7",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true
+    },
+    {
+      "path": "data/lmarena_arena_human_preference_140k_qa/hard_negative_candidates_qwen3_embedding_8b/mining_manifest.json",
+      "group": "construction_mining_manifest",
+      "bytes": 1147,
+      "sha256": "b4a361e15fb4da4e09ecb3916e13e4363945588a12be122f25d407cea8c2f38a",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true
+    },
+    {
+      "path": "analysis/lmarena_query_answer_similarity_20261111/_vectors/queries.npy",
+      "group": "construction_reproduction",
+      "bytes": 2479652992,
+      "sha256": "f3d1e39bd9abfdccc058851a4f43264dd840d11e6f617e4d522e4768afff21d1",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "f3d1e39bd9abfdccc058851a4f43264dd840d11e6f617e4d522e4768afff21d1",
+      "matches_recorded_sha256": true,
+      "matches_inventory_sha256": true
+    },
+    {
+      "path": "analysis/lmarena_query_answer_similarity_20261111/_vectors/answers.npy",
+      "group": "construction_reproduction",
+      "bytes": 2479652992,
+      "sha256": "192087c1767d71cd25b8dee3f43fb52704c315647e45bdc9aeac10cb6e9b6a86",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "192087c1767d71cd25b8dee3f43fb52704c315647e45bdc9aeac10cb6e9b6a86",
+      "matches_recorded_sha256": true,
+      "matches_inventory_sha256": true
+    },
+    {
+      "path": "analysis/lmarena_query_answer_similarity_20261111/canonical_source_row_ids.npy",
+      "group": "construction_reproduction",
+      "bytes": 1030128,
+      "sha256": "f0cbeea509afc3b013d71984df93e260334bc5822e54f94dcb59fdc79b90d2b6",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "f0cbeea509afc3b013d71984df93e260334bc5822e54f94dcb59fdc79b90d2b6",
+      "matches_recorded_sha256": true,
+      "matches_inventory_sha256": true
+    },
+    {
+      "path": "analysis/lmarena_query_answer_similarity_20261111/scan_manifest.json",
+      "group": "construction_reproduction",
+      "bytes": 1959,
+      "sha256": "c5a13093c1fcb451ca3e1f3d97bd61e488c9e355e2c88c401d5070b46fb4fcd1",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "c5a13093c1fcb451ca3e1f3d97bd61e488c9e355e2c88c401d5070b46fb4fcd1",
+      "matches_recorded_sha256": true,
+      "matches_inventory_sha256": true
+    },
+    {
+      "path": "analysis/lmarena_query_answer_similarity_20261111/semantic_pairs_qsim_0p70_0p80.parquet",
+      "group": "construction_reproduction",
+      "bytes": 20045676,
+      "sha256": "f656c6009e5617d4483504453364194edf3c8ccf6b3d8b47f9748e6769a5958b",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "f656c6009e5617d4483504453364194edf3c8ccf6b3d8b47f9748e6769a5958b",
+      "matches_recorded_sha256": true,
+      "matches_inventory_sha256": true,
+      "rows": 1872522,
+      "schema": [
+        {
+          "name": "source_row_id_1",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_row_id_2",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "query_sim",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "answer_sim",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "is_equivalent",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "path": "analysis/lmarena_query_answer_similarity_20261111/semantic_pairs_qsim_gt_0p80_recomputed.parquet",
+      "group": "construction_reproduction",
+      "bytes": 3701654,
+      "sha256": "8dc502daa949c087aa3ce1b8babfe5925033e9264c105544a444ed8389cc58f2",
+      "stable_during_read": true,
+      "matches_inventory_bytes": true,
+      "recorded_sha256": "8dc502daa949c087aa3ce1b8babfe5925033e9264c105544a444ed8389cc58f2",
+      "matches_recorded_sha256": true,
+      "matches_inventory_sha256": true,
+      "rows": 256994,
+      "schema": [
+        {
+          "name": "source_row_id_1",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_row_id_2",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "query_sim",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "answer_sim",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "is_equivalent",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    }
+  ],
+  "arrays": [
+    {
+      "path": "results/attrsc_lmarena_six_caches/shared/vectors.npy",
+      "shape": [
+        42580,
+        4096
+      ],
+      "dtype": "float32",
+      "dtype_str": "<f4",
+      "all_rows_checked": 42580,
+      "chunk_rows": 1024,
+      "nonfinite_values": 0,
+      "norm_min": 0.999999891815718,
+      "norm_max": 1.000000137585259,
+      "max_abs_norm_error": 1.3758525896356844e-07,
+      "norm_tolerance": 1e-05,
+      "norm_accumulator_dtype": "float64"
+    },
+    {
+      "path": "analysis/lmarena_query_answer_similarity_20261111/_vectors/queries.npy",
+      "shape": [
+        151346,
+        4096
+      ],
+      "dtype": "float32",
+      "dtype_str": "<f4",
+      "all_rows_checked": 151346,
+      "chunk_rows": 1024,
+      "nonfinite_values": 0,
+      "norm_min": 0.9999999229466269,
+      "norm_max": 1.0000001184737162,
+      "max_abs_norm_error": 1.1847371617079716e-07,
+      "norm_tolerance": 1e-05,
+      "norm_accumulator_dtype": "float64"
+    },
+    {
+      "path": "analysis/lmarena_query_answer_similarity_20261111/_vectors/answers.npy",
+      "shape": [
+        151346,
+        4096
+      ],
+      "dtype": "float32",
+      "dtype_str": "<f4",
+      "all_rows_checked": 151346,
+      "chunk_rows": 1024,
+      "nonfinite_values": 0,
+      "norm_min": 0.9999999186876584,
+      "norm_max": 1.0000001196518835,
+      "max_abs_norm_error": 1.1965188351226175e-07,
+      "norm_tolerance": 1e-05,
+      "norm_accumulator_dtype": "float64"
+    }
+  ],
+  "limitations": [
+    "No model inference or regeneration of embeddings.",
+    "No rescan of all possible source query pairs or recomputation of stored pair cosine scores.",
+    "Historical model weight digests are not recoverable from these checks.",
+    "Raw upstream conversation shards and tokenizer files are outside this payload validation. Context reconstruction and tokenization are not rerun.",
+    "Proxy equivalence labels are checked against stored answer cosine, not against human answer-reusability judgments.",
+    "Hash matches validate consistency with recorded manifests; they do not establish original measurement accuracy."
+  ],
+  "elapsed_seconds": 47.64887412823737,
+  "validation_completed_at_utc": "2026-11-11T15:53:44.737145+00:00",
+  "passed_checks": 56,
+  "failed_checks": 0
+}

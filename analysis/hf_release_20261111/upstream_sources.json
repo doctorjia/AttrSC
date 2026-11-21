@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "release_repo": "DoctorJia/AnswerReuse-Arena",
+  "purpose": "Pinned external dependencies. Payloads listed under sources remain upstream downloads and are not reuploaded in this release.",
+  "path_base": "Paths are relative to the AttrSC Git repository root unless a URL is given.",
+  "frozen_path_note": "The original paper manifests contain absolute paths rooted at /root/AttrSC. Downloads at another checkout reproduce file content, but do not automatically make the existing absolute-path verifier portable. Do not edit frozen manifests to bypass identity checks.",
+  "sources": [
+    {
+      "id": "raw_arena",
+      "repo_id": "lmarena-ai/arena-human-preference-140k",
+      "repo_type": "dataset",
+      "revision": "6322995ab34d7c2693e3f47dd13fa5caa0789a74",
+      "url": "https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k",
+      "download_mode": "local_dir",
+      "local_dir": "data/lmarena_arena_human_preference_140k",
+      "purpose": "Raw Arena battles used to recover conversation context and source groups; required by the frozen paper data verifier.",
+      "identity_evidence": "Pinned local Hugging Face download metadata and matching SHA-256 identities in the frozen paper dataset manifest.",
+      "card": {
+        "filename": "README.md",
+        "revision": "6322995ab34d7c2693e3f47dd13fa5caa0789a74",
+        "url": "https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k/blob/6322995ab34d7c2693e3f47dd13fa5caa0789a74/README.md",
+        "sha256": "2960894314c63712189097b5fe731e6342ef1bdeedc16acbd52becd8dc7cf312",
+        "bytes": 5536,
+        "license_declared_in_card": "cc-by-4.0",
+        "scope_note": "User prompts are licensed under CC BY 4.0; model outputs remain governed by the respective model provider terms of use."
+      },
+      "files": [
+        {
+          "filename": "data/train-00000-of-00007.parquet",
+          "local_path": "data/lmarena_arena_human_preference_140k/data/train-00000-of-00007.parquet",
+          "bytes": 231962042,
+          "sha256": "7b871a964dc9b238fe0d59f817dbe1a7a56934e23ec4d989f86e6891e5a891cf",
+          "download_url": "https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k/resolve/6322995ab34d7c2693e3f47dd13fa5caa0789a74/data/train-00000-of-00007.parquet"
+        },
+        {
+          "filename": "data/train-00001-of-00007.parquet",
+          "local_path": "data/lmarena_arena_human_preference_140k/data/train-00001-of-00007.parquet",
+          "bytes": 232661776,
+          "sha256": "0cd29a6e3261159f41a69b28cd7f08c0bbbc1ef08ba18438d386a1b0c144af8a",
+          "download_url": "https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k/resolve/6322995ab34d7c2693e3f47dd13fa5caa0789a74/data/train-00001-of-00007.parquet"
+        },
+        {
+          "filename": "data/train-00002-of-00007.parquet",
+          "local_path": "data/lmarena_arena_human_preference_140k/data/train-00002-of-00007.parquet",
+          "bytes": 230389901,
+          "sha256": "c633264fe8f0fa26cc9aa49961a75dc428791f70c7a476cbed766963b88bee24",
+          "download_url": "https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k/resolve/6322995ab34d7c2693e3f47dd13fa5caa0789a74/data/train-00002-of-00007.parquet"
+        },
+        {
+          "filename": "data/train-00003-of-00007.parquet",
+          "local_path": "data/lmarena_arena_human_preference_140k/data/train-00003-of-00007.parquet",
+          "bytes": 230215643,
+          "sha256": "5bcf04c9f4488006a4a7ee944d886ee123e118b7f7d2db04b4ff6dbd8125e6b0",
+          "download_url": "https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k/resolve/6322995ab34d7c2693e3f47dd13fa5caa0789a74/data/train-00003-of-00007.parquet"
+        },
+        {
+          "filename": "data/train-00004-of-00007.parquet",
+          "local_path": "data/lmarena_arena_human_preference_140k/data/train-00004-of-00007.parquet",
+          "bytes": 229291118,
+          "sha256": "2c50b4b3f6a5c02d660f5a70d5006332ddc00f5eb21f8e4d92bde3856647969b",
+          "download_url": "https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k/resolve/6322995ab34d7c2693e3f47dd13fa5caa0789a74/data/train-00004-of-00007.parquet"
+        },
+        {
+          "filename": "data/train-00005-of-00007.parquet",
+          "local_path": "data/lmarena_arena_human_preference_140k/data/train-00005-of-00007.parquet",
+          "bytes": 231971298,
+          "sha256": "de59f74dce7477beaec55936b31a88537b93c5cbb4b483cfc6879a6862ce5e3b",
+          "download_url": "https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k/resolve/6322995ab34d7c2693e3f47dd13fa5caa0789a74/data/train-00005-of-00007.parquet"
+        },
+        {
+          "filename": "data/train-00006-of-00007.parquet",
+          "local_path": "data/lmarena_arena_human_preference_140k/data/train-00006-of-00007.parquet",
+          "bytes": 227311927,
+          "sha256": "1a32a1c6934ebcaa3019643a08fb57563ee0a9be282d3222def3c572a49e9f4c",
+          "download_url": "https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k/resolve/6322995ab34d7c2693e3f47dd13fa5caa0789a74/data/train-00006-of-00007.parquet"
+        }
+      ]
+    },
+    {
+      "id": "paper_tokenizer",
+      "repo_id": "Qwen/Qwen3.5-9B",
+      "repo_type": "model",
+      "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+      "url": "https://huggingface.co/Qwen/Qwen3.5-9B",
+      "download_mode": "cache_dir",
+      "cache_dir": "cache/qwen3_5_tokenizer",
+      "snapshot_dir": "cache/qwen3_5_tokenizer/models--Qwen--Qwen3.5-9B/snapshots/c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+      "purpose": "The five tokenizer/template files used by the frozen paper token accounting; model weights are not required for this download.",
+      "identity_evidence": "Local Hugging Face snapshot symlink-to-blob mappings, frozen paper SHA-256 identities, and freshly checked local tokenizer hashes.",
+      "card": {
+        "filename": "README.md",
+        "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+        "url": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/c202236235762e1c871ad0ccb60c8ee5ba337b9a/README.md",
+        "license_declared_in_card": null,
+        "scope_note": "Consult the pinned upstream model card and license; tokenizer files and model weights are not relicensed by this dataset release."
+      },
+      "files": [
+        {
+          "filename": "chat_template.jinja",
+          "local_path": "cache/qwen3_5_tokenizer/models--Qwen--Qwen3.5-9B/blobs/a585dec894e63da457d9440ec6aa7caa16d20860",
+          "snapshot_path": "cache/qwen3_5_tokenizer/models--Qwen--Qwen3.5-9B/snapshots/c202236235762e1c871ad0ccb60c8ee5ba337b9a/chat_template.jinja",
+          "cache_blob": "a585dec894e63da457d9440ec6aa7caa16d20860",
+          "bytes": 7756,
+          "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+          "download_url": "https://huggingface.co/Qwen/Qwen3.5-9B/resolve/c202236235762e1c871ad0ccb60c8ee5ba337b9a/chat_template.jinja"
+        },
+        {
+          "filename": "merges.txt",
+          "local_path": "cache/qwen3_5_tokenizer/models--Qwen--Qwen3.5-9B/blobs/a494e019ca1502219fd0128658b979e5f05ae8e8",
+          "snapshot_path": "cache/qwen3_5_tokenizer/models--Qwen--Qwen3.5-9B/snapshots/c202236235762e1c871ad0ccb60c8ee5ba337b9a/merges.txt",
+          "cache_blob": "a494e019ca1502219fd0128658b979e5f05ae8e8",
+          "bytes": 3353259,
+          "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d",
+          "download_url": "https://huggingface.co/Qwen/Qwen3.5-9B/resolve/c202236235762e1c871ad0ccb60c8ee5ba337b9a/merges.txt"
+        },
+        {
+          "filename": "tokenizer.json",
+          "local_path": "cache/qwen3_5_tokenizer/models--Qwen--Qwen3.5-9B/blobs/5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+          "snapshot_path": "cache/qwen3_5_tokenizer/models--Qwen--Qwen3.5-9B/snapshots/c202236235762e1c871ad0ccb60c8ee5ba337b9a/tokenizer.json",
+          "cache_blob": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+          "bytes": 12807982,
+          "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+          "download_url": "https://huggingface.co/Qwen/Qwen3.5-9B/resolve/c202236235762e1c871ad0ccb60c8ee5ba337b9a/tokenizer.json"
+        },
+        {
+          "filename": "tokenizer_config.json",
+          "local_path": "cache/qwen3_5_tokenizer/models--Qwen--Qwen3.5-9B/blobs/eda48d3e75a8e59a8479ee4ec8b37f76e711d9c1",
+          "snapshot_path": "cache/qwen3_5_tokenizer/models--Qwen--Qwen3.5-9B/snapshots/c202236235762e1c871ad0ccb60c8ee5ba337b9a/tokenizer_config.json",
+          "cache_blob": "eda48d3e75a8e59a8479ee4ec8b37f76e711d9c1",
+          "bytes": 16710,
+          "sha256": "316230d6a809701f4db5ea8f8fc862bc3a6f3229c937c174e674ff3ca0a64ac8",
+          "download_url": "https://huggingface.co/Qwen/Qwen3.5-9B/resolve/c202236235762e1c871ad0ccb60c8ee5ba337b9a/tokenizer_config.json"
+        },
+        {
+          "filename": "vocab.json",
+          "local_path": "cache/qwen3_5_tokenizer/models--Qwen--Qwen3.5-9B/blobs/0aa0ce0658d60ac4a5d609f4eadb0e8e43514176",
+          "snapshot_path": "cache/qwen3_5_tokenizer/models--Qwen--Qwen3.5-9B/snapshots/c202236235762e1c871ad0ccb60c8ee5ba337b9a/vocab.json",
+          "cache_blob": "0aa0ce0658d60ac4a5d609f4eadb0e8e43514176",
+          "bytes": 6722759,
+          "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003",
+          "download_url": "https://huggingface.co/Qwen/Qwen3.5-9B/resolve/c202236235762e1c871ad0ccb60c8ee5ba337b9a/vocab.json"
+        }
+      ]
+    },
+    {
+      "id": "semcache_combo",
+      "repo_id": "vCache/SemBenchmarkCombo",
+      "repo_type": "dataset",
+      "revision": "bc7e0ac3fe20e5ce0b0da9207d212f4d243bdf2a",
+      "url": "https://huggingface.co/datasets/vCache/SemBenchmarkCombo",
+      "download_mode": "local_dir",
+      "local_dir": "data/vCache_SemBenchmarkCombo",
+      "purpose": "27,500-row input for the paper III-A cross-source statistics and the separate replay runner",
+      "identity_evidence": "Hugging Face local download metadata; matches source_sha256 recorded by the 2026-11-07 completed analysis",
+      "card": {
+        "filename": "README.md",
+        "revision": "bc7e0ac3fe20e5ce0b0da9207d212f4d243bdf2a",
+        "url": "https://huggingface.co/datasets/vCache/SemBenchmarkCombo/blob/bc7e0ac3fe20e5ce0b0da9207d212f4d243bdf2a/README.md",
+        "sha256": "df1f97dffac1f61236fbc4e00a30b041ad3b232d256135392e2a7f426d752836",
+        "bytes": 3219,
+        "license_declared_in_card": "apache-2.0",
+        "scope_note": "This is the upstream dataset card declaration. The AnswerReuse-Arena license does not relicense these separately downloaded datasets."
+      },
+      "files": [
+        {
+          "filename": "train.parquet",
+          "local_path": "data/vCache_SemBenchmarkCombo/train.parquet",
+          "bytes": 436404797,
+          "sha256": "7e3238fbd512156bf09fe781cfd32bf0fb0b848c39fb9a663261b1d1b137a58d",
+          "download_url": "https://huggingface.co/datasets/vCache/SemBenchmarkCombo/resolve/bc7e0ac3fe20e5ce0b0da9207d212f4d243bdf2a/train.parquet"
+        }
+      ]
+    },
+    {
+      "id": "semcache_classification",
+      "repo_id": "vCache/SemBenchmarkClassification",
+      "repo_type": "dataset",
+      "revision": "373719c21898ba0914b1934e88e0486de2420c02",
+      "url": "https://huggingface.co/datasets/vCache/SemBenchmarkClassification",
+      "download_mode": "local_dir",
+      "local_dir": "data/vCache_SemBenchmarkClassification",
+      "purpose": "Original source-membership validation used by the full cross-source analysis script",
+      "identity_evidence": "Hugging Face local download metadata; matches source_sha256 recorded by the 2026-11-07 completed analysis",
+      "card": {
+        "filename": "README.md",
+        "revision": "373719c21898ba0914b1934e88e0486de2420c02",
+        "url": "https://huggingface.co/datasets/vCache/SemBenchmarkClassification/blob/373719c21898ba0914b1934e88e0486de2420c02/README.md",
+        "sha256": "dd984730f3cdcba45d377ef578b99002ee4b30834969151c26523b3bde1719b7",
+        "bytes": 1179,
+        "license_declared_in_card": "apache-2.0",
+        "scope_note": "This is the upstream dataset card declaration. The AnswerReuse-Arena license does not relicense these separately downloaded datasets."
+      },
+      "files": [
+        {
+          "filename": "train.parquet",
+          "local_path": "data/vCache_SemBenchmarkClassification/train.parquet",
+          "bytes": 3918127293,
+          "sha256": "2dd9eea5aec365ac614e43961e1a6341c88685eb3f1acf362f21c1998985707a",
+          "download_url": "https://huggingface.co/datasets/vCache/SemBenchmarkClassification/resolve/373719c21898ba0914b1934e88e0486de2420c02/train.parquet"
+        }
+      ]
+    },
+    {
+      "id": "semcache_lmarena",
+      "repo_id": "vCache/SemBenchmarkLmArena",
+      "repo_type": "dataset",
+      "revision": "c6f36229bef6a5f7936e5b9d982bd5766ef2f862",
+      "url": "https://huggingface.co/datasets/vCache/SemBenchmarkLmArena",
+      "download_mode": "local_dir",
+      "local_dir": "data/vCache_SemBenchmarkLmArena",
+      "purpose": "Original source and full-Arena comparison used by the full cross-source analysis script",
+      "identity_evidence": "Hugging Face local download metadata; matches source_sha256 recorded by the 2026-11-07 completed analysis",
+      "card": {
+        "filename": "README.md",
+        "revision": "c6f36229bef6a5f7936e5b9d982bd5766ef2f862",
+        "url": "https://huggingface.co/datasets/vCache/SemBenchmarkLmArena/blob/c6f36229bef6a5f7936e5b9d982bd5766ef2f862/README.md",
+        "sha256": "431fb30bc3a87eef7917a072d916a0ab76bfaae60245d65a819dd599d9e9373d",
+        "bytes": 1079,
+        "license_declared_in_card": "apache-2.0",
+        "scope_note": "This is the upstream dataset card declaration. The AnswerReuse-Arena license does not relicense these separately downloaded datasets."
+      },
+      "files": [
+        {
+          "filename": "train.parquet",
+          "local_path": "data/vCache_SemBenchmarkLmArena/train.parquet",
+          "bytes": 6595558805,
+          "sha256": "ee562ac2d9395cedad16bfdcdd3caa6b17d04368646daa7c3253deac92746c1b",
+          "download_url": "https://huggingface.co/datasets/vCache/SemBenchmarkLmArena/resolve/c6f36229bef6a5f7936e5b9d982bd5766ef2f862/train.parquet"
+        }
+      ]
+    }
+  ],
+  "construction_dependencies": {
+    "provenance_files": [
+      {
+        "local_path": "data/lmarena_arena_human_preference_140k_qa/qdrant_qwen3_embedding_8b/import_manifest.json",
+        "release_path": "construction/provenance/import_manifest.json",
+        "bytes": 909,
+        "sha256": "7caadbe0af0b3d42f7d7ef395d36a94bafdc077c7c915068282e2883b584660b"
+      },
+      {
+        "local_path": "data/lmarena_arena_human_preference_140k_qa/hard_negative_candidates_qwen3_embedding_8b/mining_manifest.json",
+        "release_path": "construction/provenance/mining_manifest.json",
+        "bytes": 1147,
+        "sha256": "b4a361e15fb4da4e09ecb3916e13e4363945588a12be122f25d407cea8c2f38a"
+      }
+    ],
+    "reference_schema": {
+      "release_path": "construction/reference_schema.parquet",
+      "local_path": "data/AnswerReuse-Arena/reference_schema.parquet",
+      "builder_argument": "--reference data/AnswerReuse-Arena/reference_schema.parquet",
+      "purpose": "Zero-row Parquet containing the exact original 20-column reference schema. The builder reads only this schema; no SBLAClean records are needed or reuploaded.",
+      "schema_source_local_path": "data/vCache_SBLAClean/train.parquet"
+    },
+    "notes": [
+      "The builder still requires both provenance manifests when explicit query and answer vector files are supplied.",
+      "Explicit --query-vectors and --answer-vectors avoid the Qdrant SQLite export path.",
+      "The Figure 1 lower-band analysis also reads the original import_manifest.json from its repository-relative source location."
+    ]
+  }
+}

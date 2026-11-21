@@ -66,13 +66,18 @@ class TrainingOptions:
     minimum_monitor_loss_improvement: float = 1e-4
     max_epochs_per_update: int = 20
     max_optimizer_steps_per_update: int = 2000
+    # Optional trajectory-wide NN budget. Historical runs remain unlimited.
+    max_optimizer_steps_per_trajectory: int | None = None
 
     def __post_init__(self):
         from dataclasses import fields
         import math
         for field in fields(self):
             value = getattr(self, field.name)
-            if field.name in {"learning_rate", "minimum_monitor_loss_improvement"}:
+            if field.name == "max_optimizer_steps_per_trajectory":
+                if value is not None and (type(value) is not int or value < 0):
+                    raise ValueError(f"invalid {field.name}")
+            elif field.name in {"learning_rate", "minimum_monitor_loss_improvement"}:
                 if not math.isfinite(value) or value <= 0:
                     raise ValueError(f"invalid {field.name}")
             elif type(value) is not int or value < 1:

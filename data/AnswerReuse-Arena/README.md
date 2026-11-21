@@ -1,8 +1,21 @@
 ---
-license: apache-2.0
+license: cc-by-4.0
 ---
 
 # AnswerReuse-Arena
+
+## License and source attribution
+
+This benchmark derives from [Arena Human Preference 140K](https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k).
+Source user prompts are distributed under CC BY 4.0. Original benchmark
+annotations and metadata are also released under CC BY 4.0 to the extent the
+authors hold the relevant rights. Retained model-generated responses remain
+subject to their respective providers' terms; this release does not relicense
+those responses. The benchmark applies query selection, exact-text
+deduplication, canonical-answer selection, and similarity-based annotations.
+See the published dataset card for the complete source revisions and files.
+
+## Construction
 
 `AnswerReuse-Arena` extends `vCache_LMArenaHardNegatives` to every unique LM Arena
 query that participates in at least one semantic-similar query pair.

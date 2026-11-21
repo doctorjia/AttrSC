@@ -323,5 +323,32 @@
     "capacity_scope": "total resident entries, including all Krites tiers",
     "fallback": "lru",
     "checkpoint_reuse": "fresh bounded runs; never reuse unlimited-capacity state"
+  },
+  "calibration_budget": {
+    "schema_version": 1,
+    "methods": [
+      "gptcache",
+      "filtered_gptcache",
+      "gencache",
+      "cortex",
+      "krites",
+      "vcache",
+      "mvr_cache_online",
+      "attrsc"
+    ],
+    "unit": "native_nn_optimizer_step",
+    "max_optimizer_steps_per_update": 128,
+    "max_optimizer_steps_per_trajectory": 4096,
+    "wall_time_limit_seconds": null,
+    "resources": {
+      "concurrent_trajectories": 1,
+      "cpu_vcpus": 8,
+      "gpu_count": 1,
+      "gpu_model": "Tesla V100",
+      "gpu_memory_gib": 32,
+      "host_ram_gib_approx": 38,
+      "numerical_threads": 1,
+      "local_model_services_in_scope": true
+    }
   }
 }

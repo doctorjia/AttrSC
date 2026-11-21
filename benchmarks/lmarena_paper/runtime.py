@@ -241,7 +241,7 @@ def finalize_artifacts(destination, order):
 def run(source, destination, *, method, parameters, split, seed, llm=None, answer_encoder=None,
         decomposer=None, backend_factory=None, training=None, device='cuda:0', stop_after=None,
         checkpoint_every=100, reserve=0, purpose='pilot', registration_id=None, frozen_point_id=None,
-        protocol_id='attrsc_lmarena_paper_v1', evaluation_reference=None):
+        protocol_id='attrsc_lmarena_paper_v1', evaluation_reference=None, calibration_budget=None):
     """Run a fresh policy or resume its last committed boundary. No offline scorer is accepted.
 
     stop_after is an absolute committed cursor, suitable for graceful interruption.
@@ -249,6 +249,9 @@ def run(source, destination, *, method, parameters, split, seed, llm=None, answe
     """
     if type(checkpoint_every) is not int or checkpoint_every < 1:
         raise ValueError('checkpoint_every must be positive')
+    from .calibration_budget import apply_training_budget
+    training = apply_training_budget(training, method, split, calibration_budget)
+    active_budget = calibration_budget if split == 'calibration' else None
     order = source.order(split, seed)
     destination = Path(destination).resolve()
     destination.mkdir(parents=True, exist_ok=True)
@@ -266,6 +269,8 @@ def run(source, destination, *, method, parameters, split, seed, llm=None, answe
                 'capacity': parameters['capacity'], 'eviction': True,
                 'eviction_policy': EVICTION_POLICIES[method], 'feedback': 'post_miss_answer_cosine_ge_0.8',
                 'offline_labels_visible': False, 'encoding_input': 'query only'}
+    if active_budget is not None:
+        identity['calibration_budget'] = active_budget
     if evaluation_reference is not None:
         identity['evaluation_reference'] = evaluation_reference
     binding = content_id(identity)
@@ -277,7 +282,19 @@ def run(source, destination, *, method, parameters, split, seed, llm=None, answe
         atomic_json(manifest_path, {**identity, 'binding': binding})
     old_status_path = destination / 'result.json'
     previous = json.loads(old_status_path.read_text()) if old_status_path.exists() else {}
+    step_budget = None
+    if active_budget is not None:
+        from .step_budget import StepBudget
+        budget_path = destination / 'optimizer-step-budget.json'
+        if not budget_path.exists() and (previous or (destination / 'checkpoints/current.json').exists()
+                                        or (destination / 'trace.jsonl').exists()):
+            raise ValueError('calibration step ledger missing; cannot reset a prior run budget')
+        step_budget = StepBudget(budget_path, binding,
+                                active_budget['max_optimizer_steps_per_trajectory'])
     if previous.get('status') == 'COMPLETE':
+        if step_budget is not None and any(previous.get('calibration_step_budget', {}).get(k) != v
+                                           for k, v in step_budget.summary().items()):
+            raise ValueError('completed calibration step ledger changed')
         for name, expected in previous['artifacts'].items():
             if sha256(destination / name) != expected:
                 raise ValueError('completed artifact changed')
@@ -316,6 +333,8 @@ def run(source, destination, *, method, parameters, split, seed, llm=None, answe
         if saved:
             restore_policy(policy, saved['policy'])
             encoder.seen = saved['seen_queries']
+        if step_budget is not None and method == 'mvr_cache_online':
+            policy.optimizer_step_budget = step_budget
         def commit():
             store.save({'engine': {'cursor': cursor}, 'policy': export_policy(policy),
                         'seen_queries': encoder.seen, 'trace_bytes': log.offset})
@@ -334,7 +353,13 @@ def run(source, destination, *, method, parameters, split, seed, llm=None, answe
                 context_llm.verdict = None
                 journal.position = cursor
             hash_started = perf_counter()
-            before = state_digest(export_policy(policy))
+            audit_state = export_policy(policy)
+            pre_budget = step_budget.summary() if step_budget is not None else None
+            if pre_budget is not None:
+                # The physical allowance affects future learning after rollback,
+                # but must never itself be restored from a model checkpoint.
+                audit_state = {'policy': audit_state, 'physical_step_budget': pre_budget}
+            before = state_digest(audit_state)
             hash_seconds = perf_counter() - hash_started
             started = perf_counter()
             step = policy.decide(request)
@@ -394,6 +419,8 @@ def run(source, destination, *, method, parameters, split, seed, llm=None, answe
                      'report': asdict(report), 'lookup_seconds': lookup_seconds,
                      'audit_hash_seconds': hash_seconds,
                      'update_seconds': perf_counter() - update_started, 'online_seconds': elapsed}
+            if pre_budget is not None:
+                event['pre_calibration_step_budget'] = pre_budget
             log.write(event)
             inflight_costs = []
             cursor += 1
@@ -419,6 +446,18 @@ def run(source, destination, *, method, parameters, split, seed, llm=None, answe
                   'failed_work': failed_work,
                   'artifacts': artifacts,
                   'error': error, 'diagnostics': policy.diagnostics() if error is None else None}
+        if step_budget is not None:
+            try:
+                budget_summary = step_budget.summary()
+            except Exception as exc:
+                budget_summary = {'accounting_complete': False, 'error': str(exc)}
+            result['calibration_step_budget'] = {
+                **budget_summary,
+                'unit': 'native_nn_optimizer_step',
+                'training_applicable': method == 'mvr_cache_online',
+                'max_optimizer_steps_per_update': active_budget['max_optimizer_steps_per_update'],
+            }
+            result['accounting_complete'] &= result['calibration_step_budget']['accounting_complete']
         atomic_json(old_status_path, result)
         log.close()
         if journal:

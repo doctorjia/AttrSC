@@ -92,6 +92,7 @@ def worker(args):
                                    observer=usage.observer('engineering_verifier_encoding'))
     common = dict(method=args.method, parameters=parameters, split='calibration', seed=142, llm=llm,
         answer_encoder=encoder, checkpoint_every=100, purpose='pilot', reserve=5 * 1024**3,
+        calibration_budget=reg['config'].get('calibration_budget'),
         registration_id=reg['registration_id'], protocol_id=reg['protocol_id'], evaluation_reference='ai_terra')
     try:
         prefix_path = out / 'prefix-receipt.json'
